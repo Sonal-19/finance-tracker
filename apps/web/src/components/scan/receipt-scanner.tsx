@@ -4,15 +4,27 @@
 import {
   Camera,
   ChevronDown,
+  Crop as CropIcon,
   ImagePlus,
   ListChecks,
+  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
+  Undo2,
   WifiOff,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import { AccountPicker } from "@/components/app/pickers";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { DateInput } from "@/components/common/date-input";
@@ -42,7 +54,18 @@ import { formatAmount, fromAmount, toAmount, todayStr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useScanStore } from "@/stores/scan-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+import type { Crop, CropView } from "./crop-editor";
+import type { CropFx } from "./crop-fx";
 import { type FxTarget, prefersReducedMotion, ScanFx } from "./scan-fx";
+
+// Cropping is fetched only when a scan comes back (the auto-crop) or the
+// editor is opened, never with the scanner itself.
+const loadCrop = () => import("./crop");
+const loadCropFx = () => import("./crop-fx");
+const CropEditor = lazy(() => import("./crop-editor"));
+
+/** An auto-crop is applied only when it trims at least this much. */
+const AUTO_CROP_BELOW = 0.85;
 
 type Step = "pick" | "reading" | "reveal" | "review" | "error";
 
@@ -100,6 +123,15 @@ async function prepareImage(file: File) {
   }
 }
 
+/** How see-through the photo is drawn (the frame fades it while reviewing),
+ * so the animation layers match it exactly. */
+function photoOpacity(img: HTMLImageElement) {
+  let o = 1;
+  for (let n: HTMLElement | null = img; n; n = n.parentElement)
+    o *= Number(getComputedStyle(n).opacity) || 1;
+  return o;
+}
+
 /** The first image among pasted/dropped things. */
 function pickImage(list: FileList | DataTransferItemList | null | undefined) {
   if (!list) return null;
@@ -141,6 +173,17 @@ export default function ReceiptScanner() {
   const [showItems, setShowItems] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  /** The photo as first read, before any crop; crops always start from it. */
+  const [original, setOriginal] = useState<{
+    file: File;
+    ratio: number;
+    words: ReceiptScan["words"];
+  } | null>(null);
+  const [crop, setCrop] = useState<(Crop & { auto: boolean }) | null>(null);
+  const [cropping, setCropping] = useState(false);
+  const [cropError, setCropError] = useState(false);
+  const [cropAnimating, setCropAnimating] = useState(false);
+  const autoTried = useRef(false);
 
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
@@ -172,16 +215,179 @@ export default function ReceiptScanner() {
     setLanded(new Set());
     setForm(null);
     setShowItems(false);
+    setOriginal(null);
+    setCrop(null);
+    setCropping(false);
+    setCropError(false);
+    autoTried.current = false;
   }, []);
+
+  /** Shows and attaches `next` in place of the current photo. */
+  const swapPhoto = useCallback((next: File, nextRatio: number) => {
+    setFile(next);
+    setRatio(nextRatio);
+    setPhoto((p) => {
+      if (p) URL.revokeObjectURL(p);
+      return URL.createObjectURL(next);
+    });
+  }, []);
+
+  /**
+   * Applies a crop to the original, animated: an auto-crop traces the bill's
+   * outline on the photo first; a crop from the editor starts from the
+   * editor's own view. Either way the bill then flattens into its new frame.
+   */
+  const applyCrop = useCallback(
+    async (next: Crop, how: "auto" | "manual", view?: CropView) => {
+      if (!original) return;
+      const run = runRef.current;
+      const closeEditor = () => how === "manual" && setCropping(false);
+      let fx: CropFx | null = null;
+      let layerUrl = "";
+      try {
+        const [{ cropFile }, fxMod] = await Promise.all([
+          loadCrop(),
+          loadCropFx(),
+        ]);
+        const out = await cropFile(original.file, next.quad, next.turns);
+        if (run !== runRef.current) return;
+        const commit = () =>
+          flushSync(() => {
+            swapPhoto(out.file, out.ratio);
+            setCrop({ ...next, auto: how === "auto" });
+            setCropError(false);
+            closeEditor();
+          });
+        const img = imgRef.current;
+        if (fxMod.reducedMotion() || !img) return commit();
+
+        layerUrl = URL.createObjectURL(out.file);
+        const opacity = photoOpacity(img);
+        if (view) {
+          fx = new fxMod.CropFx({
+            src: layerUrl,
+            ratio: out.ratio,
+            from: view.corners,
+            ghost: { src: view.src, rect: view.rect, radius: 0 },
+            backdrop: true,
+            opacity,
+            z: 75,
+          });
+          await fx.ready();
+          fx.showOutline();
+        } else {
+          const r0 = img.getBoundingClientRect();
+          fx = new fxMod.CropFx({
+            src: layerUrl,
+            ratio: out.ratio,
+            from: fxMod.quadOnRect(next.quad, r0),
+            ghost: { src: img.currentSrc, rect: r0 },
+            opacity,
+          });
+          await fx.ready();
+          setCropAnimating(true);
+          await fx.trace();
+        }
+        if (run !== runRef.current) return;
+        setCropAnimating(true);
+        img.style.opacity = "0";
+        commit();
+        const landed = imgRef.current;
+        if (!landed) return;
+        await landed.decode().catch(() => {});
+        await fx.flatten(fxMod.rectCorners(landed.getBoundingClientRect()));
+        landed.style.opacity = "";
+        setCropAnimating(false);
+        await fx.finish();
+      } catch {
+        if (how === "manual") {
+          setCropError(true);
+          closeEditor();
+        }
+      } finally {
+        fx?.destroy();
+        if (layerUrl) URL.revokeObjectURL(layerUrl);
+        if (imgRef.current) imgRef.current.style.opacity = "";
+        setCropAnimating(false);
+      }
+    },
+    [original, swapPhoto],
+  );
+
+  /** Back to the photo as taken: the crop sinks back into its place on it. */
+  const undoCrop = async () => {
+    if (!original || !crop) return;
+    const commit = () =>
+      flushSync(() => {
+        swapPhoto(original.file, original.ratio);
+        setCrop(null);
+      });
+    const img = imgRef.current;
+    let fx: CropFx | null = null;
+    try {
+      const fxMod = await loadCropFx();
+      const { unrotatePoints } = await loadCrop();
+      if (fxMod.reducedMotion() || !img) return commit();
+      const r1 = img.getBoundingClientRect();
+      fx = new fxMod.CropFx({
+        src: img.currentSrc,
+        ratio: r1.width / r1.height,
+        from: fxMod.rectCorners(r1),
+        opacity: photoOpacity(img),
+      });
+      await fx.ready();
+      setCropAnimating(true);
+      fx.showLayer();
+      commit();
+      const back = imgRef.current;
+      if (!back) return;
+      await back.decode().catch(() => {});
+      const r0 = back.getBoundingClientRect();
+      await fx.unflatten(
+        fxMod.quadOnRect(unrotatePoints(crop.quad, crop.turns), r0),
+        r0,
+      );
+    } catch {
+      commit();
+    } finally {
+      fx?.destroy();
+      setCropAnimating(false);
+    }
+  };
+
+  /** Reads the cropped photo again (counts towards the daily scan limit). */
+  const rescan = async () => {
+    if (!file) return;
+    const run = ++runRef.current;
+    setStep("reading");
+    setLanded(new Set());
+    setScan(null);
+    // A fresh sweep over the cropped photo (the effect below rebuilds it).
+    fxRef.current?.destroy();
+    fxRef.current = null;
+    try {
+      const result = await scanReceipt(file);
+      if (run !== runRef.current) return;
+      setScan(result);
+      setStep("reveal");
+    } catch (e) {
+      if (run !== runRef.current) return;
+      const offline = e instanceof ApiError && e.status === 0;
+      setError({ message: (e as Error).message, offline });
+      setStep("error");
+    }
+  };
 
   const start = useCallback(
     async (raw: File) => {
       reset();
       const run = ++runRef.current;
       let prepared: File;
+      let preparedRatio: number;
       try {
         const p = await prepareImage(raw);
         prepared = p.file;
+        preparedRatio = p.ratio;
         setRatio(p.ratio);
       } catch {
         setError({
@@ -203,6 +409,11 @@ export default function ReceiptScanner() {
       try {
         const result = await scanReceipt(prepared);
         if (run !== runRef.current) return;
+        setOriginal({
+          file: prepared,
+          ratio: preparedRatio,
+          words: result.words,
+        });
         setScan(result);
         setStep("reveal");
       } catch (e) {
@@ -351,6 +562,34 @@ export default function ReceiptScanner() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, scan, imgReady]);
+
+  // Once the form is filled: trim the photo to the bill when that's clearly
+  // smaller than the photo (paper edges, else the box around the text). Runs
+  // when the browser is idle so the reveal never stutters. Once per photo.
+  useEffect(() => {
+    if (step !== "review" || !original || autoTried.current) return;
+    autoTried.current = true;
+    const run = runRef.current;
+    const idle =
+      window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+    idle(async () => {
+      try {
+        const { autoQuad, coverage, loadImage } = await loadCrop();
+        const img = await loadImage(original.file);
+        if (run !== runRef.current) return;
+        const found = autoQuad(
+          img,
+          img.naturalWidth,
+          img.naturalHeight,
+          original.words,
+        );
+        if (found && coverage(found.quad) < AUTO_CROP_BELOW)
+          await applyCrop({ quad: found.quad, turns: 0 }, "auto");
+      } catch {
+        // No auto-crop is fine: the photo stays as taken.
+      }
+    });
+  }, [step, original, applyCrop]);
 
   const cats = useMemo(
     () => categories.filter((c) => c.type === form?.type),
@@ -513,6 +752,15 @@ export default function ReceiptScanner() {
                   onLoad={() => setImgReady(true)}
                   className="block size-full rounded-[13px] object-contain"
                 />
+                {step === "review" && original && !cropAnimating && (
+                  <CropBar
+                    crop={crop}
+                    failed={cropError}
+                    onEdit={() => setCropping(true)}
+                    onUndo={() => void undoCrop()}
+                    onRescan={() => void rescan()}
+                  />
+                )}
               </div>
             )
           )}
@@ -825,6 +1073,19 @@ export default function ReceiptScanner() {
         aria-hidden
         className="pointer-events-none fixed inset-0 z-[65] size-full"
       />
+      {cropping && original && (
+        <Suspense
+          fallback={<div className="fixed inset-0 z-[70] bg-neutral-950" />}
+        >
+          <CropEditor
+            original={original.file}
+            words={original.words}
+            initial={crop}
+            onCancel={() => setCropping(false)}
+            onApply={(next, view) => void applyCrop(next, "manual", view)}
+          />
+        </Suspense>
+      )}
       {prefersReducedMotion() && reading && (
         <p className="sr-only" aria-live="polite">
           Reading your receipt
@@ -884,6 +1145,58 @@ function Picker({
         …or drop an image here, or paste one with ⌘V / Ctrl+V
       </p>
       {error && <p className="text-sm text-red-300">{error}</p>}
+    </div>
+  );
+}
+
+/** On the photo after a scan: what was cropped, and the crop tools. */
+function CropBar({
+  crop,
+  failed,
+  onEdit,
+  onUndo,
+  onRescan,
+}: {
+  crop: (Crop & { auto: boolean }) | null;
+  failed: boolean;
+  onEdit: () => void;
+  onUndo: () => void;
+  onRescan: () => void;
+}) {
+  const chip =
+    "flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-white/15 [&_svg]:size-3.5";
+  return (
+    <div className="absolute inset-x-0 bottom-2 flex justify-center px-2">
+      <div className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-black/70 p-1 text-white shadow-lg backdrop-blur">
+        {crop && (
+          <span className="px-2 text-xs text-white/70">
+            {crop.auto ? "Auto-cropped" : "Cropped"}
+          </span>
+        )}
+        {failed && (
+          <span className="px-2 text-xs text-red-300">Couldn't crop</span>
+        )}
+        <button type="button" className={chip} onClick={onEdit}>
+          <CropIcon /> {crop ? "Adjust" : "Crop"}
+        </button>
+        {crop && (
+          <>
+            <button type="button" className={chip} onClick={onUndo}>
+              <Undo2 /> Undo
+            </button>
+            {!crop.auto && (
+              <button
+                type="button"
+                className={chip}
+                onClick={onRescan}
+                title="Read the cropped photo again (counts as a scan)"
+              >
+                <RefreshCw /> Read again
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
