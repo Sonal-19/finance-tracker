@@ -56,7 +56,8 @@ import {
   pendingDispute,
   pendingResolves,
   retryOp,
-  sendTyping,
+  stopTyping,
+  typingInput,
   useChatLive,
   useChatOutbox,
   useChatSocket,
@@ -64,7 +65,7 @@ import {
 import { dayLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
-import { BalanceBar, type PayTarget, PaySheet } from "./balance-bar";
+import { BalanceBar, PaySheet, type PayTarget } from "./balance-bar";
 import {
   type CardActions,
   type CardOverlay,
@@ -73,6 +74,7 @@ import {
   SplitMediaCard,
 } from "./chat-cards";
 import { OnlineDot, presenceLabel } from "./presence";
+import { TypingBubble, TypingLine, useTypers } from "./typing";
 
 type Pending = Extract<ChatOp, { kind: "msg" }>;
 type Item =
@@ -301,7 +303,8 @@ function RoomHeader({
   online: boolean;
 }) {
   const { room, balance } = data;
-  const typing = useTyping(chatKey);
+  const typers = useTypers(chatKey);
+  const typing = typers.length > 0;
   const { data: presence = [] } = useRoomPresence(chatKey);
   const nOnline = presence.filter((p) => p.online).length;
   const status =
@@ -310,11 +313,13 @@ function RoomHeader({
       : nOnline
         ? `${room.subtitle} · ${nOnline} online`
         : null;
-  const sub = typing
-    ? room.kind === "group"
-      ? `${typing} is typing…`
-      : "typing…"
-    : (status ?? room.subtitle);
+  const sub = typing ? (
+    <TypingLine
+      names={room.kind === "group" ? typers.map((t) => t.name) : null}
+    />
+  ) : (
+    (status ?? room.subtitle)
+  );
   return (
     <header className="pt-safe flex items-center gap-3 border-b bg-card px-2 py-2 md:px-3">
       <Button variant="ghost" size="icon" asChild aria-label="Back to chats">
@@ -380,21 +385,6 @@ function RoomHeader({
   );
 }
 
-/** Who is typing in this room right now (clears itself after a few seconds). */
-function useTyping(key: string) {
-  const entry = useChatLive((s) => s.typing[key]);
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!entry) return;
-    const t = setTimeout(
-      () => tick((n) => n + 1),
-      Math.max(0, entry.until - Date.now()) + 50,
-    );
-    return () => clearTimeout(t);
-  }, [entry]);
-  return entry && entry.until > Date.now() ? entry.name.split(" ")[0] : null;
-}
-
 function Timeline({
   data,
   chatKey,
@@ -435,8 +425,10 @@ function Timeline({
   const tickOf = (id: number): Tick =>
     id <= data.seen ? "seen" : id <= data.delivered ? "delivered" : "sent";
 
-  // Stick to the bottom as messages arrive, unless reading older ones.
-  const count = items.length;
+  const typers = useTypers(chatKey);
+  // Stick to the bottom as messages (or the typing bubble) arrive, unless
+  // reading older ones.
+  const count = items.length + (typers.length ? 1 : 0);
   const prevHeight = useRef(0);
   const restoring = useRef(false);
   useLayoutEffect(() => {
@@ -525,6 +517,13 @@ function Timeline({
             </li>
           ))}
         </ul>
+        {typers.length > 0 && (
+          <TypingBubble
+            names={
+              data.room.kind === "group" ? typers.map((t) => t.name) : null
+            }
+          />
+        )}
       </div>
       {!atBottom && (
         <Button
@@ -804,10 +803,13 @@ function Composer({
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
+  // Leaving the room (or switching to another) ends my typing there.
+  useEffect(() => () => stopTyping(), [chatKey]);
 
   const send = () => {
     const body = text.trim();
     if (!body) return;
+    stopTyping();
     enqueue({ kind: "msg", key: chatKey, body });
     setText("");
     ref.current?.focus();
@@ -854,8 +856,9 @@ function Composer({
         className="mb-2 max-h-36 min-h-10 flex-1 resize-none rounded-3xl py-2.5 field-sizing-content"
         onChange={(e) => {
           setText(e.target.value);
-          if (e.target.value) sendTyping(chatKey);
+          typingInput(chatKey, !!e.target.value.trim());
         }}
+        onBlur={stopTyping}
         onKeyDown={(e) => {
           // Enter sends on a keyboard; Shift+Enter (and phones) add a line.
           if (

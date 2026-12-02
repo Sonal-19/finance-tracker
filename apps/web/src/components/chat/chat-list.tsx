@@ -12,6 +12,7 @@ import { useChatRooms } from "@/lib/chat/chat-api";
 import { useChatLive, useChatSocket } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
 import { OnlineDot } from "./presence";
+import { TypingLine } from "./typing";
 
 const when = (d: string | Date) => {
   const x = new Date(d);
@@ -91,7 +92,10 @@ export function ChatList() {
         <ul className="divide-y overflow-hidden rounded-3xl border bg-card">
           {list.map((r) => {
             const who = typing[r.key];
-            const isTyping = who && who.until > Date.now();
+            const typers = who
+              ? Object.values(who).map((t) => t.name.split(" ")[0] || "")
+              : [];
+            const isTyping = typers.length > 0;
             return (
               <li key={r.key}>
                 <Link
@@ -144,11 +148,16 @@ export function ChatList() {
                               : "text-muted-foreground",
                         )}
                       >
-                        {isTyping
-                          ? `${who.name.split(" ")[0]} is typing…`
-                          : r.last
-                            ? `${r.last.mine && r.last.kind === "text" ? "You: " : r.kind === "group" && r.last.kind === "text" && r.last.senderName ? `${r.last.senderName.split(" ")[0]}: ` : ""}${r.last.text}`
-                            : "Say hello"}
+                        {isTyping ? (
+                          <TypingLine
+                            names={r.kind === "group" ? typers : null}
+                            className="align-middle"
+                          />
+                        ) : r.last ? (
+                          `${r.last.mine && r.last.kind === "text" ? "You: " : r.kind === "group" && r.last.kind === "text" && r.last.senderName ? `${r.last.senderName.split(" ")[0]}: ` : ""}${r.last.text}`
+                        ) : (
+                          "Say hello"
+                        )}
                       </p>
                       {r.unread > 0 && (
                         <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">

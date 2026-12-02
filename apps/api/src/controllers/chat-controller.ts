@@ -66,13 +66,20 @@ export const chatController = new Elysia({
   prefix: "/chat",
 })
   .use(protectedUser)
-  /** Live events for the chat module (see chat-hub.ts). Only "typing" is
-   * accepted from the client; everything else goes through HTTP. */
+  /** Live events for the chat module (see chat-hub.ts). The client sends
+   * only typing start/stop and a keep-alive ping (answered with a pong, so
+   * a dead mobile connection is noticed and reopened); everything else
+   * goes through HTTP. */
   .ws("/ws", {
-    body: t.Object({
-      t: t.Literal("typing"),
-      key: t.String({ maxLength: 12 }),
-    }),
+    body: t.Union([
+      t.Object({
+        t: t.Literal("typing"),
+        key: t.String({ maxLength: 12 }),
+        /** Missing = started (older clients). */
+        on: t.Optional(t.Boolean()),
+      }),
+      t.Object({ t: t.Literal("ping") }),
+    ]),
     open(ws) {
       const id = ws.data.user.id;
       const wasHere = chatHub.present(id);
@@ -82,12 +89,21 @@ export const chatController = new Elysia({
     },
     close(ws) {
       chatHub.remove(ws.data.user.id, ws);
+      // Whoever saw them typing stops seeing it now, not after a timeout.
+      chatHub.stopTyping(ws.data.user.id);
       socketClosed(ws.data.user.id);
     },
     message(ws, msg) {
       const u = ws.data.user;
-      if (!rateLimitService.hit(`typing:${u.id}`, 30, 10_000)) return;
-      void relayTyping(u.id, u.name, msg.key).catch(() => {});
+      if (msg.t === "ping") {
+        if (rateLimitService.hit(`chatping:${u.id}`, 20, 60_000))
+          ws.send(JSON.stringify({ t: "pong" }));
+        return;
+      }
+      // A stop always goes through, so a throttled user never looks stuck.
+      const on = msg.on ?? true;
+      if (on && !rateLimitService.hit(`typing:${u.id}`, 30, 10_000)) return;
+      void relayTyping(u.id, u.name, msg.key, on).catch(() => {});
     },
   })
   .get("/rooms", async ({ user }) => ok(await roomsFor(user.id)))

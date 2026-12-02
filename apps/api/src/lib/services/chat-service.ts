@@ -11,8 +11,8 @@ import {
 } from "drizzle-orm";
 import { db } from "$/db";
 import {
-  type ChatMeta,
   type ChatMessageKind,
+  type ChatMeta,
   categoriesTable,
   chatMessagesTable,
   chatReadsTable,
@@ -31,7 +31,7 @@ import {
   usersTable,
 } from "$/db/schema";
 import { amountOf, formatAmount } from "$/lib/utils/money";
-import { type ChatEvent, chatHub } from "./chat-hub";
+import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
 import { markDelivered, onlineSet } from "./chat-presence";
 import { pushService } from "./push-service";
 import { personBalances } from "./split-service";
@@ -412,7 +412,7 @@ export async function postSettlementCard(settlementId: number) {
 
 async function broadcast(
   room: SelectChatRoom,
-  event: { t: "refresh" } | { t: "new"; id: number },
+  event: { t: "refresh" } | { t: "new"; id: number; from?: number | null },
   members?: number[],
 ) {
   for (const m of members ?? (await roomMembers(room)))
@@ -499,7 +499,12 @@ export async function postMessage(
   await Promise.all(
     live.map((m) => markDelivered(m, [{ roomId: room.id, id: row.id }])),
   ).catch(() => {});
-  await broadcast(room, { t: "new", id: row.id }, members);
+  if (values.senderId) chatHub.stopTyping(values.senderId, room.id);
+  await broadcast(
+    room,
+    { t: "new", id: row.id, from: values.senderId },
+    members,
+  );
   void pushOffline(room, row, members).catch((e) =>
     console.error("[Chat] push failed", e),
   );
@@ -572,20 +577,53 @@ export async function markRead(roomId: number, userId: number, id: number) {
     });
 }
 
-/** Typing pings go to the other members' open tabs only; nothing is saved. */
-export async function relayTyping(userId: number, name: string, key: string) {
+/** user:key → the room and who hears typing there. Typing repeats every
+ * few seconds, so this saves two queries per ping; membership changes show
+ * up within TYPING_CACHE_MS. */
+const typingRooms = new Map<
+  string,
+  { roomId: number; targets: TypingTarget[]; at: number } | null
+>();
+const TYPING_CACHE_MS = 30_000;
+
+async function typingRoom(userId: number, key: string) {
+  const id = `${userId}:${key}`;
+  const hit = typingRooms.get(id);
+  if (hit !== undefined && Date.now() - (hit?.at ?? 0) < TYPING_CACHE_MS)
+    return hit;
   const ref = parseKey(key);
-  if (!ref) return;
-  const room =
-    ref.kind === "direct"
+  const room = !ref
+    ? null
+    : ref.kind === "direct"
       ? await findDirect(userId, ref.otherId)
       : await findGroup(ref.groupId);
+  const members = room ? await roomMembers(room) : [];
+  const value =
+    room && members.includes(userId)
+      ? {
+          roomId: room.id,
+          targets: members
+            .filter((m) => m !== userId)
+            .map((m) => ({ userId: m, key: keyFor(room, m) })),
+          at: Date.now(),
+        }
+      : null;
+  if (typingRooms.size > 5000) typingRooms.clear();
+  typingRooms.set(id, value ?? null);
+  return value;
+}
+
+/** Typing start/stop goes to the other members' open tabs only; nothing is
+ * saved. */
+export async function relayTyping(
+  userId: number,
+  name: string,
+  key: string,
+  on: boolean,
+) {
+  const room = await typingRoom(userId, key);
   if (!room) return;
-  const members = await roomMembers(room);
-  if (!members.includes(userId)) return;
-  for (const m of members)
-    if (m !== userId)
-      chatHub.send(m, { t: "typing", key: keyFor(room, m), name });
+  chatHub.typing(userId, name, room.roomId, room.targets, on);
 }
 
 /* ============================ reading ============================ */

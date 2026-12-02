@@ -176,26 +176,80 @@ if (typeof window !== "undefined")
 /* ============================ live socket ============================ */
 
 type ServerEvent =
-  | { t: "new"; key: string; id: number }
+  | { t: "new"; key: string; id: number; from?: number | null }
   | { t: "refresh"; key: string }
-  | { t: "typing"; key: string; name: string }
+  | { t: "typing"; key: string; userId: number; name: string; on: boolean }
   | { t: "rooms" }
-  | { t: "presence"; userId: number };
+  | { t: "presence"; userId: number }
+  | { t: "pong" };
+
+export type Typer = { name: string; until: number };
 
 interface Live {
   connected: boolean;
-  /** room key → who is typing there, with when it expires. */
-  typing: Record<string, { name: string; until: number }>;
+  /** room key → userId → who is typing there, with when it expires. */
+  typing: Record<string, Record<number, Typer>>;
 }
 export const useChatLive = create<Live>(() => ({
   connected: false,
   typing: {},
 }));
 
+/** A typer is dropped this long after their last ping (they repeat every
+ * TYPING_BEAT while typing), in case the "stop" never arrives. */
+const TYPING_TTL = 6000;
+const TYPING_BEAT = 2500;
+/** No keystroke for this long counts as stopped. */
+const TYPING_IDLE = 3000;
+
+let pruneTimer: ReturnType<typeof setInterval> | undefined;
+
+/** One shared timer drops expired typers, so every screen showing them
+ * (room, header, list) updates together without its own clock. */
+function prune() {
+  const now = Date.now();
+  const cur = useChatLive.getState().typing;
+  let changed = false;
+  const next: Live["typing"] = {};
+  for (const [key, room] of Object.entries(cur)) {
+    const kept: Record<number, Typer> = {};
+    for (const [id, t] of Object.entries(room))
+      if (t.until > now) kept[Number(id)] = t;
+      else changed = true;
+    if (Object.keys(kept).length) next[key] = kept;
+    else changed = true;
+  }
+  if (changed) useChatLive.setState({ typing: next });
+  if (!Object.keys(next).length) {
+    clearInterval(pruneTimer);
+    pruneTimer = undefined;
+  }
+}
+
+function setTyper(key: string, userId: number, typer: Typer | null) {
+  useChatLive.setState((s) => {
+    const room = { ...s.typing[key] };
+    if (typer) room[userId] = typer;
+    else if (!(userId in room)) return s;
+    else delete room[userId];
+    const typing = { ...s.typing };
+    if (Object.keys(room).length) typing[key] = room;
+    else delete typing[key];
+    return { typing };
+  });
+  if (typer && !pruneTimer) pruneTimer = setInterval(prune, 1000);
+}
+
 let ws: WebSocket | null = null;
 let users = 0;
 let wsRetry = 1000;
 let wsTimer: ReturnType<typeof setTimeout> | undefined;
+/** Keep-alive: a ping every PING_EVERY; no message for DEAD_AFTER means
+ * the connection died quietly (common on phones), so it's reopened. */
+const PING_EVERY = 20_000;
+const DEAD_AFTER = 45_000;
+let lastHeard = 0;
+let pingTimer: ReturnType<typeof setInterval> | undefined;
 
 function onEvent(e: ServerEvent) {
   if (e.t === "presence") {
@@ -208,21 +262,18 @@ function onEvent(e: ServerEvent) {
     );
     return;
   }
+  if (e.t === "pong") return;
   if (e.t === "typing") {
-    useChatLive.setState((s) => ({
-      typing: {
-        ...s.typing,
-        [e.key]: { name: e.name, until: Date.now() + 4000 },
-      },
-    }));
+    setTyper(
+      e.key,
+      e.userId,
+      e.on ? { name: e.name, until: Date.now() + TYPING_TTL } : null,
+    );
     return;
   }
   if (e.t === "new") {
-    // Someone stopped typing the moment their message lands.
-    useChatLive.setState((s) => {
-      const { [e.key]: _gone, ...typing } = s.typing;
-      return { typing };
-    });
+    // The sender stopped typing the moment their message lands.
+    if (e.from) setTyper(e.key, e.from, null);
     if (qc.getQueryData(roomKey(e.key)))
       void fetchNewer(e.key).catch(() =>
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
@@ -234,6 +285,33 @@ function onEvent(e: ServerEvent) {
   void qc.invalidateQueries({ queryKey: unreadKey });
 }
 
+function sendRaw(msg: object) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(msg));
+  return true;
+}
+
+/** Forgets a socket at once (without waiting for a close handshake that a
+ * dead connection never finishes) and schedules a reconnect. */
+function lost(sock: WebSocket) {
+  if (ws !== sock) return;
+  ws = null;
+  sock.onclose = sock.onmessage = sock.onopen = null;
+  try {
+    sock.close();
+  } catch {
+    /* already gone */
+  }
+  clearInterval(pingTimer);
+  myTyping = null;
+  // Nobody's typing can be trusted without a socket to hear "stopped".
+  useChatLive.setState({ connected: false, typing: {} });
+  if (!users) return;
+  clearTimeout(wsTimer);
+  wsTimer = setTimeout(connect, wsRetry);
+  wsRetry = Math.min(wsRetry * 2, 30_000);
+}
+
 function connect() {
   if (ws || !users) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -241,26 +319,48 @@ function connect() {
   ws = sock;
   sock.onopen = () => {
     wsRetry = 1000;
+    lastHeard = Date.now();
     useChatLive.setState({ connected: true });
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (Date.now() - lastHeard > DEAD_AFTER) lost(sock);
+      else sendRaw({ t: "ping" });
+    }, PING_EVERY);
     // Catch up on anything missed while the socket was down.
     void qc.invalidateQueries({ queryKey: ["chat"] });
     void flushChat();
   };
   sock.onmessage = (m) => {
+    lastHeard = Date.now();
     try {
       onEvent(JSON.parse(String(m.data)) as ServerEvent);
     } catch {
       /* ignore malformed */
     }
   };
-  sock.onclose = () => {
-    ws = null;
-    useChatLive.setState({ connected: false });
-    if (!users) return;
+  sock.onclose = () => lost(sock);
+}
+
+/** Back on the tab or the network: make sure the socket is really alive
+ * (a phone that slept often holds a dead one), else reopen it now. */
+function checkAlive() {
+  if (!users) return;
+  if (!ws) {
+    wsRetry = 1000;
     clearTimeout(wsTimer);
-    wsTimer = setTimeout(connect, wsRetry);
-    wsRetry = Math.min(wsRetry * 2, 30_000);
-  };
+    connect();
+    return;
+  }
+  if (ws.readyState !== WebSocket.OPEN) return;
+  const sock = ws;
+  const asked = Date.now();
+  sendRaw({ t: "ping" });
+  setTimeout(() => {
+    if (ws === sock && lastHeard < asked) {
+      wsRetry = 1000;
+      lost(sock);
+    }
+  }, 4000);
 }
 
 /** Keeps the socket open while any chat screen is mounted. */
@@ -269,10 +369,8 @@ export function useChatSocket() {
     users++;
     connect();
     const wake = () => {
-      if (document.visibilityState === "visible" && !ws) {
-        wsRetry = 1000;
-        connect();
-      }
+      if (document.visibilityState === "visible") checkAlive();
+      else stopTyping();
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
@@ -281,22 +379,44 @@ export function useChatSocket() {
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
       if (!users) {
+        stopTyping();
         clearTimeout(wsTimer);
-        ws?.close();
-        ws = null;
+        const sock = ws;
+        if (sock) {
+          lost(sock);
+          clearTimeout(wsTimer);
+        }
       }
     };
   }, []);
 }
 
-let lastTyping = 0;
-/** Tells the room I'm typing (at most every 3 s). */
-export function sendTyping(key: string) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+/** The room I'm typing in, and when I last said so. */
+let myTyping: { key: string; sentAt: number } | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Call on every change of the message box: says "typing" when it starts,
+ * repeats it every TYPING_BEAT while it goes on, and "stopped" after
+ * TYPING_IDLE without a keystroke or when the box is emptied. */
+export function typingInput(key: string, hasText: boolean) {
+  if (!hasText) return stopTyping();
+  if (myTyping && myTyping.key !== key) stopTyping();
   const now = Date.now();
-  if (now - lastTyping < 3000) return;
-  lastTyping = now;
-  ws.send(JSON.stringify({ t: "typing", key }));
+  if (
+    (!myTyping || now - myTyping.sentAt >= TYPING_BEAT) &&
+    sendRaw({ t: "typing", key, on: true })
+  )
+    myTyping = { key, sentAt: now };
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(stopTyping, TYPING_IDLE);
+}
+
+/** Says "stopped typing" now (sent, cleared, left the room, tab hidden). */
+export function stopTyping() {
+  clearTimeout(idleTimer);
+  if (!myTyping) return;
+  sendRaw({ t: "typing", key: myTyping.key, on: false });
+  myTyping = null;
 }
 
 /* ============================ optimistic dispute state ============================ */
