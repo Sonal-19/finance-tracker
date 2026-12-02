@@ -423,6 +423,8 @@ function Timeline({
     () => buildItems(data.messages, pending),
     [data.messages, pending],
   );
+  // The bottom message (by date); the server reads everything shown above it,
+  // including past-dated cards with newer ids (`markRead`).
   const lastId = data.messages.at(-1)?.id ?? 0;
   const canPay =
     data.balance.kind === "direct" || !data.room.isOwner

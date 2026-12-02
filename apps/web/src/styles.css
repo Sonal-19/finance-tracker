@@ -692,6 +692,17 @@
 .chat-pop {
   animation: chat-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+.badge-pop {
+  animation: badge-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
 /* A faint dot grid behind the timeline, from theme tokens. */
 .chat-wallpaper {
   background-color: var(--background);
@@ -703,7 +714,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-in,
-  .chat-pop {
+  .chat-pop,
+  .badge-pop {
     animation: none;
   }
 }

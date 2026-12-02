@@ -296,6 +296,8 @@ async function backfill(room: SelectChatRoom) {
     });
   }
   if (!rows.length) return;
+  // Oldest first, so ids follow the dates the room is shown in.
+  rows.sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
   await db.insert(chatMessagesTable).values(rows);
   const last = rows.reduce(
     (a, r) => (r.createdAt! > a ? r.createdAt! : a),
@@ -542,14 +544,29 @@ async function pushOffline(
   }
 }
 
+/** Reading message `id` reads everything shown above it. The room is shown
+ * by date but unread counts go by id, and backfilled cards carry old dates
+ * with new ids, so the read mark is the highest id at or before `id` in
+ * display order, not `id` itself. */
 export async function markRead(roomId: number, userId: number, id: number) {
+  const M = chatMessagesTable;
+  const [row] = await db
+    .select({ upTo: sql<number | null>`max(${M.id})` })
+    .from(M)
+    .where(
+      and(
+        eq(M.roomId, roomId),
+        sql`(${M.createdAt}, ${M.id}) <= (select m2.created_at, m2.id from ${M} m2 where m2.id = ${id} and m2.room_id = ${roomId})`,
+      ),
+    );
+  const upTo = Math.max(id, Number(row?.upTo ?? 0));
   await db
     .insert(chatReadsTable)
-    .values({ roomId, userId, lastReadId: id })
+    .values({ roomId, userId, lastReadId: upTo })
     .onConflictDoUpdate({
       target: [chatReadsTable.roomId, chatReadsTable.userId],
       set: {
-        lastReadId: sql`greatest(${chatReadsTable.lastReadId}, ${id})`,
+        lastReadId: sql`greatest(${chatReadsTable.lastReadId}, ${upTo})`,
         readAt: new Date(),
       },
     });
