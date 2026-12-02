@@ -5,6 +5,7 @@ import {
   CHAT_PRIVACY,
   DASHBOARD_ACCOUNTS,
   DASHBOARD_HEROES,
+  ON_OFF,
   taggedExpenseModes,
   userBlocksTable,
   usersTable,
@@ -75,6 +76,14 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         PRESENCE: tEnum(CHAT_PRIVACY),
         READ_RECEIPTS: tEnum(CHAT_PRIVACY),
+      }),
+    ),
+  ),
+  GESTURES: t.Optional(
+    t.Partial(
+      t.Object({
+        HAPTICS: tEnum(ON_OFF),
+        SWIPE: tEnum(ON_OFF),
       }),
     ),
   ),

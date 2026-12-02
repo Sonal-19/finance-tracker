@@ -736,3 +736,38 @@
     animation: none;
   }
 }
+
+/* Swipe-to-reveal rows (`components/common/action-row.tsx`). Native scroll
+ * snap does the gesture: the row is full width, its actions sit to the right
+ * and snap fully open or shut. Only on touch screens; elsewhere the actions
+ * stay hidden (right-click / long press / the ContextMenu key open them). */
+.swipe-row-panel {
+  display: none;
+}
+@media (pointer: coarse) {
+  .swipe-row[data-swipe="on"] {
+    display: grid;
+    grid-template-columns: 100% max-content;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    /* No bounce on the row itself; extra scroll still reaches the page. */
+    overscroll-behavior: chain;
+  }
+  .swipe-row[data-swipe="on"]::-webkit-scrollbar {
+    display: none;
+  }
+  .swipe-row[data-swipe="on"] > .swipe-row-content {
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  .swipe-row[data-swipe="on"] > .swipe-row-panel {
+    display: flex;
+    scroll-snap-align: end;
+  }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .swipe-row[data-swipe="on"] {
+    scroll-behavior: smooth;
+  }
+}

@@ -21,6 +21,8 @@ export const DASHBOARD_ACCOUNTS = ["bottom", "top", "hidden"] as const;
 export type DashboardAccounts = (typeof DASHBOARD_ACCOUNTS)[number];
 export const CHAT_PRIVACY = ["shown", "hidden"] as const;
 export type ChatPrivacy = (typeof CHAT_PRIVACY)[number];
+export const ON_OFF = ["on", "off"] as const;
+export type OnOff = (typeof ON_OFF)[number];
 
 /** Code defaults. The live value is this merged with the user's row. */
 export const USER_CONFIG = {
@@ -52,6 +54,13 @@ export const USER_CONFIG = {
     /** Read receipts ("Seen" ticks). Both ways too: turned off, others
      * don't see when you read, and you don't see when they read. */
     READ_RECEIPTS: "shown" as ChatPrivacy,
+  },
+  GESTURES: {
+    /** Small vibrations on long press, swipe, save and errors (Android
+     * vibrates; iPhone gets the system tick where Safari allows it). */
+    HAPTICS: "on" as OnOff,
+    /** Swiping a row sideways shows its actions (Edit, Delete…). */
+    SWIPE: "on" as OnOff,
   },
 };
 

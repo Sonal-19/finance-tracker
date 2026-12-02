@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
 import { useOutbox } from "@/lib/offline/outbox";
+import { haptic } from "@/lib/haptics";
 import { queueDeleteTxn, queueSaveTxn, txnInputOf } from "@/lib/offline/sync";
 
 export type TxnType = "credit" | "debit";
@@ -197,6 +198,7 @@ function useInvalidate() {
 }
 
 function onError(e: Error) {
+  haptic("error");
   toast.error(e.message);
 }
 
@@ -205,6 +207,7 @@ export function savedToast(
   message: string,
   opts?: Parameters<typeof toast.success>[1],
 ) {
+  haptic("success");
   toast.success(message, {
     ...opts,
     description:

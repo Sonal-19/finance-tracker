@@ -5,6 +5,7 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
+import { RowMenuHost } from "@/components/common/action-row";
 import { ConfirmHost } from "@/components/common/confirm-dialog";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useThemeSync } from "@/hooks/use-user-config";
@@ -21,6 +22,7 @@ function Root() {
   return (
     <>
       <Outlet />
+      <RowMenuHost />
       <ConfirmHost />
       <Toaster
         position={isMobile ? "top-center" : "bottom-right"}

@@ -21,6 +21,8 @@ import { TransactionSheet } from "@/components/transactions/transaction-sheet";
 import { Button } from "@/components/ui/button";
 import { usePublicConfig } from "@/hooks/use-passkeys";
 import { useScanAvailable } from "@/hooks/use-receipt-scan";
+import { useUserConfig } from "@/hooks/use-user-config";
+import { haptic, setHapticsEnabled } from "@/lib/haptics";
 import { useNotifications } from "@/hooks/use-reminders";
 import {
   bindingText,
@@ -170,6 +172,8 @@ export function AppShell({
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const setShortcutsOpen = useUiStore((s) => s.setShortcutsOpen);
   const keys = useShortcutMap();
+  const hapticsOn = useUserConfig().data?.GESTURES?.HAPTICS !== "off";
+  React.useEffect(() => setHapticsEnabled(hapticsOn), [hapticsOn]);
   /** "Label (G then D)" for a tooltip, or just the label with no shortcut. */
   const withKeys = (label: string, binding?: string) =>
     binding ? `${label} (${bindingText(binding)})` : label;
@@ -393,7 +397,10 @@ export function AppShell({
                 <div key="fab" className="grid place-items-center">
                   <button
                     type="button"
-                    onClick={() => openNew()}
+                    onClick={() => {
+                      haptic("light");
+                      openNew();
+                    }}
                     aria-label="Add transaction"
                     className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background transition-transform active:scale-90"
                   >
@@ -410,6 +417,7 @@ export function AppShell({
               <Link
                 key={tab.to}
                 to={to}
+                onClick={() => !active && haptic("selection")}
                 className={cn(
                   "flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground transition-colors",
                   active && "text-primary",
