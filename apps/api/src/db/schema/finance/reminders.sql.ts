@@ -95,6 +95,9 @@ export const notificationsTable = pgTable(
     /** One per reminder slot, e.g. `rec:12:2026-11-01:2026-10-29`. */
     dedupeKey: pg.text("dedupe_key").notNull(),
     readAt: pg.timestamp("read_at", { withTimezone: true }),
+    /** Removed from the inbox by the user. The row stays (until the 90-day
+     * purge) so its `dedupe_key` still stops the slot being sent again. */
+    dismissedAt: pg.timestamp("dismissed_at", { withTimezone: true }),
     createdAt: pg
       .timestamp("created_at", { withTimezone: true })
       .defaultNow()

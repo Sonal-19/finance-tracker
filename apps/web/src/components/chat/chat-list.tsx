@@ -1,16 +1,31 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { format, isToday, isYesterday } from "date-fns";
-import { MessagesSquare, Search } from "lucide-react";
+import {
+  CheckCheck,
+  MessagesSquare,
+  Receipt,
+  Search,
+  User,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
 import { useMemo, useState } from "react";
+import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, PageLoader } from "@/components/common/states";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Input } from "@/components/ui/input";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
-import { useChatRooms } from "@/lib/chat/chat-api";
+import {
+  type ChatRoomItem,
+  ensurePerson,
+  markRead,
+  useChatRooms,
+} from "@/lib/chat/chat-api";
 import { useChatLive, useChatSocket } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
+import { useSplitSheet } from "@/stores/split-sheet-store";
 import { OnlineDot } from "./presence";
 import { TypingLine } from "./typing";
 
@@ -30,6 +45,65 @@ export function ChatList() {
   const { data: groups = [] } = useSplitGroups();
   const typing = useChatLive((s) => s.typing);
   const [q, setQ] = useState("");
+  const navigate = useNavigate();
+  const openSplit = useSplitSheet((s) => s.openNew);
+
+  /** My person for a direct chat's other user (made on the server if I
+   * never added them). */
+  const withPerson = async (r: ChatRoomItem, fn: (id: number) => void) => {
+    const known = people.find(
+      (p) => p.linkedUserId && p.linkedUserId === r.userId,
+    )?.id;
+    try {
+      fn(known ?? (await ensurePerson(r.key)));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't open them");
+    }
+  };
+  const groupId = (r: ChatRoomItem) => Number(r.key.slice(1));
+  const actionsFor = (r: ChatRoomItem): RowAction[] => [
+    ...(r.unread > 0 && r.last
+      ? [
+          {
+            label: "Read",
+            icon: CheckCheck,
+            tone: "primary",
+            swipe: true,
+            onSelect: () => r.last && markRead(r.key, r.last.id),
+          } satisfies RowAction,
+        ]
+      : []),
+    {
+      label: "Add bill",
+      icon: Receipt,
+      swipe: true,
+      onSelect: () => {
+        if (r.kind === "group") openSplit({ groupId: groupId(r) });
+        else void withPerson(r, (personId) => openSplit({ personId }));
+      },
+    },
+    r.kind === "group"
+      ? {
+          label: "Group",
+          icon: Users,
+          onSelect: () =>
+            navigate({
+              to: "/split/groups/$groupId",
+              params: { groupId: String(groupId(r)) },
+            }),
+        }
+      : {
+          label: "Balance & bills",
+          icon: User,
+          onSelect: () =>
+            void withPerson(r, (id) =>
+              navigate({
+                to: "/split/people/$personId",
+                params: { personId: String(id) },
+              }),
+            ),
+        },
+  ];
 
   const needle = q.trim().toLowerCase();
   const list = useMemo(
@@ -98,75 +172,89 @@ export function ChatList() {
             const isTyping = typers.length > 0;
             return (
               <li key={r.key}>
-                <Link
-                  to="/chat/$key"
-                  params={{ key: r.key }}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+                <ActionRow
+                  title={r.title}
+                  description={
+                    r.unread
+                      ? `${r.unread} unread`
+                      : r.kind === "group"
+                        ? "Group"
+                        : r.username
+                          ? `@${r.username}`
+                          : undefined
+                  }
+                  actions={actionsFor(r)}
                 >
-                  {r.kind === "group" ? (
-                    <CategoryIcon
-                      icon={r.icon ?? "users"}
-                      color={r.color ?? "#0d9488"}
-                      className="size-11"
-                    />
-                  ) : (
-                    <OnlineDot online={r.online}>
-                      <PersonAvatar
-                        name={r.title}
-                        id={r.userId}
+                  <Link
+                    to="/chat/$key"
+                    params={{ key: r.key }}
+                    className="flex items-center gap-3 bg-card px-4 py-3 transition-colors hover:bg-muted/50"
+                  >
+                    {r.kind === "group" ? (
+                      <CategoryIcon
+                        icon={r.icon ?? "users"}
+                        color={r.color ?? "#0d9488"}
                         className="size-11"
                       />
-                    </OnlineDot>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline gap-2">
-                      <p
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          r.unread ? "font-semibold" : "font-medium",
-                        )}
-                      >
-                        {r.title}
-                      </p>
-                      <span
-                        className={cn(
-                          "shrink-0 text-[11px]",
-                          r.unread ? "text-primary" : "text-muted-foreground",
-                        )}
-                      >
-                        {when(r.lastMessageAt)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <p
-                        className={cn(
-                          "min-w-0 flex-1 truncate text-sm",
-                          isTyping
-                            ? "text-primary"
-                            : r.unread
-                              ? "text-foreground"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {isTyping ? (
-                          <TypingLine
-                            names={r.kind === "group" ? typers : null}
-                            className="align-middle"
-                          />
-                        ) : r.last ? (
-                          `${r.last.mine && r.last.kind === "text" ? "You: " : r.kind === "group" && r.last.kind === "text" && r.last.senderName ? `${r.last.senderName.split(" ")[0]}: ` : ""}${r.last.text}`
-                        ) : (
-                          "Say hello"
-                        )}
-                      </p>
-                      {r.unread > 0 && (
-                        <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
-                          {r.unread > 99 ? "99+" : r.unread}
+                    ) : (
+                      <OnlineDot online={r.online}>
+                        <PersonAvatar
+                          name={r.title}
+                          id={r.userId}
+                          className="size-11"
+                        />
+                      </OnlineDot>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <p
+                          className={cn(
+                            "min-w-0 flex-1 truncate",
+                            r.unread ? "font-semibold" : "font-medium",
+                          )}
+                        >
+                          {r.title}
+                        </p>
+                        <span
+                          className={cn(
+                            "shrink-0 text-[11px]",
+                            r.unread ? "text-primary" : "text-muted-foreground",
+                          )}
+                        >
+                          {when(r.lastMessageAt)}
                         </span>
-                      )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <p
+                          className={cn(
+                            "min-w-0 flex-1 truncate text-sm",
+                            isTyping
+                              ? "text-primary"
+                              : r.unread
+                                ? "text-foreground"
+                                : "text-muted-foreground",
+                          )}
+                        >
+                          {isTyping ? (
+                            <TypingLine
+                              names={r.kind === "group" ? typers : null}
+                              className="align-middle"
+                            />
+                          ) : r.last ? (
+                            `${r.last.mine && r.last.kind === "text" ? "You: " : r.kind === "group" && r.last.kind === "text" && r.last.senderName ? `${r.last.senderName.split(" ")[0]}: ` : ""}${r.last.text}`
+                          ) : (
+                            "Say hello"
+                          )}
+                        </p>
+                        {r.unread > 0 && (
+                          <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+                            {r.unread > 99 ? "99+" : r.unread}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </Link>
+                  </Link>
+                </ActionRow>
               </li>
             );
           })}

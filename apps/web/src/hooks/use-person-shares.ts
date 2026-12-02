@@ -4,12 +4,32 @@ import { api, call, callMsg } from "@/lib/api";
 
 /* ---------- the owner's side ---------- */
 
+const personSharesQuery = (personId: number) => ({
+  queryKey: ["person-shares", personId],
+  queryFn: () => call(api["person-shares"].get({ query: { personId } })),
+});
+
 /** One person's public links, newest first. */
 export const usePersonShares = (personId: number) =>
-  useQuery({
-    queryKey: ["person-shares", personId],
-    queryFn: () => call(api["person-shares"].get({ query: { personId } })),
-  });
+  useQuery(personSharesQuery(personId));
+
+/** Loads a person's links ahead of a tap that may need them (Remind from
+ * a list), so the share sheet opens inside the tap. */
+export function usePrefetchPersonShares() {
+  const qc = useQueryClient();
+  return (personId: number) =>
+    void qc.prefetchQuery({
+      ...personSharesQuery(personId),
+      staleTime: 60_000,
+    });
+}
+
+/** A person's links from the cache, if they were loaded. */
+export function useCachedPersonShares() {
+  const qc = useQueryClient();
+  return (personId: number) =>
+    qc.getQueryData<PersonShare[]>(["person-shares", personId]);
+}
 export type PersonShare = NonNullable<
   ReturnType<typeof usePersonShares>["data"]
 >[number];

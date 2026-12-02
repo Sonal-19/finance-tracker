@@ -689,6 +689,16 @@
 .chat-in {
   animation: chat-in 180ms ease-out both;
 }
+/* A message jumped to from a reply's quote: a soft tint that fades. */
+@keyframes chat-flash {
+  0%,
+  35% {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+}
+.chat-flash {
+  animation: chat-flash 1.4s ease-out;
+}
 .chat-pop {
   animation: chat-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
@@ -764,6 +774,11 @@
   .swipe-row[data-swipe="on"] > .swipe-row-panel {
     display: flex;
     scroll-snap-align: end;
+  }
+  /* Inline icon buttons a swipe (and long press) replaces on touch. They
+     come back when swiping is turned off. */
+  .swipe-row[data-swipe="on"] .swipe-inline {
+    display: none;
   }
 }
 @media (pointer: coarse) and (prefers-reduced-motion: no-preference) {

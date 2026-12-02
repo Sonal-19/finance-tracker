@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   index,
   pgEnum,
   pgTable,
@@ -110,6 +111,14 @@ export const chatMessagesTable = pgTable(
       .integer("settlement_id")
       .references(() => settlementsTable.id, { onDelete: "set null" }),
     meta: pg.jsonb().$type<ChatMeta>().notNull().default({}),
+    /** The message this one replies to (swipe to reply), same room only.
+     * Kept when the original is deleted for everyone (the quote then says
+     * so); cleared only if the row itself goes. */
+    replyToId: pg
+      .bigint("reply_to_id", { mode: "number" })
+      .references((): AnyPgColumn => chatMessagesTable.id, {
+        onDelete: "set null",
+      }),
     /** Browser-made id, so a resent message is never saved twice. */
     clientId: pg.uuid("client_id"),
     createdAt: pg
@@ -133,6 +142,9 @@ export const chatMessagesTable = pgTable(
     index("chat_messages_settlement_idx")
       .on(t.settlementId)
       .where(sql`${t.settlementId} is not null`),
+    index("chat_messages_reply_to_idx")
+      .on(t.replyToId)
+      .where(sql`${t.replyToId} is not null`),
   ],
 );
 export type SelectChatMessage = typeof chatMessagesTable.$inferSelect;

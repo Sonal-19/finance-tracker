@@ -1,4 +1,14 @@
-import { and, asc, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
 import {
@@ -214,13 +224,15 @@ export const notificationsController = new Elysia({
       db
         .select()
         .from(N)
-        .where(eq(N.userId, user.id))
+        .where(and(eq(N.userId, user.id), isNull(N.dismissedAt)))
         .orderBy(desc(N.createdAt), desc(N.id))
         .limit(INBOX_SIZE),
       db
         .select({ n: count() })
         .from(N)
-        .where(and(eq(N.userId, user.id), isNull(N.readAt))),
+        .where(
+          and(eq(N.userId, user.id), isNull(N.readAt), isNull(N.dismissedAt)),
+        ),
     ]);
     return ok({ items, unread: unread!.n });
   })
@@ -246,7 +258,51 @@ export const notificationsController = new Elysia({
       }),
     },
   )
+  /** Marks some as unread again. */
+  .post(
+    "/unread",
+    async ({ user, body }) => {
+      await db
+        .update(N)
+        .set({ readAt: null })
+        .where(
+          and(
+            eq(N.userId, user.id),
+            isNull(N.dismissedAt),
+            inArray(N.id, body.ids),
+          ),
+        );
+      return ok(null);
+    },
+    {
+      body: t.Object({
+        ids: t.Array(t.Integer({ minimum: 1 }), { minItems: 1, maxItems: 200 }),
+      }),
+    },
+  )
+  /** Removes one from the inbox. Only hidden, never deleted: the row's
+   * `dedupe_key` is what stops the scheduler sending that slot again. */
+  .delete(
+    "/:id",
+    async ({ user, params, status }) => {
+      const now = new Date();
+      const [row] = await db
+        .update(N)
+        .set({ dismissedAt: now, readAt: sql`coalesce(${N.readAt}, ${now})` })
+        .where(and(eq(N.id, params.id), eq(N.userId, user.id)))
+        .returning({ id: N.id });
+      return row
+        ? ok(null, "Notification removed")
+        : status(404, fail("Notification not found"));
+    },
+    { params: t.Object({ id: t.Numeric() }) },
+  )
+  /** Clears the inbox (hidden, for the same reason as above). */
   .delete("/", async ({ user }) => {
-    await db.delete(N).where(eq(N.userId, user.id));
+    const now = new Date();
+    await db
+      .update(N)
+      .set({ dismissedAt: now, readAt: sql`coalesce(${N.readAt}, ${now})` })
+      .where(and(eq(N.userId, user.id), isNull(N.dismissedAt)));
     return ok(null, "Notifications cleared");
   });

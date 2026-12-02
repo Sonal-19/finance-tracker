@@ -15,6 +15,7 @@ import {
   type EditableAccount,
   TransferSheet,
 } from "@/components/accounts/account-sheets";
+import { ActionRow } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
 import {
@@ -236,44 +237,61 @@ function AccountPage() {
           {transfers.data!.map((t) => {
             const out = t.from.id === a.id;
             const other = out ? t.to : t.from;
+            const remove = async () => {
+              if (
+                await confirm({
+                  title: "Delete this transfer?",
+                  confirmText: "Delete",
+                  destructive: true,
+                })
+              )
+                delTransfer.mutate(t.id);
+            };
             return (
-              <div key={t.id} className="flex items-center gap-3 px-4 py-3">
-                <CategoryIcon icon={other.icon} color={other.color} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {out ? `To ${other.name}` : `From ${other.name}`}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {[shortDate(t.date), t.note].filter(Boolean).join(" · ")}
-                  </p>
+              <ActionRow
+                key={t.id}
+                title={out ? `To ${other.name}` : `From ${other.name}`}
+                description={`${out ? "−" : "+"}${formatAmount(t.amount)} · ${shortDate(t.date)}`}
+                actions={[
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    tone: "destructive",
+                    swipe: true,
+                    onSelect: () => void remove(),
+                  },
+                ]}
+              >
+                <div className="flex items-center gap-3 bg-card px-4 py-3">
+                  <CategoryIcon icon={other.icon} color={other.color} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">
+                      {out ? `To ${other.name}` : `From ${other.name}`}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[shortDate(t.date), t.note].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "tabular font-semibold",
+                      out ? "text-foreground" : "text-income",
+                    )}
+                  >
+                    {out ? "−" : "+"}
+                    {formatAmount(t.amount)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="swipe-inline"
+                    aria-label="Delete transfer"
+                    onClick={() => void remove()}
+                  >
+                    <Trash2 />
+                  </Button>
                 </div>
-                <span
-                  className={cn(
-                    "tabular font-semibold",
-                    out ? "text-foreground" : "text-income",
-                  )}
-                >
-                  {out ? "−" : "+"}
-                  {formatAmount(t.amount)}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Delete transfer"
-                  onClick={async () => {
-                    if (
-                      await confirm({
-                        title: "Delete this transfer?",
-                        confirmText: "Delete",
-                        destructive: true,
-                      })
-                    )
-                      delTransfer.mutate(t.id);
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
+              </ActionRow>
             );
           })}
         </div>

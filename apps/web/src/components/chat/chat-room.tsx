@@ -7,15 +7,11 @@ import {
   Check,
   CheckCheck,
   Clock,
-  Copy,
-  EyeOff,
   HandCoins,
-  MoreHorizontal,
   Plus,
   Receipt,
   RotateCcw,
   SendHorizonal,
-  Trash2,
   WifiOff,
   X,
 } from "lucide-react";
@@ -40,18 +36,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useAddSettlement } from "@/hooks/use-splits";
 import {
-  addMessages,
   type ChatMessage,
-  deleteMessage,
   ensurePerson,
   fetchOlder,
-  hideMessage,
   markRead,
   patchRoom,
   type RoomBalance,
   type RoomData,
   type SplitCard,
-  unhideMessage,
   useChatRoom,
   useRoomPresence,
 } from "@/lib/chat/chat-api";
@@ -79,6 +71,16 @@ import {
   SettlementCard,
   SplitMediaCard,
 } from "./chat-cards";
+import {
+  cancelReply,
+  HoverMenu,
+  MessageGestures,
+  QuoteBlock,
+  ReplyPreview,
+  SelectionBar,
+  useChatUi,
+  useChatUiRoom,
+} from "./message-actions";
 import { OnlineDot, presenceLabel } from "./presence";
 import { TypingBubble, TypingLine, useTypers } from "./typing";
 
@@ -137,6 +139,8 @@ function buildItems(messages: ChatMessage[], pending: Pending[]): Item[] {
 
 export function ChatRoom({ chatKey }: { chatKey: string }) {
   useChatSocket();
+  useChatUiRoom(chatKey);
+  const selecting = useChatUi((s) => s.selected.size > 0);
   const { user } = useAuth();
   const connected = useChatLive((s) => s.connected);
   const { data, error, isLoading } = useChatRoom(chatKey, !connected);
@@ -252,7 +256,11 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
 
   return (
     <Shell>
-      <RoomHeader data={data} chatKey={chatKey} online={connected} />
+      {selecting ? (
+        <SelectionBar data={data} chatKey={chatKey} />
+      ) : (
+        <RoomHeader data={data} chatKey={chatKey} online={connected} />
+      )}
       <BalanceBar
         balance={balance}
         isGroupOwner={groupOwner}
@@ -581,19 +589,34 @@ function Timeline({
                 </div>
               ) : it.type === "pending" ? (
                 <PendingBubble op={it.op} />
-              ) : (
+              ) : it.msg.kind === "system" ? (
                 <MessageRow
                   msg={it.msg}
                   first={it.first}
                   last={it.last}
-                  group={data.room.kind === "group"}
-                  tick={tickOf(it.msg.id)}
+                  group={false}
+                  tick="sent"
                   meId={meId}
                   actions={actions}
-                  overlay={overlayFor(it.msg.split)}
+                  overlay={overlayFor(null)}
                   canPay={canPay}
                   chatKey={chatKey}
                 />
+              ) : (
+                <MessageGestures msg={it.msg}>
+                  <MessageRow
+                    msg={it.msg}
+                    first={it.first}
+                    last={it.last}
+                    group={data.room.kind === "group"}
+                    tick={tickOf(it.msg.id)}
+                    meId={meId}
+                    actions={actions}
+                    overlay={overlayFor(it.msg.split)}
+                    canPay={canPay}
+                    chatKey={chatKey}
+                  />
+                </MessageGestures>
               )}
             </li>
           ))}
@@ -665,7 +688,7 @@ function MessageRow({
     return (
       <div className="chat-in group flex items-center justify-center gap-1 py-1">
         <DisputeNotice msg={msg} />
-        <MessageMenu msg={msg} chatKey={chatKey} inline />
+        <HoverMenu msg={msg} chatKey={chatKey} inline />
       </div>
     );
   if (msg.kind === "split" || msg.kind === "settlement") {
@@ -694,7 +717,7 @@ function MessageRow({
         )}
         <span className="mt-0.5 flex items-center gap-1 px-2 text-[10px] text-muted-foreground">
           {time(msg.createdAt)}
-          <MessageMenu msg={msg} chatKey={chatKey} inline />
+          <HoverMenu msg={msg} chatKey={chatKey} inline />
         </span>
       </div>
     );
@@ -720,6 +743,9 @@ function MessageRow({
         </span>
       )}
       <Bubble mine={msg.mine} first={first} last={last} deleted={msg.deleted}>
+        {msg.replyTo && !msg.deleted && (
+          <QuoteBlock quote={msg.replyTo} chatKey={chatKey} onMine={msg.mine} />
+        )}
         {msg.deleted ? (
           <span className="italic opacity-70">
             {msg.mine ? "You deleted this message" : "This message was deleted"}
@@ -731,7 +757,7 @@ function MessageRow({
           <span className="opacity-70">{time(msg.createdAt)}</span>
           {msg.mine && !msg.deleted && <Ticks tick={tick} />}
         </Meta>
-        <MessageMenu msg={msg} chatKey={chatKey} />
+        <HoverMenu msg={msg} chatKey={chatKey} />
       </Bubble>
     </div>
   );
@@ -790,98 +816,12 @@ function Meta({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Removes a message from my view only; Undo puts it back. */
-function deleteForMe(chatKey: string, msg: ChatMessage) {
-  patchRoom(chatKey, (d) => ({
-    ...d,
-    messages: d.messages.filter((m) => m.id !== msg.id),
-  }));
-  const hidden = hideMessage(msg.id).catch((e: Error) => {
-    addMessages(chatKey, [msg]);
-    toast.error(e.message);
-    throw e;
-  });
-  toast.success("Deleted for you", {
-    action: {
-      label: "Undo",
-      onClick: () =>
-        void hidden
-          .then(() => unhideMessage(msg.id))
-          .then(() => addMessages(chatKey, [msg]))
-          .catch(() => {}),
-    },
-  });
-}
-
-/** Copy, delete for me (any message, cards and deleted ones included) and,
- * on my own text, delete for everyone. `inline` sits next to a card's time
- * instead of beside a bubble. */
-function MessageMenu({
-  msg,
-  chatKey,
-  inline,
-}: {
-  msg: ChatMessage;
-  chatKey: string;
-  inline?: boolean;
-}) {
-  const text = msg.kind === "text" && !msg.deleted;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(
-          "grid place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-60",
-          inline
-            ? "size-5"
-            : cn(
-                "absolute top-1/2 size-7 -translate-y-1/2",
-                msg.mine ? "-left-8" : "-right-8",
-              ),
-        )}
-        aria-label="Message options"
-      >
-        <MoreHorizontal className={inline ? "size-3.5" : "size-4"} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={msg.mine ? "end" : "start"}>
-        {text && (
-          <DropdownMenuItem
-            onSelect={() => {
-              void navigator.clipboard.writeText(msg.body).catch(() => {});
-            }}
-          >
-            <Copy /> Copy
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => deleteForMe(chatKey, msg)}>
-          <EyeOff /> Delete for me
-        </DropdownMenuItem>
-        {text && msg.mine && (
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => {
-              // Gone at once; the server confirms in the background.
-              patchRoom(chatKey, (d) => ({
-                ...d,
-                messages: d.messages.map((m) =>
-                  m.id === msg.id ? { ...m, deleted: true, body: "" } : m,
-                ),
-              }));
-              deleteMessage(msg.id).catch((e: Error) => toast.error(e.message));
-            }}
-          >
-            <Trash2 /> Delete for everyone
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function PendingBubble({ op }: { op: Pending }) {
   const failed = op.status === "failed";
   return (
     <div className="chat-in mt-1 flex flex-col items-end">
       <Bubble mine first last>
+        {op.reply && <QuoteBlock quote={op.reply} onMine />}
         {op.body}
         <Meta>
           <span className="opacity-70">{time(op.at)}</span>
@@ -928,85 +868,99 @@ function Composer({
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
+  const reply = useChatUi((s) => s.reply);
   // Leaving the room (or switching to another) ends my typing there.
   useEffect(() => () => stopTyping(), [chatKey]);
+  // Picking a message to reply to puts the cursor here, like WhatsApp.
+  useEffect(() => {
+    if (reply) ref.current?.focus();
+  }, [reply]);
 
   const send = () => {
     const body = text.trim();
     if (!body) return;
     stopTyping();
-    enqueue({ kind: "msg", key: chatKey, body });
+    enqueue({ kind: "msg", key: chatKey, body, reply: reply ?? undefined });
+    cancelReply();
     setText("");
     ref.current?.focus();
   };
 
   return (
     <form
-      className="pb-safe flex items-end gap-2 border-t bg-card px-2 pt-2 md:px-3"
+      className="pb-safe border-t bg-card px-2 pt-2 md:px-3"
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="mb-2 shrink-0 rounded-full"
-            aria-label="Add a bill or payment"
-          >
-            <Plus />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top">
-          {canAdd && (
-            <DropdownMenuItem onSelect={onAddExpense}>
-              <Receipt /> Add a shared bill
+      <ReplyPreview />
+      <div className="flex items-end gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="mb-2 shrink-0 rounded-full"
+              aria-label="Add a bill or payment"
+            >
+              <Plus />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="top">
+            {canAdd && (
+              <DropdownMenuItem onSelect={onAddExpense}>
+                <Receipt /> Add a shared bill
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={onSettle}>
+              <HandCoins /> Record a payment
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={onSettle}>
-            <HandCoins /> Record a payment
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Textarea
-        ref={ref}
-        rows={1}
-        value={text}
-        maxLength={4000}
-        placeholder="Message"
-        aria-label="Message"
-        className="mb-2 max-h-36 min-h-10 flex-1 resize-none rounded-3xl py-2.5 field-sizing-content"
-        onChange={(e) => {
-          setText(e.target.value);
-          typingInput(chatKey, !!e.target.value.trim());
-        }}
-        onBlur={stopTyping}
-        onKeyDown={(e) => {
-          // Enter sends on a keyboard; Shift+Enter (and phones) add a line.
-          if (
-            e.key === "Enter" &&
-            !e.shiftKey &&
-            !e.nativeEvent.isComposing &&
-            window.matchMedia("(pointer: fine)").matches
-          ) {
-            e.preventDefault();
-            send();
-          }
-        }}
-      />
-      <Button
-        type="submit"
-        size="icon"
-        className="mb-2 shrink-0 rounded-full"
-        disabled={!text.trim()}
-        aria-label="Send"
-        onMouseDown={(e) => e.preventDefault() /* keep the keyboard up */}
-      >
-        <SendHorizonal />
-      </Button>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Textarea
+          ref={ref}
+          rows={1}
+          value={text}
+          maxLength={4000}
+          placeholder="Message"
+          aria-label="Message"
+          className="mb-2 max-h-36 min-h-10 flex-1 resize-none rounded-3xl py-2.5 field-sizing-content"
+          onChange={(e) => {
+            setText(e.target.value);
+            typingInput(chatKey, !!e.target.value.trim());
+          }}
+          onBlur={stopTyping}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && reply) {
+              e.preventDefault();
+              cancelReply();
+              return;
+            }
+            // Enter sends on a keyboard; Shift+Enter (and phones) add a line.
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              window.matchMedia("(pointer: fine)").matches
+            ) {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+        <Button
+          type="submit"
+          size="icon"
+          className="mb-2 shrink-0 rounded-full"
+          disabled={!text.trim()}
+          aria-label="Send"
+          onMouseDown={(e) => e.preventDefault() /* keep the keyboard up */}
+        >
+          <SendHorizonal />
+        </Button>
+      </div>
     </form>
   );
 }

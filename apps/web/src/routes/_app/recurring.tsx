@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { AccountPicker, BookPicker } from "@/components/app/pickers";
+import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
 import { DateInput } from "@/components/common/date-input";
@@ -67,6 +68,64 @@ function RecurringPage() {
   const [editing, setEditing] = useState<RecurringRule | "new" | null>(null);
   const [sharing, setSharing] = useState<RecurringRule | null>(null);
 
+  const toggle = (r: RecurringRule) =>
+    save.mutate({
+      id: r.id,
+      status: r.status === "active" ? "paused" : "active",
+    });
+  const remove = async (r: RecurringRule) => {
+    if (
+      await confirm(
+        r.sharedFrom
+          ? {
+              title: "Leave this shared entry?",
+              description: `It stops repeating for you and ${r.sharedFrom.ownerName} is told. Transactions already added stay in your history.`,
+              confirmText: "Leave",
+              destructive: true,
+            }
+          : {
+              title: "Delete this rule?",
+              description: r.shares.some((s) => s.status !== "declined")
+                ? "Transactions already added stay in your history. People you shared it with have their copy paused and are notified."
+                : "Transactions already added stay in your history.",
+              confirmText: "Delete",
+              destructive: true,
+            },
+      )
+    )
+      del.mutate(r.id);
+  };
+  const actionsFor = (r: RecurringRule): RowAction[] => [
+    {
+      label: r.status === "active" ? "Pause" : "Resume",
+      icon: r.status === "active" ? Pause : Play,
+      swipe: true,
+      onSelect: () => toggle(r),
+    },
+    {
+      label: "Edit",
+      icon: Pencil,
+      tone: "primary",
+      onSelect: () => setEditing(r),
+    },
+    ...(!r.sharedFrom && r.status !== "completed"
+      ? [
+          {
+            label: "Share",
+            icon: Share2,
+            onSelect: () => setSharing(r),
+          } satisfies RowAction,
+        ]
+      : []),
+    {
+      label: r.sharedFrom ? "Leave" : "Delete",
+      icon: Trash2,
+      tone: "destructive",
+      swipe: true,
+      onSelect: () => void remove(r),
+    },
+  ];
+
   const monthlyOut = (data ?? [])
     .filter((r) => r.status === "active" && r.type === "debit")
     .reduce(
@@ -109,115 +168,105 @@ function RecurringPage() {
       ) : (
         <div className="divide-y overflow-hidden rounded-2xl border bg-card">
           {data.map((r) => (
-            <div
+            <ActionRow
               key={r.id}
-              className={cn(
-                "flex flex-wrap items-center gap-x-3 gap-y-1 p-4",
-                r.status !== "active" && "opacity-60",
-              )}
+              title={r.note || r.category.name}
+              description={`${r.type === "credit" ? "+" : "−"}${formatAmount(r.amount)} · ${FREQ_LABEL[r.frequency]}`}
+              actions={actionsFor(r)}
             >
-              <CategoryIcon icon={r.category.icon} color={r.category.color} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
-                  {r.note || r.category.name}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {FREQ_LABEL[r.frequency]} ·{" "}
-                  {accountName(r.accountId) && `${accountName(r.accountId)} · `}
-                  {r.status === "active"
-                    ? `next ${shortDate(r.nextRunDate)}`
-                    : r.status === "completed"
-                      ? "ended"
-                      : "paused"}
-                  {r.endDate ? ` · until ${shortDate(r.endDate)}` : ""}
-                </p>
-                {r.status === "active" && (
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                    {r.reminder === "off" ? (
-                      <BellOff className="size-3 shrink-0" />
-                    ) : (
-                      <Bell className="size-3 shrink-0" />
-                    )}
-                    {describeReminder(r)}
-                  </p>
-                )}
-                <ShareLine rule={r} />
-              </div>
-              <span
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setEditing(r)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && e.key === "Enter")
+                    setEditing(r);
+                }}
                 className={cn(
-                  "tabular shrink-0 font-semibold",
-                  r.type === "credit" && "text-income",
+                  "flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 bg-card p-4",
+                  r.status !== "active" && "opacity-60",
                 )}
               >
-                {r.type === "credit" ? "+" : "−"}
-                {formatAmount(r.amount)}
-              </span>
-              <div className="-mr-2 ml-auto flex shrink-0 basis-full justify-end sm:basis-auto">
-                {!r.sharedFrom && r.status !== "completed" && (
+                <CategoryIcon icon={r.category.icon} color={r.category.color} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {r.note || r.category.name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {FREQ_LABEL[r.frequency]} ·{" "}
+                    {accountName(r.accountId) &&
+                      `${accountName(r.accountId)} · `}
+                    {r.status === "active"
+                      ? `next ${shortDate(r.nextRunDate)}`
+                      : r.status === "completed"
+                        ? "ended"
+                        : "paused"}
+                    {r.endDate ? ` · until ${shortDate(r.endDate)}` : ""}
+                  </p>
+                  {r.status === "active" && (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      {r.reminder === "off" ? (
+                        <BellOff className="size-3 shrink-0" />
+                      ) : (
+                        <Bell className="size-3 shrink-0" />
+                      )}
+                      {describeReminder(r)}
+                    </p>
+                  )}
+                  <ShareLine rule={r} />
+                </div>
+                <span
+                  className={cn(
+                    "tabular shrink-0 font-semibold",
+                    r.type === "credit" && "text-income",
+                  )}
+                >
+                  {r.type === "credit" ? "+" : "−"}
+                  {formatAmount(r.amount)}
+                </span>
+                <div
+                  className="swipe-inline -mr-2 ml-auto flex shrink-0 basis-full justify-end sm:basis-auto"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  {!r.sharedFrom && r.status !== "completed" && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Share"
+                      title="Share with friends"
+                      onClick={() => setSharing(r)}
+                    >
+                      <Share2 />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Share"
-                    title="Share with friends"
-                    onClick={() => setSharing(r)}
+                    aria-label={r.status === "active" ? "Pause" : "Resume"}
+                    onClick={() => toggle(r)}
                   >
-                    <Share2 />
+                    {r.status === "active" ? <Pause /> : <Play />}
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={r.status === "active" ? "Pause" : "Resume"}
-                  onClick={() =>
-                    save.mutate({
-                      id: r.id,
-                      status: r.status === "active" ? "paused" : "active",
-                    })
-                  }
-                >
-                  {r.status === "active" ? <Pause /> : <Play />}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Edit"
-                  onClick={() => setEditing(r)}
-                >
-                  <Pencil />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Delete"
-                  onClick={async () => {
-                    if (
-                      await confirm(
-                        r.sharedFrom
-                          ? {
-                              title: "Leave this shared entry?",
-                              description: `It stops repeating for you and ${r.sharedFrom.ownerName} is told. Transactions already added stay in your history.`,
-                              confirmText: "Leave",
-                              destructive: true,
-                            }
-                          : {
-                              title: "Delete this rule?",
-                              description: r.shares.some(
-                                (s) => s.status !== "declined",
-                              )
-                                ? "Transactions already added stay in your history. People you shared it with have their copy paused and are notified."
-                                : "Transactions already added stay in your history.",
-                              confirmText: "Delete",
-                              destructive: true,
-                            },
-                      )
-                    )
-                      del.mutate(r.id);
-                  }}
-                >
-                  <Trash2 />
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Edit"
+                    onClick={() => setEditing(r)}
+                  >
+                    <Pencil />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Delete"
+                    onClick={() => void remove(r)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
               </div>
-            </div>
+            </ActionRow>
           ))}
         </div>
       )}

@@ -90,6 +90,65 @@ export function useMarkRead() {
   });
 }
 
+type Inbox = { items: AppNotification[]; unread: number };
+
+/** Patches the cached inbox at once; the refetch after settles it. */
+function useInboxPatch<V>(
+  fn: (v: V) => Promise<unknown>,
+  patch: (inbox: Inbox, v: V) => Inbox,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: INBOX });
+      const before = qc.getQueryData<Inbox>(INBOX);
+      if (before) qc.setQueryData(INBOX, patch(before, v));
+      return { before };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(INBOX, ctx.before);
+      toast.error(e.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: INBOX }),
+  });
+}
+
+const countUnread = (items: AppNotification[]) =>
+  items.filter((n) => !n.readAt).length;
+
+/** Read or unread again, for one notification (swipe / long press). */
+export const useSetNotificationRead = () =>
+  useInboxPatch(
+    ({ id, read }: { id: number; read: boolean }) =>
+      call(
+        read
+          ? api.notifications.read.post({ ids: [id] })
+          : api.notifications.unread.post({ ids: [id] }),
+      ),
+    (inbox, { id, read }) => {
+      const items = inbox.items.map((n) =>
+        n.id === id
+          ? ({
+              ...n,
+              readAt: read ? (n.readAt ?? new Date()) : null,
+            } as AppNotification)
+          : n,
+      );
+      return { items, unread: countUnread(items) };
+    },
+  );
+
+/** Removes one notification from the inbox. */
+export const useDismissNotification = () =>
+  useInboxPatch(
+    (id: number) => call(api.notifications({ id }).delete()),
+    (inbox, id) => {
+      const items = inbox.items.filter((n) => n.id !== id);
+      return { items, unread: countUnread(items) };
+    },
+  );
+
 export function useClearNotifications() {
   const qc = useQueryClient();
   return useMutation({

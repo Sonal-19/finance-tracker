@@ -502,6 +502,7 @@ export async function postMessage(
     settlementId?: number | null;
     meta?: ChatMeta;
     clientId?: string | null;
+    replyToId?: number | null;
   },
 ) {
   const [row] = await db
@@ -760,6 +761,8 @@ export async function roomsFor(userId: number) {
     lastMessageAt: new Date(),
     unread: 0,
     last: null as {
+      /** The newest message (display order), for "mark read" from the list. */
+      id: number;
       text: string;
       mine: boolean;
       senderName: string | null;
@@ -786,6 +789,7 @@ export async function roomsFor(userId: number) {
       unread: unread.find((u) => u.roomId === r.id)?.n ?? 0,
       last: last
         ? {
+            id: last.id,
             text: previewOf(last, sender?.name ?? null),
             mine: last.senderId === userId,
             senderName: sender?.name ?? null,
@@ -874,8 +878,23 @@ export async function hydrateMessages(
   rows: SelectChatMessage[],
 ) {
   if (!rows.length) return [];
+  // Quoted originals (replies): fetched by id, so a quote shows even when
+  // the original is on an older page or hidden from this viewer.
+  const replyIds = [
+    ...new Set(rows.map((r) => r.replyToId).filter((x): x is number => !!x)),
+  ];
+  const quoted = replyIds.length
+    ? await db
+        .select()
+        .from(chatMessagesTable)
+        .where(inArray(chatMessagesTable.id, replyIds))
+    : [];
   const senderIds = [
-    ...new Set(rows.map((r) => r.senderId).filter((x): x is number => !!x)),
+    ...new Set(
+      [...rows, ...quoted]
+        .map((r) => r.senderId)
+        .filter((x): x is number => !!x),
+    ),
   ];
   const splitIds = [
     ...new Set(rows.map((r) => r.splitId).filter((x): x is number => !!x)),
@@ -889,11 +908,14 @@ export async function hydrateMessages(
       : [],
     splitCards(viewerId, splitIds),
   ]);
+  const nameOf = (id: number | null) =>
+    senders.find((s) => s.id === id)?.name ?? null;
   return rows.map((r) => {
     const sender = senders.find((s) => s.id === r.senderId);
     const meta = { ...r.meta };
     if (meta.total !== undefined) meta.total = amountOf(meta.total);
     if (meta.amount !== undefined) meta.amount = amountOf(meta.amount);
+    const q = r.replyToId ? quoted.find((x) => x.id === r.replyToId) : null;
     return {
       id: r.id,
       clientId: r.clientId,
@@ -905,6 +927,15 @@ export async function hydrateMessages(
       sender: sender ? { id: sender.id, name: sender.name } : null,
       meta,
       split: r.splitId ? (cards.get(r.splitId) ?? null) : null,
+      replyTo: q
+        ? {
+            id: q.id,
+            kind: q.kind,
+            mine: q.senderId === viewerId,
+            senderName: nameOf(q.senderId),
+            preview: previewOf(q, nameOf(q.senderId)).slice(0, 200),
+          }
+        : null,
     };
   });
 }

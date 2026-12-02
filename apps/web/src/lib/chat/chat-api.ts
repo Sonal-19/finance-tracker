@@ -14,6 +14,8 @@ const fetchRoomRaw = (key: string) => call(api.chat.rooms({ key }).get());
 export type RoomData = Awaited<ReturnType<typeof fetchRoomRaw>>;
 export type ChatMessage = RoomData["messages"][number];
 export type SplitCard = NonNullable<ChatMessage["split"]>;
+/** The quoted original a reply shows (also kept on an unsent reply). */
+export type ChatQuote = NonNullable<ChatMessage["replyTo"]>;
 export type RoomBalance = RoomData["balance"];
 
 export const roomsKey = ["chat", "rooms"] as const;

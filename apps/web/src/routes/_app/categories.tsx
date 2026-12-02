@@ -6,6 +6,7 @@ import {
   COLORS,
   ICON_NAMES,
 } from "@/components/common/category-icon";
+import { ActionRow } from "@/components/common/action-row";
 import { CollapsibleGrid } from "@/components/common/collapsible-grid";
 import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";
@@ -59,34 +60,56 @@ function CategoriesPage() {
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c) => (
-            <div
+            <ActionRow
               key={c.id}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-3"
+              title={c.name}
+              description={`${c.txnCount} transaction${c.txnCount === 1 ? "" : "s"}`}
+              className="rounded-2xl border bg-card"
+              actions={[
+                {
+                  label: "Edit",
+                  icon: Pencil,
+                  tone: "primary",
+                  swipe: true,
+                  onSelect: () => setEditing(c),
+                },
+                {
+                  label: "Delete",
+                  icon: Trash2,
+                  tone: "destructive",
+                  swipe: true,
+                  onSelect: () => setDeleting(c),
+                },
+              ]}
             >
-              <CategoryIcon icon={c.icon} color={c.color} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{c.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {c.txnCount} transaction{c.txnCount === 1 ? "" : "s"}
-                </p>
+              <div className="flex items-center gap-3 p-3">
+                <CategoryIcon icon={c.icon} color={c.color} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{c.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {c.txnCount} transaction{c.txnCount === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="swipe-inline"
+                  aria-label="Edit category"
+                  onClick={() => setEditing(c)}
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="swipe-inline"
+                  aria-label="Delete category"
+                  onClick={() => setDeleting(c)}
+                >
+                  <Trash2 />
+                </Button>
               </div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit category"
-                onClick={() => setEditing(c)}
-              >
-                <Pencil />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Delete category"
-                onClick={() => setDeleting(c)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
+            </ActionRow>
           ))}
         </div>
       )}

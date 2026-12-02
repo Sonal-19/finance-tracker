@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ActionRow } from "@/components/common/action-row";
 import { confirm } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, PageLoader } from "@/components/common/states";
 import { PersonLinks, SettlementClaims } from "@/components/split/person-links";
@@ -36,7 +37,7 @@ import {
   usePerson,
 } from "@/hooks/use-splits";
 import { formatAmount, shortDate } from "@/lib/format";
-import { relationLabel, reminderText, waPhone } from "@/lib/split";
+import { relationLabel, reminderText, sendReminder } from "@/lib/split";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 
@@ -71,24 +72,8 @@ function PersonPage() {
       user?.name ?? "",
       link && personShareUrl(link.token),
     );
-    if (person.phone) {
-      window.open(
-        `https://wa.me/${waPhone(person.phone)}?text=${encodeURIComponent(text)}`,
-        "_blank",
-        "noopener",
-      );
-      return;
-    }
-    if (navigator.share) {
-      try {
-        await navigator.share({ text });
-        return;
-      } catch {
-        /* user cancelled: fall through to copy */
-      }
-    }
-    await navigator.clipboard.writeText(text).catch(() => {});
-    toast.success("Reminder copied — paste it in any chat");
+    if ((await sendReminder(text, person.phone)) === "copied")
+      toast.success("Reminder copied — paste it in any chat");
   };
 
   return (
@@ -237,51 +222,22 @@ function PersonPage() {
                   split={a.theirSplit}
                 />
               ) : (
-                <div key={a.key} className="flex items-center gap-3 px-4 py-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-                    <HandCoins className="size-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {a.settlement.direction === "received"
-                        ? `${first} paid you`
-                        : `You paid ${first}`}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[
-                        shortDate(a.date),
-                        a.settlement.note,
-                        a.settlement.recordedBy === "them" &&
-                          `recorded by ${first}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  <span className="tabular font-semibold">
-                    {formatAmount(a.settlement.amount)}
-                  </span>
-                  {/* Only who recorded a payment can remove it. */}
-                  {a.settlement.recordedBy === "me" && (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Delete payment"
-                      onClick={async () => {
-                        if (
-                          await confirm({
-                            title: "Delete this payment?",
-                            confirmText: "Delete",
-                            destructive: true,
-                          })
-                        )
-                          delSettlement.mutate(a.settlement.id);
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
-                </div>
+                <SettlementRow
+                  key={a.key}
+                  first={first ?? person.name}
+                  date={a.date}
+                  settlement={a.settlement}
+                  onDelete={async () => {
+                    if (
+                      await confirm({
+                        title: "Delete this payment?",
+                        confirmText: "Delete",
+                        destructive: true,
+                      })
+                    )
+                      delSettlement.mutate(a.settlement.id);
+                  }}
+                />
               ),
             )}
           </div>
@@ -312,6 +268,74 @@ function PersonPage() {
       <PersonSheet value={editing} onClose={() => setEditing(null)} />
       <SettleSheet value={settle} onClose={() => setSettle(null)} />
     </div>
+  );
+}
+
+/** A payment either way. Only who recorded it can remove it: swipe (or
+ * long press) on touch, the bin on desktop. */
+function SettlementRow({
+  first,
+  date,
+  settlement: st,
+  onDelete,
+}: {
+  first: string;
+  date: string;
+  settlement: {
+    direction: "received" | "paid";
+    amount: number;
+    note: string | null;
+    recordedBy: "me" | "them";
+  };
+  onDelete: () => void;
+}) {
+  const title =
+    st.direction === "received" ? `${first} paid you` : `You paid ${first}`;
+  const mine = st.recordedBy === "me";
+  return (
+    <ActionRow
+      title={title}
+      description={`${formatAmount(st.amount)} · ${shortDate(date)}`}
+      actions={
+        mine
+          ? [
+              {
+                label: "Delete",
+                icon: Trash2,
+                tone: "destructive",
+                swipe: true,
+                onSelect: onDelete,
+              },
+            ]
+          : []
+      }
+    >
+      <div className="flex items-center gap-3 bg-card px-4 py-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+          <HandCoins className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{title}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {[shortDate(date), st.note, !mine && `recorded by ${first}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <span className="tabular font-semibold">{formatAmount(st.amount)}</span>
+        {mine && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="swipe-inline"
+            aria-label="Delete payment"
+            onClick={onDelete}
+          >
+            <Trash2 />
+          </Button>
+        )}
+      </div>
+    </ActionRow>
   );
 }
 

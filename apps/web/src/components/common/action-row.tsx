@@ -149,7 +149,9 @@ export function ActionRow({
     >
       <div
         className="swipe-row-content select-none [-webkit-touch-callout:none]"
-        {...press}
+        // A row with nothing to do (e.g. a payment the other side
+        // recorded) doesn't long press at all: no buzz, no empty sheet.
+        {...(actions.length ? press : null)}
         onClickCapture={(e) => {
           // A tap on a row that is swiped open just closes it.
           const row = rowRef.current;

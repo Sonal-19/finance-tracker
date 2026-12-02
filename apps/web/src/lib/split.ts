@@ -91,6 +91,32 @@ export function waPhone(raw: string) {
   return d;
 }
 
+/** Sends a payment reminder: WhatsApp when there's a phone number, else
+ * the share sheet, else the clipboard. Call it straight from a tap. */
+export async function sendReminder(
+  text: string,
+  phone: string | null | undefined,
+): Promise<"sent" | "copied"> {
+  if (phone) {
+    window.open(
+      `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener",
+    );
+    return "sent";
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return "sent";
+    } catch {
+      /* user cancelled: fall through to copy */
+    }
+  }
+  await navigator.clipboard.writeText(text).catch(() => {});
+  return "copied";
+}
+
 export function reminderText(
   name: string,
   amount: number,

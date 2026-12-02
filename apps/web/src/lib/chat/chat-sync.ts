@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import {
   addMessages,
   type ChatMessage,
+  type ChatQuote,
   fetchNewer,
   patchRoom,
   presenceKey,
@@ -30,7 +31,7 @@ export type ChatOp = {
   status: "pending" | "failed";
   error?: string;
 } & (
-  | { kind: "msg"; body: string }
+  | { kind: "msg"; body: string; reply?: ChatQuote }
   | { kind: "dispute"; splitId: number; reason: string }
   | { kind: "withdraw"; splitId: number }
   | { kind: "resolve"; splitId: number; userId: number }
@@ -109,6 +110,7 @@ async function send(op: ChatOp) {
         api.chat.rooms({ key: op.key }).messages.post({
           body: op.body,
           clientId: op.id,
+          replyToId: op.reply?.id,
         }),
       );
       addMessages(op.key, [m as ChatMessage]);

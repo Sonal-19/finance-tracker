@@ -233,10 +233,27 @@ export const chatController = new Elysia({
       if (!opened) return status(404, fail(NOT_FOUND));
       const text = body.body.trim();
       if (!text) return status(400, fail("Type a message"));
+      // A reply must point at a message in this same room; anything else
+      // (gone, another room) just sends it without the quote.
+      let replyToId: number | null = null;
+      if (body.replyToId) {
+        const [orig] = await db
+          .select({ id: chatMessagesTable.id })
+          .from(chatMessagesTable)
+          .where(
+            and(
+              eq(chatMessagesTable.id, body.replyToId),
+              eq(chatMessagesTable.roomId, opened.room.id),
+            ),
+          )
+          .limit(1);
+        replyToId = orig?.id ?? null;
+      }
       const row = await postMessage(opened.room, {
         senderId: user.id,
         kind: "text",
         body: text,
+        replyToId,
         clientId: body.clientId ?? null,
       });
       const [view] = await hydrateMessages(user.id, [row]);
@@ -247,6 +264,7 @@ export const chatController = new Elysia({
       body: t.Object({
         body: t.String({ minLength: 1, maxLength: 4000 }),
         clientId: tClientId,
+        replyToId: t.Optional(t.Integer({ minimum: 1 })),
       }),
     },
   )

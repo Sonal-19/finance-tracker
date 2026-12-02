@@ -5,7 +5,10 @@ import {
   BellOff,
   BellRing,
   CheckCheck,
+  ExternalLink,
   HandCoins,
+  Mail,
+  MailOpen,
   Pause,
   Pencil,
   Play,
@@ -18,6 +21,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SectionCard } from "@/components/app/section-card";
+import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { confirm } from "@/components/common/confirm-dialog";
 import { DateInput } from "@/components/common/date-input";
 import { Field } from "@/components/common/field";
@@ -36,9 +40,11 @@ import {
   useClearNotifications,
   useCreateReminder,
   useDeleteReminder,
+  useDismissNotification,
   useMarkRead,
   useNotifications,
   useReminders,
+  useSetNotificationRead,
   useTestPush,
   useUpcomingReminders,
   useUpdateReminder,
@@ -195,37 +201,66 @@ function NotificationRow({
           : n.kind === "shared"
             ? Users
             : BellRing;
+  const setRead = useSetNotificationRead();
+  const dismiss = useDismissNotification();
+  const actions: RowAction[] = [
+    { label: "Open", icon: ExternalLink, onSelect: onOpen },
+    n.readAt
+      ? {
+          label: "Unread",
+          icon: Mail,
+          tone: "primary",
+          swipe: true,
+          onSelect: () => setRead.mutate({ id: n.id, read: false }),
+        }
+      : {
+          label: "Read",
+          icon: MailOpen,
+          tone: "primary",
+          swipe: true,
+          onSelect: () => setRead.mutate({ id: n.id, read: true }),
+        },
+    {
+      label: "Remove",
+      icon: Trash2,
+      tone: "destructive",
+      swipe: true,
+      onSelect: () => dismiss.mutate(n.id),
+    },
+  ];
   return (
     <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className={cn(
-          "flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/40 sm:px-5",
-          !n.readAt && "bg-accent/40",
-        )}
-      >
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-          <Icon className="size-4.5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-medium">{n.title}</span>
-            {!n.readAt && (
-              <span
-                className="size-2 shrink-0 rounded-full bg-primary"
-                aria-label="Unread"
-              />
-            )}
+      <ActionRow title={n.title} description={n.body} actions={actions}>
+        <button
+          type="button"
+          onClick={onOpen}
+          className={cn(
+            "flex w-full items-start gap-3 bg-card px-4 py-3 text-left hover:bg-muted/40 sm:px-5",
+            !n.readAt && "bg-accent/40",
+          )}
+        >
+          <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+            <Icon className="size-4.5" />
           </span>
-          <span className="line-clamp-2 text-sm text-muted-foreground">
-            {n.body}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-medium">{n.title}</span>
+              {!n.readAt && (
+                <span
+                  className="size-2 shrink-0 rounded-full bg-primary"
+                  aria-label="Unread"
+                />
+              )}
+            </span>
+            <span className="line-clamp-2 text-sm text-muted-foreground">
+              {n.body}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+            </span>
           </span>
-          <span className="text-xs text-muted-foreground">
-            {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-          </span>
-        </span>
-      </button>
+        </button>
+      </ActionRow>
     </li>
   );
 }
@@ -255,80 +290,114 @@ function MyReminders({ onEdit }: { onEdit: (r: Reminder) => void }) {
         set a reminder and get a notification on time.
       </EmptyState>
     );
+  const toggle = (r: Reminder) =>
+    update.mutate({
+      id: r.id,
+      status: r.status === "active" ? "paused" : "active",
+    });
+  const remove = async (r: Reminder) => {
+    if (
+      await confirm({
+        title: "Delete this reminder?",
+        confirmText: "Delete",
+        destructive: true,
+      })
+    )
+      del.mutate(r.id);
+  };
+  const actionsFor = (r: Reminder): RowAction[] => [
+    ...(r.status !== "done"
+      ? [
+          {
+            label: r.status === "active" ? "Pause" : "Resume",
+            icon: r.status === "active" ? Pause : Play,
+            swipe: true,
+            onSelect: () => toggle(r),
+          } satisfies RowAction,
+        ]
+      : []),
+    { label: "Edit", icon: Pencil, tone: "primary", onSelect: () => onEdit(r) },
+    {
+      label: "Delete",
+      icon: Trash2,
+      tone: "destructive",
+      swipe: true,
+      onSelect: () => void remove(r),
+    },
+  ];
   return (
     <div className="divide-y overflow-hidden rounded-2xl border bg-card">
       {data.map((r) => (
-        <div
-          key={r.id}
-          className={cn(
-            "flex flex-wrap items-center gap-x-3 gap-y-1 p-4",
-            r.status !== "active" && "opacity-60",
-          )}
-        >
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-            {r.status === "paused" ? (
-              <BellOff className="size-5" />
-            ) : (
-              <BellRing className="size-5" />
+        <ActionRow key={r.id} title={r.title} actions={actionsFor(r)}>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => onEdit(r)}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && e.key === "Enter") onEdit(r);
+            }}
+            className={cn(
+              "flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 bg-card p-4",
+              r.status !== "active" && "opacity-60",
             )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{r.title}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {REPEAT_LABEL[r.repeat]} · {timeLabel(r.time)} ·{" "}
-              {r.status === "active"
-                ? `next ${format(new Date(r.nextAt), "EEE, d MMM, h:mm a")}`
-                : r.status === "paused"
-                  ? "paused"
-                  : "done"}
-            </p>
-            {r.note && (
-              <p className="truncate text-xs text-muted-foreground">{r.note}</p>
-            )}
-          </div>
-          <div className="-mr-2 ml-auto flex shrink-0">
-            {r.status !== "done" && (
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+              {r.status === "paused" ? (
+                <BellOff className="size-5" />
+              ) : (
+                <BellRing className="size-5" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{r.title}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {REPEAT_LABEL[r.repeat]} · {timeLabel(r.time)} ·{" "}
+                {r.status === "active"
+                  ? `next ${format(new Date(r.nextAt), "EEE, d MMM, h:mm a")}`
+                  : r.status === "paused"
+                    ? "paused"
+                    : "done"}
+              </p>
+              {r.note && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {r.note}
+                </p>
+              )}
+            </div>
+            <div
+              className="swipe-inline -mr-2 ml-auto flex shrink-0"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {r.status !== "done" && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={r.status === "active" ? "Pause" : "Resume"}
+                  onClick={() => toggle(r)}
+                >
+                  {r.status === "active" ? <Pause /> : <Play />}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={r.status === "active" ? "Pause" : "Resume"}
-                onClick={() =>
-                  update.mutate({
-                    id: r.id,
-                    status: r.status === "active" ? "paused" : "active",
-                  })
-                }
+                aria-label="Edit"
+                onClick={() => onEdit(r)}
               >
-                {r.status === "active" ? <Pause /> : <Play />}
+                <Pencil />
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Edit"
-              onClick={() => onEdit(r)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Delete"
-              onClick={async () => {
-                if (
-                  await confirm({
-                    title: "Delete this reminder?",
-                    confirmText: "Delete",
-                    destructive: true,
-                  })
-                )
-                  del.mutate(r.id);
-              }}
-            >
-              <Trash2 />
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Delete"
+                onClick={() => void remove(r)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
           </div>
-        </div>
+        </ActionRow>
       ))}
     </div>
   );

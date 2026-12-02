@@ -3,6 +3,7 @@ import { addMonths, format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { SectionCard } from "@/components/app/section-card";
+import { ActionRow } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { CollapsibleGrid } from "@/components/common/collapsible-grid";
 import { confirm } from "@/components/common/confirm-dialog";
@@ -114,48 +115,75 @@ function BudgetsPage() {
               {data.categories
                 .slice()
                 .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
-                .map((b) => (
-                  <div key={b.id} className="rounded-2xl border bg-card p-4">
-                    <div className="mb-3 flex items-center gap-3">
-                      <CategoryIcon
-                        icon={b.category.icon}
-                        color={b.category.color}
-                      />
-                      <p className="flex-1 font-medium">{b.category.name}</p>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Edit budget"
-                        onClick={() =>
-                          setEditing({
-                            categoryId: b.category.id,
-                            amount: b.amount,
-                          })
-                        }
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Remove budget"
-                        onClick={async () => {
-                          if (
-                            await confirm({
-                              title: `Remove ${b.category.name} budget?`,
-                              confirmText: "Remove",
-                              destructive: true,
-                            })
-                          )
-                            del.mutate(b.id);
-                        }}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
-                    <BudgetBar spent={b.spent} budget={b.amount} />
-                  </div>
-                ))}
+                .map((b) => {
+                  const edit = () =>
+                    setEditing({ categoryId: b.category.id, amount: b.amount });
+                  const remove = async () => {
+                    if (
+                      await confirm({
+                        title: `Remove ${b.category.name} budget?`,
+                        confirmText: "Remove",
+                        destructive: true,
+                      })
+                    )
+                      del.mutate(b.id);
+                  };
+                  return (
+                    <ActionRow
+                      key={b.id}
+                      title={`${b.category.name} budget`}
+                      description={`${formatAmount(b.spent)} of ${formatAmount(b.amount)}`}
+                      className="rounded-2xl border bg-card"
+                      actions={[
+                        {
+                          label: "Edit",
+                          icon: Pencil,
+                          tone: "primary",
+                          swipe: true,
+                          onSelect: edit,
+                        },
+                        {
+                          label: "Remove",
+                          icon: Trash2,
+                          tone: "destructive",
+                          swipe: true,
+                          onSelect: () => void remove(),
+                        },
+                      ]}
+                    >
+                      <div className="p-4">
+                        <div className="mb-3 flex items-center gap-3">
+                          <CategoryIcon
+                            icon={b.category.icon}
+                            color={b.category.color}
+                          />
+                          <p className="flex-1 font-medium">
+                            {b.category.name}
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="swipe-inline"
+                            aria-label="Edit budget"
+                            onClick={edit}
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="swipe-inline"
+                            aria-label="Remove budget"
+                            onClick={() => void remove()}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+                        <BudgetBar spent={b.spent} budget={b.amount} />
+                      </div>
+                    </ActionRow>
+                  );
+                })}
             </div>
           )}
         </>
