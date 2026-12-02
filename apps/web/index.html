@@ -63,6 +63,19 @@
           const root = document.documentElement;
           if (mode !== "light") root.classList.add("dark");
           root.dataset.theme = mode;
+          // Glass: same rules as glassOf in theme-store.ts.
+          let glass = s.glass || "off";
+          const q = (m) => matchMedia(m).matches;
+          if (q("(prefers-reduced-transparency: reduce)")) glass = "off";
+          if (
+            glass === "liquid" &&
+            (q("(prefers-reduced-motion: reduce)") ||
+              !navigator.userAgentData?.brands?.some(
+                (b) => b.brand === "Chromium",
+              ))
+          )
+            glass = "frosted";
+          if (glass !== "off") root.dataset.glass = glass;
           const vars = s.vars?.[mode];
           if (vars)
             for (const k in vars) root.style.setProperty(k, vars[k]);
@@ -71,6 +84,15 @@
     </script>
   </head>
   <body>
+    <!-- Liquid glass: bends the backdrop of .glass-bar / .glass-panel
+         (styles.css, Chromium only). -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <filter id="ft-liquid" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.012" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2" result="soft" />
+        <feDisplacementMap in="SourceGraphic" in2="soft" scale="36" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

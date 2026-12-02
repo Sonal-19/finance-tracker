@@ -342,7 +342,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-col">
         {/* Top bar */}
-        <header className="pt-safe sticky top-0 z-30 border-b bg-background/85 backdrop-blur-lg">
+        <header className="glass-bar pt-safe sticky top-0 z-30 border-b bg-background/85 backdrop-blur-lg">
           <div className="flex h-14 items-center justify-between gap-3 px-4 md:h-16 md:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
               <Logo withText={false} iconClassName="size-7 rounded-md" />
@@ -389,7 +389,7 @@ export function AppShell({
       </div>
 
       {/* Phone bottom tab bar */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur-lg md:hidden">
+      <nav className="glass-bar pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur-lg md:hidden">
         <div className="grid h-16 grid-cols-5 items-center">
           {TABS.map((tab) => {
             if (!tab)
@@ -402,7 +402,7 @@ export function AppShell({
                       openNew();
                     }}
                     aria-label="Add transaction"
-                    className="-mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background transition-transform active:scale-90"
+                    className="glass-button -mt-7 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background transition-transform active:scale-90"
                   >
                     <Plus className="size-7" />
                   </button>
@@ -419,7 +419,7 @@ export function AppShell({
                 to={to}
                 onClick={() => !active && haptic("selection")}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground transition-colors",
+                  "glass-press flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground transition-colors",
                   active && "text-primary",
                 )}
               >

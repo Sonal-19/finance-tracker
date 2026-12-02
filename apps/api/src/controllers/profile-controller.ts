@@ -37,6 +37,7 @@ import {
 import {
   cleanThemeColors,
   DARK_STYLES,
+  GLASS_STYLES,
   THEME_CHOICES,
   themeErrors,
 } from "$/lib/utils/theme";
@@ -56,6 +57,7 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         MODE: tEnum(THEME_CHOICES),
         SYSTEM_DARK: tEnum(DARK_STYLES),
+        GLASS: tEnum(GLASS_STYLES),
         PRESET: t.String({ maxLength: 20 }),
         LIGHT: tPalette,
         DARK: tPalette,
@@ -162,7 +164,8 @@ export const profileController = new Elysia({
           t.Nullable(
             t.String({
               maxLength: 100,
-              pattern: "^$|^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,63}$",
+              pattern:
+                "^$|^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,63}$",
             }),
           ),
         ),

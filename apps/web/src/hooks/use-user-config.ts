@@ -79,7 +79,8 @@ export function useThemeSync() {
   const config = useUserConfig().data;
   const user = signedIn ? config?.THEME : undefined;
   const preview = useThemePreview((s) => s.preview);
-  const { setTheme, setSystemDark, setVars } = useThemeStore.getState();
+  const { setTheme, setSystemDark, setVars, setGlass } =
+    useThemeStore.getState();
 
   // The account's mode is applied when it changes (another device, or the
   // first load after logging in), so a choice made here offline stays put.
@@ -89,6 +90,9 @@ export function useThemeSync() {
   useEffect(() => {
     if (user?.SYSTEM_DARK) setSystemDark(user.SYSTEM_DARK);
   }, [user?.SYSTEM_DARK, setSystemDark]);
+  useEffect(() => {
+    if (user?.GLASS) setGlass(user.GLASS);
+  }, [user?.GLASS, setGlass]);
 
   const vars = useMemo(() => {
     const a = preview && "admin" in preview ? preview.admin : admin;
@@ -108,11 +112,17 @@ export function useThemeSync() {
 export function useThemeChoice() {
   const theme = useThemeStore((s) => s.theme);
   const systemDark = useThemeStore((s) => s.systemDark);
+  const glass = useThemeStore((s) => s.glass);
   const signedIn = useAuthStore((s) => !!s.user);
   const save = useSaveUserConfig({ quiet: true });
   return {
     theme,
     systemDark,
+    glass,
+    setGlass: (GLASS: typeof glass) => {
+      useThemeStore.getState().setGlass(GLASS);
+      if (signedIn) save.mutate({ THEME: { GLASS } });
+    },
     setTheme: (MODE: typeof theme) => {
       useThemeStore.getState().setTheme(MODE);
       if (signedIn) save.mutate({ THEME: { MODE } });

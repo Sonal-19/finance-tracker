@@ -42,7 +42,7 @@ export function ResponsiveSheet({
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Drawer.Content
             className={cn(
-              "fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] flex-col rounded-t-3xl border-t bg-card outline-none",
+              "glass-panel fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] flex-col rounded-t-3xl border-t bg-card outline-none",
             )}
           >
             <div className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/30" />

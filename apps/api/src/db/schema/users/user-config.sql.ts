@@ -2,6 +2,7 @@ import { pgTable } from "drizzle-orm/pg-core";
 import type { ShortcutMap } from "$/lib/utils/shortcuts";
 import type {
   DarkStyle,
+  GlassStyle,
   PaletteOverrides,
   ThemeChoice,
 } from "$/lib/utils/theme";
@@ -34,6 +35,10 @@ export const USER_CONFIG = {
     MODE: "system" as ThemeChoice,
     /** The dark mode "system" switches to. */
     SYSTEM_DARK: "dark" as DarkStyle,
+    /** Glass on the floating parts (header, tab bar, sheets, menus):
+     * "frosted" blurs what's behind, "liquid" also bends it (Chromium;
+     * elsewhere frosted). Turns itself off for reduced transparency. */
+    GLASS: "off" as GlassStyle,
     /** "" = the admin's preset. */
     PRESET: "",
     /** Their colour changes per mode (token → "#rrggbb"). */

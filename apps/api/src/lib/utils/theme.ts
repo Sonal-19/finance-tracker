@@ -18,6 +18,12 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number];
 export const DARK_STYLES = ["dark", "amoled"] as const;
 export type DarkStyle = (typeof DARK_STYLES)[number];
 
+/** Glass on the floating parts (header, tab bar, sheets, menus, chat
+ * bubble), over any mode. "liquid" bends what's behind on Chromium only;
+ * other browsers show it frosted. */
+export const GLASS_STYLES = ["off", "frosted", "liquid"] as const;
+export type GlassStyle = (typeof GLASS_STYLES)[number];
+
 export const THEME_TOKENS = [
   { id: "primary", label: "Accent", hint: "Buttons, links, highlights" },
   { id: "background", label: "Page background", hint: "Behind everything" },
@@ -141,6 +147,12 @@ function hex([r, g, b]: Rgb) {
       .toString(16)
       .padStart(2, "0");
   return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+/** "#rrggbb" with an alpha (0–1) → "#rrggbbaa". */
+export function withAlpha(color: string, alpha: number) {
+  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return `${color.slice(0, 7)}${a.toString(16).padStart(2, "0")}`;
 }
 
 /** `a` with `t` (0–1) of `b` mixed in. */
@@ -306,6 +318,41 @@ export function resolvePalette(
   };
 }
 
+/* ================================ glass ================================ */
+
+/** What glass must keep readable whatever is behind it: text 4.5:1, and
+ * secondary text and the accent (tab labels, icons) 3:1. */
+const GLASS_TEXT = [
+  { token: "foreground", what: "Text", min: 4.5 },
+  { token: "mutedText", what: "Secondary text", min: 3 },
+  { token: "primary", what: "Accent", min: 3 },
+] as const satisfies readonly {
+  token: ThemeToken;
+  what: string;
+  min: number;
+}[];
+
+const GLASS_ALPHA = { min: { light: 0.62, dark: 0.55 }, max: 0.94 };
+
+/** A glass fill (`card` at `alpha`) seen over the worst backdrops: white
+ * and black (blur averages, so solid extremes are the worst case). */
+const glassOver = (p: Palette, alpha: number) =>
+  ["#ffffff", "#000000"].map((under) => mix(under, p.card, alpha));
+
+const glassReadable = (p: Palette, alpha: number) =>
+  glassOver(p, alpha).every((bg) =>
+    GLASS_TEXT.every((t) => contrast(p[t.token], bg) >= t.min),
+  );
+
+/** The clearest glass that still keeps text readable over anything: the
+ * lowest card opacity that passes `GLASS_TEXT` on both white and black. */
+export function glassAlpha(p: Palette, mode: ThemeMode) {
+  const start = GLASS_ALPHA.min[mode === "light" ? "light" : "dark"];
+  for (let a = start; a < GLASS_ALPHA.max; a += 0.02)
+    if (glassReadable(p, a)) return Math.round(a * 100) / 100;
+  return GLASS_ALPHA.max;
+}
+
 /** Every CSS variable the stylesheet reads, from a full palette. The ones
  * that aren't editable are mixed from the editable ones. */
 export function themeCss(p: Palette, mode: ThemeMode): Record<string, string> {
@@ -320,6 +367,7 @@ export function themeCss(p: Palette, mode: ThemeMode): Record<string, string> {
     "#ffffff",
     4.5,
   );
+  const glass = glassAlpha(p, mode);
   return {
     "--background": p.background,
     "--foreground": p.foreground,
@@ -348,6 +396,14 @@ export function themeCss(p: Palette, mode: ThemeMode): Record<string, string> {
     "--chart-expense": p.chartExpense,
     "--hero": hero,
     "--hero-end": mix(hero, "#000000", 0.3),
+    // Glass (only read while `data-glass` is on <html>).
+    "--glass-fill": withAlpha(p.card, glass),
+    "--glass-fill-strong": withAlpha(p.card, glass + (1 - glass) * 0.5),
+    "--glass-border": withAlpha(
+      dark ? mix(p.border, p.foreground, 0.15) : p.border,
+      dark ? 0.7 : 0.8,
+    ),
+    "--glass-shine": withAlpha("#ffffff", dark ? 0.14 : 0.85),
   };
 }
 
@@ -437,6 +493,20 @@ export function themeProblems(p: Palette, mode: ThemeMode): ThemeProblem[] {
           ? "Income and expense text look the same (the +/− signs still tell them apart)"
           : `Income and expense text look alike with ${amounts.vision} (the +/− signs still tell them apart)`,
     });
+
+  // Glass: checked at the opacity `glassAlpha` picks, over white and black.
+  // It only falls short when even nearly solid glass can't keep up.
+  const alpha = glassAlpha(p, mode);
+  const backdrops = glassOver(p, alpha);
+  for (const t of GLASS_TEXT) {
+    const worst = Math.min(...backdrops.map((bg) => contrast(p[t.token], bg)));
+    if (worst < t.min)
+      out.push({
+        token: t.token,
+        level: "warn",
+        message: `${t.what}: hard to read on glass over ${mode === "light" ? "dark" : "bright"} content (${ratio(worst)}, needs ${ratio(t.min)})`,
+      });
+  }
 
   const edge = contrast(p.border, p.card);
   if (edge < 1.12)

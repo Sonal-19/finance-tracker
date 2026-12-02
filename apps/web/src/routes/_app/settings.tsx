@@ -36,10 +36,10 @@ import { api, call, callMsg } from "@/lib/api";
 import { haptic, setHapticsEnabled } from "@/lib/haptics";
 import { canOfferInstall, isStandalone, usePwa } from "@/lib/pwa";
 import { useAuthStore } from "@/stores/auth-store";
-import { modeOf, useThemePreview } from "@/stores/theme-store";
+import { glassOf, modeOf, useThemePreview } from "@/stores/theme-store";
 import { useUiStore } from "@/stores/ui-store";
 import { type ShortcutMap, shortcutProblems } from "$/lib/utils/shortcuts";
-import type { ThemeChoice, ThemeColors } from "$/lib/utils/theme";
+import type { GlassStyle, ThemeChoice, ThemeColors } from "$/lib/utils/theme";
 
 export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
@@ -456,9 +456,25 @@ const MODES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "System", icon: Monitor },
 ];
 
+const GLASS: { value: GlassStyle; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "frosted", label: "Frosted" },
+  { value: "liquid", label: "Liquid" },
+];
+
+/** Why this device shows less glass than was picked, if it does. */
+function glassNote(glass: GlassStyle) {
+  const shown = glassOf(glass);
+  if (glass === shown) return null;
+  if (shown === "off")
+    return "Off on this device: your system asks for reduced transparency.";
+  return "Shown frosted here: bending needs Chrome, Edge or Android, and no reduced motion.";
+}
+
 /** Light / dark / AMOLED, and the user's own colours over the admin's. */
 function AppearanceCard() {
-  const { theme, systemDark, setTheme, setSystemDark } = useThemeChoice();
+  const { theme, systemDark, setTheme, setSystemDark, glass, setGlass } =
+    useThemeChoice();
   const admin = usePublicConfig().data?.theme ?? {};
   const config = useUserConfig().data;
   const save = useSaveUserConfig();
@@ -522,6 +538,25 @@ function AppearanceCard() {
                 ]}
               />
             </div>
+          )}
+        </div>
+        <div className="space-y-2 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm">
+              <span className="block font-medium">Glass</span>
+              <span className="block text-muted-foreground">
+                See-through header, tab bar, sheets and menus.
+              </span>
+            </span>
+            <Segmented
+              size="sm"
+              value={glass}
+              onChange={setGlass}
+              options={GLASS}
+            />
+          </div>
+          {glassNote(glass) && (
+            <p className="text-xs text-muted-foreground">{glassNote(glass)}</p>
           )}
         </div>
         <div className="border-t pt-4">
