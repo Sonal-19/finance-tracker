@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { photoTurns } from "$/lib/services/document-ai-service";
 import {
   normalizeWord,
   type OcrPage,
@@ -228,4 +229,33 @@ describe("generated receipts (saved OCR)", () => {
       if (e.merchant) expect(r.merchant?.value).toBe(e.merchant);
       if (e.items) expect(r.items).toHaveLength(e.items);
     });
+});
+
+describe("photoTurns", () => {
+  const words = (...o: string[]) =>
+    o.map((orientation) => ({
+      orientation: orientation as "PAGE_UP",
+    }));
+
+  test("quarter turns that make each orientation upright", () => {
+    // Checked against Document AI with one receipt rotated 0/90/180/270°.
+    expect(photoTurns(words("PAGE_UP", "PAGE_UP"))).toBe(0);
+    expect(photoTurns(words("PAGE_RIGHT", "PAGE_RIGHT"))).toBe(3);
+    expect(photoTurns(words("PAGE_DOWN", "PAGE_DOWN"))).toBe(2);
+    expect(photoTurns(words("PAGE_LEFT", "PAGE_LEFT"))).toBe(1);
+  });
+
+  test("a few stray sideways words don't turn the photo", () => {
+    expect(
+      photoTurns(
+        words("PAGE_UP", "PAGE_UP", "PAGE_UP", "PAGE_LEFT", "PAGE_LEFT"),
+      ),
+    ).toBe(0);
+    expect(photoTurns(words("PAGE_LEFT", "PAGE_UP"))).toBe(0);
+  });
+
+  test("no orientation at all", () => {
+    expect(photoTurns([])).toBe(0);
+    expect(photoTurns([undefined, {}])).toBe(0);
+  });
 });

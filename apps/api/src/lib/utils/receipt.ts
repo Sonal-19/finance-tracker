@@ -9,7 +9,15 @@ export type Box = [number, number, number, number];
 /** One OCR word. `line` groups words the OCR read as one line. */
 export type OcrWord = { text: string; box: Box; line: number };
 
-export type OcrPage = { width: number; height: number; words: OcrWord[] };
+export type OcrPage = {
+  width: number;
+  height: number;
+  words: OcrWord[];
+  /** Quarter turns clockwise that make the photo upright (0 = it was). The
+   * OCR turns the page itself, so width/height and every box are already in
+   * the upright frame; the photo as sent needs this many turns to match. */
+  turns?: number;
+};
 
 /** A value read off the receipt and the words it came from (for the
  * animation and so the user can see where it was found). */

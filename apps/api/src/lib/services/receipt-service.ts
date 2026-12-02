@@ -175,9 +175,12 @@ export async function scanReceipt(
   ]);
 
   return {
-    /** the image's pixel size as read */
+    /** the image's pixel size as read (upright) */
     width: page.width,
     height: page.height,
+    /** quarter turns clockwise that make the photo as sent upright; the
+     * boxes are already in that upright frame */
+    turns: page.turns ?? 0,
     /** every word with its normalised box [left, top, right, bottom] */
     words,
     ...fields,

@@ -183,12 +183,16 @@ export default function ReceiptScanner() {
   const [cropping, setCropping] = useState(false);
   const [cropError, setCropError] = useState(false);
   const [cropAnimating, setCropAnimating] = useState(false);
+  /** Turning a sideways/upside-down photo upright (the OCR said how). */
+  const [turning, setTurning] = useState(false);
+  const [turned, setTurned] = useState(false);
   const autoTried = useRef(false);
 
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<ScanFx | null>(null);
   const runRef = useRef(0);
   const refs = {
@@ -219,6 +223,8 @@ export default function ReceiptScanner() {
     setCrop(null);
     setCropping(false);
     setCropError(false);
+    setTurning(false);
+    setTurned(false);
     autoTried.current = false;
   }, []);
 
@@ -368,6 +374,10 @@ export default function ReceiptScanner() {
     try {
       const result = await scanReceipt(file);
       if (run !== runRef.current) return;
+      if (result.turns) {
+        await turnUpright(file, result.turns, run).catch(() => null);
+        if (run !== runRef.current) return;
+      }
       setScan(result);
       setStep("reveal");
     } catch (e) {
@@ -377,6 +387,83 @@ export default function ReceiptScanner() {
       setStep("error");
     }
   };
+
+  /**
+   * Turns the photo upright when the OCR found it sideways or upside down
+   * (its boxes are already upright). The frame swings round, growing or
+   * shrinking to its new shape as it goes, then the upright photo takes its
+   * place in the same frame, so the hand-over can't be seen.
+   */
+  const turnUpright = useCallback(
+    async (src: File, turns: number, run: number) => {
+      const { loadImage, rotated } = await loadCrop();
+      const canvas = rotated(await loadImage(src), turns);
+      const blob = await new Promise<Blob | null>((r) =>
+        canvas.toBlob(r, "image/jpeg", 0.92),
+      );
+      if (!blob) throw new Error("encode");
+      const file = new File([blob], src.name, { type: "image/jpeg" });
+      const nextRatio = canvas.width / canvas.height;
+      const url = URL.createObjectURL(file);
+      const pre = new Image();
+      pre.src = url;
+      await pre.decode().catch(() => {});
+      if (run !== runRef.current) {
+        URL.revokeObjectURL(url);
+        return null;
+      }
+
+      const frame = frameRef.current;
+      const box = frame?.parentElement;
+      let swing: Animation | null = null;
+      if (frame && box && !prefersReducedMotion()) {
+        fxRef.current?.stop();
+        setTurning(true);
+        const w1 = Math.min(box.clientWidth, box.clientHeight * nextRatio);
+        const h1 = w1 / nextRatio;
+        // After a quarter turn the old frame's height is its width on screen.
+        const s =
+          turns % 2
+            ? Math.min(w1 / frame.offsetHeight, h1 / frame.offsetWidth)
+            : 1;
+        const deg = turns === 3 ? -90 : turns * 90;
+        swing = frame.animate(
+          [
+            { transform: "rotate(0deg) scale(1)" },
+            {
+              transform: `rotate(${deg * 0.5}deg) scale(${(1 + s) / 2 - 0.04})`,
+              offset: 0.5,
+            },
+            { transform: `rotate(${deg}deg) scale(${s})` },
+          ],
+          {
+            duration: turns === 2 ? 820 : 700,
+            easing: "cubic-bezier(0.34, 1.25, 0.45, 1)",
+            fill: "forwards",
+          },
+        );
+        await swing.finished.catch(() => {});
+      }
+      if (run !== runRef.current) {
+        URL.revokeObjectURL(url);
+        swing?.cancel();
+        return null;
+      }
+      flushSync(() => {
+        setFile(file);
+        setRatio(nextRatio);
+        setPhoto((p) => {
+          if (p) URL.revokeObjectURL(p);
+          return url;
+        });
+        setTurned(true);
+        setTurning(false);
+      });
+      swing?.cancel();
+      return { file, ratio: nextRatio };
+    },
+    [],
+  );
 
   const start = useCallback(
     async (raw: File) => {
@@ -409,11 +496,15 @@ export default function ReceiptScanner() {
       try {
         const result = await scanReceipt(prepared);
         if (run !== runRef.current) return;
-        setOriginal({
-          file: prepared,
-          ratio: preparedRatio,
-          words: result.words,
-        });
+        let upright = { file: prepared, ratio: preparedRatio };
+        if (result.turns) {
+          const up = await turnUpright(prepared, result.turns, run).catch(
+            () => null,
+          );
+          if (run !== runRef.current) return;
+          if (up) upright = up;
+        }
+        setOriginal({ ...upright, words: result.words });
         setScan(result);
         setStep("reveal");
       } catch (e) {
@@ -423,7 +514,7 @@ export default function ReceiptScanner() {
         setStep("error");
       }
     },
-    [reset],
+    [reset, turnUpright],
   );
 
   // Every open starts fresh; a handed-over file (paste/drop) goes straight in.
@@ -670,13 +761,15 @@ export default function ReceiptScanner() {
           <p className="truncate text-xs text-white/60" aria-live="polite">
             {step === "pick"
               ? "Take a photo or pick one. You can check everything before saving."
-              : reading
-                ? HINTS[hint]
-                : step === "reveal"
-                  ? "Tap to skip"
-                  : step === "review" && scan
-                    ? `Read ${scan.words.length} words in ${(scan.ms / 1000).toFixed(1)}s`
-                    : ""}
+              : turning
+                ? "Turning it the right way up…"
+                : reading
+                  ? HINTS[hint]
+                  : step === "reveal"
+                    ? "Tap to skip"
+                    : step === "review" && scan
+                      ? `Read ${scan.words.length} words in ${(scan.ms / 1000).toFixed(1)}s${turned ? " · turned upright" : ""}`
+                      : ""}
           </p>
         </div>
         <Button
@@ -735,6 +828,7 @@ export default function ReceiptScanner() {
           ) : (
             photo && (
               <div
+                ref={frameRef}
                 className={cn(
                   "relative rounded-2xl p-[3px] transition-[filter,opacity] duration-700",
                   reading && "scan-ring",

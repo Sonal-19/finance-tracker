@@ -28,8 +28,11 @@ function readKey(): ServiceAccount | null {
 }
 
 type Anchor = { textSegments?: { startIndex?: string; endIndex?: string }[] };
+type Orientation = "PAGE_UP" | "PAGE_RIGHT" | "PAGE_DOWN" | "PAGE_LEFT";
+
 type Layout = {
   textAnchor?: Anchor;
+  orientation?: Orientation | "ORIENTATION_UNSPECIFIED";
   confidence?: number;
   boundingPoly?: {
     vertices?: { x?: number; y?: number }[];
@@ -59,6 +62,32 @@ const span = (a?: Anchor): [number, number] => {
   const s = a?.textSegments?.[0];
   return s ? [Number(s.startIndex ?? 0), Number(s.endIndex ?? 0)] : [0, 0];
 };
+
+/**
+ * How the photo was turned, from the words' own orientation (the page's is
+ * reported after Google has already turned it upright, so always PAGE_UP).
+ * PAGE_RIGHT means the text reads with the head turned right, i.e. the photo
+ * is a quarter turn clockwise from upright and needs three more to get back.
+ */
+const TURNS: Record<Orientation, number> = {
+  PAGE_UP: 0,
+  PAGE_RIGHT: 3,
+  PAGE_DOWN: 2,
+  PAGE_LEFT: 1,
+};
+
+export function photoTurns(layouts: (Layout | undefined)[]) {
+  const votes = [0, 0, 0, 0];
+  for (const l of layouts) {
+    const o = l?.orientation;
+    if (o && o in TURNS) votes[TURNS[o as Orientation]]!++;
+  }
+  const total = votes.reduce((a, b) => a + b, 0);
+  const best = votes.indexOf(Math.max(...votes));
+  // A clear majority only: a few stray sideways words (a stamp, a vertical
+  // label) never turn the whole photo.
+  return total && votes[best]! / total >= 0.6 ? best : 0;
+}
 
 /** Document AI's first page as plain words with normalised boxes. */
 export function toOcrPage(doc: DocAiDocument): OcrPage {
@@ -93,7 +122,12 @@ export function toOcrPage(doc: DocAiDocument): OcrPage {
     const line = lineSpans.findIndex(([ls, le]) => s >= ls && s < le);
     words.push({ text: word, box, line: line < 0 ? -1 - words.length : line });
   }
-  return { width, height, words };
+  return {
+    width,
+    height,
+    words,
+    turns: photoTurns((page?.tokens ?? []).map((t) => t.layout)),
+  };
 }
 
 class DocumentAiService {
