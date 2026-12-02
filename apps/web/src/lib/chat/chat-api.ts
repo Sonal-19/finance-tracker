@@ -17,6 +17,9 @@ export type SplitCard = NonNullable<ChatMessage["split"]>;
 export type RoomBalance = RoomData["balance"];
 
 export const roomsKey = ["chat", "rooms"] as const;
+/** Same key as hooks/use-chat-unread.ts (main bundle; not imported here). */
+export const unreadKey = ["chat", "unread"] as const;
+export const presenceKey = (key: string) => ["chat", "presence", key] as const;
 export const roomKey = (key: string) => ["chat", "room", key] as const;
 
 /** Merges messages by id, oldest first (a later copy wins). */
@@ -63,6 +66,21 @@ export function useChatRoom(key: string, polling: boolean) {
   });
 }
 
+const fetchPresence = (key: string) =>
+  call(api.chat.rooms({ key }).presence.get());
+export type MemberPresence = Awaited<ReturnType<typeof fetchPresence>>[number];
+
+/** Online / last seen of the room's other members while it's open (empty
+ * when either side hides it). Refreshed every 30 s and on a socket ping. */
+export function useRoomPresence(key: string) {
+  return useQuery({
+    queryKey: presenceKey(key),
+    queryFn: () => fetchPresence(key),
+    refetchInterval: 30_000,
+    gcTime: 60_000,
+  });
+}
+
 export function patchRoom(key: string, fn: (d: RoomData) => RoomData) {
   qc.setQueryData<RoomData>(roomKey(key), (d) => (d ? fn(d) : d));
 }
@@ -81,7 +99,7 @@ export async function fetchNewer(key: string) {
     api.chat.rooms({ key }).messages.get({ query: { after } }),
   );
   addMessages(key, res.messages);
-  patchRoom(key, (x) => ({ ...x, seen: res.seen }));
+  patchRoom(key, (x) => ({ ...x, seen: res.seen, delivered: res.delivered }));
 }
 
 export async function fetchOlder(key: string) {
@@ -104,9 +122,23 @@ const readSent = new Map<string, number>();
 /** Marks the room read up to `id` (debounced; unread badge clears at once). */
 export function markRead(key: string, id: number) {
   if (id <= 0 || (readSent.get(key) ?? 0) >= id) return;
+  const was =
+    qc.getQueryData<ChatRoomItem[]>(roomsKey)?.find((r) => r.key === key)
+      ?.unread ?? 0;
   qc.setQueryData<ChatRoomItem[]>(roomsKey, (rooms) =>
     rooms?.map((r) => (r.key === key ? { ...r, unread: 0 } : r)),
   );
+  // The floating button must not come back with this room's count.
+  qc.setQueryData<{ total: number; rooms: number; key: string | null }>(
+    unreadKey,
+    (u) =>
+      u && {
+        total: Math.max(0, u.total - was),
+        rooms: Math.max(0, u.rooms - (was ? 1 : 0)),
+        key: u.key === key ? null : u.key,
+      },
+  );
+  void qc.invalidateQueries({ queryKey: unreadKey });
   clearTimeout(readTimers.get(key));
   readTimers.set(
     key,

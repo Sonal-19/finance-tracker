@@ -10,8 +10,10 @@ import {
   type ChatMessage,
   fetchNewer,
   patchRoom,
+  presenceKey,
   roomKey,
   roomsKey,
+  unreadKey,
 } from "./chat-api";
 
 // Chat's own outbox, the same local-first model as lib/offline: a message
@@ -177,7 +179,8 @@ type ServerEvent =
   | { t: "new"; key: string; id: number }
   | { t: "refresh"; key: string }
   | { t: "typing"; key: string; name: string }
-  | { t: "rooms" };
+  | { t: "rooms" }
+  | { t: "presence"; userId: number };
 
 interface Live {
   connected: boolean;
@@ -195,9 +198,22 @@ let wsRetry = 1000;
 let wsTimer: ReturnType<typeof setTimeout> | undefined;
 
 function onEvent(e: ServerEvent) {
+  if (e.t === "presence") {
+    // Only the direct chat with them shows it, and the list's dot.
+    void qc.invalidateQueries({ queryKey: presenceKey(`u${e.userId}`) });
+    qc.setQueryData<{ userId: number | null; online: boolean }[]>(
+      roomsKey,
+      (rooms) =>
+        rooms?.map((r) => (r.userId === e.userId ? { ...r, online: true } : r)),
+    );
+    return;
+  }
   if (e.t === "typing") {
     useChatLive.setState((s) => ({
-      typing: { ...s.typing, [e.key]: { name: e.name, until: Date.now() + 4000 } },
+      typing: {
+        ...s.typing,
+        [e.key]: { name: e.name, until: Date.now() + 4000 },
+      },
     }));
     return;
   }
@@ -215,6 +231,7 @@ function onEvent(e: ServerEvent) {
   if (e.t === "refresh")
     void qc.invalidateQueries({ queryKey: roomKey(e.key) });
   void qc.invalidateQueries({ queryKey: roomsKey });
+  void qc.invalidateQueries({ queryKey: unreadKey });
 }
 
 function connect() {

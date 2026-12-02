@@ -1,0 +1,10 @@
+/root/finance-tracker/server/server.log {
+    weekly
+    rotate 8
+    maxsize 100M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

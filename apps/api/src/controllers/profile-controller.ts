@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
 import {
+  CHAT_PRIVACY,
   DASHBOARD_ACCOUNTS,
   DASHBOARD_HEROES,
   taggedExpenseModes,
@@ -66,6 +67,14 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         HERO: tEnum(DASHBOARD_HEROES),
         ACCOUNTS: tEnum(DASHBOARD_ACCOUNTS),
+      }),
+    ),
+  ),
+  CHAT: t.Optional(
+    t.Partial(
+      t.Object({
+        PRESENCE: tEnum(CHAT_PRIVACY),
+        READ_RECEIPTS: tEnum(CHAT_PRIVACY),
       }),
     ),
   ),

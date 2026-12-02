@@ -58,9 +58,11 @@ export function useSaveUserConfig({ quiet = false } = {}) {
       }
       return { before };
     },
-    onSuccess: ({ message, data }) => {
+    onSuccess: ({ message, data }, patch) => {
       if (!quiet) toast.success(message);
       qc.setQueryData(KEY, data);
+      // Chat privacy changes what chats show (ticks, online, last seen).
+      if (patch.CHAT) void qc.invalidateQueries({ queryKey: ["chat"] });
     },
     onError: (e, _patch, ctx) => {
       if (ctx?.before) qc.setQueryData(KEY, ctx.before);

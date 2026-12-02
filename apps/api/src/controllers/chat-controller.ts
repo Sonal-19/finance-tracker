@@ -1,9 +1,8 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
 import {
   chatMessagesTable,
-  chatReadsTable,
   chatRoomsTable,
   peopleTable,
   splitDisputesTable,
@@ -11,6 +10,15 @@ import {
   usersTable,
 } from "$/db/schema";
 import { chatHub } from "$/lib/services/chat-hub";
+import {
+  announceOnline,
+  markDelivered,
+  presenceOf,
+  receipts,
+  socketClosed,
+  touchPresence,
+  unreadSummary,
+} from "$/lib/services/chat-presence";
 import {
   disputeRooms,
   hydrateMessages,
@@ -34,17 +42,6 @@ import { protectedUser } from "$/pre-processor";
 
 const tKey = t.Object({ key: t.String({ pattern: "^[ug]\\d{1,9}$" }) });
 const NOT_FOUND = "Chat not found";
-
-/** Highest message every other member has read (for "Seen"). */
-async function othersRead(roomId: number, userId: number) {
-  const [row] = await db
-    .select({ id: sql<number | null>`min(${chatReadsTable.lastReadId})` })
-    .from(chatReadsTable)
-    .where(
-      and(eq(chatReadsTable.roomId, roomId), ne(chatReadsTable.userId, userId)),
-    );
-  return row?.id === null || row?.id === undefined ? 0 : Number(row.id);
-}
 
 /** Posts a dispute step in every room where the owner and the disputer
  * both see the split, so the conversation about it happens right there. */
@@ -72,12 +69,20 @@ export const chatController = new Elysia({
   /** Live events for the chat module (see chat-hub.ts). Only "typing" is
    * accepted from the client; everything else goes through HTTP. */
   .ws("/ws", {
-    body: t.Object({ t: t.Literal("typing"), key: t.String({ maxLength: 12 }) }),
+    body: t.Object({
+      t: t.Literal("typing"),
+      key: t.String({ maxLength: 12 }),
+    }),
     open(ws) {
-      chatHub.add(ws.data.user.id, ws);
+      const id = ws.data.user.id;
+      const wasHere = chatHub.present(id);
+      chatHub.add(id, ws);
+      touchPresence(id);
+      void announceOnline(id, wasHere).catch(() => {});
     },
     close(ws) {
       chatHub.remove(ws.data.user.id, ws);
+      socketClosed(ws.data.user.id);
     },
     message(ws, msg) {
       const u = ws.data.user;
@@ -86,17 +91,54 @@ export const chatController = new Elysia({
     },
   })
   .get("/rooms", async ({ user }) => ok(await roomsFor(user.id)))
+  /** What the app shell polls (every minute, visible tabs only): unread
+   * chats for the floating button. Doubles as the "I'm here" check-in for
+   * online / last seen, and marks the new messages delivered. */
+  .get("/unread", async ({ user }) => {
+    const wasHere = chatHub.present(user.id);
+    touchPresence(user.id);
+    void announceOnline(user.id, wasHere).catch(() => {});
+    const rooms = await unreadSummary(user.id);
+    if (rooms.length) {
+      const moved = await markDelivered(
+        user.id,
+        rooms.map((r) => ({ roomId: r.room.id, id: r.maxId })),
+      );
+      // Senders' grey double ticks.
+      for (const r of rooms)
+        if (moved.includes(r.room.id))
+          for (const m of await roomMembers(r.room))
+            if (m !== user.id)
+              chatHub.send(m, { t: "refresh", key: keyFor(r.room, m) });
+    }
+    return ok({
+      total: rooms.reduce((a, r) => a + r.n, 0),
+      rooms: rooms.length,
+      /** The chat with the newest unread message. */
+      key: rooms[0] ? keyFor(rooms[0].room, user.id) : null,
+    });
+  })
+  /** Online / last seen of the other members (as the viewer may see it). */
+  .get(
+    "/rooms/:key/presence",
+    async ({ user, params, status }) => {
+      const opened = await openRoom(user.id, params.key);
+      if (!opened) return status(404, fail(NOT_FOUND));
+      return ok(await presenceOf(user.id, opened.memberIds));
+    },
+    { params: tKey },
+  )
   .get(
     "/rooms/:key",
     async ({ user, params, status }) => {
       const opened = await openRoom(user.id, params.key);
       if (!opened) return status(404, fail(NOT_FOUND));
       const { room, memberIds, group } = opened;
-      const [rows, balance, members, seen] = await Promise.all([
+      const [rows, balance, members, ticks] = await Promise.all([
         roomMessages(room.id, {}),
         roomBalance(user.id, room, group),
         memberProfiles(memberIds),
-        othersRead(room.id, user.id),
+        receipts(room.id, user.id, memberIds),
       ]);
       const hasMore = rows.length > PAGE;
       const page = hasMore ? rows.slice(1) : rows;
@@ -124,7 +166,7 @@ export const chatController = new Elysia({
         balance,
         messages: await hydrateMessages(user.id, page),
         hasMore,
-        seen,
+        ...ticks,
       });
     },
     { params: tKey },
@@ -142,7 +184,7 @@ export const chatController = new Elysia({
           hasMore ? rows.slice(1) : rows,
         ),
         hasMore,
-        seen: await othersRead(opened.room.id, user.id),
+        ...(await receipts(opened.room.id, user.id, opened.memberIds)),
       });
     },
     {
@@ -185,7 +227,8 @@ export const chatController = new Elysia({
       const opened = await openRoom(user.id, params.key);
       if (!opened) return status(404, fail(NOT_FOUND));
       await markRead(opened.room.id, user.id, body.id);
-      // Other members' "Seen" ticks.
+      // Other members' ticks (with read receipts off only the grey
+      // "delivered" can move, which reading implies).
       for (const m of opened.memberIds)
         if (m !== user.id)
           chatHub.send(m, { t: "refresh", key: keyFor(opened.room, m) });

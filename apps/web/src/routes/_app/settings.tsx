@@ -155,6 +155,8 @@ function SettingsPage() {
 
       <UpiCard />
 
+      <ChatPrivacyCard />
+
       <AppearanceCard />
 
       <DashboardCard />
@@ -596,6 +598,57 @@ function DashboardCard() {
               { value: "bottom", label: "Bottom" },
               { value: "hidden", label: "Hidden" },
             ]}
+          />
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
+/** Online / last seen and read receipts in chats. Both on by default and,
+ * like WhatsApp, both ways: hide yours and you don't see anyone else's. */
+function ChatPrivacyCard() {
+  const config = useUserConfig().data;
+  const save = useSaveUserConfig();
+  if (!config) return null;
+  const { PRESENCE, READ_RECEIPTS } = config.CHAT;
+  const options = [
+    { value: "shown" as const, label: "On" },
+    { value: "hidden" as const, label: "Off" },
+  ];
+  return (
+    <SectionCard title="Chat privacy">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">Online & last seen</span>
+            <span className="block text-muted-foreground">
+              {PRESENCE === "shown"
+                ? "People you chat with see when you're online and when you were last here."
+                : "Hidden. You can't see anyone else's either."}
+            </span>
+          </span>
+          <Segmented
+            size="sm"
+            value={PRESENCE}
+            onChange={(v) => save.mutate({ CHAT: { PRESENCE: v } })}
+            options={options}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">Read receipts</span>
+            <span className="block text-muted-foreground">
+              {READ_RECEIPTS === "shown"
+                ? "Bold double ticks show who has read your messages, and others see when you've read theirs."
+                : "Off. Others don't see when you read, and you don't see when they read. Delivered ticks still show."}
+            </span>
+          </span>
+          <Segmented
+            size="sm"
+            value={READ_RECEIPTS}
+            onChange={(v) => save.mutate({ CHAT: { READ_RECEIPTS: v } })}
+            options={options}
           />
         </div>
       </div>

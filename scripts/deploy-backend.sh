@@ -4,7 +4,7 @@ set -euo pipefail
 # ====== CONFIG ======
 REMOTE="root@oc"
 REMOTE_DIR="/root/finance-tracker/server"
-SESSION="finance-tracker-api"
+SERVICE="finance-tracker-api"
 PORT="4300"
 TUNNEL_PORT=15434
 
@@ -37,21 +37,43 @@ trap '[ -n "$TUNNEL_PID" ] && kill "$TUNNEL_PID" 2>/dev/null || true' EXIT
 log "✅ Database schema up to date"
 
 log "📤 Copying files to $REMOTE..."
-ssh "$REMOTE" "mkdir -p $REMOTE_DIR/logs"
-scp apps/api/server.js scripts/run-server-daemon.sh "$REMOTE:$REMOTE_DIR/"
+ssh "$REMOTE" "mkdir -p $REMOTE_DIR"
+scp apps/api/server.js "$REMOTE:$REMOTE_DIR/"
+scp "scripts/$SERVICE.service" "$REMOTE:/tmp/$SERVICE.service"
 
 log "🔄 Restarting server..."
 ssh "$REMOTE" bash <<REMOTE_EOF
   set -e
-  tmux kill-session -t "$SESSION" 2>/dev/null || true
-  chmod +x "$REMOTE_DIR/run-server-daemon.sh"
-  cd "$REMOTE_DIR"
-  tmux new-session -d -s "$SESSION" "./run-server-daemon.sh"
+  UNIT=/etc/systemd/system/$SERVICE.service
+
+  # Install/refresh the unit only when it changed.
+  if ! cmp -s /tmp/$SERVICE.service "\$UNIT"; then
+    echo "📝 Updating systemd unit"
+    mv /tmp/$SERVICE.service "\$UNIT"
+    systemctl daemon-reload
+    systemctl enable $SERVICE
+  else
+    rm -f /tmp/$SERVICE.service
+  fi
+
+  if tmux has-session -t "=$SERVICE" 2>/dev/null; then
+    echo "❌ Old tmux session '$SERVICE' still running. Run: bun run setup:server"
+    exit 1
+  fi
+
+  systemctl restart $SERVICE
   sleep 3
-  tmux has-session -t "$SESSION" && echo "✅ tmux session '$SESSION' running"
-  curl -fsS http://127.0.0.1:$PORT/health && echo
+
+  if ! systemctl is-active --quiet $SERVICE; then
+    echo "❌ $SERVICE failed to start"
+    tail -30 "$REMOTE_DIR/server.log"
+    exit 1
+  fi
+  echo "✅ $SERVICE restarted"
+  curl -fsS http://127.0.0.1:$PORT/health >/dev/null && echo "✅ Healthy on port $PORT" || echo "⚠️  Health check failed (server may still be starting)"
 REMOTE_EOF
 
 log "✅ Backend deployed: https://ft.u4.lol/api/"
-echo "  Logs:   ssh $REMOTE 'tail -f $REMOTE_DIR/server.log'"
-echo "  Attach: ssh $REMOTE -t 'tmux attach -t $SESSION'"
+echo "  Logs:    bun run server:logs"
+echo "  Status:  bun run server:status"
+echo "  Restart: bun run server:restart"

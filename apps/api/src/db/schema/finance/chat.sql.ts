@@ -134,7 +134,9 @@ export const chatMessagesTable = pgTable(
 );
 export type SelectChatMessage = typeof chatMessagesTable.$inferSelect;
 
-/** Up to which message each member has read a room (unread counts). */
+/** Up to which message each member has read a room (unread counts), and up
+ * to which one has reached one of their devices (`delivered_id`, the grey
+ * double tick; the read id counts as delivered too). */
 export const chatReadsTable = pgTable(
   "chat_reads",
   (pg) => ({
@@ -147,6 +149,10 @@ export const chatReadsTable = pgTable(
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     lastReadId: pg.bigint("last_read_id", { mode: "number" }).notNull(),
+    deliveredId: pg
+      .bigint("delivered_id", { mode: "number" })
+      .notNull()
+      .default(0),
     readAt: pg
       .timestamp("read_at", { withTimezone: true })
       .defaultNow()
@@ -157,6 +163,19 @@ export const chatReadsTable = pgTable(
     index("chat_reads_user_idx").on(t.userId),
   ],
 );
+
+/**
+ * When each user was last in the app ("last seen"). Being online right now
+ * is in memory (chat-hub.ts); this row is written when they leave and at
+ * most once a minute while they're around.
+ */
+export const chatPresenceTable = pgTable("chat_presence", (pg) => ({
+  userId: pg
+    .integer("user_id")
+    .primaryKey()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  lastSeenAt: pg.timestamp("last_seen_at", { withTimezone: true }).notNull(),
+}));
 
 /**
  * A tagged user saying their share of someone's split is wrong. No row =

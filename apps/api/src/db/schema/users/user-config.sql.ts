@@ -19,6 +19,8 @@ export const DASHBOARD_HEROES = ["spending", "balance"] as const;
 export type DashboardHero = (typeof DASHBOARD_HEROES)[number];
 export const DASHBOARD_ACCOUNTS = ["bottom", "top", "hidden"] as const;
 export type DashboardAccounts = (typeof DASHBOARD_ACCOUNTS)[number];
+export const CHAT_PRIVACY = ["shown", "hidden"] as const;
+export type ChatPrivacy = (typeof CHAT_PRIVACY)[number];
 
 /** Code defaults. The live value is this merged with the user's row. */
 export const USER_CONFIG = {
@@ -42,6 +44,14 @@ export const USER_CONFIG = {
     HERO: "spending" as DashboardHero,
     /** Where the payment-method balances strip sits. */
     ACCOUNTS: "bottom" as DashboardAccounts,
+  },
+  CHAT: {
+    /** Online dot and "last seen" shown to people they chat with. Like
+     * WhatsApp it works both ways: hide yours and you can't see theirs. */
+    PRESENCE: "shown" as ChatPrivacy,
+    /** Read receipts ("Seen" ticks). Both ways too: turned off, others
+     * don't see when you read, and you don't see when they read. */
+    READ_RECEIPTS: "shown" as ChatPrivacy,
   },
 };
 

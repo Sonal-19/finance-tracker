@@ -11,6 +11,7 @@ import { usePeople, useSplitGroups } from "@/hooks/use-splits";
 import { useChatRooms } from "@/lib/chat/chat-api";
 import { useChatLive, useChatSocket } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
+import { OnlineDot } from "./presence";
 
 const when = (d: string | Date) => {
   const x = new Date(d);
@@ -105,11 +106,13 @@ export function ChatList() {
                       className="size-11"
                     />
                   ) : (
-                    <PersonAvatar
-                      name={r.title}
-                      id={r.userId}
-                      className="size-11"
-                    />
+                    <OnlineDot online={r.online}>
+                      <PersonAvatar
+                        name={r.title}
+                        id={r.userId}
+                        className="size-11"
+                      />
+                    </OnlineDot>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
@@ -181,7 +184,11 @@ export function ChatList() {
                       className="size-12"
                     />
                   ) : (
-                    <PersonAvatar name={s.title} id={s.id} className="size-12" />
+                    <PersonAvatar
+                      name={s.title}
+                      id={s.id}
+                      className="size-12"
+                    />
                   )}
                   <span className="w-full truncate text-xs">{s.title}</span>
                 </Link>

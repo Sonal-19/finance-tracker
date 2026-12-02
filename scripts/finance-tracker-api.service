@@ -1,0 +1,23 @@
+[Unit]
+Description=Finance Tracker API (prod, bun)
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/finance-tracker/server
+# Bun loads /root/finance-tracker/server/.env from the working directory itself
+# (as the old tmux daemon did), so no EnvironmentFile: systemd parses .env differently.
+Environment=NODE_ENV=production
+ExecStart=/root/.bun/bin/bun run server.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=15
+StandardOutput=append:/root/finance-tracker/server/server.log
+StandardError=append:/root/finance-tracker/server/server.log
+
+[Install]
+WantedBy=multi-user.target

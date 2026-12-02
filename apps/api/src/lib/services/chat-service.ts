@@ -32,6 +32,7 @@ import {
 } from "$/db/schema";
 import { amountOf, formatAmount } from "$/lib/utils/money";
 import { type ChatEvent, chatHub } from "./chat-hub";
+import { markDelivered, onlineSet } from "./chat-presence";
 import { pushService } from "./push-service";
 import { personBalances } from "./split-service";
 
@@ -489,6 +490,13 @@ export async function postMessage(
     await markRead(room.id, values.senderId, row.id).catch(() => {});
 
   const members = await roomMembers(room);
+  // Members with a chat screen open get it this instant: delivered.
+  const live = members.filter(
+    (m) => m !== values.senderId && chatHub.online(m),
+  );
+  await Promise.all(
+    live.map((m) => markDelivered(m, [{ roomId: room.id, id: row.id }])),
+  ).catch(() => {});
   await broadcast(room, { t: "new", id: row.id }, members);
   void pushOffline(room, row, members).catch((e) =>
     console.error("[Chat] push failed", e),
@@ -501,9 +509,7 @@ async function pushOffline(
   row: SelectChatMessage,
   members: number[],
 ) {
-  const away = members.filter(
-    (m) => m !== row.senderId && !chatHub.online(m),
-  );
+  const away = members.filter((m) => m !== row.senderId && !chatHub.online(m));
   if (!away.length) return;
   const [sender] = row.senderId
     ? await db
@@ -647,6 +653,12 @@ export async function roomsFor(userId: number) {
         .where(inArray(usersTable.id, otherIds))
     : [];
   const userById = new Map(users.map((u) => [u.id, u]));
+  const online = await onlineSet(
+    userId,
+    rooms
+      .filter((r) => r.kind === "direct")
+      .map((r) => (r.userLo === userId ? r.userHi! : r.userLo!)),
+  );
   const base0 = {
     key: "",
     kind: "direct" as SelectChatRoom["kind"],
@@ -666,6 +678,8 @@ export async function roomsFor(userId: number) {
     color: string | null;
     userId: number | null;
     username: string | null;
+    /** Direct chats: the other person is in the app now (when both show it). */
+    online: boolean;
   };
   return rooms.flatMap((r): Item[] => {
     const last = lasts.find((l) => l.roomId === r.id) ?? null;
@@ -695,6 +709,7 @@ export async function roomsFor(userId: number) {
           color: g.color,
           userId: null,
           username: null,
+          online: false,
         },
       ];
     }
@@ -707,6 +722,7 @@ export async function roomsFor(userId: number) {
         color: null,
         userId: other?.id ?? null,
         username: other?.username ?? null,
+        online: !!other && online.has(other.id),
       },
     ];
   });
@@ -866,8 +882,7 @@ async function splitCards(viewerId: number, ids: number[]) {
     // Same rules as personBalances: only the owner ↔ viewer debt moves.
     let effect = 0;
     if (isOwner)
-      effect =
-        sp.paidByPersonId === null ? sp.total - ownerShare : -ownerShare;
+      effect = sp.paidByPersonId === null ? sp.total - ownerShare : -ownerShare;
     else if (sp.paidByPersonId === null && viewerShare !== null)
       effect = -viewerShare;
     else if (payerIsViewer) effect = ownerShare;
@@ -883,9 +898,7 @@ async function splitCards(viewerId: number, ids: number[]) {
       owner: { id: sp.userId, name: s.ownerName },
       paidBy: {
         name:
-          sp.paidByPersonId === null
-            ? s.ownerName
-            : (s.payerName ?? "Someone"),
+          sp.paidByPersonId === null ? s.ownerName : (s.payerName ?? "Someone"),
         isMe: payerIsViewer,
       },
       shares: mine.map((x) => ({
@@ -1018,10 +1031,7 @@ export async function roomBalance(
     kind: "group" as const,
     net: isOwner
       ? amountOf(
-          [...people].reduce(
-            (a, p) => a + (balances.get(p.id)?.net ?? 0),
-            0,
-          ),
+          [...people].reduce((a, p) => a + (balances.get(p.id)?.net ?? 0), 0),
         )
       : amountOf(-(mine ? (balances.get(mine.id)?.net ?? 0) : 0)),
     fromMyBooks: 0,

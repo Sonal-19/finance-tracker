@@ -17,13 +17,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
@@ -53,6 +47,7 @@ import {
   type RoomData,
   type SplitCard,
   useChatRoom,
+  useRoomPresence,
 } from "@/lib/chat/chat-api";
 import {
   type ChatOp,
@@ -77,6 +72,7 @@ import {
   SettlementCard,
   SplitMediaCard,
 } from "./chat-cards";
+import { OnlineDot, presenceLabel } from "./presence";
 
 type Pending = Extract<ChatOp, { kind: "msg" }>;
 type Item =
@@ -306,11 +302,19 @@ function RoomHeader({
 }) {
   const { room, balance } = data;
   const typing = useTyping(chatKey);
+  const { data: presence = [] } = useRoomPresence(chatKey);
+  const nOnline = presence.filter((p) => p.online).length;
+  const status =
+    room.kind === "direct"
+      ? presence[0] && presenceLabel(presence[0])
+      : nOnline
+        ? `${room.subtitle} · ${nOnline} online`
+        : null;
   const sub = typing
     ? room.kind === "group"
       ? `${typing} is typing…`
       : "typing…"
-    : room.subtitle;
+    : (status ?? room.subtitle);
   return (
     <header className="pt-safe flex items-center gap-3 border-b bg-card px-2 py-2 md:px-3">
       <Button variant="ghost" size="icon" asChild aria-label="Back to chats">
@@ -325,11 +329,13 @@ function RoomHeader({
           size="sm"
         />
       ) : (
-        <PersonAvatar
-          name={room.title}
-          id={balance.other.id}
-          className="size-9"
-        />
+        <OnlineDot online={!!presence[0]?.online}>
+          <PersonAvatar
+            name={room.title}
+            id={balance.other.id}
+            className="size-9"
+          />
+        </OnlineDot>
       )}
       <div className="min-w-0 flex-1">
         <h1 className="truncate leading-tight font-semibold">{room.title}</h1>
@@ -409,8 +415,7 @@ function Timeline({
     () =>
       ops.filter(
         (o): o is Pending =>
-          o.kind === "msg" &&
-          !data.messages.some((m) => m.clientId === o.id),
+          o.kind === "msg" && !data.messages.some((m) => m.clientId === o.id),
       ),
     [ops, data.messages],
   );
@@ -423,13 +428,10 @@ function Timeline({
     data.balance.kind === "direct" || !data.room.isOwner
       ? !!data.balance.other.upiId
       : false;
-  // My newest message the others have read (direct chats show "Seen").
-  const seenId =
-    data.room.kind === "direct"
-      ? [...data.messages]
-          .reverse()
-          .find((m) => m.mine && m.kind === "text" && m.id <= data.seen)?.id
-      : undefined;
+  // Ticks on my messages: read by everyone (when read receipts are on both
+  // ways), on everyone's device, or just on the server.
+  const tickOf = (id: number): Tick =>
+    id <= data.seen ? "seen" : id <= data.delivered ? "delivered" : "sent";
 
   // Stick to the bottom as messages arrive, unless reading older ones.
   const count = items.length;
@@ -510,7 +512,7 @@ function Timeline({
                   first={it.first}
                   last={it.last}
                   group={data.room.kind === "group"}
-                  seen={it.msg.id === seenId}
+                  tick={tickOf(it.msg.id)}
                   meId={meId}
                   actions={actions}
                   overlay={overlayFor(it.msg.split)}
@@ -559,7 +561,7 @@ function MessageRow({
   first,
   last,
   group,
-  seen,
+  tick,
   meId,
   actions,
   overlay,
@@ -570,7 +572,7 @@ function MessageRow({
   first: boolean;
   last: boolean;
   group: boolean;
-  seen: boolean;
+  tick: Tick;
   meId: number | undefined;
   actions: CardActions;
   overlay: CardOverlay;
@@ -640,13 +642,8 @@ function MessageRow({
           msg.body
         )}
         <Meta>
-          {time(msg.createdAt)}
-          {msg.mine &&
-            (seen ? (
-              <CheckCheck className="size-3.5" aria-label="Seen" />
-            ) : (
-              <Check className="size-3.5" aria-label="Sent" />
-            ))}
+          <span className="opacity-70">{time(msg.createdAt)}</span>
+          {msg.mine && <Ticks tick={tick} />}
         </Meta>
         {msg.mine && !msg.deleted && (
           <BubbleMenu id={msg.id} chatKey={chatKey} text={msg.body} />
@@ -688,9 +685,22 @@ function Bubble({
   );
 }
 
+type Tick = "sent" | "delivered" | "seen";
+
+/** ✓ sent, ✓✓ delivered (faint), ✓✓ seen (solid, bold). */
+function Ticks({ tick }: { tick: Tick }) {
+  if (tick === "sent")
+    return <Check className="size-3.5 opacity-70" aria-label="Sent" />;
+  if (tick === "delivered")
+    return (
+      <CheckCheck className="size-3.5 opacity-60" aria-label="Delivered" />
+    );
+  return <CheckCheck className="size-3.5" strokeWidth={3} aria-label="Seen" />;
+}
+
 function Meta({ children }: { children: React.ReactNode }) {
   return (
-    <span className="float-right mt-1.5 ml-2 inline-flex translate-y-0.5 items-center gap-0.5 text-[10px] opacity-70">
+    <span className="float-right mt-1.5 ml-2 inline-flex translate-y-0.5 items-center gap-0.5 text-[10px]">
       {children}
     </span>
   );
@@ -748,11 +758,11 @@ function PendingBubble({ op }: { op: Pending }) {
       <Bubble mine first last>
         {op.body}
         <Meta>
-          {time(op.at)}
+          <span className="opacity-70">{time(op.at)}</span>
           {failed ? (
             <AlertCircle className="size-3.5" aria-label="Not sent" />
           ) : (
-            <Clock className="size-3" aria-label="Sending" />
+            <Clock className="size-3 opacity-70" aria-label="Sending" />
           )}
         </Meta>
       </Bubble>

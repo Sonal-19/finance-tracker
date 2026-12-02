@@ -13,6 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import * as React from "react";
+import { ChatFabHost } from "@/components/chat-fab/chat-fab-host";
 import { Logo } from "@/components/common/logo";
 import { ScanButton, ScannerHost } from "@/components/scan/scan-button";
 import { SplitSheet } from "@/components/split/split-sheet";
@@ -427,6 +428,7 @@ export function AppShell({
         </div>
       </nav>
 
+      <ChatFabHost pathname={pathname} />
       <TransactionSheet />
       <SplitSheet />
       <ScannerHost />

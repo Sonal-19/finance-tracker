@@ -14,7 +14,12 @@
     "deploy:frontend": "zsh scripts/deploy-frontend.sh",
     "deploy:seed": "zsh scripts/deploy-seed.sh",
     "deploy:make-admin": "zsh scripts/deploy-make-admin.sh",
-    "deploy:create-admin": "zsh scripts/deploy-create-admin.sh"
+    "deploy:create-admin": "zsh scripts/deploy-create-admin.sh",
+    "setup:server": "bash scripts/setup-server.sh",
+    "server:logs": "ssh root@oc 'tail -f /root/finance-tracker/server/server.log'",
+    "server:events": "ssh root@oc 'journalctl -u finance-tracker-api -f'",
+    "server:status": "ssh root@oc 'systemctl status finance-tracker-api --no-pager && systemctl is-enabled finance-tracker-api'",
+    "server:restart": "ssh root@oc 'systemctl restart finance-tracker-api'"
   },
   "workspaces": {
     "catalog": {
