@@ -153,6 +153,8 @@ function SettingsPage() {
         <BlockedUsers />
       </SectionCard>
 
+      <UpiCard />
+
       <AppearanceCard />
 
       <DashboardCard />
@@ -614,6 +616,58 @@ function AppCard() {
             : "Works offline in this browser. To install it, use a browser that supports installing web apps (Chrome, Edge, or Safari on iPhone and Mac)."}
       </p>
       <InstallButton className="sm:w-auto" />
+    </SectionCard>
+  );
+}
+
+const UPI_PATTERN = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,63}$/;
+
+/** The UPI ID people see in chats and on split cards, so they can pay the
+ * user straight from a UPI app. */
+function UpiCard() {
+  const { user } = useAuth();
+  const update = useUpdateProfile();
+  const [upi, setUpi] = useState(user?.upiId ?? "");
+  const value = upi.trim().toLowerCase();
+  const valid = !value || UPI_PATTERN.test(value);
+  return (
+    <SectionCard title="UPI ID for getting paid">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) update.mutate({ upiId: value || null });
+        }}
+      >
+        <Field
+          label="UPI ID"
+          htmlFor="set-upi"
+          hint={
+            valid
+              ? "People you split with see it in your chat and can pay you with any UPI app. Leave empty to hide it."
+              : "That doesn't look like a UPI ID (e.g. name@okaxis)."
+          }
+        >
+          <Input
+            id="set-upi"
+            inputMode="email"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="name@okaxis"
+            maxLength={100}
+            aria-invalid={!valid}
+            value={upi}
+            onChange={(e) => setUpi(e.target.value)}
+          />
+        </Field>
+        <Button
+          type="submit"
+          disabled={update.isPending || !valid || value === (user?.upiId ?? "")}
+        >
+          Save UPI ID
+        </Button>
+      </form>
     </SectionCard>
   );
 }

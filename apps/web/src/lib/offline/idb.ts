@@ -32,5 +32,12 @@ export const queryPersister = createAsyncStoragePersister({
   throttleTime: 1000,
 });
 
+/** Where the lazy chat module keeps its unsent messages (named here so the
+ * main bundle can drop them for another user without loading chat). */
+export const CHAT_OUTBOX_KEY = "chat-outbox";
+
+/** Drop one saved value. */
+export const forgetKey = (name: string) => del(name, store);
+
 /** Forget everything kept on this device (on logout or a different user). */
 export const clearOfflineStore = () => clear(store);

@@ -235,24 +235,6 @@ function PersonLinkSheet({
           </Field>
         </div>
 
-        {upiId && (
-          <label className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
-            <span>
-              <span className="block font-medium">
-                Add a "Pay with a UPI app" button
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                Many apps refuse payments started from a link, so by default
-                they only get the QR code to scan.
-              </span>
-            </span>
-            <Switch
-              checked={form.payButton}
-              onCheckedChange={(v) => set("payButton", v)}
-            />
-          </label>
-        )}
-
         <label className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
           <span>
             <span className="block font-medium">

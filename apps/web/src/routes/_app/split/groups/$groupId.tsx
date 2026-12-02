@@ -1,5 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, HandCoins, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  HandCoins,
+  MessagesSquare,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
@@ -104,6 +111,11 @@ function GroupPage() {
           onClick={() => openSplit({ groupId: group.id })}
         >
           <Plus /> Add group expense
+        </Button>
+        <Button asChild size="lg" variant="secondary" className="mt-2 w-full">
+          <Link to="/chat/$key" params={{ key: `g${group.id}` }}>
+            <MessagesSquare /> Group chat
+          </Link>
         </Button>
       </div>
 

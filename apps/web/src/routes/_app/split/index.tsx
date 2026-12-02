@@ -1,5 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Plus, UserPlus, Users } from "lucide-react";
+import {
+  ChevronRight,
+  MessagesSquare,
+  Plus,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
@@ -59,9 +65,16 @@ function SplitPage() {
         title="Split & share"
         description="Share bills with friends, office colleagues and family, and get your money back."
         actions={
-          <Button onClick={() => openNew()}>
-            <Plus /> Split an expense
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/chat">
+                <MessagesSquare /> Chats
+              </Link>
+            </Button>
+            <Button onClick={() => openNew()}>
+              <Plus /> Split an expense
+            </Button>
+          </div>
         }
       />
 
@@ -340,6 +353,21 @@ function SharedTab() {
                   </span>
                 </button>
               )}
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                {s.dispute === "open" && (
+                  <span className="rounded-full bg-warning/15 px-2 py-0.5 font-medium">
+                    Disputed
+                  </span>
+                )}
+                <Link
+                  to="/chat/$key"
+                  params={{ key: `u${s.ownerId}` }}
+                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                >
+                  <MessagesSquare className="size-3.5" />
+                  {s.dispute === "open" ? "Open chat" : "Chat or dispute"}
+                </Link>
+              </div>
             </div>
             <div className="text-right">
               <p className="tabular font-semibold text-expense">

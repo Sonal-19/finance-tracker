@@ -50,6 +50,9 @@ export const usersTable = pgTable(
     masterSince: pg.timestamp("master_since", { withTimezone: true }),
     status: userStatusEnum("status").notNull().default("active"),
     suspendedAt: pg.timestamp("suspended_at", { withTimezone: true }),
+    /** The user's UPI ID (e.g. name@okbank), shown to people they split
+     * with so they can be paid straight from a UPI app; null = not set. */
+    upiId: pg.text("upi_id"),
     /** Overall monthly spending budget; null = not set. */
     monthlyBudget: pg.bigint("monthly_budget", { mode: "number" }),
     createdAt: pg

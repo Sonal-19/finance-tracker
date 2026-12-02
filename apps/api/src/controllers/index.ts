@@ -6,6 +6,7 @@ import { authController } from "./auth-controller";
 import { booksController } from "./books-controller";
 import { budgetsController } from "./budgets-controller";
 import { categoriesController } from "./categories-controller";
+import { chatController } from "./chat-controller";
 import { eventsController } from "./events-controller";
 import { fxController } from "./fx-controller";
 import { goalsController } from "./goals-controller";
@@ -44,6 +45,7 @@ const userControllers = new Elysia({ name: "user_controllers" })
   .use(goalsController)
   .use(fxController)
   .use(splitControllers)
+  .use(chatController)
   .use(accountControllers)
   .use(eventsController)
   .use(booksController)

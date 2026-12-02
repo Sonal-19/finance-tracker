@@ -337,6 +337,7 @@ export function useUpdateProfile() {
       username?: string;
       taggedExpenses?: "manual" | "auto";
       monthlyBudget?: number | null;
+      upiId?: string | null;
     }) => callMsg(api.profile.patch(b)),
     onSuccess: ({ message, data }) => {
       toast.success(message);

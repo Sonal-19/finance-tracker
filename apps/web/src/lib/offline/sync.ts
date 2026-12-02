@@ -7,7 +7,7 @@ import { ApiError, api, call, callMsg } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { useBookStore } from "@/stores/book-store";
 import { useDraftStore } from "@/stores/draft-store";
-import { clearOfflineStore } from "./idb";
+import { CHAT_OUTBOX_KEY, clearOfflineStore, forgetKey } from "./idb";
 import {
   applyChange,
   buildSplit,
@@ -722,6 +722,9 @@ export const pendingCount = () => outbox().ops.length;
 function resetPerUserStores(ownerId: number | null) {
   useDraftStore.setState({ drafts: {}, ownerId });
   useBookStore.setState({ bookId: null });
+  // The lazy chat module's outbox (lib/chat/chat-sync.ts). It also checks
+  // its owner when it loads, in case it is already in memory.
+  void forgetKey(CHAT_OUTBOX_KEY);
 }
 
 /** Resolves once the stores kept in IndexedDB have loaded, so the owner

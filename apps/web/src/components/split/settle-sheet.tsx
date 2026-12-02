@@ -6,7 +6,7 @@ import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAddSettlement } from "@/hooks/use-splits";
-import { formatAmount, toAmount, todayStr } from "@/lib/format";
+import { formatAmount, fromAmount, toAmount, todayStr } from "@/lib/format";
 
 export type SettleTarget = {
   personId: number;
@@ -36,7 +36,7 @@ export function SettleSheet({
       setDirection(value.net < 0 ? "paid" : "received");
       setAmount(
         Math.abs(value.net) > 0
-          ? String(Math.round(Math.abs(value.net) * 100) / 100)
+          ? String(fromAmount(Math.abs(value.net)))
           : "",
       );
       setDate(todayStr());

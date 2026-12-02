@@ -1,4 +1,4 @@
-import { Copy, Lock, Smartphone } from "lucide-react";
+import { Copy, Lock } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,7 +7,7 @@ import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { upiLink } from "@/hooks/use-shares";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import { fromAmount, toAmount } from "@/lib/format";
 
 /** The password step of a protected share link. */
 export function UnlockForm({
@@ -62,7 +62,8 @@ export function UnlockForm({
   );
 }
 
-/** A UPI QR (and optional app button) for paying the link's owner. */
+/** A UPI QR and copyable UPI ID for paying the link's owner. No `upi://`
+ * intent button: NPCI blocks payments started from links. */
 export function PayCard({
   upi,
   due,
@@ -81,7 +82,7 @@ export function PayCard({
     <section className="rounded-3xl border bg-card p-5 print:hidden">
       <h2 className="font-semibold">Pay {upi.payeeName}</h2>
       <p className="text-sm text-muted-foreground">
-        Scan this QR code with any UPI app.
+        Scan this QR code with any UPI app, or copy the UPI ID.
       </p>
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
         {/* QR codes need dark-on-light to scan, whatever the theme. */}
@@ -105,14 +106,6 @@ export function PayCard({
               }}
             />
           </Field>
-          {upi.button === "shown" && (
-            <Button size="lg" className="w-full" asChild>
-              <a href={link}>
-                <Smartphone /> Pay
-                {amount > 0 ? ` ${formatAmount(amount)}` : ""} with a UPI app
-              </a>
-            </Button>
-          )}
           <button
             type="button"
             className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

@@ -21,7 +21,19 @@ export function SplitRow({ split, effect }: { split: Split; effect?: number }) {
     >
       <CategoryIcon icon={icon.icon} color={icon.color} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{split.description}</p>
+        <p className="flex items-center gap-1.5 font-medium">
+          <span className="truncate">{split.description}</span>
+          {!!split.disputes?.length && (
+            <span
+              className="shrink-0 rounded-full bg-warning/15 px-1.5 py-px text-[10px] font-semibold"
+              title={split.disputes
+                .map((d) => `${d.name}: ${d.reason}`)
+                .join("\n")}
+            >
+              Disputed
+            </span>
+          )}
+        </p>
         <p className="truncate text-xs text-muted-foreground">
           {[
             shortDate(split.date),

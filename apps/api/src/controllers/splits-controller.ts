@@ -13,6 +13,7 @@ import {
   settlementsTable,
   sharedSplitDecisions,
   sharedSplitPrefsTable,
+  splitDisputesTable,
   splitGroupMembersTable,
   splitGroupsTable,
   splitMethods,
@@ -22,6 +23,11 @@ import {
   usersTable,
 } from "$/db/schema";
 import { resolveAccountId } from "$/lib/services/account-service";
+import {
+  postSettlementCard,
+  postSplitCard,
+  splitRooms,
+} from "$/lib/services/chat-service";
 import { resolveBookId } from "$/lib/services/book-service";
 import { rateLimitService } from "$/lib/services/rate-limit-service";
 import {
@@ -106,7 +112,7 @@ async function hydrateSplits(userId: number, rows: SplitRow[]) {
   const catIds = [
     ...new Set(rows.map((r) => r.categoryId).filter((x): x is number => !!x)),
   ];
-  const [payers, groups, cats] = await Promise.all([
+  const [payers, groups, cats, disputes] = await Promise.all([
     ownedPeople(userId, personIds),
     groupIds.length
       ? db
@@ -120,6 +126,21 @@ async function hydrateSplits(userId: number, rows: SplitRow[]) {
           .from(categoriesTable)
           .where(inArray(categoriesTable.id, catIds))
       : [],
+    db
+      .select({
+        splitId: splitDisputesTable.splitId,
+        userId: splitDisputesTable.userId,
+        name: usersTable.name,
+        reason: splitDisputesTable.reason,
+      })
+      .from(splitDisputesTable)
+      .innerJoin(usersTable, eq(usersTable.id, splitDisputesTable.userId))
+      .where(
+        and(
+          inArray(splitDisputesTable.splitId, ids),
+          eq(splitDisputesTable.status, "open"),
+        ),
+      ),
   ]);
 
   return rows.map((r) => {
@@ -153,6 +174,10 @@ async function hydrateSplits(userId: number, rows: SplitRow[]) {
           }
         : null,
       paidBy: payer ? { id: payer.id, name: payer.name } : null,
+      /** Open disputes from tagged people (resolve them in the chat). */
+      disputes: disputes
+        .filter((d) => d.splitId === r.id)
+        .map(({ splitId: _s, ...d }) => d),
       myShare: amountOf(myShare),
       /** + others owe the user this much from this bill, − the user owes the payer. */
       myEffect: payer ? -amountOf(myShare) : amountOf(r.total - myShare),
@@ -860,8 +885,10 @@ const splitsController = new Elysia({
         date: splitsTable.date,
         total: splitsTable.total,
         myShare: splitSharesTable.amount,
+        ownerId: usersTable.id,
         ownerName: usersTable.name,
         ownerUsername: usersTable.username,
+        dispute: splitDisputesTable.status,
         copyId: transactionsTable.id,
         picked: sharedSplitPrefsTable.categoryId,
         sourceCategory: {
@@ -890,6 +917,13 @@ const splitsController = new Elysia({
         ),
       )
       .leftJoin(mine, eq(mine.id, transactionsTable.categoryId))
+      .leftJoin(
+        splitDisputesTable,
+        and(
+          eq(splitDisputesTable.splitId, splitsTable.id),
+          eq(splitDisputesTable.userId, user.id),
+        ),
+      )
       .leftJoin(
         sharedSplitPrefsTable,
         and(
@@ -1156,7 +1190,13 @@ const splitsController = new Elysia({
       void splitSnapshot(user.id, id).then((after) =>
         notifySplitChange(user, null, after),
       );
-      return ok(await getSplit(user.id, id), "Expense split");
+      const made = await getSplit(user.id, id);
+      if (made)
+        void postSplitCard(user.id, id, "created", {
+          description: made.description,
+          total: made.total,
+        }).catch((e) => console.error("[Chat] split card", e));
+      return ok(made, "Expense split");
     },
     { body: t.Composite([splitBody, t.Object({ clientId: tClientId })]) },
   )
@@ -1201,9 +1241,14 @@ const splitsController = new Elysia({
       void splitSnapshot(user.id, params.id).then((after) =>
         notifySplitChange(user, before, after),
       );
+      const saved = (await getSplit(user.id, params.id))!;
+      void postSplitCard(user.id, params.id, "updated", {
+        description: saved.description,
+        total: saved.total,
+      }).catch((e) => console.error("[Chat] split card", e));
       return ok(
         {
-          ...(await getSplit(user.id, params.id))!,
+          ...saved,
           /** What this edit replaced when it won over a change made elsewhere. */
           replaced: verdict === "overwrite" ? existing : null,
         },
@@ -1224,6 +1269,8 @@ const splitsController = new Elysia({
     "/:id",
     async ({ user, params, status }) => {
       const before = await splitSnapshot(user.id, params.id);
+      // Where its card goes, worked out while the split still exists.
+      const rooms = before ? await splitRooms(user.id, params.id) : [];
       // Cascades to shares and to the user's share transaction.
       const [row] = await db
         .delete(splitsTable)
@@ -1231,7 +1278,16 @@ const splitsController = new Elysia({
           and(eq(splitsTable.id, params.id), eq(splitsTable.userId, user.id)),
         )
         .returning();
-      if (row) void notifySplitChange(user, before, null);
+      if (row) {
+        void notifySplitChange(user, before, null);
+        void postSplitCard(
+          user.id,
+          params.id,
+          "deleted",
+          { description: row.description, total: row.total },
+          rooms,
+        ).catch((e) => console.error("[Chat] split card", e));
+      }
       return row
         ? ok(null, "Split deleted")
         : status(404, fail("Split not found"));
@@ -1282,6 +1338,11 @@ const settlementsController = new Elysia({
             )
             .limit(1)
         )[0]?.id;
+      // A retry (no new row) already has its card.
+      if (row)
+        void postSettlementCard(row.id).catch((e) =>
+          console.error("[Chat] payment card", e),
+        );
       return ok(
         { id: id ?? null },
         body.direction === "received"

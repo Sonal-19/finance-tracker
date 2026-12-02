@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   HandCoins,
   MessageCircle,
+  MessagesSquare,
   Pencil,
   Phone,
   Plus,
@@ -166,6 +167,14 @@ function PersonPage() {
             </>
           )}
         </div>
+
+        {person.linkedUserId && (
+          <Button asChild size="lg" variant="secondary" className="mt-4 w-full">
+            <Link to="/chat/$key" params={{ key: `u${person.linkedUserId}` }}>
+              <MessagesSquare /> Chat with {first}
+            </Link>
+          </Button>
+        )}
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           <Button

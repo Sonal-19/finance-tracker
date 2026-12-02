@@ -115,6 +115,9 @@ export const profileController = new Elysia({
               taggedExpenses: body.taggedExpenses,
             }),
             ...(body.name !== undefined && { name: body.name.trim() }),
+            ...(body.upiId !== undefined && {
+              upiId: body.upiId?.trim().toLowerCase() || null,
+            }),
             ...(body.monthlyBudget !== undefined && {
               monthlyBudget: body.monthlyBudget,
             }),
@@ -135,6 +138,16 @@ export const profileController = new Elysia({
         username: t.Optional(t.String({ pattern: USERNAME_PATTERN })),
         taggedExpenses: t.Optional(tEnum(taggedExpenseModes)),
         name: t.Optional(t.String({ minLength: 2, maxLength: 80 })),
+        /** e.g. name@okbank; null or "" clears it. Shown to people the user
+         * splits with so they can pay them from a UPI app. */
+        upiId: t.Optional(
+          t.Nullable(
+            t.String({
+              maxLength: 100,
+              pattern: "^$|^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,63}$",
+            }),
+          ),
+        ),
         monthlyBudget: t.Optional(t.Nullable(t.Integer({ minimum: 0 }))),
       }),
     },

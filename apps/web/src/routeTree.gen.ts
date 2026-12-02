@@ -33,6 +33,8 @@ import { Route as AppAccountsIndexRouteImport } from './routes/_app/accounts/ind
 import { Route as AppAccountsAccountIdRouteImport } from './routes/_app/accounts/$accountId'
 import { Route as AppBooksIndexRouteImport } from './routes/_app/books/index'
 import { Route as AppBooksBookIdRouteImport } from './routes/_app/books/$bookId'
+import { Route as AppChatIndexRouteImport } from './routes/_app/chat/index'
+import { Route as AppChatKeyRouteImport } from './routes/_app/chat/$key'
 import { Route as AppEventsIndexRouteImport } from './routes/_app/events/index'
 import { Route as AppEventsEventIdRouteImport } from './routes/_app/events/$eventId'
 import { Route as AppSplitIndexRouteImport } from './routes/_app/split/index'
@@ -159,6 +161,16 @@ const AppBooksBookIdRoute = AppBooksBookIdRouteImport.update({
   path: '/books/$bookId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppChatIndexRoute = AppChatIndexRouteImport.update({
+  id: '/chat/',
+  path: '/chat/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChatKeyRoute = AppChatKeyRouteImport.update({
+  id: '/chat/$key',
+  path: '/chat/$key',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEventsIndexRoute = AppEventsIndexRouteImport.update({
   id: '/events/',
   path: '/events/',
@@ -215,10 +227,12 @@ export interface FileRoutesByFullPath {
   '/admin/sessions': typeof AdminAdminSessionsRoute
   '/accounts/$accountId': typeof AppAccountsAccountIdRoute
   '/books/$bookId': typeof AppBooksBookIdRoute
+  '/chat/$key': typeof AppChatKeyRoute
   '/events/$eventId': typeof AppEventsEventIdRoute
   '/admin/': typeof AdminAdminIndexRoute
   '/accounts/': typeof AppAccountsIndexRoute
   '/books/': typeof AppBooksIndexRoute
+  '/chat/': typeof AppChatIndexRoute
   '/events/': typeof AppEventsIndexRoute
   '/split/': typeof AppSplitIndexRoute
   '/admin/users/$userId': typeof AdminAdminUsersUserIdRoute
@@ -246,10 +260,12 @@ export interface FileRoutesByTo {
   '/admin/sessions': typeof AdminAdminSessionsRoute
   '/accounts/$accountId': typeof AppAccountsAccountIdRoute
   '/books/$bookId': typeof AppBooksBookIdRoute
+  '/chat/$key': typeof AppChatKeyRoute
   '/events/$eventId': typeof AppEventsEventIdRoute
   '/admin': typeof AdminAdminIndexRoute
   '/accounts': typeof AppAccountsIndexRoute
   '/books': typeof AppBooksIndexRoute
+  '/chat': typeof AppChatIndexRoute
   '/events': typeof AppEventsIndexRoute
   '/split': typeof AppSplitIndexRoute
   '/admin/users/$userId': typeof AdminAdminUsersUserIdRoute
@@ -280,10 +296,12 @@ export interface FileRoutesById {
   '/_admin/admin/sessions': typeof AdminAdminSessionsRoute
   '/_app/accounts/$accountId': typeof AppAccountsAccountIdRoute
   '/_app/books/$bookId': typeof AppBooksBookIdRoute
+  '/_app/chat/$key': typeof AppChatKeyRoute
   '/_app/events/$eventId': typeof AppEventsEventIdRoute
   '/_admin/admin/': typeof AdminAdminIndexRoute
   '/_app/accounts/': typeof AppAccountsIndexRoute
   '/_app/books/': typeof AppBooksIndexRoute
+  '/_app/chat/': typeof AppChatIndexRoute
   '/_app/events/': typeof AppEventsIndexRoute
   '/_app/split/': typeof AppSplitIndexRoute
   '/_admin/admin/users/$userId': typeof AdminAdminUsersUserIdRoute
@@ -313,10 +331,12 @@ export interface FileRouteTypes {
     | '/admin/sessions'
     | '/accounts/$accountId'
     | '/books/$bookId'
+    | '/chat/$key'
     | '/events/$eventId'
     | '/admin/'
     | '/accounts/'
     | '/books/'
+    | '/chat/'
     | '/events/'
     | '/split/'
     | '/admin/users/$userId'
@@ -344,10 +364,12 @@ export interface FileRouteTypes {
     | '/admin/sessions'
     | '/accounts/$accountId'
     | '/books/$bookId'
+    | '/chat/$key'
     | '/events/$eventId'
     | '/admin'
     | '/accounts'
     | '/books'
+    | '/chat'
     | '/events'
     | '/split'
     | '/admin/users/$userId'
@@ -377,10 +399,12 @@ export interface FileRouteTypes {
     | '/_admin/admin/sessions'
     | '/_app/accounts/$accountId'
     | '/_app/books/$bookId'
+    | '/_app/chat/$key'
     | '/_app/events/$eventId'
     | '/_admin/admin/'
     | '/_app/accounts/'
     | '/_app/books/'
+    | '/_app/chat/'
     | '/_app/events/'
     | '/_app/split/'
     | '/_admin/admin/users/$userId'
@@ -568,6 +592,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBooksBookIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/chat/': {
+      id: '/_app/chat/'
+      path: '/chat'
+      fullPath: '/chat/'
+      preLoaderRoute: typeof AppChatIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/chat/$key': {
+      id: '/_app/chat/$key'
+      path: '/chat/$key'
+      fullPath: '/chat/$key'
+      preLoaderRoute: typeof AppChatKeyRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/events/': {
       id: '/_app/events/'
       path: '/events'
@@ -653,9 +691,11 @@ interface AppRouteChildren {
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppAccountsAccountIdRoute: typeof AppAccountsAccountIdRoute
   AppBooksBookIdRoute: typeof AppBooksBookIdRoute
+  AppChatKeyRoute: typeof AppChatKeyRoute
   AppEventsEventIdRoute: typeof AppEventsEventIdRoute
   AppAccountsIndexRoute: typeof AppAccountsIndexRoute
   AppBooksIndexRoute: typeof AppBooksIndexRoute
+  AppChatIndexRoute: typeof AppChatIndexRoute
   AppEventsIndexRoute: typeof AppEventsIndexRoute
   AppSplitIndexRoute: typeof AppSplitIndexRoute
   AppSplitGroupsGroupIdRoute: typeof AppSplitGroupsGroupIdRoute
@@ -675,9 +715,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppTransactionsRoute: AppTransactionsRoute,
   AppAccountsAccountIdRoute: AppAccountsAccountIdRoute,
   AppBooksBookIdRoute: AppBooksBookIdRoute,
+  AppChatKeyRoute: AppChatKeyRoute,
   AppEventsEventIdRoute: AppEventsEventIdRoute,
   AppAccountsIndexRoute: AppAccountsIndexRoute,
   AppBooksIndexRoute: AppBooksIndexRoute,
+  AppChatIndexRoute: AppChatIndexRoute,
   AppEventsIndexRoute: AppEventsIndexRoute,
   AppSplitIndexRoute: AppSplitIndexRoute,
   AppSplitGroupsGroupIdRoute: AppSplitGroupsGroupIdRoute,

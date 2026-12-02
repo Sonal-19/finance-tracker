@@ -9,6 +9,8 @@ export type AppUser = {
   taggedExpenses: "manual" | "auto";
   role: "user" | "admin";
   monthlyBudget: number | null;
+  /** Shown to people they split with, for UPI payments. */
+  upiId: string | null;
 };
 
 interface AuthState {

@@ -121,6 +121,7 @@ const MORE_PATHS = [
   "/books",
   "/events",
   "/split",
+  "/chat",
   "/budgets",
   "/goals",
   "/recurring",

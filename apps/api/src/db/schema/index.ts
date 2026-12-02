@@ -4,6 +4,7 @@ export * from "./finance/book-shares.sql";
 export * from "./finance/books.sql";
 export * from "./finance/budgets.sql";
 export * from "./finance/categories.sql";
+export * from "./finance/chat.sql";
 export * from "./finance/enums.sql";
 export * from "./finance/events.sql";
 export * from "./finance/goals.sql";

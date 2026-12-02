@@ -58,7 +58,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": { target: API, changeOrigin: true },
+      // `ws` lets the chat socket (/api/chat/ws) through too.
+      "/api": { target: API, changeOrigin: true, ws: true },
     },
   },
 });

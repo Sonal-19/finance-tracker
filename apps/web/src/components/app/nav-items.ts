@@ -4,6 +4,7 @@ import {
   BookOpen,
   Landmark,
   LayoutDashboard,
+  MessagesSquare,
   PartyPopper,
   PieChart,
   Repeat,
@@ -40,6 +41,7 @@ export const NAV = [
   { to: "/reports", label: "Reports", icon: PieChart, shortcut: "goReports" },
   { to: "/events", label: "Events", icon: PartyPopper, shortcut: "goEvents" },
   { to: "/split", label: "Split & share", icon: Users, shortcut: "goSplit" },
+  { to: "/chat", label: "Chats", icon: MessagesSquare },
   { to: "/budgets", label: "Budgets", icon: Wallet, shortcut: "goBudgets" },
   { to: "/goals", label: "Savings goals", icon: Target, shortcut: "goGoals" },
   {
