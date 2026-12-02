@@ -23,12 +23,14 @@ import {
   usersTable,
 } from "$/db/schema";
 import { resolveAccountId } from "$/lib/services/account-service";
+import { resolveBookId } from "$/lib/services/book-service";
 import {
+  markSettlementCardsRemoved,
   postSettlementCard,
   postSplitCard,
+  sharesGroup,
   splitRooms,
 } from "$/lib/services/chat-service";
-import { resolveBookId } from "$/lib/services/book-service";
 import { rateLimitService } from "$/lib/services/rate-limit-service";
 import {
   endSharesOf,
@@ -41,12 +43,12 @@ import {
 } from "$/lib/services/split-notify-service";
 import {
   balanceInRupees,
+  combinedBalances,
   computeShares,
   matchSharedCategory,
   ownedDebitCategory,
   ownedGroup,
   ownedPeople,
-  personBalances,
   refileFallbackCopies,
   rememberSharedCategory,
   type SharedCategoryMatch,
@@ -202,6 +204,127 @@ const personSplitIds = (personId: number) =>
     .from(splitSharesTable)
     .where(eq(splitSharesTable.personId, personId));
 
+/**
+ * Bills and payments a linked user recorded in their own books with the
+ * person there who stands for `userId`, as `userId`'s person page lists
+ * them: `effect` > 0 = they owe `userId` (the rules of `personBalances`,
+ * seen from the other side).
+ */
+async function counterpartActivity(userId: number, otherId: number) {
+  const [them] = await db
+    .select({ id: peopleTable.id, ownerName: usersTable.name })
+    .from(peopleTable)
+    .innerJoin(usersTable, eq(usersTable.id, peopleTable.userId))
+    .where(
+      and(
+        eq(peopleTable.userId, otherId),
+        eq(peopleTable.linkedUserId, userId),
+      ),
+    )
+    .limit(1);
+  if (!them) return [];
+  const [splits, shares, settlements] = await Promise.all([
+    db
+      .select({
+        split: splitsTable,
+        group: { name: splitGroupsTable.name },
+        payerName: peopleTable.name,
+      })
+      .from(splitsTable)
+      .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
+      .leftJoin(peopleTable, eq(peopleTable.id, splitsTable.paidByPersonId))
+      .where(
+        and(
+          eq(splitsTable.userId, otherId),
+          or(
+            eq(splitsTable.paidByPersonId, them.id),
+            inArray(splitsTable.id, personSplitIds(them.id)),
+          ),
+        ),
+      ),
+    db
+      .select({
+        splitId: splitSharesTable.splitId,
+        personId: splitSharesTable.personId,
+        amount: splitSharesTable.amount,
+      })
+      .from(splitSharesTable)
+      .innerJoin(splitsTable, eq(splitsTable.id, splitSharesTable.splitId))
+      .where(
+        and(
+          eq(splitsTable.userId, otherId),
+          or(
+            sql`${splitSharesTable.personId} is null`,
+            eq(splitSharesTable.personId, them.id),
+          ),
+        ),
+      ),
+    db
+      .select()
+      .from(settlementsTable)
+      .where(
+        and(
+          eq(settlementsTable.userId, otherId),
+          eq(settlementsTable.personId, them.id),
+        ),
+      ),
+  ]);
+  const shareOf = (splitId: number, personId: number | null) =>
+    shares.find((x) => x.splitId === splitId && x.personId === personId)
+      ?.amount ?? 0;
+  return [
+    ...splits.map(({ split: sp, group, payerName }) => {
+      const myShare = shareOf(sp.id, them.id);
+      const theirShare = shareOf(sp.id, null);
+      // They paid: I owe my share. I paid (their person for me): they owe
+      // their own share. A third person paid: no effect between us.
+      const effect =
+        sp.paidByPersonId === null
+          ? -myShare
+          : sp.paidByPersonId === them.id
+            ? theirShare
+            : 0;
+      return {
+        kind: "theirSplit" as const,
+        key: `t${sp.id}`,
+        date: sp.date,
+        effect: amountOf(effect),
+        theirSplit: {
+          id: sp.id,
+          description: sp.description,
+          total: amountOf(sp.total),
+          myShare: amountOf(myShare),
+          group: group?.name ?? null,
+          paidBy:
+            sp.paidByPersonId === null
+              ? them.ownerName
+              : sp.paidByPersonId === them.id
+                ? null
+                : (payerName ?? "Someone"),
+        },
+      };
+    }),
+    ...settlements.map((st) => ({
+      kind: "settlement" as const,
+      key: `q${st.id}`,
+      date: st.date,
+      // Their "received" (from me) is my "paid", and the other way round.
+      effect:
+        st.direction === "received"
+          ? amountOf(st.amount)
+          : -amountOf(st.amount),
+      settlement: {
+        ...st,
+        direction: (st.direction === "received" ? "paid" : "received") as
+          | "paid"
+          | "received",
+        amount: amountOf(st.amount),
+        recordedBy: "them" as "me" | "them",
+      },
+    })),
+  ];
+}
+
 /** The platform user behind an exact @username, if this user may tag them. */
 async function findTaggable(userId: number, username: string) {
   if (!rateLimitService.hit(`tag:${userId}`, 30, 60_000))
@@ -256,7 +379,7 @@ const peopleController = new Elysia({
         .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
         .where(eq(peopleTable.userId, user.id))
         .orderBy(peopleTable.name),
-      personBalances(user.id),
+      combinedBalances(user.id),
       // "I've paid" reports from their links, waiting for the user.
       db
         .select({
@@ -287,39 +410,43 @@ const peopleController = new Elysia({
       const [person] = await ownedPeople(user.id, [params.id]);
       if (!person) return status(404, fail("Person not found"));
       const shareSplitIds = personSplitIds(person.id);
-      const [balances, splitRows, settlements, linked] = await Promise.all([
-        personBalances(user.id),
-        db
-          .select()
-          .from(splitsTable)
-          .where(
-            and(
-              eq(splitsTable.userId, user.id),
-              or(
-                eq(splitsTable.paidByPersonId, person.id),
-                inArray(splitsTable.id, shareSplitIds),
+      const [balances, splitRows, settlements, linked, theirs] =
+        await Promise.all([
+          combinedBalances(user.id),
+          db
+            .select()
+            .from(splitsTable)
+            .where(
+              and(
+                eq(splitsTable.userId, user.id),
+                or(
+                  eq(splitsTable.paidByPersonId, person.id),
+                  inArray(splitsTable.id, shareSplitIds),
+                ),
               ),
-            ),
-          )
-          .orderBy(desc(splitsTable.date), desc(splitsTable.id)),
-        db
-          .select()
-          .from(settlementsTable)
-          .where(
-            and(
-              eq(settlementsTable.userId, user.id),
-              eq(settlementsTable.personId, person.id),
-            ),
-          )
-          .orderBy(desc(settlementsTable.date), desc(settlementsTable.id)),
-        person.linkedUserId
-          ? db
-              .select({ username: usersTable.username })
-              .from(usersTable)
-              .where(eq(usersTable.id, person.linkedUserId))
-              .limit(1)
-          : [],
-      ]);
+            )
+            .orderBy(desc(splitsTable.date), desc(splitsTable.id)),
+          db
+            .select()
+            .from(settlementsTable)
+            .where(
+              and(
+                eq(settlementsTable.userId, user.id),
+                eq(settlementsTable.personId, person.id),
+              ),
+            )
+            .orderBy(desc(settlementsTable.date), desc(settlementsTable.id)),
+          person.linkedUserId
+            ? db
+                .select({ username: usersTable.username })
+                .from(usersTable)
+                .where(eq(usersTable.id, person.linkedUserId))
+                .limit(1)
+            : [],
+          person.linkedUserId
+            ? counterpartActivity(user.id, person.linkedUserId)
+            : [],
+        ]);
       const splits = await hydrateSplits(user.id, splitRows);
       const activity = [
         ...splits.map((s) => {
@@ -348,8 +475,15 @@ const peopleController = new Elysia({
             st.direction === "received"
               ? -amountOf(st.amount)
               : amountOf(st.amount),
-          settlement: { ...st, amount: amountOf(st.amount) },
+          settlement: {
+            ...st,
+            amount: amountOf(st.amount),
+            recordedBy: "me" as "me" | "them",
+          },
         })),
+        // What they recorded about the user in their own books: it counts
+        // in the balance above, so it's listed too (read-only here).
+        ...theirs,
       ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
       return ok({
         person: { ...person, username: linked[0]?.username ?? null },
@@ -658,8 +792,9 @@ const groupsController = new Elysia({
       if (!group) return status(404, fail("Group not found"));
       const [members, balances, splitRows] = await Promise.all([
         groupMembers([group.id]),
-        // Overall balance with each member (repayments are rarely tied to one group).
-        personBalances(user.id),
+        // Overall balance with each member (repayments are rarely tied to
+        // one group), both sides' books: the same number the chats show.
+        combinedBalances(user.id),
         db
           .select()
           .from(splitsTable)
@@ -1061,7 +1196,7 @@ const splitsController = new Elysia({
     },
   )
   .get("/summary", async ({ user }) => {
-    const balances = await personBalances(user.id);
+    const balances = await combinedBalances(user.id);
     let owedToYou = 0;
     let youOwe = 0;
     for (const b of balances.values()) {
@@ -1307,7 +1442,14 @@ const settlementsController = new Elysia({
     async ({ user, body, status }) => {
       const [person] = await ownedPeople(user.id, [body.personId]);
       if (!person) return status(404, fail("Person not found"));
-      if (body.groupId && !(await ownedGroup(user.id, body.groupId)))
+      // The group a payment was recorded from, so its card lands in that
+      // group's chat: the owner's group, or (for a member paying the owner
+      // back from the group chat) a group both of them are in.
+      if (
+        body.groupId &&
+        !(await ownedGroup(user.id, body.groupId)) &&
+        !(await sharesGroup(user.id, person.linkedUserId, body.groupId))
+      )
         return status(404, fail("Group not found"));
       // A retried offline create with the same clientId is a no-op.
       const [row] = await db
@@ -1365,6 +1507,8 @@ const settlementsController = new Elysia({
   .delete(
     "/:id",
     async ({ user, params, status }) => {
+      // Its chat cards say it was removed (they lose the link on delete).
+      await markSettlementCardsRemoved(user.id, params.id);
       const [row] = await db
         .delete(settlementsTable)
         .where(

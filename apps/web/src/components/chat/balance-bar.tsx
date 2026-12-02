@@ -21,11 +21,13 @@ export function BalanceBar({
   isGroupOwner,
   onPay,
   onSettle,
+  onSettleMember,
 }: {
   balance: RoomBalance;
   isGroupOwner: boolean;
   onPay: (amount: number) => void;
   onSettle: () => void;
+  onSettleMember: (m: RoomBalance["members"][number]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const { net, other } = balance;
@@ -100,7 +102,7 @@ export function BalanceBar({
 
       {open && (
         <div className="chat-in space-y-2 border-t px-4 py-3 text-sm">
-          {balance.kind === "direct" && (
+          {!groupOwner && (
             <>
               <Row
                 label="From your bills with them"
@@ -122,14 +124,24 @@ export function BalanceBar({
                 />
                 <span className="min-w-0 flex-1 truncate">{m.name}</span>
                 <Amount value={m.net} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  disabled={settled(m.net)}
+                  onClick={() => onSettleMember(m)}
+                >
+                  Settle
+                </Button>
               </div>
             ))}
-          {balance.kind === "group" && !groupOwner && (
-            <p className="text-muted-foreground">
-              Group bills are kept in {first}'s books; this is what's between
-              you and {first} in this group.
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            {groupOwner
+              ? "Overall with each member, across all bills and groups, the same as the group page. Payments anyone records count here."
+              : balance.kind === "group"
+                ? `Everything between you and ${first}, this group and any other bills, the same as your chat with ${first}. Payments either of you records count here.`
+                : `Every bill and payment between you, whoever recorded it. Your group chats with ${first} show this same number.`}
+          </p>
           {owe && !other.upiId && (
             <p className="text-xs text-muted-foreground">
               {first} hasn't added a UPI ID yet, so pay them another way and

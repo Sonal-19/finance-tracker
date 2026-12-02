@@ -84,6 +84,9 @@ export type ChatMeta = {
   /** dispute cards */
   step?: "opened" | "resolved" | "withdrawn";
   reason?: string;
+  /** settlement cards: the payment was deleted afterwards (it no longer
+   * counts; the card stays so the history makes sense). */
+  removed?: boolean;
 };
 
 export const chatMessagesTable = pgTable(
@@ -133,6 +136,31 @@ export const chatMessagesTable = pgTable(
   ],
 );
 export type SelectChatMessage = typeof chatMessagesTable.$inferSelect;
+
+/** "Delete for me": a member hiding one message from their own view. The
+ * message stays for everyone else (and a split / payment card hidden here
+ * still counts in balances: hiding never touches money). */
+export const chatMessageHidesTable = pgTable(
+  "chat_message_hides",
+  (pg) => ({
+    messageId: pg
+      .bigint("message_id", { mode: "number" })
+      .notNull()
+      .references(() => chatMessagesTable.id, { onDelete: "cascade" }),
+    userId: pg
+      .integer("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    hiddenAt: pg
+      .timestamp("hidden_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.messageId, t.userId] }),
+    index("chat_message_hides_user_idx").on(t.userId),
+  ],
+);
 
 /** Up to which message each member has read a room (unread counts), and up
  * to which one has reached one of their devices (`delivered_id`, the grey

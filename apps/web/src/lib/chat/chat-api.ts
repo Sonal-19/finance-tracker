@@ -90,7 +90,9 @@ export function addMessages(key: string, msgs: ChatMessage[]) {
   patchRoom(key, (d) => ({ ...d, messages: mergeMessages(d.messages, msgs) }));
 }
 
-/** Pulls what arrived after the newest message this device has. */
+/** Pulls what arrived after the newest message this device has. A bill or
+ * payment card means money moved: the room's balance and the Split & share
+ * screens are refetched too, so every number agrees. */
 export async function fetchNewer(key: string) {
   const d = qc.getQueryData<RoomData>(roomKey(key));
   if (!d) return;
@@ -100,6 +102,16 @@ export async function fetchNewer(key: string) {
   );
   addMessages(key, res.messages);
   patchRoom(key, (x) => ({ ...x, seen: res.seen, delivered: res.delivered }));
+  if (res.messages.some((m) => m.kind === "split" || m.kind === "settlement"))
+    refreshMoney(key);
+}
+
+/** The room (its balance) and the Split & share data (people, groups,
+ * bills, summary). Query keys only: nothing from the main bundle imported. */
+export function refreshMoney(key?: string) {
+  if (key) void qc.invalidateQueries({ queryKey: roomKey(key) });
+  for (const k of ["people", "split-groups", "splits"])
+    void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export async function fetchOlder(key: string) {
@@ -155,5 +167,12 @@ export function markRead(key: string, id: number) {
 export const ensurePerson = (key: string) =>
   call(api.chat.rooms({ key }).person.post()).then((r) => r.personId);
 
+/** Delete for everyone (my own text messages). */
 export const deleteMessage = (id: number) =>
   call(api.chat.messages({ id }).delete());
+
+/** Delete for me: any message, from my view only. */
+export const hideMessage = (id: number) =>
+  call(api.chat.messages({ id }).hide.post());
+export const unhideMessage = (id: number) =>
+  call(api.chat.messages({ id }).hide.delete());

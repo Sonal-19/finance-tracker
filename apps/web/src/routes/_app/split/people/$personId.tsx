@@ -7,6 +7,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  Receipt,
   Share2,
   Trash2,
 } from "lucide-react";
@@ -227,6 +228,14 @@ function PersonPage() {
             {activity.map((a) =>
               a.kind === "split" ? (
                 <SplitRow key={a.key} split={a.split} effect={a.effect} />
+              ) : a.kind === "theirSplit" ? (
+                <TheirSplitRow
+                  key={a.key}
+                  first={first ?? person.name}
+                  date={a.date}
+                  effect={a.effect}
+                  split={a.theirSplit}
+                />
               ) : (
                 <div key={a.key} className="flex items-center gap-3 px-4 py-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
@@ -239,7 +248,12 @@ function PersonPage() {
                         : `You paid ${first}`}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {[shortDate(a.date), a.settlement.note]
+                      {[
+                        shortDate(a.date),
+                        a.settlement.note,
+                        a.settlement.recordedBy === "them" &&
+                          `recorded by ${first}`,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -247,23 +261,26 @@ function PersonPage() {
                   <span className="tabular font-semibold">
                     {formatAmount(a.settlement.amount)}
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Delete payment"
-                    onClick={async () => {
-                      if (
-                        await confirm({
-                          title: "Delete this payment?",
-                          confirmText: "Delete",
-                          destructive: true,
-                        })
-                      )
-                        delSettlement.mutate(a.settlement.id);
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
+                  {/* Only who recorded a payment can remove it. */}
+                  {a.settlement.recordedBy === "me" && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Delete payment"
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: "Delete this payment?",
+                            confirmText: "Delete",
+                            destructive: true,
+                          })
+                        )
+                          delSettlement.mutate(a.settlement.id);
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
                 </div>
               ),
             )}
@@ -294,6 +311,65 @@ function PersonPage() {
 
       <PersonSheet value={editing} onClose={() => setEditing(null)} />
       <SettleSheet value={settle} onClose={() => setSettle(null)} />
+    </div>
+  );
+}
+
+/** A bill the other user added in their own books with you on it. It
+ * counts in the balance, so it's listed; it's theirs to edit. */
+function TheirSplitRow({
+  first,
+  date,
+  effect,
+  split,
+}: {
+  first: string;
+  date: string;
+  effect: number;
+  split: {
+    description: string;
+    total: number;
+    group: string | null;
+    paidBy: string | null;
+  };
+}) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+        <Receipt className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{split.description}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {[
+            shortDate(date),
+            split.group,
+            `${split.paidBy ? split.paidBy.split(" ")[0] : "You"} paid ${formatAmount(split.total)}`,
+            `added by ${first}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-[11px] text-muted-foreground">
+          {effect === 0
+            ? "not involved"
+            : effect > 0
+              ? "you lent"
+              : "you borrowed"}
+        </p>
+        {effect !== 0 && (
+          <p
+            className={cn(
+              "tabular text-sm font-semibold",
+              effect > 0 ? "text-income" : "text-expense",
+            )}
+          >
+            {formatAmount(Math.abs(effect))}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

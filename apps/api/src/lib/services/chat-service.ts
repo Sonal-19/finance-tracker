@@ -32,9 +32,9 @@ import {
 } from "$/db/schema";
 import { amountOf, formatAmount } from "$/lib/utils/money";
 import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
-import { markDelivered, onlineSet } from "./chat-presence";
+import { markDelivered, notHiddenFor, onlineSet } from "./chat-presence";
 import { pushService } from "./push-service";
-import { personBalances } from "./split-service";
+import { combinedBalances, personBalances } from "./split-service";
 
 /* ============================ room keys ============================ */
 
@@ -408,6 +408,45 @@ export async function postSettlementCard(settlementId: number) {
   });
 }
 
+/** `userId` and `otherId` are both members of group `groupId` (its owner
+ * or a linked member person). */
+export async function sharesGroup(
+  userId: number,
+  otherId: number | null,
+  groupId: number,
+) {
+  if (!otherId) return false;
+  const info = await groupInfo(groupId);
+  return !!info?.memberIds.includes(userId) && info.memberIds.includes(otherId);
+}
+
+/** Before a payment is deleted: its cards keep their names and amount but
+ * say it no longer counts, and every room showing one refreshes (its
+ * balance moved). */
+export async function markSettlementCardsRemoved(
+  ownerId: number,
+  settlementId: number,
+) {
+  const M = chatMessagesTable;
+  const rows = await db
+    .update(M)
+    .set({ meta: sql`${M.meta} || '{"removed":true}'::jsonb` })
+    .where(
+      and(
+        eq(M.settlementId, settlementId),
+        sql`exists (select 1 from ${settlementsTable} s where s.id = ${settlementId} and s.user_id = ${ownerId})`,
+      ),
+    )
+    .returning({ roomId: M.roomId });
+  const ids = [...new Set(rows.map((r) => r.roomId))];
+  if (!ids.length) return;
+  const rooms = await db
+    .select()
+    .from(chatRoomsTable)
+    .where(inArray(chatRoomsTable.id, ids));
+  for (const room of rooms) await broadcast(room, { t: "refresh" });
+}
+
 /* ============================ posting ============================ */
 
 async function broadcast(
@@ -652,7 +691,7 @@ export async function roomsFor(userId: number) {
     db
       .selectDistinctOn([chatMessagesTable.roomId])
       .from(chatMessagesTable)
-      .where(inArray(chatMessagesTable.roomId, ids))
+      .where(and(inArray(chatMessagesTable.roomId, ids), notHiddenFor(userId)))
       .orderBy(
         chatMessagesTable.roomId,
         desc(chatMessagesTable.createdAt),
@@ -676,6 +715,7 @@ export async function roomsFor(userId: number) {
           inArray(chatMessagesTable.roomId, ids),
           sql`${chatMessagesTable.id} > coalesce(${chatReadsTable.lastReadId}, 0)`,
           sql`${chatMessagesTable.senderId} is distinct from ${userId}`,
+          notHiddenFor(userId),
         ),
       )
       .groupBy(chatMessagesTable.roomId),
@@ -786,14 +826,16 @@ export async function roomsFor(userId: number) {
 /** Messages of a room: the latest page, older than `before`, or newer than `after`. */
 export async function roomMessages(
   roomId: number,
+  viewerId: number,
   page: { before?: number; after?: number },
 ) {
   const M = chatMessagesTable;
+  const visible = notHiddenFor(viewerId);
   if (page.after !== undefined) {
     return db
       .select()
       .from(M)
-      .where(and(eq(M.roomId, roomId), sql`${M.id} > ${page.after}`))
+      .where(and(eq(M.roomId, roomId), sql`${M.id} > ${page.after}`, visible))
       .orderBy(asc(M.createdAt), asc(M.id))
       .limit(200);
   }
@@ -810,7 +852,7 @@ export async function roomMessages(
   const rows = await db
     .select()
     .from(M)
-    .where(and(eq(M.roomId, roomId), cursor))
+    .where(and(eq(M.roomId, roomId), cursor, visible))
     .orderBy(desc(M.createdAt), desc(M.id))
     .limit(PAGE + 1);
   return rows.reverse();
@@ -981,79 +1023,40 @@ async function splitCards(viewerId: number, ids: number[]) {
 
 /* ============================ balances ============================ */
 
-/** What the viewer and the room's other side owe each other right now, with
- * the UPI IDs needed to pay. Direct: both users' books combined. Group: the
- * owner's books for that group (the only ledger a group has). */
-export async function roomBalance(
-  viewerId: number,
-  room: SelectChatRoom,
-  group: typeof splitGroupsTable.$inferSelect | null,
-) {
-  if (room.kind === "direct") {
-    const otherId = room.userLo === viewerId ? room.userHi! : room.userLo!;
-    const [persons, others] = await Promise.all([
-      db
-        .select({ id: peopleTable.id, userId: peopleTable.userId })
-        .from(peopleTable)
-        .where(
-          or(
-            and(
-              eq(peopleTable.userId, viewerId),
-              eq(peopleTable.linkedUserId, otherId),
-            ),
-            and(
-              eq(peopleTable.userId, otherId),
-              eq(peopleTable.linkedUserId, viewerId),
-            ),
-          ),
+/** Between two users: both users' books combined (the same number
+ * `combinedBalances` gives each of them for the other). + `otherId` owes the
+ * viewer, − the viewer owes them. */
+async function pairBalance(viewerId: number, otherId: number) {
+  const persons = await db
+    .select({ id: peopleTable.id, userId: peopleTable.userId })
+    .from(peopleTable)
+    .where(
+      or(
+        and(
+          eq(peopleTable.userId, viewerId),
+          eq(peopleTable.linkedUserId, otherId),
         ),
-      db
-        .select({
-          id: usersTable.id,
-          name: usersTable.name,
-          username: usersTable.username,
-          upiId: usersTable.upiId,
-        })
-        .from(usersTable)
-        .where(inArray(usersTable.id, [viewerId, otherId])),
-    ]);
-    const myPerson = persons.find((p) => p.userId === viewerId) ?? null;
-    const theirPerson = persons.find((p) => p.userId === otherId) ?? null;
-    const [mine, theirs] = await Promise.all([
-      myPerson
-        ? personBalances(viewerId).then((m) => m.get(myPerson.id)?.net ?? 0)
-        : 0,
-      theirPerson
-        ? personBalances(otherId).then((m) => m.get(theirPerson.id)?.net ?? 0)
-        : 0,
-    ]);
-    const other = others.find((u) => u.id === otherId)!;
-    const me = others.find((u) => u.id === viewerId)!;
-    return {
-      kind: "direct" as const,
-      /** + they owe the viewer, − the viewer owes them. */
-      net: amountOf(mine - theirs),
-      fromMyBooks: amountOf(mine),
-      fromTheirBooks: amountOf(-theirs),
-      myPersonId: myPerson?.id ?? null,
-      myUpiId: me.upiId,
-      other: {
-        id: other.id,
-        name: other.name,
-        username: other.username,
-        upiId: other.upiId,
-      },
-      members: [] as {
-        personId: number;
-        userId: number | null;
-        name: string;
-        net: number;
-      }[],
-    };
-  }
+        and(
+          eq(peopleTable.userId, otherId),
+          eq(peopleTable.linkedUserId, viewerId),
+        ),
+      ),
+    );
+  const myPerson = persons.find((p) => p.userId === viewerId) ?? null;
+  const theirPerson = persons.find((p) => p.userId === otherId) ?? null;
+  const [mine, theirs] = await Promise.all([
+    myPerson
+      ? personBalances(viewerId).then((m) => m.get(myPerson.id)?.net ?? 0)
+      : 0,
+    theirPerson
+      ? personBalances(otherId).then((m) => m.get(theirPerson.id)?.net ?? 0)
+      : 0,
+  ]);
+  return { mine, theirs, myPersonId: myPerson?.id ?? null };
+}
 
-  const g = group!;
-  const [owner] = await db
+const userCard = (id: number) =>
+  db
     .select({
       id: usersTable.id,
       name: usersTable.name,
@@ -1061,47 +1064,89 @@ export async function roomBalance(
       upiId: usersTable.upiId,
     })
     .from(usersTable)
-    .where(eq(usersTable.id, g.userId))
-    .limit(1);
-  const people = await db
-    .select({
-      id: peopleTable.id,
-      name: peopleTable.name,
-      linked: peopleTable.linkedUserId,
-      linkedName: usersTable.name,
-    })
-    .from(splitGroupMembersTable)
-    .innerJoin(peopleTable, eq(peopleTable.id, splitGroupMembersTable.personId))
-    .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
-    .where(eq(splitGroupMembersTable.groupId, g.id));
-  const balances = await personBalances(g.userId, g.id);
-  const isOwner = g.userId === viewerId;
-  const mine = people.find((p) => p.linked === viewerId);
-  const [me] = await db
-    .select({ upiId: usersTable.upiId })
-    .from(usersTable)
-    .where(eq(usersTable.id, viewerId))
-    .limit(1);
+    .where(eq(usersTable.id, id))
+    .limit(1)
+    .then((r) => r[0]!);
+
+/** What the viewer and the room's other side owe each other right now, with
+ * the UPI IDs needed to pay. Every number is the overall balance between two
+ * people (both their books, every group and bill), the same one the people,
+ * person and group pages show, so a payment recorded anywhere moves it
+ * everywhere. Direct: the viewer and the other user. Group, as a member:
+ * them and the group's owner (group bills live in the owner's books).
+ * Group, as the owner: each member. */
+export async function roomBalance(
+  viewerId: number,
+  room: SelectChatRoom,
+  group: typeof splitGroupsTable.$inferSelect | null,
+) {
+  type Member = {
+    personId: number;
+    userId: number | null;
+    name: string;
+    net: number;
+  };
+  const otherId =
+    room.kind === "direct"
+      ? room.userLo === viewerId
+        ? room.userHi!
+        : room.userLo!
+      : group!.userId;
+
+  if (room.kind === "direct" || otherId !== viewerId) {
+    const [pair, other, me] = await Promise.all([
+      pairBalance(viewerId, otherId),
+      userCard(otherId),
+      userCard(viewerId),
+    ]);
+    return {
+      kind: room.kind,
+      /** + they owe the viewer, − the viewer owes them. */
+      net: amountOf(pair.mine - pair.theirs),
+      fromMyBooks: amountOf(pair.mine),
+      fromTheirBooks: amountOf(-pair.theirs),
+      myPersonId: pair.myPersonId,
+      myUpiId: me.upiId,
+      other,
+      members: [] as Member[],
+    };
+  }
+
+  // The group's owner: each member person, linked or not.
+  const g = group!;
+  const [owner, people, balances] = await Promise.all([
+    userCard(g.userId),
+    db
+      .select({
+        id: peopleTable.id,
+        name: peopleTable.name,
+        linked: peopleTable.linkedUserId,
+        linkedName: usersTable.name,
+      })
+      .from(splitGroupMembersTable)
+      .innerJoin(
+        peopleTable,
+        eq(peopleTable.id, splitGroupMembersTable.personId),
+      )
+      .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
+      .where(eq(splitGroupMembersTable.groupId, g.id)),
+    combinedBalances(g.userId),
+  ]);
+  const members: Member[] = people.map((p) => ({
+    personId: p.id,
+    userId: p.linked,
+    name: p.linkedName ?? p.name,
+    net: amountOf(balances.get(p.id)?.net ?? 0),
+  }));
   return {
     kind: "group" as const,
-    net: isOwner
-      ? amountOf(
-          [...people].reduce((a, p) => a + (balances.get(p.id)?.net ?? 0), 0),
-        )
-      : amountOf(-(mine ? (balances.get(mine.id)?.net ?? 0) : 0)),
+    net: members.reduce((a, m) => a + m.net, 0),
     fromMyBooks: 0,
     fromTheirBooks: 0,
-    myPersonId: null,
-    myUpiId: me?.upiId ?? null,
-    other: owner!,
-    members: isOwner
-      ? people.map((p) => ({
-          personId: p.id,
-          userId: p.linked,
-          name: p.linkedName ?? p.name,
-          net: amountOf(balances.get(p.id)?.net ?? 0),
-        }))
-      : [],
+    myPersonId: null as number | null,
+    myUpiId: owner.upiId,
+    other: owner,
+    members,
   };
 }
 

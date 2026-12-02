@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
 import {
+  chatMessageHidesTable,
   chatMessagesTable,
   chatRoomsTable,
   peopleTable,
@@ -59,6 +60,18 @@ async function postDispute(
       splitId: split.id,
       meta: { step, reason, description: split.description },
     });
+}
+
+/** The room of message `id`, when `userId` is (still) one of its members. */
+async function memberRoomOf(userId: number, id: number) {
+  const [row] = await db
+    .select({ room: chatRoomsTable })
+    .from(chatMessagesTable)
+    .innerJoin(chatRoomsTable, eq(chatRoomsTable.id, chatMessagesTable.roomId))
+    .where(eq(chatMessagesTable.id, id))
+    .limit(1);
+  if (!row) return null;
+  return (await roomMembers(row.room)).includes(userId) ? row.room : null;
 }
 
 export const chatController = new Elysia({
@@ -151,7 +164,7 @@ export const chatController = new Elysia({
       if (!opened) return status(404, fail(NOT_FOUND));
       const { room, memberIds, group } = opened;
       const [rows, balance, members, ticks] = await Promise.all([
-        roomMessages(room.id, {}),
+        roomMessages(room.id, user.id, {}),
         roomBalance(user.id, room, group),
         memberProfiles(memberIds),
         receipts(room.id, user.id, memberIds),
@@ -192,7 +205,7 @@ export const chatController = new Elysia({
     async ({ user, params, query, status }) => {
       const opened = await openRoom(user.id, params.key);
       if (!opened) return status(404, fail(NOT_FOUND));
-      const rows = await roomMessages(opened.room.id, query);
+      const rows = await roomMessages(opened.room.id, user.id, query);
       const hasMore = query.after === undefined && rows.length > PAGE;
       return ok({
         messages: await hydrateMessages(
@@ -314,6 +327,45 @@ export const chatController = new Elysia({
         for (const m of await roomMembers(room))
           chatHub.send(m, { t: "refresh", key: keyFor(room, m) });
       return ok(null, "Message deleted");
+    },
+    { params: t.Object({ id: t.Numeric() }) },
+  )
+  /** "Delete for me": hides any message (text, card or a deleted
+   * placeholder) from this user's view only. Cards keep counting in
+   * balances; hiding never touches money. */
+  .post(
+    "/messages/:id/hide",
+    async ({ user, params, status }) => {
+      const room = await memberRoomOf(user.id, params.id);
+      if (!room) return status(404, fail("Message not found"));
+      await db
+        .insert(chatMessageHidesTable)
+        .values({ messageId: params.id, userId: user.id })
+        .onConflictDoNothing();
+      // This user's other tabs and devices.
+      chatHub.send(user.id, { t: "refresh", key: keyFor(room, user.id) });
+      chatHub.send(user.id, { t: "rooms" });
+      return ok(null, "Deleted for you");
+    },
+    { params: t.Object({ id: t.Numeric() }) },
+  )
+  /** Undo of "delete for me". */
+  .delete(
+    "/messages/:id/hide",
+    async ({ user, params, status }) => {
+      const room = await memberRoomOf(user.id, params.id);
+      if (!room) return status(404, fail("Message not found"));
+      await db
+        .delete(chatMessageHidesTable)
+        .where(
+          and(
+            eq(chatMessageHidesTable.messageId, params.id),
+            eq(chatMessageHidesTable.userId, user.id),
+          ),
+        );
+      chatHub.send(user.id, { t: "refresh", key: keyFor(room, user.id) });
+      chatHub.send(user.id, { t: "rooms" });
+      return ok(null);
     },
     { params: t.Object({ id: t.Numeric() }) },
   )

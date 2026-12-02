@@ -611,6 +611,9 @@ export async function refresh() {
     // and the user's own (theme, shortcuts) from their other devices.
     qc.invalidateQueries({ queryKey: ["auth", "config"] }),
     qc.invalidateQueries({ queryKey: ["profile", "config"] }),
+    // Open chats show balances too (a payment recorded on a person or group
+    // page moves them). Query key only: the chat module stays lazy.
+    qc.invalidateQueries({ queryKey: ["chat", "room"] }),
   ]);
   if (!outbox().ops.some((o) => o.status === "pending"))
     outbox().set({ lastSyncedAt: Date.now() });

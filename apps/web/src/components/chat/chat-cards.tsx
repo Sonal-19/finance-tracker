@@ -123,8 +123,8 @@ export function SplitMediaCard({
         <div>
           <h3 className="font-semibold leading-snug">{s.description}</h3>
           <p className="text-xs text-muted-foreground">
-            Paid by {s.paidBy.isMe ? "you" : s.paidBy.name} · split{" "}
-            {others} way{others === 1 ? "" : "s"}
+            Paid by {s.paidBy.isMe ? "you" : s.paidBy.name} · split {others} way
+            {others === 1 ? "" : "s"}
           </p>
         </div>
 
@@ -140,7 +140,10 @@ export function SplitMediaCard({
                 className="size-6 text-[10px]"
               />
               <span
-                className={cn("min-w-0 flex-1 truncate", sh.isMe && "font-medium")}
+                className={cn(
+                  "min-w-0 flex-1 truncate",
+                  sh.isMe && "font-medium",
+                )}
               >
                 {sh.isMe ? "You" : sh.name}
               </span>
@@ -251,9 +254,7 @@ export function SplitMediaCard({
               <Button
                 size="sm"
                 className="flex-1"
-                onClick={() =>
-                  actions.pay(Math.abs(s.myEffect), s.description)
-                }
+                onClick={() => actions.pay(Math.abs(s.myEffect), s.description)}
               >
                 <Smartphone /> Pay
               </Button>
@@ -283,24 +284,41 @@ export function SettlementCard({
   msg: ChatMessage;
   meId: number | undefined;
 }) {
-  const { from, to, amount } = msg.meta;
+  const { from, to, amount, removed } = msg.meta;
   const name = (w?: { userId: number | null; name: string }) =>
     w?.userId === meId ? "You" : (w?.name ?? "Someone");
   return (
-    <div className="chat-pop flex w-[min(19rem,78vw)] items-center gap-3 overflow-hidden rounded-3xl border bg-card p-3 shadow-sm">
-      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-income/15 text-income">
+    <div
+      className={cn(
+        "chat-pop flex w-[min(19rem,78vw)] items-center gap-3 overflow-hidden rounded-3xl border bg-card p-3 shadow-sm",
+        removed && "opacity-70",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-11 shrink-0 place-items-center rounded-2xl",
+          removed
+            ? "bg-muted text-muted-foreground"
+            : "bg-income/15 text-income",
+        )}
+      >
         <HandCoins className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          Payment
+          {removed ? "Payment removed" : "Payment"}
         </p>
         <p className="line-clamp-2 text-sm">
           <span className="font-medium">{name(from)}</span> paid{" "}
           <span className="font-medium">{name(to)}</span>
         </p>
       </div>
-      <span className="tabular shrink-0 text-lg font-bold text-income">
+      <span
+        className={cn(
+          "tabular shrink-0 text-lg font-bold",
+          removed ? "text-muted-foreground line-through" : "text-income",
+        )}
+      >
         {formatAmount(amount)}
       </span>
     </div>
@@ -315,9 +333,7 @@ export function DisputeNotice({ msg }: { msg: ChatMessage }) {
     <div
       className={cn(
         "mx-auto flex max-w-[22rem] items-start gap-2 rounded-2xl px-3 py-2 text-xs",
-        step === "opened"
-          ? "bg-warning/10"
-          : "bg-muted text-muted-foreground",
+        step === "opened" ? "bg-warning/10" : "bg-muted text-muted-foreground",
       )}
     >
       {step === "opened" ? (
@@ -328,18 +344,18 @@ export function DisputeNotice({ msg }: { msg: ChatMessage }) {
       <p>
         {step === "opened" ? (
           <>
-            <span className="font-medium">{who}</span> disputed “{description}
-            ”{reason ? `: ${reason}` : ""}
+            <span className="font-medium">{who}</span> disputed “{description}”
+            {reason ? `: ${reason}` : ""}
           </>
         ) : step === "resolved" ? (
           <>
-            <span className="font-medium">{who}</span> resolved the dispute on
-            “{description}”
+            <span className="font-medium">{who}</span> resolved the dispute on “
+            {description}”
           </>
         ) : (
           <>
-            <span className="font-medium">{who}</span> withdrew the dispute on
-            “{description}”
+            <span className="font-medium">{who}</span> withdrew the dispute on “
+            {description}”
           </>
         )}
       </p>

@@ -11,6 +11,7 @@ import {
   fetchNewer,
   patchRoom,
   presenceKey,
+  refreshMoney,
   roomKey,
   roomsKey,
   unreadKey,
@@ -279,8 +280,9 @@ function onEvent(e: ServerEvent) {
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
       );
   }
-  if (e.t === "refresh")
-    void qc.invalidateQueries({ queryKey: roomKey(e.key) });
+  // A card changed (a bill edited, a payment removed): the room and the
+  // balances behind it.
+  if (e.t === "refresh") refreshMoney(e.key);
   void qc.invalidateQueries({ queryKey: roomsKey });
   void qc.invalidateQueries({ queryKey: unreadKey });
 }

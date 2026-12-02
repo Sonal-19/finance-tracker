@@ -7,6 +7,8 @@ import {
   Check,
   CheckCheck,
   Clock,
+  Copy,
+  EyeOff,
   HandCoins,
   MoreHorizontal,
   Plus,
@@ -38,14 +40,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useAddSettlement } from "@/hooks/use-splits";
 import {
+  addMessages,
   type ChatMessage,
   deleteMessage,
   ensurePerson,
   fetchOlder,
+  hideMessage,
   markRead,
   patchRoom,
+  type RoomBalance,
   type RoomData,
   type SplitCard,
+  unhideMessage,
   useChatRoom,
   useRoomPresence,
 } from "@/lib/chat/chat-api";
@@ -62,7 +68,7 @@ import {
   useChatOutbox,
   useChatSocket,
 } from "@/lib/chat/chat-sync";
-import { dayLabel } from "@/lib/format";
+import { dayLabel, formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 import { BalanceBar, PaySheet, type PayTarget } from "./balance-bar";
@@ -146,6 +152,7 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   const [disputing, setDisputing] = useState<SplitCard | null>(null);
   const [pay, setPay] = useState<PayTarget | null>(null);
   const [settle, setSettle] = useState<SettleTarget | null>(null);
+  const [picking, setPicking] = useState(false);
 
   if (isLoading && !data)
     return (
@@ -167,9 +174,9 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   const { room, balance } = data;
   const other = balance.other;
 
-  /** My person for the other side, made on demand (direct chats only). */
+  /** My person for the other side (in a group: its owner), made on demand. */
   const myPerson = async () =>
-    balance.myPersonId ?? (await ensurePerson(chatKey));
+    balance.myPersonId ?? (await ensurePerson(`u${other.id}`));
 
   const actions: CardActions = {
     dispute: (s) => setDisputing(s),
@@ -197,17 +204,32 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
     }
   };
 
-  const openSettle = async () => {
-    if (room.kind === "group" && room.isOwner) {
-      toast.info("Settle with each member from the group page");
+  const groupOwner = room.kind === "group" && room.isOwner;
+  /** A payment recorded in a group chat carries the group, so its card
+   * lands here; it counts in the same overall balance either way. */
+  const groupId = room.kind === "group" ? room.groupId : null;
+
+  /** Settle up. The group's owner settles with one member at a time: the
+   * one given, the only one with a balance, or picked from a list. */
+  const openSettle = async (member?: GroupMember) => {
+    if (groupOwner) {
+      const open = balance.members.filter((m) => m.net !== 0);
+      const m = member ?? (open.length === 1 ? open[0] : undefined);
+      if (!m) {
+        setPicking(true);
+        return;
+      }
+      setPicking(false);
+      setSettle({ personId: m.personId, name: m.name, net: m.net, groupId });
       return;
     }
     try {
-      const personId =
-        room.kind === "direct"
-          ? await myPerson()
-          : await ensurePerson(`u${other.id}`);
-      setSettle({ personId, name: other.name, net: balance.net });
+      setSettle({
+        personId: await myPerson(),
+        name: other.name,
+        net: balance.net,
+        groupId,
+      });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -215,11 +237,8 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
 
   const recordPaid = async (amount: number) => {
     try {
-      const personId =
-        room.kind === "direct"
-          ? await myPerson()
-          : await ensurePerson(`u${other.id}`);
-      addSettlement.mutate({ personId, direction: "paid", amount });
+      const personId = await myPerson();
+      addSettlement.mutate({ personId, groupId, direction: "paid", amount });
       // The balance moves straight away; the server's card follows.
       patchRoom(chatKey, (d) => ({
         ...d,
@@ -236,7 +255,8 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
       <RoomHeader data={data} chatKey={chatKey} online={connected} />
       <BalanceBar
         balance={balance}
-        isGroupOwner={room.kind === "group" && room.isOwner}
+        isGroupOwner={groupOwner}
+        onSettleMember={openSettle}
         onPay={(amount) =>
           other.upiId &&
           setPay({
@@ -246,7 +266,7 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
             note: room.kind === "group" ? room.title : "Settle up",
           })
         }
-        onSettle={openSettle}
+        onSettle={() => openSettle()}
       />
       <Timeline
         data={data}
@@ -259,7 +279,7 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
         chatKey={chatKey}
         canAdd={room.kind === "direct" || room.isOwner}
         onAddExpense={addExpense}
-        onSettle={openSettle}
+        onSettle={() => openSettle()}
       />
 
       <DisputeSheet
@@ -279,7 +299,68 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
       />
       <PaySheet value={pay} onClose={() => setPay(null)} onPaid={recordPaid} />
       <SettleSheet value={settle} onClose={() => setSettle(null)} />
+      <MemberPicker
+        open={picking}
+        members={balance.members}
+        onClose={() => setPicking(false)}
+        onPick={(m) => openSettle(m)}
+      />
     </Shell>
+  );
+}
+
+type GroupMember = RoomBalance["members"][number];
+
+/** The group's owner picks who to settle with (same balances as the group
+ * page: overall, both sides' records). */
+function MemberPicker({
+  open,
+  members,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  members: GroupMember[];
+  onClose: () => void;
+  onPick: (m: GroupMember) => void;
+}) {
+  return (
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Settle up with…"
+      description="Overall balance with each member, across all bills."
+    >
+      <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+        {members.map((m) => (
+          <button
+            key={m.personId}
+            type="button"
+            className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-muted md:hover:bg-muted/60"
+            onClick={() => onPick(m)}
+          >
+            <PersonAvatar name={m.name} id={m.personId} className="size-8" />
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {m.name}
+            </span>
+            <span
+              className={cn(
+                "tabular text-sm",
+                m.net === 0
+                  ? "text-muted-foreground"
+                  : m.net > 0
+                    ? "font-semibold text-income"
+                    : "font-semibold text-expense",
+              )}
+            >
+              {m.net === 0
+                ? "settled"
+                : `${m.net > 0 ? "owes you" : "you owe"} ${formatAmount(Math.abs(m.net))}`}
+            </span>
+          </button>
+        ))}
+      </div>
+    </ResponsiveSheet>
   );
 }
 
@@ -371,7 +452,7 @@ function RoomHeader({
           </Link>
         </Button>
       )}
-      {room.kind === "direct" && balance.myPersonId && (
+      {(room.kind === "direct" || !room.isOwner) && balance.myPersonId && (
         <Button variant="ghost" size="sm" asChild>
           <Link
             to="/split/people/$personId"
@@ -582,8 +663,9 @@ function MessageRow({
 }) {
   if (msg.kind === "dispute")
     return (
-      <div className="chat-in py-1">
+      <div className="chat-in group flex items-center justify-center gap-1 py-1">
         <DisputeNotice msg={msg} />
+        <MessageMenu msg={msg} chatKey={chatKey} inline />
       </div>
     );
   if (msg.kind === "split" || msg.kind === "settlement") {
@@ -591,7 +673,7 @@ function MessageRow({
     return (
       <div
         className={cn(
-          "chat-in flex flex-col py-1",
+          "chat-in group flex flex-col py-1",
           msg.mine ? "items-end" : "items-start",
         )}
       >
@@ -610,8 +692,9 @@ function MessageRow({
         ) : (
           <SettlementCard msg={msg} meId={meId} />
         )}
-        <span className="mt-0.5 px-2 text-[10px] text-muted-foreground">
+        <span className="mt-0.5 flex items-center gap-1 px-2 text-[10px] text-muted-foreground">
           {time(msg.createdAt)}
+          <MessageMenu msg={msg} chatKey={chatKey} inline />
         </span>
       </div>
     );
@@ -638,17 +721,17 @@ function MessageRow({
       )}
       <Bubble mine={msg.mine} first={first} last={last} deleted={msg.deleted}>
         {msg.deleted ? (
-          <span className="italic opacity-70">Message deleted</span>
+          <span className="italic opacity-70">
+            {msg.mine ? "You deleted this message" : "This message was deleted"}
+          </span>
         ) : (
           msg.body
         )}
         <Meta>
           <span className="opacity-70">{time(msg.createdAt)}</span>
-          {msg.mine && <Ticks tick={tick} />}
+          {msg.mine && !msg.deleted && <Ticks tick={tick} />}
         </Meta>
-        {msg.mine && !msg.deleted && (
-          <BubbleMenu id={msg.id} chatKey={chatKey} text={msg.body} />
-        )}
+        <MessageMenu msg={msg} chatKey={chatKey} />
       </Bubble>
     </div>
   );
@@ -707,46 +790,88 @@ function Meta({ children }: { children: React.ReactNode }) {
   );
 }
 
-function BubbleMenu({
-  id,
+/** Removes a message from my view only; Undo puts it back. */
+function deleteForMe(chatKey: string, msg: ChatMessage) {
+  patchRoom(chatKey, (d) => ({
+    ...d,
+    messages: d.messages.filter((m) => m.id !== msg.id),
+  }));
+  const hidden = hideMessage(msg.id).catch((e: Error) => {
+    addMessages(chatKey, [msg]);
+    toast.error(e.message);
+    throw e;
+  });
+  toast.success("Deleted for you", {
+    action: {
+      label: "Undo",
+      onClick: () =>
+        void hidden
+          .then(() => unhideMessage(msg.id))
+          .then(() => addMessages(chatKey, [msg]))
+          .catch(() => {}),
+    },
+  });
+}
+
+/** Copy, delete for me (any message, cards and deleted ones included) and,
+ * on my own text, delete for everyone. `inline` sits next to a card's time
+ * instead of beside a bubble. */
+function MessageMenu({
+  msg,
   chatKey,
-  text,
+  inline,
 }: {
-  id: number;
+  msg: ChatMessage;
   chatKey: string;
-  text: string;
+  inline?: boolean;
 }) {
+  const text = msg.kind === "text" && !msg.deleted;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="absolute top-1/2 -left-8 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-60"
+        className={cn(
+          "grid place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-60",
+          inline
+            ? "size-5"
+            : cn(
+                "absolute top-1/2 size-7 -translate-y-1/2",
+                msg.mine ? "-left-8" : "-right-8",
+              ),
+        )}
         aria-label="Message options"
       >
-        <MoreHorizontal className="size-4" />
+        <MoreHorizontal className={inline ? "size-3.5" : "size-4"} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem
-          onSelect={() => {
-            void navigator.clipboard.writeText(text).catch(() => {});
-          }}
-        >
-          Copy
+      <DropdownMenuContent align={msg.mine ? "end" : "start"}>
+        {text && (
+          <DropdownMenuItem
+            onSelect={() => {
+              void navigator.clipboard.writeText(msg.body).catch(() => {});
+            }}
+          >
+            <Copy /> Copy
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => deleteForMe(chatKey, msg)}>
+          <EyeOff /> Delete for me
         </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() => {
-            // Gone at once; the server confirms in the background.
-            patchRoom(chatKey, (d) => ({
-              ...d,
-              messages: d.messages.map((m) =>
-                m.id === id ? { ...m, deleted: true, body: "" } : m,
-              ),
-            }));
-            deleteMessage(id).catch((e: Error) => toast.error(e.message));
-          }}
-        >
-          <Trash2 /> Delete
-        </DropdownMenuItem>
+        {text && msg.mine && (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              // Gone at once; the server confirms in the background.
+              patchRoom(chatKey, (d) => ({
+                ...d,
+                messages: d.messages.map((m) =>
+                  m.id === msg.id ? { ...m, deleted: true, body: "" } : m,
+                ),
+              }));
+              deleteMessage(msg.id).catch((e: Error) => toast.error(e.message));
+            }}
+          >
+            <Trash2 /> Delete for everyone
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -210,6 +210,103 @@ export async function personBalances(userId: number, groupId?: number) {
   return map;
 }
 
+/**
+ * What linked users recorded in THEIR books about the person standing for
+ * `userId` there, keyed by that user's id, from their side (net > 0 =
+ * `userId` owes them). Same rules as `personBalances`.
+ */
+async function counterpartBalances(userId: number) {
+  const S = splitsTable;
+  const SS = splitSharesTable;
+  const ST = settlementsTable;
+  const P = peopleTable;
+  const [owed, owe, settled] = await Promise.all([
+    // They paid → my share (their person for me) is owed to them.
+    db
+      .select({ other: S.userId, total: sql<string>`sum(${SS.amount})` })
+      .from(SS)
+      .innerJoin(S, eq(S.id, SS.splitId))
+      .innerJoin(P, eq(P.id, SS.personId))
+      .where(and(eq(P.linkedUserId, userId), isNull(S.paidByPersonId)))
+      .groupBy(S.userId),
+    // I paid (as their person) → their own share is owed to me.
+    db
+      .select({ other: S.userId, total: sql<string>`sum(${SS.amount})` })
+      .from(SS)
+      .innerJoin(S, eq(S.id, SS.splitId))
+      .innerJoin(P, eq(P.id, S.paidByPersonId))
+      .where(and(eq(P.linkedUserId, userId), isNull(SS.personId)))
+      .groupBy(S.userId),
+    db
+      .select({
+        other: ST.userId,
+        direction: ST.direction,
+        total: sql<string>`sum(${ST.amount})`,
+      })
+      .from(ST)
+      .innerJoin(P, eq(P.id, ST.personId))
+      .where(eq(P.linkedUserId, userId))
+      .groupBy(ST.userId, ST.direction),
+  ]);
+  const map = new Map<number, Balance>();
+  const get = (id: number) => {
+    let b = map.get(id);
+    if (!b) {
+      b = empty();
+      map.set(id, b);
+    }
+    return b;
+  };
+  for (const r of owed) get(r.other).owedToMe += Number(r.total);
+  for (const r of owe) get(r.other).iOwe += Number(r.total);
+  for (const r of settled) {
+    const b = get(r.other);
+    if (r.direction === "received") b.received += Number(r.total);
+    else b.paid += Number(r.total);
+  }
+  return map;
+}
+
+/**
+ * The one balance between the user and each of their people. For a person
+ * linked to a platform user it counts both sides' books: bills and payments
+ * the user recorded, plus what the other user recorded about them (mirrored:
+ * their "paid" is the user's "received" and so on). So a payment either of
+ * them records shows on both sides, and every screen (people, person page,
+ * group page, chats) shows the same number. Unlinked people: the user's
+ * books only.
+ */
+export async function combinedBalances(userId: number) {
+  const [own, theirs, linked] = await Promise.all([
+    personBalances(userId),
+    counterpartBalances(userId),
+    db
+      .select({ id: peopleTable.id, linked: peopleTable.linkedUserId })
+      .from(peopleTable)
+      .where(
+        and(
+          eq(peopleTable.userId, userId),
+          isNotNull(peopleTable.linkedUserId),
+        ),
+      ),
+  ]);
+  for (const p of linked) {
+    const t = theirs.get(p.linked!);
+    if (!t) continue;
+    let b = own.get(p.id);
+    if (!b) {
+      b = empty();
+      own.set(p.id, b);
+    }
+    b.owedToMe += t.iOwe;
+    b.iOwe += t.owedToMe;
+    b.received += t.paid;
+    b.paid += t.received;
+    b.net = b.owedToMe - b.iOwe - b.received + b.paid;
+  }
+  return own;
+}
+
 export const balanceInRupees = (b: Balance | undefined) => {
   const x = b ?? empty();
   return {

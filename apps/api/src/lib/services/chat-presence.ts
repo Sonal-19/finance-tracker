@@ -1,6 +1,7 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$/db";
 import {
+  chatMessageHidesTable,
   chatMessagesTable,
   chatPresenceTable,
   chatReadsTable,
@@ -190,6 +191,12 @@ export async function markDelivered(
 
 /** Rooms with messages this user hasn't read, newest first: the floating
  * "new messages" button. Cheap enough to run every minute per open tab. */
+/** Messages `viewerId` hasn't deleted for themselves ("delete for me").
+ * Spelled with the table name: drizzle drops the prefix inside sql`` in a
+ * single-table select, which would bind the subquery's own column. */
+export const notHiddenFor = (viewerId: number) =>
+  sql`not exists (select 1 from ${chatMessageHidesTable} h where h.message_id = "chat_messages"."id" and h.user_id = ${viewerId})`;
+
 export async function unreadSummary(userId: number) {
   const R = chatRoomsTable;
   const M = chatMessagesTable;
@@ -214,6 +221,7 @@ export async function unreadSummary(userId: number) {
         ),
         sql`${M.id} > coalesce(${C.lastReadId}, 0)`,
         sql`${M.senderId} is distinct from ${userId}`,
+        notHiddenFor(userId),
       ),
     )
     .groupBy(R.id)
