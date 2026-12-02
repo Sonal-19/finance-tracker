@@ -75,6 +75,14 @@ class StorageService {
     await unlink(this.#localPath(key)).catch(() => {});
   }
 
+  /** The stored bytes, read by the API itself (for edits on the device,
+   * which can't read a cross-origin signed URL into a canvas). */
+  async read(key: string) {
+    this.assertKey(key);
+    if (this.#s3) return this.#s3.file(key).bytes();
+    return Bun.file(this.#localPath(key)).bytes();
+  }
+
   /** Short-lived signed URL (S3 only; null on the local backend). */
   signedUrl(key: string) {
     this.assertKey(key);

@@ -88,7 +88,8 @@ export default function CropEditor({
     return autoQuad(img, img.naturalWidth, img.naturalHeight, words);
   }, [img, words]);
 
-  // Back / Esc close the editor only, not the scanner under it.
+  // Back / Esc close the editor only, not the scanner or sheet under it
+  // (on window, capturing, so it runs before their document listeners).
   useEffect(() => {
     const release = pushBackHandler(onCancel);
     const onKey = (e: KeyboardEvent) => {
@@ -96,10 +97,10 @@ export default function CropEditor({
       e.stopImmediatePropagation();
       onCancel();
     };
-    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       release();
-      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [onCancel]);
 
@@ -173,7 +174,8 @@ export default function CropEditor({
       role="dialog"
       aria-modal="true"
       aria-label="Crop the photo"
-      className="fixed inset-0 z-[70] flex flex-col bg-neutral-950 text-white"
+      // pointer-events-auto: a modal sheet under it turns them off on <body>.
+      className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-950 text-white"
     >
       <header className="pt-safe flex items-center gap-2 px-4 py-3">
         <div className="min-w-0 flex-1">

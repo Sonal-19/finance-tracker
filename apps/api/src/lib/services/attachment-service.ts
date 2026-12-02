@@ -86,6 +86,8 @@ export const serializeAttachment = (a: SelectAttachment) => ({
   contentType: a.contentType,
   size: a.size,
   createdAt: a.createdAt,
+  /** Changes when the file is replaced (a crop), so the web reloads it. */
+  v: Bun.hash(a.key).toString(36).slice(0, 8),
 });
 export type AttachmentInfo = ReturnType<typeof serializeAttachment>;
 
