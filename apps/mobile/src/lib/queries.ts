@@ -1,12 +1,18 @@
 import {
+  type InfiniteData,
   useInfiniteQuery,
-  useMutation,
   useQuery,
-  useQueryClient,
 } from "@tanstack/react-query";
-import { uuid } from "expo";
+import { useCallback } from "react";
 import { api, call } from "./api";
 import { haptic } from "./haptics";
+import {
+  overlayTxns,
+  pendingTxn,
+  queueDeleteTxn,
+  queueSaveTxn,
+  useOutbox,
+} from "./outbox";
 
 const PAGE = 50;
 
@@ -54,23 +60,55 @@ export const useAccounts = () =>
     staleTime: 5 * 60_000,
   });
 
-export const useTransactions = () =>
-  useInfiniteQuery({
+/** The list from the server with this device's queued changes on top
+ * (new rows marked `_sync: "pending"`), so it reads the same offline. */
+export function useTransactions() {
+  const ops = useOutbox((s) => s.ops);
+  const idMap = useOutbox((s) => s.idMap);
+  const select = useCallback(
+    (d: InfiniteData<TxnPage>) => ({
+      ...d,
+      pages: d.pages.map((p, i) =>
+        p ? { ...p, items: overlayTxns(p.items, ops, idMap, i === 0) } : p,
+      ),
+    }),
+    [ops, idMap],
+  );
+  return useInfiniteQuery({
     queryKey: ["transactions", "infinite"],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       call(api.transactions.get({ query: { limit: PAGE, offset: pageParam } })),
     getNextPageParam: (last, _all, offset) =>
       last?.hasMore ? offset + PAGE : undefined,
+    select,
   });
+}
 
-export const useTransaction = (id: number) =>
-  useQuery({
-    queryKey: ["transactions", "one", id],
-    queryFn: () => call(api.transactions({ id }).get()),
-    enabled: Number.isFinite(id) && id > 0,
+/** One transaction: from the server, or the queued one made offline. */
+export function useTransaction(id: number) {
+  const ops = useOutbox((s) => s.ops);
+  const real = id > 0 ? id : (useOutbox.getState().idMap[id] ?? 0);
+  const q = useQuery({
+    queryKey: ["transactions", "one", real],
+    queryFn: () => call(api.transactions({ id: real }).get()),
+    enabled: Number.isFinite(real) && real > 0,
   });
+  const local = ops.find(
+    (o) =>
+      (o.kind === "txn.create" && o.tempId === id) ||
+      (o.kind === "txn.update" && o.id === id),
+  );
+  if (
+    local &&
+    "body" in local &&
+    (local.kind === "txn.create" || local.kind === "txn.update")
+  )
+    return { ...q, data: pendingTxn<Txn>(id, local.body, q.data ?? undefined) };
+  return q;
+}
 
+type TxnPage = Awaited<ReturnType<typeof fetchPage>>;
 export type Txn = NonNullable<
   Awaited<ReturnType<typeof fetchPage>>
 >["items"][number];
@@ -81,69 +119,35 @@ export type Category = NonNullable<
 >[number];
 const fetchCategories = () => call(api.categories.get());
 
-/** Everything a money change can move. */
-function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
-  return Promise.all(
-    ["transactions", "reports", "budgets", "accounts", "categories"].map(
-      (key) => qc.invalidateQueries({ queryKey: [key] }),
-    ),
-  );
-}
-
 export type TxnInput = {
   type: "credit" | "debit";
   amount: number;
   categoryId: number;
   accountId?: number;
+  bookId?: number;
   date: string;
   note?: string | null;
 };
 
+/** Queued, shown at once, sent when there's a connection. */
 export function useSaveTransaction() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
+  return {
+    save: ({
       id,
       updatedAt,
       ...body
-    }: TxnInput & { id?: number; updatedAt?: string }) =>
-      id
-        ? call(
-            api.transactions({ id }).patch({
-              ...body,
-              baseUpdatedAt: updatedAt,
-              editedAt: new Date().toISOString(),
-            }),
-          )
-        : call(api.transactions.post({ ...body, clientId: uuid.v4() })),
-    onSuccess: () => {
+    }: TxnInput & { id?: number; updatedAt?: string }) => {
+      queueSaveTxn(body, id ? { id, base: updatedAt } : undefined);
       haptic("success");
-      return invalidateMoney(qc);
     },
-    onError: () => haptic("error"),
-  });
+  };
 }
 
 export function useDeleteTransaction() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => call(api.transactions({ id }).delete()),
-    onMutate: async (id) => {
-      // Drop the row at once; the refetch puts it back if the delete fails.
-      await qc.cancelQueries({ queryKey: ["transactions", "infinite"] });
-      qc.setQueryData<{ pages: { items: Txn[] }[] }>(
-        ["transactions", "infinite"],
-        (old) =>
-          old && {
-            ...old,
-            pages: old.pages.map((p) =>
-              p ? { ...p, items: p.items.filter((t) => t.id !== id) } : p,
-            ),
-          },
-      );
+  return {
+    mutate: (id: number) => {
+      queueDeleteTxn(id);
+      haptic("success");
     },
-    onSuccess: () => haptic("success"),
-    onError: () => haptic("error"),
-    onSettled: () => invalidateMoney(qc),
-  });
+  };
 }

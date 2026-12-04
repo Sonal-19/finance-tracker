@@ -2,23 +2,23 @@ import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
 import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Animated, {
-  useAnimatedKeyboard,
-  useAnimatedStyle,
-} from "react-native-reanimated";
 import {
   ActivityIndicator,
-  Alert,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  Keyboard,
   TextInput,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useBooks } from "@/lib/manage";
 import {
   useAccounts,
   useCategories,
@@ -58,6 +58,7 @@ export default function AddScreen() {
   const source = useTransaction(sourceId);
   const cats = useCategories();
   const accounts = useAccounts();
+  const books = useBooks();
   const save = useSaveTransaction();
 
   const [type, setType] = useState<"debit" | "credit">(
@@ -68,6 +69,7 @@ export default function AddScreen() {
     Number(p.categoryId) || null,
   );
   const [accountId, setAccountId] = useState<number | null>(null);
+  const [bookId, setBookId] = useState<number | null>(null);
   const [date, setDate] = useState(toYmd(new Date()));
   const [note, setNote] = useState(p.note ?? "");
   const prefilled = useRef(false);
@@ -81,6 +83,7 @@ export default function AddScreen() {
     setAmount(fromAmount(t.amount));
     setCategoryId(t.category.id);
     setAccountId(t.account.id);
+    if (t.book) setBookId(t.book.id);
     setNote(t.note ?? "");
     if (editId) setDate(t.date);
   }, [source.data, editId]);
@@ -95,6 +98,8 @@ export default function AddScreen() {
   const active = (accounts.data?.accounts ?? []).filter(
     (a) => a.status === "active",
   );
+  // Default first (the API orders books that way).
+  const activeBooks = (books.data ?? []).filter((b) => b.status === "active");
 
   // A category of the other type doesn't fit after switching.
   useEffect(() => {
@@ -103,32 +108,29 @@ export default function AddScreen() {
   }, [options, categoryId, cats.data]);
 
   const paise = toAmount(amount);
-  const canSave = paise > 0 && !!categoryId && !save.isPending;
+  const canSave = paise > 0 && !!categoryId;
 
   const submit = () => {
     if (!categoryId || paise <= 0) {
       haptic("warning");
       return;
     }
-    save.mutate(
-      {
-        id: editId || undefined,
-        // A string at runtime (Eden `parseDate: false`), typed as Date.
-        updatedAt:
-          editId && source.data ? String(source.data.updatedAt) : undefined,
-        type,
-        amount: paise,
-        categoryId,
-        accountId: accountId ?? undefined,
-        date,
-        note: note.trim() || null,
-      },
-      {
-        onSuccess: () =>
-          router.canGoBack() ? router.back() : router.replace("/"),
-        onError: (e) => Alert.alert("Couldn't save", e.message),
-      },
-    );
+    save.save({
+      id: editId || undefined,
+      // A string at runtime (Eden `parseDate: false`), typed as Date.
+      updatedAt:
+        editId && source.data ? String(source.data.updatedAt) : undefined,
+      type,
+      amount: paise,
+      categoryId,
+      accountId: accountId ?? undefined,
+      bookId: bookId ?? undefined,
+      date,
+      note: note.trim() || null,
+    });
+    // Saved on the device; it goes to the server in the background.
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
   };
 
   const tint = type === "credit" ? c.income : c.expense;
@@ -155,19 +157,15 @@ export default function AddScreen() {
             {editId ? "Edit transaction" : "New transaction"}
           </Text>
           <Pressable hitSlop={12} onPress={submit} disabled={!canSave}>
-            {save.isPending ? (
-              <ActivityIndicator />
-            ) : (
-              <Text
-                style={[
-                  styles.headerBtn,
-                  styles.bold,
-                  { color: canSave ? c.primary : c.muted },
-                ]}
-              >
-                Save
-              </Text>
-            )}
+            <Text
+              style={[
+                styles.headerBtn,
+                styles.bold,
+                { color: canSave ? c.primary : c.muted },
+              ]}
+            >
+              Save
+            </Text>
           </Pressable>
         </View>
 
@@ -272,6 +270,46 @@ export default function AddScreen() {
                       ]}
                     >
                       {a.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
+
+        {activeBooks.length > 1 ? (
+          <>
+            <Text style={[styles.label, { color: c.muted }]}>BOOK</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.row}
+            >
+              {activeBooks.map((b) => {
+                const on = bookId ? b.id === bookId : !!b.defaultSince;
+                return (
+                  <Pressable
+                    key={b.id}
+                    onPress={() => {
+                      haptic("select");
+                      setBookId(b.id);
+                    }}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: on ? b.color : c.card,
+                        borderColor: on ? "transparent" : c.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: on ? "#fff" : c.foreground },
+                      ]}
+                    >
+                      {b.name}
                     </Text>
                   </Pressable>
                 );

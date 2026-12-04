@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "expo-symbols";
 import { useState } from "react";
 import {
   Pressable,
@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFab } from "@/components/add-fab";
+import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -207,6 +208,8 @@ export default function HomeScreen() {
               />
             </View>
           ) : null}
+
+          <SyncBanner />
 
           <View style={styles.sectionRow}>
             <Text style={[styles.section, { color: c.muted }]}>RECENT</Text>

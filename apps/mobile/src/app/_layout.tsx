@@ -1,15 +1,19 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import * as QuickActions from "expo-quick-actions";
 import {
   type RouterAction,
   useQuickActionRouting,
 } from "expo-quick-actions/router";
+import type { NativeStackNavigationOptions } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
+import { useChatSocket } from "@/lib/chat";
 import { formatAmount } from "@/lib/format";
+import { clearOutbox } from "@/lib/outbox";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -17,15 +21,10 @@ import { shareSession, useWidgetSync } from "@/lib/shared";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1 },
-  },
-});
-
 /** Work that only makes sense while signed in (needs the query client). */
 function SignedIn() {
   useWidgetSync();
+  useChatSocket(true);
   const recent = useTransactions();
   const last = recent.data?.pages[0]?.items.find((t) => t.type === "debit");
 
@@ -45,6 +44,24 @@ function SignedIn() {
   }, [last]);
   return null;
 }
+
+/** Form sheets for the manage screens' add / edit forms. */
+const sheet: NativeStackNavigationOptions = {
+  presentation: "formSheet",
+  sheetAllowedDetents: [0.75, 1],
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 28,
+};
+
+/** A pushed list screen with an iOS large title. */
+const list = (title: string): NativeStackNavigationOptions => ({
+  title,
+  headerShown: true,
+  headerLargeTitle: true,
+  headerLargeTitleShadowVisible: false,
+  headerShadowVisible: false,
+  headerBackButtonDisplayMode: "minimal",
+});
 
 export default function RootLayout() {
   const scheme = useColorScheme();
@@ -68,7 +85,8 @@ export default function RootLayout() {
     if (token === undefined) return;
     shareSession(token);
     if (token === null) {
-      queryClient.clear();
+      void forgetCache();
+      clearOutbox();
       void QuickActions.setItems([]).catch(() => {});
     }
   }, [token]);
@@ -77,7 +95,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={persistOptions}
+      >
         <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
           {token ? <SignedIn /> : null}
           <Stack screenOptions={{ headerShown: false }}>
@@ -98,13 +119,46 @@ export default function RootLayout() {
                 name="transaction/[id]"
                 options={{ headerShown: true, title: "" }}
               />
+              <Stack.Screen
+                name="accounts/index"
+                options={list("Payment methods")}
+              />
+              <Stack.Screen name="accounts/edit" options={sheet} />
+              <Stack.Screen
+                name="categories/index"
+                options={list("Categories")}
+              />
+              <Stack.Screen name="categories/edit" options={sheet} />
+              <Stack.Screen name="books/index" options={list("Books")} />
+              <Stack.Screen name="books/edit" options={sheet} />
+              <Stack.Screen name="budgets/index" options={list("Budgets")} />
+              <Stack.Screen name="budgets/edit" options={sheet} />
+              <Stack.Screen
+                name="bill"
+                options={{ ...sheet, sheetAllowedDetents: [1] }}
+              />
+              <Stack.Screen name="settle" options={sheet} />
+              <Stack.Screen name="person/new" options={sheet} />
+              <Stack.Screen name="person/[id]" options={list("")} />
+              <Stack.Screen name="group/[id]" options={list("")} />
+              <Stack.Screen
+                name="chat/[key]"
+                options={{
+                  headerShown: true,
+                  title: "",
+                  headerBackButtonDisplayMode: "minimal",
+                  // The balance strip sits right under the header.
+                  headerTransparent: false,
+                  headerShadowVisible: false,
+                }}
+              />
             </Stack.Protected>
             <Stack.Protected guard={!token}>
               <Stack.Screen name="login" />
             </Stack.Protected>
           </Stack>
         </ThemeProvider>
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }

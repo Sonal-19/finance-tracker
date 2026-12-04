@@ -134,6 +134,14 @@ Checklist:
 - Screenshots 6.9" + 6.5", from the Simulator with seed data; App Preview video optional.
 - Build: EAS Build + Submit (or Xcode Archive) → TestFlight internal → external → release. Production APNs environment check in `device_push_tokens`.
 
+## Status (4 Dec 2026)
+
+Done for v1.0: Home, Transactions, add/edit (with book picker), transaction detail, Payment methods, Categories, Books, Budgets (overall + per category), Settings (Manage, app icon, gestures, widgets/Siri, privacy + support links, **Delete account**), the TanStack Query cache persisted to SQLite (`src/lib/cache.ts`, wiped on sign-out), widgets, Live Activity, Control Center, Siri, quick actions. Web `/privacy` and `/support` pages exist for the App Store listing. `app.json` has `usesNonExemptEncryption: false`, a privacy manifest and build number; `eas.json` has development / preview / production profiles.
+
+Also done (moved into v1.0): offline outbox for transactions, bills, payments and chat messages (`src/lib/outbox.ts`, a lighter port of the web's, not yet the shared `packages/sync`); Split & share (people, person page, groups, add/edit bill, settle up, tag by @username, remind via WhatsApp/share sheet); Chat (rooms, room with bill/payment cards, balance strip, replies, delete for me/everyone, typing, ticks, live WebSocket). Not yet on mobile: Shared with me (tagged-user decisions), disputes actions, person share links, group create/edit, presence dots in rooms, swipe-to-reply.
+
+Still open before submitting: no book switcher on Home, a reachable `support@spentowl.com` mailbox, the App Store Connect record + privacy labels, screenshots, a review demo account on prod, and a TestFlight round.
+
 ## 7. Order of work
 
 1. Pick name → brand mark SVG → icon set + alternate icons. *(now)*

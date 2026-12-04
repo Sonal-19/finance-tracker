@@ -50,9 +50,7 @@ export default function LoginScreen() {
     <SafeAreaView style={[styles.flex, { backgroundColor: c.background }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.body}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: c.foreground }]}>
-            SpentOwl
-          </Text>
+          <Text style={[styles.title, { color: c.foreground }]}>SpentOwl</Text>
           <Text style={[styles.subtitle, { color: c.muted }]}>
             Sign in to your books
           </Text>

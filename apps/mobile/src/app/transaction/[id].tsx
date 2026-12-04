@@ -143,9 +143,10 @@ export default function TransactionScreen() {
           label="Delete"
           color={c.expense}
           onPress={() =>
-            confirmDelete(t.id, (id) =>
-              del.mutate(id, { onSuccess: () => router.back() }),
-            )
+            confirmDelete(t.id, (id) => {
+              del.mutate(id);
+              router.back();
+            })
           }
         />
       </View>

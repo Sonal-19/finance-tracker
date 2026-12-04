@@ -1,0 +1,377 @@
+import { router } from "expo-router";
+import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type ReactNode, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
+import { haptic } from "@/lib/haptics";
+import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
+import { useColors } from "@/lib/theme";
+
+/** A category / account / book icon on its colour, like the web's. */
+export function EntityIcon(props: {
+  icon?: string | null;
+  color?: string | null;
+  size?: number;
+}) {
+  const c = useColors();
+  const size = props.size ?? 36;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: props.color ?? c.border,
+      }}
+    >
+      <SymbolView
+        name={symbolFor(props.icon)}
+        size={size * 0.5}
+        tintColor="#fff"
+      />
+    </View>
+  );
+}
+
+/** Initials in a circle; filled when the person is on SpentOwl. */
+export function Avatar(props: {
+  name: string;
+  linked?: boolean;
+  size?: number;
+}) {
+  const c = useColors();
+  const size = props.size ?? 36;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: props.linked ? c.primary : c.border,
+      }}
+    >
+      <Text
+        style={{
+          color: props.linked ? "#fff" : c.foreground,
+          fontWeight: "700",
+          fontSize: size * 0.4,
+        }}
+      >
+        {props.name
+          .split(" ")
+          .map((w) => w[0] ?? "")
+          .slice(0, 2)
+          .join("")
+          .toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+/** Grey caps label above a grouped card. */
+export function SectionLabel({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return <Text style={[styles.section, { color: c.muted }]}>{children}</Text>;
+}
+
+/** iOS inset-grouped card. Rows inside draw their own hairlines. */
+export function Card({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return (
+    <View style={[styles.card, { backgroundColor: c.card }]}>{children}</View>
+  );
+}
+
+export function ListRow(props: {
+  left?: ReactNode;
+  symbol?: SFSymbol;
+  title: string;
+  subtitle?: string | null;
+  right?: ReactNode;
+  /** Shows a chevron. */
+  href?: boolean;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  first?: boolean;
+  destructive?: boolean;
+  dim?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      onLongPress={
+        props.onLongPress &&
+        (() => {
+          haptic("medium");
+          props.onLongPress?.();
+        })
+      }
+      disabled={!props.onPress && !props.onLongPress}
+      style={({ pressed }) => [
+        styles.row,
+        !props.first && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: c.border,
+        },
+        pressed && { backgroundColor: c.border },
+        props.dim && { opacity: 0.55 },
+      ]}
+    >
+      {props.left ??
+        (props.symbol ? (
+          <SymbolView
+            name={props.symbol}
+            size={22}
+            tintColor={props.destructive ? c.expense : c.primary}
+          />
+        ) : null)}
+      <View style={styles.rowText}>
+        <Text
+          style={[
+            styles.rowTitle,
+            { color: props.destructive ? c.expense : c.foreground },
+          ]}
+          numberOfLines={1}
+        >
+          {props.title}
+        </Text>
+        {props.subtitle ? (
+          <Text style={[styles.rowSub, { color: c.muted }]} numberOfLines={2}>
+            {props.subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {props.right}
+      {props.href ? (
+        <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** A labelled text field inside a card. */
+export function Field(props: TextInputProps & { label: string }) {
+  const c = useColors();
+  const { label, style, ...rest } = props;
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.fieldLabel, { color: c.muted }]}>{label}</Text>
+      <TextInput
+        placeholderTextColor={c.muted}
+        {...rest}
+        style={[styles.fieldInput, { color: c.foreground }, style]}
+      />
+    </View>
+  );
+}
+
+/** Cancel · Title · Save, at the top of a form sheet. */
+export function SheetHeader(props: {
+  title: string;
+  canSave: boolean;
+  saving: boolean;
+  onSave: () => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.header}>
+      <Pressable hitSlop={12} onPress={() => router.back()}>
+        <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
+      </Pressable>
+      <Text style={[styles.headerTitle, { color: c.foreground }]}>
+        {props.title}
+      </Text>
+      <Pressable
+        hitSlop={12}
+        onPress={props.onSave}
+        disabled={!props.canSave || props.saving}
+      >
+        {props.saving ? (
+          <ActivityIndicator />
+        ) : (
+          <Text
+            style={[
+              styles.headerBtn,
+              styles.bold,
+              { color: props.canSave ? c.primary : c.muted },
+            ]}
+          >
+            Save
+          </Text>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+export function ColorPicker(props: {
+  value: string;
+  onChange: (color: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.swatches}>
+      {COLORS.map((color) => {
+        const on = color.toLowerCase() === props.value.toLowerCase();
+        return (
+          <Pressable
+            key={color}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`Colour ${color}`}
+            onPress={() => {
+              haptic("select");
+              props.onChange(color);
+            }}
+            style={[
+              styles.swatch,
+              { backgroundColor: color },
+              on && { borderColor: c.foreground, borderWidth: 3 },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+export function IconPicker(props: {
+  value: string;
+  color: string;
+  icons?: readonly string[];
+  onChange: (icon: string) => void;
+}) {
+  const c = useColors();
+  const all = props.icons ?? ICON_NAMES;
+  // The current icon first, so an edit shows it without scrolling. Frozen
+  // at the first tap so picking doesn't reshuffle the row.
+  const [frozen, setFrozen] = useState<string | null>(null);
+  const first = frozen ?? props.value;
+  const order =
+    first && all.includes(first)
+      ? [first, ...all.filter((i) => i !== first)]
+      : all;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.icons}
+    >
+      {order.map((icon) => {
+        const on = icon === props.value;
+        return (
+          <Pressable
+            key={icon}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={icon.replace(/-/g, " ")}
+            onPress={() => {
+              haptic("select");
+              setFrozen(first);
+              props.onChange(icon);
+            }}
+            style={[
+              styles.iconCell,
+              { backgroundColor: on ? props.color : c.card },
+            ]}
+          >
+            <SymbolView
+              name={symbolFor(icon)}
+              size={20}
+              tintColor={on ? "#fff" : c.foreground}
+            />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Centred grey text for loading / empty / error states. */
+export function Empty({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return <Text style={[styles.empty, { color: c.muted }]}>{children}</Text>;
+}
+
+/** A thin progress bar (budgets). Turns expense-orange past 100%. */
+export function Meter({ value, max }: { value: number; max: number }) {
+  const c = useColors();
+  const ratio = max > 0 ? value / max : 0;
+  return (
+    <View style={[styles.meter, { backgroundColor: c.border }]}>
+      <View
+        style={{
+          width: `${Math.min(100, ratio * 100)}%`,
+          height: "100%",
+          borderRadius: 3,
+          backgroundColor:
+            ratio > 1 ? c.expense : ratio > 0.85 ? "#eab308" : c.income,
+        }}
+      />
+    </View>
+  );
+}
+
+export const ui = StyleSheet.create({
+  screen: { padding: 16, gap: 10, paddingBottom: 60 },
+  sheet: { padding: 20, paddingTop: 22, gap: 12, paddingBottom: 60 },
+});
+
+const styles = StyleSheet.create({
+  section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
+  card: { borderRadius: 16, overflow: "hidden" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 52,
+  },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 16 },
+  rowSub: { fontSize: 13 },
+  field: { paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
+  fieldLabel: { fontSize: 12, fontWeight: "600" },
+  fieldInput: { fontSize: 17, paddingVertical: 2 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
+  headerTitle: { fontSize: 17, fontWeight: "600" },
+  headerBtn: { fontSize: 17 },
+  bold: { fontWeight: "700" },
+  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  swatch: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderColor: "transparent",
+  },
+  icons: { gap: 8, paddingVertical: 2 },
+  iconCell: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  empty: { padding: 32, textAlign: "center" },
+  meter: { height: 6, borderRadius: 3, overflow: "hidden" },
+});

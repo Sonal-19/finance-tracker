@@ -1,0 +1,309 @@
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { type SFSymbol, SymbolView } from "expo-symbols";
+import {
+  ActionSheetIOS,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import {
+  Avatar,
+  Card,
+  Empty,
+  ListRow,
+  SectionLabel,
+  ui,
+} from "@/components/ui";
+import { formatAmount, formatDay } from "@/lib/format";
+import { haptic } from "@/lib/haptics";
+import { useOutbox } from "@/lib/outbox";
+import { useMe } from "@/lib/queries";
+import {
+  type Activity,
+  balanceText,
+  chatKeyFor,
+  sendReminder,
+  useDeletePerson,
+  usePeople,
+  usePerson,
+} from "@/lib/split";
+import { useColors } from "@/lib/theme";
+
+function Action(props: {
+  symbol: SFSymbol;
+  label: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic("tap");
+        props.onPress();
+      }}
+      style={({ pressed }) => [
+        styles.action,
+        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
+      <Text style={{ color: c.foreground, fontSize: 13, fontWeight: "500" }}>
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** One person: the balance, every bill and payment between you, actions. */
+export default function PersonScreen() {
+  const c = useColors();
+  const id = Number(useLocalSearchParams<{ id: string }>().id);
+  const q = usePerson(id);
+  // The list's balance already counts payments still waiting to sync.
+  const listed = usePeople().data?.find((p) => p.id === id);
+  const me = useMe();
+  const remove = useDeletePerson();
+  const pending = useOutbox((s) => s.ops).filter(
+    (o) =>
+      (o.kind === "settlement.create" && o.body.personId === id) ||
+      (o.kind === "split.create" &&
+        (o.body.paidByPersonId === id ||
+          o.body.participants.some((p) => p.personId === id))),
+  );
+
+  const person = q.data?.person ?? listed;
+  const net = listed?.balance.net ?? q.data?.balance.net ?? 0;
+  const key = person ? chatKeyFor(person) : null;
+
+  const more = () => {
+    if (!person) return;
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: person.name,
+        options: ["Edit", "Remove", "Cancel"],
+        destructiveButtonIndex: 1,
+        cancelButtonIndex: 2,
+      },
+      (i) => {
+        if (i === 0) router.push(`/person/new?id=${id}`);
+        if (i === 1)
+          Alert.alert(
+            `Remove ${person.name}?`,
+            "Only people with no bills or payments can be removed.",
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Remove",
+                style: "destructive",
+                onPress: () =>
+                  remove.mutate(id, { onSuccess: () => router.back() }),
+              },
+            ],
+          );
+      },
+    );
+  };
+
+  const row = (a: Activity, i: number) => {
+    const effect = a.effect;
+    const amount = (
+      <Text
+        style={{
+          fontSize: 15,
+          fontWeight: "600",
+          fontVariant: ["tabular-nums"],
+          color:
+            Math.abs(effect) < 1 ? c.muted : effect > 0 ? c.income : c.expense,
+        }}
+      >
+        {Math.abs(effect) < 1
+          ? "—"
+          : `${effect > 0 ? "+" : "−"}${formatAmount(Math.abs(effect))}`}
+      </Text>
+    );
+    if (a.kind === "settlement") {
+      const s = a.settlement;
+      return (
+        <ListRow
+          key={a.key}
+          first={i === 0}
+          symbol={
+            s.direction === "received"
+              ? "arrow.down.circle.fill"
+              : "arrow.up.circle.fill"
+          }
+          title={
+            s.direction === "received"
+              ? `They paid ${formatAmount(s.amount)}`
+              : `You paid ${formatAmount(s.amount)}`
+          }
+          subtitle={[
+            formatDay(a.date),
+            s.recordedBy === "them" ? "Recorded by them" : null,
+            s.note,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          right={amount}
+        />
+      );
+    }
+    if (a.kind === "theirSplit") {
+      const s = a.theirSplit;
+      return (
+        <ListRow
+          key={a.key}
+          first={i === 0}
+          symbol="person.2.fill"
+          title={s.description}
+          subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · added by them`}
+          right={amount}
+        />
+      );
+    }
+    const s = a.split;
+    return (
+      <ListRow
+        key={a.key}
+        first={i === 0}
+        symbol="receipt.fill"
+        title={s.description}
+        subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · ${s.paidBy ? `${s.paidBy.name} paid` : "You paid"}`}
+        right={amount}
+        onPress={() => router.push(`/bill?id=${s.id}`)}
+      />
+    );
+  };
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: person?.name ?? "",
+          headerRight: () => (
+            <Pressable hitSlop={10} onPress={more} accessibilityLabel="More">
+              <SymbolView
+                name="ellipsis.circle"
+                size={24}
+                tintColor={c.primary}
+              />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={ui.screen}
+        refreshControl={
+          <RefreshControl
+            refreshing={q.isRefetching}
+            onRefresh={() => void q.refetch()}
+          />
+        }
+      >
+        <View style={styles.hero}>
+          <Avatar
+            name={person?.name ?? "?"}
+            linked={!!person?.linkedUserId}
+            size={64}
+          />
+          {person?.username ? (
+            <Text style={{ color: c.muted, fontSize: 15 }}>
+              @{person.username}
+            </Text>
+          ) : null}
+          <Text
+            style={{
+              fontSize: 28,
+              fontWeight: "700",
+              color:
+                Math.abs(net) < 1
+                  ? c.foreground
+                  : net > 0
+                    ? c.income
+                    : c.expense,
+            }}
+          >
+            {balanceText(net)}
+          </Text>
+        </View>
+
+        <View style={styles.actions}>
+          <Action
+            symbol="plus.circle.fill"
+            label="Add bill"
+            onPress={() => router.push(`/bill?personId=${id}`)}
+          />
+          <Action
+            symbol="checkmark.circle.fill"
+            label="Settle up"
+            onPress={() => router.push(`/settle?personId=${id}`)}
+          />
+          {net >= 1 && person ? (
+            <Action
+              symbol="bell.fill"
+              label="Remind"
+              onPress={() =>
+                void sendReminder(person, net, me.data?.name ?? "")
+              }
+            />
+          ) : null}
+          {key ? (
+            <Action
+              symbol="bubble.left.and.bubble.right.fill"
+              label="Chat"
+              onPress={() => router.push(`/chat/${key}`)}
+            />
+          ) : null}
+        </View>
+
+        {pending.length ? (
+          <>
+            <SectionLabel>WAITING TO SYNC</SectionLabel>
+            <Card>
+              {pending.map((o, i) => (
+                <ListRow
+                  key={o.opId}
+                  first={i === 0}
+                  symbol="clock.fill"
+                  title={o.label}
+                  subtitle={
+                    o.status === "failed" ? o.error : "Saved on this phone"
+                  }
+                />
+              ))}
+            </Card>
+          </>
+        ) : null}
+
+        <SectionLabel>ACTIVITY</SectionLabel>
+        {q.data?.activity.length ? (
+          <Card>{q.data.activity.map(row)}</Card>
+        ) : (
+          <Empty>
+            {q.isPending
+              ? "Loading…"
+              : (q.error?.message ?? "No bills or payments yet.")}
+          </Empty>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { alignItems: "center", gap: 6, paddingVertical: 8 },
+  actions: { flexDirection: "row", gap: 10 },
+  action: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+});

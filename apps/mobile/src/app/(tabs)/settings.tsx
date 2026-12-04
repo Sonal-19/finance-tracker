@@ -1,4 +1,7 @@
+import * as Application from "expo-application";
+import { router } from "expo-router";
 import { type SFSymbol, SymbolView } from "expo-symbols";
+import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import {
   Alert,
@@ -13,8 +16,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIconPicker } from "@/components/app-icon-picker";
 import { api } from "@/lib/api";
-import { API_URL } from "@/lib/config";
+import { API_URL, SITE_URL } from "@/lib/config";
 import { haptic } from "@/lib/haptics";
+import { useDeleteMyAccount } from "@/lib/manage";
 import { usePrefs } from "@/lib/prefs";
 import { useMe } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -64,6 +68,7 @@ export default function SettingsScreen() {
   const me = useMe();
   const signOut = useSession((s) => s.signOut);
   const prefs = usePrefs();
+  const deleteMe = useDeleteMyAccount();
 
   const toggle =
     (key: "haptics" | "swipe" | "liveActivity") => (v: boolean) => {
@@ -88,6 +93,47 @@ export default function SettingsScreen() {
     ]);
   };
 
+  // App Store 5.1.1(v): deleting the account must be possible in the app.
+  const deleteAccount = () => {
+    haptic("warning");
+    Alert.alert(
+      "Delete your account?",
+      "Every transaction, split, book, attachment and setting is deleted for good. People you split with keep their own records. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Continue",
+          style: "destructive",
+          onPress: () =>
+            Alert.prompt(
+              "Enter your password",
+              "To confirm it's you.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete account",
+                  style: "destructive",
+                  onPress: (password?: string) => {
+                    if (!password) return;
+                    deleteMe.mutate(password, {
+                      onSuccess: async () => {
+                        haptic("success");
+                        await signOut();
+                      },
+                    });
+                  },
+                },
+              ],
+              "secure-text",
+            ),
+        },
+      ],
+    );
+  };
+
+  const open = (path: string) =>
+    void WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
+
   const card = [styles.card, { backgroundColor: c.card }];
   const label = [styles.section, { color: c.muted }];
 
@@ -105,6 +151,33 @@ export default function SettingsScreen() {
           <Text style={{ color: c.muted }}>
             @{me.data?.username} · {me.data?.email}
           </Text>
+        </View>
+
+        <Text style={label}>MANAGE</Text>
+        <View style={card}>
+          <Row
+            first
+            symbol="creditcard.fill"
+            title="Payment methods"
+            subtitle="Bank, cash, cards and wallets, with balances"
+            onPress={() => router.push("/accounts")}
+          />
+          <Row
+            symbol="tag.fill"
+            title="Categories"
+            onPress={() => router.push("/categories")}
+          />
+          <Row
+            symbol="book.closed.fill"
+            title="Books"
+            subtitle="Personal, Family, Office…"
+            onPress={() => router.push("/books")}
+          />
+          <Row
+            symbol="chart.pie.fill"
+            title="Budgets"
+            onPress={() => router.push("/budgets")}
+          />
         </View>
 
         <Text style={label}>APP ICON</Text>
@@ -185,6 +258,21 @@ export default function SettingsScreen() {
           />
         </View>
 
+        <Text style={label}>ABOUT</Text>
+        <View style={card}>
+          <Row
+            first
+            symbol="hand.raised.fill"
+            title="Privacy policy"
+            onPress={() => open("/privacy")}
+          />
+          <Row
+            symbol="questionmark.circle.fill"
+            title="Help & support"
+            onPress={() => open("/support")}
+          />
+        </View>
+
         <View style={card}>
           <Row
             first
@@ -192,8 +280,16 @@ export default function SettingsScreen() {
             title="Sign out"
             onPress={logout}
           />
+          <Row
+            symbol="trash.fill"
+            title={deleteMe.isPending ? "Deleting…" : "Delete account"}
+            onPress={deleteMe.isPending ? undefined : deleteAccount}
+          />
         </View>
-        <Text style={[styles.footnote, { color: c.muted }]}>{API_URL}</Text>
+        <Text style={[styles.footnote, { color: c.muted }]}>
+          SpentOwl {Application.nativeApplicationVersion} (
+          {Application.nativeBuildVersion}){__DEV__ ? ` · ${API_URL}` : ""}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,7 +1,7 @@
 import { ExtensionStorage } from "@bacons/apple-targets";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
-import { FtNative, type ActivityState } from "../../modules/ft-native";
+import { type ActivityState, FtNative } from "../../modules/ft-native";
 import { API_URL } from "./config";
 import { usePrefs } from "./prefs";
 import {

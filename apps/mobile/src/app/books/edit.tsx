@@ -1,0 +1,133 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  Card,
+  ColorPicker,
+  EntityIcon,
+  Field,
+  IconPicker,
+  SectionLabel,
+  SheetHeader,
+  ui,
+} from "@/components/ui";
+import { haptic } from "@/lib/haptics";
+import { BOOK_ICONS } from "@/lib/icons";
+import { useBooks, useSaveBook } from "@/lib/manage";
+import { useColors } from "@/lib/theme";
+
+export default function EditBook() {
+  const c = useColors();
+  const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
+  const existing = useBooks().data?.find((b) => b.id === id);
+  const save = useSaveBook();
+
+  const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const [icon, setIcon] = useState("book-open");
+  const [color, setColor] = useState("#0f766e");
+  const [separate, setSeparate] = useState(false);
+  const filled = useRef(false);
+
+  useEffect(() => {
+    if (!existing || filled.current) return;
+    filled.current = true;
+    setName(existing.name);
+    setNote(existing.note ?? "");
+    setIcon(existing.icon);
+    setColor(existing.color);
+    setSeparate(existing.totals === "separate");
+  }, [existing]);
+
+  const canSave = name.trim().length > 0;
+  const submit = () => {
+    if (!canSave) return;
+    save.mutate(
+      {
+        id: id || undefined,
+        name: name.trim(),
+        note: note.trim() || null,
+        icon,
+        color,
+        totals: separate ? "separate" : "included",
+      },
+      { onSuccess: () => router.back() },
+    );
+  };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={ui.sheet}
+      keyboardShouldPersistTaps="handled"
+    >
+      <SheetHeader
+        title={id ? "Edit book" : "New book"}
+        canSave={canSave}
+        saving={save.isPending}
+        onSave={submit}
+      />
+      <View style={{ alignItems: "center", paddingVertical: 4 }}>
+        <EntityIcon icon={icon} color={color} size={64} />
+      </View>
+      <Card>
+        <Field
+          label="NAME"
+          value={name}
+          onChangeText={setName}
+          placeholder="Family, Office, Mum…"
+          maxLength={40}
+          autoFocus={!id}
+        />
+        <View style={[styles.line, { backgroundColor: c.border }]} />
+        <Field
+          label="NOTE"
+          value={note}
+          onChangeText={setNote}
+          placeholder="Optional"
+          maxLength={300}
+        />
+      </Card>
+      <Card>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.foreground, fontSize: 16 }}>
+              Keep separate
+            </Text>
+            <Text style={{ color: c.muted, fontSize: 13 }}>
+              Paid on someone's behalf: left out of your own totals and shown as
+              spent − received back = due.
+            </Text>
+          </View>
+          <Switch
+            value={separate}
+            onValueChange={(v) => {
+              haptic("select");
+              setSeparate(v);
+            }}
+          />
+        </View>
+      </Card>
+      <SectionLabel>ICON</SectionLabel>
+      <IconPicker
+        value={icon}
+        color={color}
+        icons={BOOK_ICONS}
+        onChange={setIcon}
+      />
+      <SectionLabel>COLOUR</SectionLabel>
+      <ColorPicker value={color} onChange={setColor} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+});

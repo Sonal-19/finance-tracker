@@ -1,6 +1,7 @@
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFab } from "@/components/add-fab";
+import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { useTransactions } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
@@ -24,9 +25,14 @@ export default function TransactionsScreen() {
             <View style={[styles.separator, { backgroundColor: c.border }]} />
           )}
           ListHeaderComponent={
-            <Text style={[styles.title, { color: c.foreground }]}>
-              Transactions
-            </Text>
+            <View>
+              <Text style={[styles.title, { color: c.foreground }]}>
+                Transactions
+              </Text>
+              <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+                <SyncBanner />
+              </View>
+            </View>
           }
           ListEmptyComponent={
             <Text style={[styles.empty, { color: c.muted }]}>

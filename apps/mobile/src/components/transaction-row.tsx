@@ -38,6 +38,7 @@ function Body({ txn }: { txn: Txn }) {
           {txn.note || txn.category.name}
         </Text>
         <Text style={[styles.meta, { color: c.muted }]} numberOfLines={1}>
+          {(txn as { _sync?: string })._sync ? "Waiting to sync · " : ""}
           {formatDay(txn.date)} · {txn.category.name} · {txn.account.name}
         </Text>
       </View>
