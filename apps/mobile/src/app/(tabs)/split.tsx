@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AccountNeeded } from "@/components/account-needed";
 import { SyncBanner } from "@/components/sync-banner";
 import {
   Avatar,
@@ -22,6 +23,7 @@ import {
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useMe } from "@/lib/queries";
+import { useIsGuest } from "@/lib/session";
 import {
   balanceText,
   chatKeyFor,
@@ -34,7 +36,7 @@ import {
 import { useColors } from "@/lib/theme";
 
 /** Split & share: who owes whom, groups, and a quick way to add a bill. */
-export default function SplitScreen() {
+function SplitScreenSigned() {
   const c = useColors();
   const me = useMe();
   const people = usePeople();
@@ -249,3 +251,22 @@ const styles = StyleSheet.create({
   addBillText: { color: "#fff", fontSize: 17, fontWeight: "700" },
   hint: { fontSize: 13, textAlign: "center", marginTop: 4 },
 });
+
+/** Account-free mode can't share with anyone: explain and offer sign-up. */
+export default function SplitScreen() {
+  if (useIsGuest())
+    return (
+      <AccountNeeded
+        symbol="person.2.fill"
+        title="Split & share"
+        body="Split bills with friends, see who owes whom and settle up. It needs a free account so the people you split with see it too."
+        points={[
+          "Split equally, by amount, percent or shares",
+          "Groups for trips and flatmates",
+          "Tag friends by @username",
+          "Settle up with a UPI QR",
+        ]}
+      />
+    );
+  return <SplitScreenSigned />;
+}

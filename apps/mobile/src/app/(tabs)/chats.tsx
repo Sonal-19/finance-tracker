@@ -8,9 +8,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AccountNeeded } from "@/components/account-needed";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
 import { type ChatRoomItem, useChatLive, useChatRooms } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
+import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
 /** "14:05" today, "Mon" this week, else "4 Dec". */
@@ -102,7 +104,7 @@ function Row({ room }: { room: ChatRoomItem }) {
 }
 
 /** Chats with people you split with (tagged on SpentOwl) and your groups. */
-export default function ChatsScreen() {
+function ChatsScreenSigned() {
   const c = useColors();
   const q = useChatRooms();
   return (
@@ -174,3 +176,21 @@ const styles = StyleSheet.create({
   },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 76 },
 });
+
+/** Account-free mode can't share with anyone: explain and offer sign-up. */
+export default function ChatsScreen() {
+  if (useIsGuest())
+    return (
+      <AccountNeeded
+        symbol="bubble.left.and.bubble.right.fill"
+        title="Chats"
+        body="Talk about bills and payments with the people you split with. Chats need a free account."
+        points={[
+          "Every bill and payment shows up as a card",
+          "Replies, read receipts and typing",
+          "Your balance with each person at the top",
+        ]}
+      />
+    );
+  return <ChatsScreenSigned />;
+}

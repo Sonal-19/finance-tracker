@@ -1,13 +1,49 @@
 {
-  "fill": {
-    "automatic-gradient": "extended-srgb:0.07843,0.72157,0.65098,1.00000"
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "extended-srgb:0.07843,0.72157,0.65098,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "extended-srgb:0.04314,0.30980,0.29020,1.00000"
+      }
+    }
+  ],
   "groups": [
     {
+      "name": "eyes",
       "layers": [
         {
-          "image-name": "owl.svg",
-          "name": "owl",
+          "image-name": "owl-eyes.svg",
+          "name": "eyes",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              16
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      },
+      "specular": true
+    },
+    {
+      "name": "body",
+      "layers": [
+        {
+          "image-name": "owl-body.svg",
+          "name": "body",
           "position": {
             "scale": 1,
             "translation-in-points": [

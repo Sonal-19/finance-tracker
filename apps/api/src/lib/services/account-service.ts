@@ -7,24 +7,10 @@ import {
   transactionsTable,
   transfersTable,
 } from "$/db/schema";
+import { DEFAULT_ACCOUNTS } from "$/lib/utils/defaults";
 import { amountOf } from "$/lib/utils/money";
 
-export const DEFAULT_ACCOUNTS = [
-  {
-    name: "Bank account",
-    type: "bank",
-    icon: "landmark",
-    color: "#2563eb",
-    isDefault: true,
-  },
-  {
-    name: "Cash",
-    type: "cash",
-    icon: "banknote",
-    color: "#16a34a",
-    isDefault: false,
-  },
-] as const;
+export { DEFAULT_ACCOUNTS };
 
 /** Every new user starts with a bank account (default) and a cash wallet. */
 export async function seedDefaultAccounts(tx: DB | TX, userId: number) {

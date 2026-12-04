@@ -3,7 +3,7 @@
   <path d="M 406 842 Q 410 884 418 892 M 440 846 L 440 898 M 474 842 Q 470 884 462 892 M 550 842 Q 554 884 562 892 M 584 846 L 584 898 M 618 842 Q 614 884 606 892" stroke="#f97316" stroke-width="16" stroke-linecap="round" fill="none"/>
   <path d="M 226 262 C 290 290 340 318 380 350 Q 512 330 644 350 C 684 318 734 290 798 262 C 806 400 812 548 772 664 C 724 796 620 850 512 850 C 404 850 300 796 252 664 C 212 548 218 400 226 262 Z" fill="#ffffff" fill-opacity="1"/>
   <path d="M 512 438 C 470 380 300 360 290 500 C 282 620 380 676 512 720 C 644 676 742 620 734 500 C 724 360 554 380 512 438 Z" fill="#e6fffb" fill-opacity="1"/>
-  
+  <path d="M 448 764 L 448 806 M 512 764 L 512 806 M 576 764 L 576 806" stroke="#99f6e4" stroke-width="18" stroke-linecap="round"/>
     <circle cx="406" cy="528" r="92" fill="url(#coin)" stroke="#b45309" stroke-width="10"/>
     <circle cx="406" cy="528" r="70" fill="none" stroke="#b45309" stroke-width="6" opacity="0.45"/>
     <rect x="380" y="502" width="52" height="52" rx="10" fill="#0f3d3a"/>
@@ -11,5 +11,4 @@
     <circle cx="618" cy="528" r="70" fill="none" stroke="#b45309" stroke-width="6" opacity="0.45"/>
     <rect x="592" y="502" width="52" height="52" rx="10" fill="#0f3d3a"/>
   <path d="M 512 616 L 548 650 L 512 716 L 476 650 Z" fill="#f97316" stroke="#f97316" stroke-width="8" stroke-linejoin="round"/>
-  <path d="M 448 764 L 448 806 M 512 764 L 512 806 M 576 764 L 576 806" stroke="#99f6e4" stroke-width="18" stroke-linecap="round"/>
 </svg>

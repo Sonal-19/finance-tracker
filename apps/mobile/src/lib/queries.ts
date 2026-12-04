@@ -5,7 +5,9 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { api, call } from "./api";
+import { queryClient } from "./cache";
 import { haptic } from "./haptics";
+import { localApi, localReady, localWrite } from "./local";
 import {
   overlayTxns,
   pendingTxn,
@@ -13,50 +15,89 @@ import {
   queueSaveTxn,
   useOutbox,
 } from "./outbox";
+import { isGuest } from "./session";
+
+/**
+ * Every read answers from the device in account-free mode (`lib/local.ts`,
+ * same shapes as the API) and from the API otherwise. The cast keeps the
+ * hooks typed by the API, which the local answers mirror.
+ */
+async function either<T>(remote: () => Promise<T>, local: () => unknown) {
+  if (!isGuest()) return remote();
+  await localReady();
+  return local() as T;
+}
+
+/** After a change on the device: refresh everything that shows it. */
+export const refreshLocal = () =>
+  Promise.all(
+    [
+      "transactions",
+      "reports",
+      "budgets",
+      "categories",
+      "accounts",
+      "books",
+      "me",
+    ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+  );
 
 const PAGE = 50;
 
 export const useMe = () =>
-  useQuery({ queryKey: ["me"], queryFn: () => call(api.auth.me.get()) });
+  useQuery({
+    queryKey: ["me"],
+    queryFn: () => either(() => call(api.auth.me.get()), localApi.me),
+  });
 
 /** This month's income, spending and categories (counted books only). */
 export const useMonthSummary = () =>
   useQuery({
     queryKey: ["reports", "summary", "month"],
     queryFn: () =>
-      call(api.reports.summary.get({ query: { period: "month" } })),
+      either(
+        () => call(api.reports.summary.get({ query: { period: "month" } })),
+        () => localApi.summary("month"),
+      ),
   });
 
 /** Today, same books as the month (for the widgets and Live Activity). */
 export const useTodaySummary = () =>
   useQuery({
     queryKey: ["reports", "summary", "day"],
-    queryFn: () => call(api.reports.summary.get({ query: { period: "day" } })),
+    queryFn: () =>
+      either(
+        () => call(api.reports.summary.get({ query: { period: "day" } })),
+        () => localApi.summary("day"),
+      ),
   });
 
 export const useTotalBalance = () =>
   useQuery({
     queryKey: ["reports", "balance"],
-    queryFn: () => call(api.reports.balance.get()),
+    queryFn: () =>
+      either(() => call(api.reports.balance.get()), localApi.balance),
   });
 
 export const useBudget = () =>
   useQuery({
     queryKey: ["budgets"],
-    queryFn: () => call(api.budgets.get({ query: {} })),
+    queryFn: () =>
+      either(() => call(api.budgets.get({ query: {} })), localApi.budgets),
   });
 
 export const useCategories = () =>
   useQuery({
     queryKey: ["categories"],
-    queryFn: () => call(api.categories.get()),
+    queryFn: () =>
+      either(() => call(api.categories.get()), localApi.categories),
     staleTime: 5 * 60_000,
   });
 
 export const useAccounts = () =>
   useQuery({
     queryKey: ["accounts"],
-    queryFn: () => call(api.accounts.get()),
+    queryFn: () => either(() => call(api.accounts.get()), localApi.accounts),
     staleTime: 5 * 60_000,
   });
 
@@ -78,7 +119,13 @@ export function useTransactions() {
     queryKey: ["transactions", "infinite"],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      call(api.transactions.get({ query: { limit: PAGE, offset: pageParam } })),
+      either(
+        () =>
+          call(
+            api.transactions.get({ query: { limit: PAGE, offset: pageParam } }),
+          ),
+        () => localApi.transactions(pageParam, PAGE),
+      ),
     getNextPageParam: (last, _all, offset) =>
       last?.hasMore ? offset + PAGE : undefined,
     select,
@@ -91,7 +138,11 @@ export function useTransaction(id: number) {
   const real = id > 0 ? id : (useOutbox.getState().idMap[id] ?? 0);
   const q = useQuery({
     queryKey: ["transactions", "one", real],
-    queryFn: () => call(api.transactions({ id: real }).get()),
+    queryFn: () =>
+      either(
+        () => call(api.transactions({ id: real }).get()),
+        () => localApi.transaction(real),
+      ),
     enabled: Number.isFinite(real) && real > 0,
   });
   const local = ops.find(
@@ -137,7 +188,10 @@ export function useSaveTransaction() {
       updatedAt,
       ...body
     }: TxnInput & { id?: number; updatedAt?: string }) => {
-      queueSaveTxn(body, id ? { id, base: updatedAt } : undefined);
+      if (isGuest()) {
+        localWrite.saveTxn(body, id);
+        void refreshLocal();
+      } else queueSaveTxn(body, id ? { id, base: updatedAt } : undefined);
       haptic("success");
     },
   };
@@ -146,7 +200,10 @@ export function useSaveTransaction() {
 export function useDeleteTransaction() {
   return {
     mutate: (id: number) => {
-      queueDeleteTxn(id);
+      if (isGuest()) {
+        localWrite.deleteTxn(id);
+        void refreshLocal();
+      } else queueDeleteTxn(id);
       haptic("success");
     },
   };

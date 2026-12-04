@@ -103,7 +103,8 @@
             ]
           }
         ]
-      }
+      },
+      "associatedDomains": ["webcredentials:spentowl.com"]
     },
     "android": {
       "adaptiveIcon": {

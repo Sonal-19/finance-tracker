@@ -5,7 +5,14 @@ import {
   useQuickActionRouting,
 } from "expo-quick-actions/router";
 import type { NativeStackNavigationOptions } from "expo-router";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+  usePathname,
+} from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { useColorScheme } from "react-native";
@@ -21,10 +28,16 @@ import { shareSession, useWidgetSync } from "@/lib/shared";
 
 SplashScreen.preventAutoHideAsync();
 
-/** Work that only makes sense while signed in (needs the query client). */
-function SignedIn() {
-  useWidgetSync();
+/** Live chat: only with an account. */
+function ChatSocket() {
   useChatSocket(true);
+  return null;
+}
+
+/** Work for anyone using the app, with or without an account (widgets and
+ * quick actions read the same hooks, which answer from the device then). */
+function InApp() {
+  useWidgetSync();
   const recent = useTransactions();
   const last = recent.data?.pages[0]?.items.find((t) => t.type === "debit");
 
@@ -66,6 +79,8 @@ const list = (title: string): NativeStackNavigationOptions => ({
 export default function RootLayout() {
   const scheme = useColorScheme();
   const token = useSession((s) => s.token);
+  const guest = useSession((s) => s.guest);
+  const inApp = !!token || guest;
   const hydrate = useSession((s) => s.hydrate);
   usePush(!!token);
   useQuickActionRouting();
@@ -73,6 +88,14 @@ export default function RootLayout() {
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  // Signed out with no account-free data: start on the welcome pages (the
+  // router's own fallback for a protected "/" would be the sign-in screen).
+  const path = usePathname();
+  useEffect(() => {
+    if (token === null && !guest && path === "/login" && !router.canGoBack())
+      router.replace("/welcome");
+  }, [token, guest, path]);
 
   // Keep the splash up until we know whether someone is signed in.
   useEffect(() => {
@@ -100,9 +123,10 @@ export default function RootLayout() {
         persistOptions={persistOptions}
       >
         <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
-          {token ? <SignedIn /> : null}
+          {inApp ? <InApp /> : null}
+          {token ? <ChatSocket /> : null}
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={!!token}>
+            <Stack.Protected guard={inApp}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="add"
@@ -133,6 +157,9 @@ export default function RootLayout() {
               <Stack.Screen name="books/edit" options={sheet} />
               <Stack.Screen name="budgets/index" options={list("Budgets")} />
               <Stack.Screen name="budgets/edit" options={sheet} />
+            </Stack.Protected>
+            {/* Other people and the server: only with an account. */}
+            <Stack.Protected guard={!!token}>
               <Stack.Screen
                 name="bill"
                 options={{ ...sheet, sheetAllowedDetents: [1] }}
@@ -153,8 +180,18 @@ export default function RootLayout() {
                 }}
               />
             </Stack.Protected>
+            <Stack.Protected guard={!token && !guest}>
+              <Stack.Screen
+                name="welcome"
+                options={{ animation: "none", statusBarStyle: "light" }}
+              />
+            </Stack.Protected>
             <Stack.Protected guard={!token}>
-              <Stack.Screen name="login" />
+              {/* From the app (no account yet) it's a sheet over it. */}
+              <Stack.Screen
+                name="login"
+                options={guest ? { presentation: "modal" } : undefined}
+              />
             </Stack.Protected>
           </Stack>
         </ThemeProvider>

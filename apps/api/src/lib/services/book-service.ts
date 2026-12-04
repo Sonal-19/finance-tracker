@@ -7,13 +7,10 @@ import {
   splitsTable,
   transactionsTable,
 } from "$/db/schema";
+import { DEFAULT_BOOK } from "$/lib/utils/defaults";
 import { amountOf } from "$/lib/utils/money";
 
-export const DEFAULT_BOOK = {
-  name: "Personal",
-  icon: "book-open",
-  color: "#2563eb",
-} as const;
+export { DEFAULT_BOOK };
 
 /** Every new user starts with one book that counts in their totals. */
 export async function seedDefaultBooks(tx: DB | TX, userId: number) {

@@ -8,7 +8,16 @@ import { Alert } from "react-native";
 import { api, call } from "./api";
 import { haptic } from "./haptics";
 import type { AccountType } from "./icons";
+import { localApi, localReady, localWrite } from "./local";
 import type { useAccounts, useCategories } from "./queries";
+import { isGuest } from "./session";
+
+/** On the device in account-free mode, else the API (see `queries.ts`). */
+async function either<T>(remote: () => Promise<T>, local: () => unknown) {
+  if (!isGuest()) return remote();
+  await localReady();
+  return local() as T;
+}
 
 /**
  * Payment methods, categories, books and budgets: the settings-like lists.
@@ -26,7 +35,7 @@ export type Category = NonNullable<
 export const useBooks = () =>
   useQuery({
     queryKey: ["books"],
-    queryFn: () => call(api.books.get()),
+    queryFn: () => either(() => call(api.books.get()), localApi.books),
     staleTime: 5 * 60_000,
   });
 export type Book = NonNullable<ReturnType<typeof useBooks>["data"]>[number];
@@ -73,7 +82,13 @@ export type AccountInput = {
 
 export const useSaveAccount = () =>
   useAction(({ id, ...body }: AccountInput & { id?: number }) =>
-    id ? call(api.accounts({ id }).patch(body)) : call(api.accounts.post(body)),
+    either(
+      () =>
+        id
+          ? call(api.accounts({ id }).patch(body))
+          : call(api.accounts.post(body)),
+      () => localWrite.saveAccount({ id, ...body }),
+    ),
   );
 
 export const useAccountAction = () =>
@@ -85,15 +100,19 @@ export const useAccountAction = () =>
       id: number;
       action: "archive" | "restore" | "default" | "delete";
     }) =>
-      action === "default"
-        ? call(api.accounts({ id }).default.post())
-        : action === "delete"
-          ? call(api.accounts({ id }).delete())
-          : call(
-              api.accounts({ id }).patch({
-                status: action === "archive" ? "archived" : "active",
-              }),
-            ),
+      either(
+        () =>
+          action === "default"
+            ? call(api.accounts({ id }).default.post())
+            : action === "delete"
+              ? call(api.accounts({ id }).delete())
+              : call(
+                  api.accounts({ id }).patch({
+                    status: action === "archive" ? "archived" : "active",
+                  }),
+                ),
+        () => localWrite.accountAction(id, action),
+      ),
     "Couldn't change it",
   );
 
@@ -108,18 +127,26 @@ export type CategoryInput = {
 
 export const useSaveCategory = () =>
   useAction(({ id, type, ...rest }: CategoryInput & { id?: number }) =>
-    id
-      ? call(api.categories({ id }).patch(rest))
-      : call(api.categories.post({ type, ...rest })),
+    either(
+      () =>
+        id
+          ? call(api.categories({ id }).patch(rest))
+          : call(api.categories.post({ type, ...rest })),
+      () => localWrite.saveCategory({ id, type, ...rest }),
+    ),
   );
 
 export const useDeleteCategory = () =>
   useAction(
     ({ id, reassignTo }: { id: number; reassignTo?: number }) =>
-      call(
-        api.categories({ id }).delete(undefined, {
-          query: reassignTo ? { reassignTo } : {},
-        }),
+      either(
+        () =>
+          call(
+            api.categories({ id }).delete(undefined, {
+              query: reassignTo ? { reassignTo } : {},
+            }),
+          ),
+        () => localWrite.deleteCategory(id, reassignTo),
       ),
     "Couldn't delete",
   );
@@ -136,7 +163,11 @@ export type BookInput = {
 
 export const useSaveBook = () =>
   useAction(({ id, ...body }: BookInput & { id?: number }) =>
-    id ? call(api.books({ id }).patch(body)) : call(api.books.post(body)),
+    either(
+      () =>
+        id ? call(api.books({ id }).patch(body)) : call(api.books.post(body)),
+      () => localWrite.saveBook({ id, ...body }),
+    ),
   );
 
 export const useBookAction = () =>
@@ -148,15 +179,19 @@ export const useBookAction = () =>
       id: number;
       action: "archive" | "restore" | "default" | "delete";
     }) =>
-      action === "default"
-        ? call(api.books({ id }).default.post())
-        : action === "delete"
-          ? call(api.books({ id }).delete())
-          : call(
-              api.books({ id }).patch({
-                status: action === "archive" ? "archived" : "active",
-              }),
-            ),
+      either(
+        () =>
+          action === "default"
+            ? call(api.books({ id }).default.post())
+            : action === "delete"
+              ? call(api.books({ id }).delete())
+              : call(
+                  api.books({ id }).patch({
+                    status: action === "archive" ? "archived" : "active",
+                  }),
+                ),
+        () => localWrite.bookAction(id, action),
+      ),
     "Couldn't change it",
   );
 
@@ -164,19 +199,29 @@ export const useBookAction = () =>
 
 export const useSaveBudget = () =>
   useAction(({ categoryId, amount }: { categoryId: number; amount: number }) =>
-    call(api.budgets.put({ categoryId, amount })),
+    either(
+      () => call(api.budgets.put({ categoryId, amount })),
+      () => localWrite.saveBudget(categoryId, amount),
+    ),
   );
 
 export const useDeleteBudget = () =>
   useAction(
-    (id: number) => call(api.budgets({ id }).delete()),
+    (id: number) =>
+      either(
+        () => call(api.budgets({ id }).delete()),
+        () => localWrite.deleteBudget(id),
+      ),
     "Couldn't remove",
   );
 
 /** The monthly budget for everything (null removes it). */
 export const useSaveOverallBudget = () =>
   useAction((monthlyBudget: number | null) =>
-    call(api.profile.patch({ monthlyBudget })),
+    either(
+      () => call(api.profile.patch({ monthlyBudget })),
+      () => localWrite.saveOverallBudget(monthlyBudget),
+    ),
   );
 
 // ── Account ─────────────────────────────────────────────────────────────

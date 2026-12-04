@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { askForAccount } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
@@ -27,6 +28,7 @@ import {
   useTotalBalance,
   useTransactions,
 } from "@/lib/queries";
+import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 
@@ -65,6 +67,7 @@ export default function HomeScreen() {
   const balance = useTotalBalance();
   const budget = useBudget();
   const recent = useTransactions();
+  const guest = useIsGuest();
   const liveActivity = usePrefs((s) => s.liveActivity);
   const setPrefs = usePrefs((s) => s.set);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,6 +104,29 @@ export default function HomeScreen() {
           <Text style={[styles.greeting, { color: c.foreground }]}>
             {firstName ? `Hi, ${firstName}` : "Home"}
           </Text>
+
+          {guest ? (
+            <Pressable
+              onPress={() =>
+                askForAccount("Back up your books and sync every device.")
+              }
+              style={({ pressed }) => [
+                styles.nudge,
+                { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <SymbolView name="iphone" size={20} tintColor={c.primary} />
+              <View style={styles.flex}>
+                <Text style={[styles.nudgeTitle, { color: c.foreground }]}>
+                  Saved on this iPhone only
+                </Text>
+                <Text style={[styles.nudgeText, { color: c.muted }]}>
+                  Create a free account to back up and sync
+                </Text>
+              </View>
+              <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
+            </Pressable>
+          ) : null}
 
           <Pressable
             onLongPress={() => {
@@ -237,6 +263,15 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  nudge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+  },
+  nudgeTitle: { fontSize: 15, fontWeight: "600" },
+  nudgeText: { fontSize: 13, marginTop: 2 },
   flex: { flex: 1 },
   content: { padding: 16, gap: 16, paddingBottom: 160 },
   greeting: { fontSize: 34, fontWeight: "700" },

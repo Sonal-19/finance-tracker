@@ -14,14 +14,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { askForAccount } from "@/components/account-needed";
 import { AppIconPicker } from "@/components/app-icon-picker";
 import { api } from "@/lib/api";
+import { moveDeviceData } from "@/lib/auth";
 import { API_URL, SITE_URL } from "@/lib/config";
 import { haptic } from "@/lib/haptics";
+import { useLocal, wipeLocal } from "@/lib/local";
 import { useDeleteMyAccount } from "@/lib/manage";
 import { usePrefs } from "@/lib/prefs";
 import { useMe } from "@/lib/queries";
-import { useSession } from "@/lib/session";
+import { useIsGuest, useSession } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 
@@ -69,6 +72,30 @@ export default function SettingsScreen() {
   const signOut = useSession((s) => s.signOut);
   const prefs = usePrefs();
   const deleteMe = useDeleteMyAccount();
+  const guest = useIsGuest();
+  const leaveGuest = useSession((s) => s.leaveGuest);
+  // Entries still on this iPhone after signing in ("Not now", or a failed move).
+  const onDevice = useLocal((s) => s.txns.length);
+
+  const eraseDevice = () => {
+    haptic("warning");
+    Alert.alert(
+      "Erase everything on this iPhone?",
+      "Every entry, budget and category you added without an account is deleted. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Erase",
+          style: "destructive",
+          onPress: () => {
+            wipeLocal();
+            leaveGuest();
+            haptic("success");
+          },
+        },
+      ],
+    );
+  };
 
   const toggle =
     (key: "haptics" | "swipe" | "liveActivity") => (v: boolean) => {
@@ -144,14 +171,69 @@ export default function SettingsScreen() {
     >
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[styles.title, { color: c.foreground }]}>Settings</Text>
-        <View style={[card, styles.profile]}>
-          <Text style={[styles.name, { color: c.foreground }]}>
-            {me.data?.name ?? "…"}
-          </Text>
-          <Text style={{ color: c.muted }}>
-            @{me.data?.username} · {me.data?.email}
-          </Text>
-        </View>
+        {guest ? (
+          <View style={[card, styles.profile]}>
+            <Text style={[styles.name, { color: c.foreground }]}>
+              No account
+            </Text>
+            <Text style={{ color: c.muted, lineHeight: 20 }}>
+              Everything is kept only on this iPhone. A free account backs it
+              up, syncs it to your other devices and unlocks split & share, chat
+              and receipt scanning.
+            </Text>
+            <View style={styles.accountButtons}>
+              <Pressable
+                onPress={() =>
+                  askForAccount("Back up your books and sync every device.")
+                }
+                style={[styles.accountButton, { backgroundColor: c.primary }]}
+              >
+                <Text style={styles.accountButtonText}>Create account</Text>
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  askForAccount(
+                    "Your entries on this iPhone can move into it.",
+                    "signin",
+                  )
+                }
+                style={[
+                  styles.accountButton,
+                  {
+                    borderColor: c.border,
+                    borderWidth: StyleSheet.hairlineWidth,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.accountButtonText, { color: c.foreground }]}
+                >
+                  Sign in
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <View style={[card, styles.profile]}>
+            <Text style={[styles.name, { color: c.foreground }]}>
+              {me.data?.name ?? "…"}
+            </Text>
+            <Text style={{ color: c.muted }}>
+              @{me.data?.username} · {me.data?.email}
+            </Text>
+          </View>
+        )}
+        {!guest && onDevice ? (
+          <View style={card}>
+            <Row
+              first
+              symbol="square.and.arrow.up.on.square.fill"
+              title={`Move ${onDevice} ${onDevice === 1 ? "entry" : "entries"} from this iPhone`}
+              subtitle="Added before you signed in; they're only on this phone"
+              onPress={() => void moveDeviceData()}
+            />
+          </View>
+        ) : null}
 
         <Text style={label}>MANAGE</Text>
         <View style={card}>
@@ -273,19 +355,30 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <View style={card}>
-          <Row
-            first
-            symbol="rectangle.portrait.and.arrow.right"
-            title="Sign out"
-            onPress={logout}
-          />
-          <Row
-            symbol="trash.fill"
-            title={deleteMe.isPending ? "Deleting…" : "Delete account"}
-            onPress={deleteMe.isPending ? undefined : deleteAccount}
-          />
-        </View>
+        {guest ? (
+          <View style={card}>
+            <Row
+              first
+              symbol="trash.fill"
+              title="Erase data on this iPhone"
+              onPress={eraseDevice}
+            />
+          </View>
+        ) : (
+          <View style={card}>
+            <Row
+              first
+              symbol="rectangle.portrait.and.arrow.right"
+              title="Sign out"
+              onPress={logout}
+            />
+            <Row
+              symbol="trash.fill"
+              title={deleteMe.isPending ? "Deleting…" : "Delete account"}
+              onPress={deleteMe.isPending ? undefined : deleteAccount}
+            />
+          </View>
+        )}
         <Text style={[styles.footnote, { color: c.muted }]}>
           SpentOwl {Application.nativeApplicationVersion} (
           {Application.nativeBuildVersion}){__DEV__ ? ` · ${API_URL}` : ""}
@@ -302,6 +395,14 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16, overflow: "hidden" },
   profile: { padding: 16, gap: 4 },
   name: { fontSize: 18, fontWeight: "600" },
+  accountButtons: { flexDirection: "row", gap: 10, marginTop: 10 },
+  accountButton: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  accountButtonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
   row: {
     flexDirection: "row",

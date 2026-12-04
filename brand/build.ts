@@ -5,7 +5,7 @@
  *
  * Never edit the files in svg/ or png/ by hand; change the shapes or the variants here.
  */
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const OUT = import.meta.dir;
@@ -176,7 +176,7 @@ const fill = (id: string, stops: Paint[]) =>
   stops.length < 2 ? stops[0] : `url(#${id})`;
 
 /** The owl alone (no background): used by icons, the logo and the Icon Composer glyph layer. */
-function owl(v: Variant): string {
+function owlParts(v: Variant) {
   const stroke = v.line
     ? ` stroke="${v.rim}" stroke-width="34" stroke-linejoin="round"`
     : "";
@@ -186,14 +186,20 @@ function owl(v: Variant): string {
     <circle cx="${x}" cy="${y}" r="${EYE_R - 22}" fill="none" stroke="${v.rim}" stroke-width="6" opacity="${v.line ? 0 : 0.45}"/>
     <rect x="${x - HOLE / 2}" y="${y - HOLE / 2}" width="${HOLE}" height="${HOLE}" rx="10" fill="${v.hole}"/>`,
   ).join("");
-  return `
+  const body = `
   <path d="${FEET}" stroke="${v.line ? v.rim : v.beak}" stroke-width="16" stroke-linecap="round" fill="none"/>
   <path d="${HEAD}" fill="${v.line ? "none" : fill("head", v.head)}" fill-opacity="${v.alpha ?? 1}"${stroke}/>
   ${v.line ? "" : `<path d="${FACE}" fill="${v.face}" fill-opacity="${v.alpha ? v.alpha * 0.6 : 1}"/>`}
-  ${eyes}
-  <path d="${BEAK}" fill="${v.beak}" stroke="${v.beak}" stroke-width="8" stroke-linejoin="round"/>
   <path d="${TALLY.join(" ")}" stroke="${v.tally}" stroke-width="18" stroke-linecap="round"/>`;
+  const front = `${eyes}
+  <path d="${BEAK}" fill="${v.beak}" stroke="${v.beak}" stroke-width="8" stroke-linejoin="round"/>`;
+  return { body, front };
 }
+
+const owl = (v: Variant) => {
+  const p = owlParts(v);
+  return p.body + p.front;
+};
 
 function stars(): string {
   const pts = [
@@ -338,32 +344,47 @@ const tmp = (name: string, svg: string) => {
 };
 const classic = VARIANTS[0];
 
-/** Main iOS icon: an Icon Composer bundle (teal fill + the owl as one glyph layer), so iOS 26
- * draws the Default / Dark / Clear / Tinted looks itself. Expo copies it into the project. */
+/** Main iOS icon: an Icon Composer bundle, so iOS 26+ draws the Default / Dark / Clear / Tinted
+ * looks itself (Xcode also flattens it for iOS 18–25). Two layers, so tinted and clear keep the
+ * coin eyes and beak apart from the body: the body at the back, the eyes and beak in front with
+ * their own glass. Dark mode swaps the teal fill for a deep teal instead of plain black.
+ * Expo copies the bundle into the project. */
 const BUNDLE = join(ASSETS, "spentowl.icon");
+rmSync(join(BUNDLE, "Assets"), { recursive: true, force: true });
 mkdirSync(join(BUNDLE, "Assets"), { recursive: true });
-writeFileSync(
-  join(BUNDLE, "Assets/owl.svg"),
-  glyph(classic).replace(
-    'viewBox="190 230 644 690"',
-    'viewBox="190 230 644 690" width="580" height="621"',
-  ),
-);
-const [r, g, b] = [0x14, 0xb8, 0xa6].map((n) => (n / 255).toFixed(5));
+const parts = owlParts(classic);
+const layerSvg = (body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 230 644 690" width="580" height="621">
+  <defs>${grad("coin", classic.coin)}${grad("head", classic.head)}</defs>${body}
+</svg>
+`;
+writeFileSync(join(BUNDLE, "Assets/owl-body.svg"), layerSvg(parts.body));
+writeFileSync(join(BUNDLE, "Assets/owl-eyes.svg"), layerSvg(parts.front));
+const srgb = (hex: number[]) =>
+  `extended-srgb:${hex.map((n) => (n / 255).toFixed(5)).join(",")},1.00000`;
+const at = { scale: 1, "translation-in-points": [0, 16] };
 writeFileSync(
   join(BUNDLE, "icon.json"),
   `${JSON.stringify(
     {
-      fill: { "automatic-gradient": `extended-srgb:${r},${g},${b},1.00000` },
+      "fill-specializations": [
+        { value: { "automatic-gradient": srgb([0x14, 0xb8, 0xa6]) } },
+        {
+          appearance: "dark",
+          value: { "automatic-gradient": srgb([0x0b, 0x4f, 0x4a]) },
+        },
+      ],
       groups: [
         {
-          layers: [
-            {
-              "image-name": "owl.svg",
-              name: "owl",
-              position: { scale: 1, "translation-in-points": [0, 16] },
-            },
-          ],
+          name: "eyes",
+          layers: [{ "image-name": "owl-eyes.svg", name: "eyes", position: at }],
+          shadow: { kind: "layer-color", opacity: 0.5 },
+          translucency: { enabled: true, value: 0.2 },
+          specular: true,
+        },
+        {
+          name: "body",
+          layers: [{ "image-name": "owl-body.svg", name: "body", position: at }],
           shadow: { kind: "neutral", opacity: 0.5 },
           translucency: { enabled: true, value: 0.4 },
         },
