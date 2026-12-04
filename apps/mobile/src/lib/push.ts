@@ -1,0 +1,110 @@
+import * as Application from "expo-application";
+import * as Notifications from "expo-notifications";
+import { type Href, router } from "expo-router";
+import { useEffect } from "react";
+import { Platform } from "react-native";
+import { api, call } from "./api";
+
+/**
+ * Pushes for the native app: the raw APNs token on iOS (the API sends to
+ * Apple itself), the FCM token on Android. The token is tied to the login
+ * session on the server, so it is sent again after every sign-in and app
+ * start (tokens also rotate). Signing out ends the session, which drops it.
+ *
+ * Every push carries `url`, the same path the web would open; the app opens
+ * it if it has that screen, else Home.
+ */
+
+/** Must match ANDROID_CHANNEL_ID in the API's fcm-service.ts. */
+const ANDROID_CHANNEL = "default";
+
+/** Paths the app has a screen for so far (`src/app`). */
+const APP_ROUTES = new Set(["/", "/transactions", "/settings"]);
+
+// Show banners while the app is open too (the default hides them).
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+async function apnsEnvironment() {
+  // Xcode / dev builds get sandbox tokens; TestFlight and the App Store
+  // production ones. Sending to the wrong server fails with BadDeviceToken.
+  const env =
+    await Application.getIosPushNotificationServiceEnvironmentAsync().catch(
+      () => null,
+    );
+  return env === "development" ? ("sandbox" as const) : ("production" as const);
+}
+
+async function register(token: Notifications.DevicePushToken) {
+  if (typeof token.data !== "string") return;
+  if (token.type === "ios")
+    await call(
+      api.push.native.post({
+        provider: "apns",
+        token: token.data,
+        environment: await apnsEnvironment(),
+      }),
+    );
+  else if (token.type === "android")
+    await call(api.push.native.post({ provider: "fcm", token: token.data }));
+}
+
+/**
+ * Asks for permission (the system dialog shows only the first time) and
+ * registers this device. Called once signed in.
+ */
+export async function enablePush() {
+  if (Platform.OS === "android")
+    await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
+      name: "Reminders and updates",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  let { status } = await Notifications.getPermissionsAsync();
+  if (status === "undetermined")
+    ({ status } = await Notifications.requestPermissionsAsync());
+  if (status !== "granted") return false;
+  await register(await Notifications.getDevicePushTokenAsync());
+  return true;
+}
+
+function open(response: Notifications.NotificationResponse | null) {
+  const url = response?.notification.request.content.data?.url;
+  if (typeof url !== "string") return;
+  const path = url.split(/[?#]/)[0] ?? "/";
+  router.push((APP_ROUTES.has(path) ? url : "/") as Href);
+}
+
+/**
+ * While signed in: registers the device, re-registers when the token
+ * rotates, and opens the tapped notification's screen (also the one that
+ * launched the app).
+ */
+export function usePush(signedIn: boolean) {
+  useEffect(() => {
+    if (!signedIn) return;
+    enablePush().catch((e) => console.warn("[push] register failed", e));
+    const rotated = Notifications.addPushTokenListener((t) => {
+      register(t).catch((e) => console.warn("[push] re-register failed", e));
+    });
+    const tapped = Notifications.addNotificationResponseReceivedListener(open);
+    // Cold start from a tap: wait a tick so the navigator is mounted.
+    const cold = Notifications.getLastNotificationResponse();
+    const timer = cold
+      ? setTimeout(() => {
+          open(cold);
+          Notifications.clearLastNotificationResponse();
+        }, 0)
+      : undefined;
+    return () => {
+      rotated.remove();
+      tapped.remove();
+      clearTimeout(timer);
+    };
+  }, [signedIn]);
+}

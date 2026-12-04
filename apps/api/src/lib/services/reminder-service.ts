@@ -102,7 +102,7 @@ class ReminderService {
 
   start() {
     const timer = setInterval(() => void this.runOnce(), CHECK_EVERY_MS);
-    if (typeof timer === "object" && "unref" in timer) timer.unref();
+    (timer as { unref?: () => void }).unref?.();
     setTimeout(() => void this.runOnce(), 5_000);
     console.info("[Reminders] scheduler started");
   }

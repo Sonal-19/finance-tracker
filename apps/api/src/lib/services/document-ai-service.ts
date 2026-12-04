@@ -1,31 +1,9 @@
-import { createSign } from "node:crypto";
 import { DOCAI } from "$/env";
 import type { Box, OcrPage, OcrWord } from "$/lib/utils/receipt";
+import { GoogleAuthError, GoogleServiceAccount } from "./google-auth";
 
-// Google Document AI over plain HTTPS: no Google SDK. Auth is a service
-// account key (base64 JSON in GOOGLE_SERVICE_ACCOUNT_KEY_B64): we sign a JWT
-// with it, swap that for an access token, and keep the token until shortly
-// before it expires.
-
-type ServiceAccount = {
-  client_email: string;
-  private_key: string;
-  private_key_id?: string;
-  token_uri?: string;
-};
-
-function readKey(): ServiceAccount | null {
-  if (!DOCAI.serviceAccountB64) return null;
-  try {
-    const key = JSON.parse(
-      Buffer.from(DOCAI.serviceAccountB64, "base64").toString("utf8"),
-    ) as ServiceAccount;
-    return key.client_email && key.private_key ? key : null;
-  } catch {
-    console.error("GOOGLE_SERVICE_ACCOUNT_KEY_B64 is not base64 JSON");
-    return null;
-  }
-}
+// Google Document AI over plain HTTPS: no Google SDK. Auth is the service
+// account in GOOGLE_SERVICE_ACCOUNT_KEY_B64 (see google-auth.ts).
 
 type Anchor = { textSegments?: { startIndex?: string; endIndex?: string }[] };
 type Orientation = "PAGE_UP" | "PAGE_RIGHT" | "PAGE_DOWN" | "PAGE_LEFT";
@@ -131,68 +109,27 @@ export function toOcrPage(doc: DocAiDocument): OcrPage {
 }
 
 class DocumentAiService {
-  #key = readKey();
-  #token: string | null = null;
-  #tokenUntil = 0;
+  #google = new GoogleServiceAccount(
+    DOCAI.serviceAccountB64,
+    "https://www.googleapis.com/auth/cloud-platform",
+  );
 
   get configured() {
-    return !!(this.#key && DOCAI.projectId && DOCAI.processorId);
-  }
-
-  #jwt(key: ServiceAccount) {
-    const b64 = (o: object) =>
-      Buffer.from(JSON.stringify(o)).toString("base64url");
-    const iat = Math.floor(Date.now() / 1000);
-    const unsigned = `${b64({ alg: "RS256", typ: "JWT", ...(key.private_key_id && { kid: key.private_key_id }) })}.${b64(
-      {
-        iss: key.client_email,
-        scope: "https://www.googleapis.com/auth/cloud-platform",
-        aud: key.token_uri ?? "https://oauth2.googleapis.com/token",
-        iat,
-        exp: iat + 3600,
-      },
-    )}`;
-    const sig = createSign("RSA-SHA256")
-      .update(unsigned)
-      .sign(key.private_key, "base64url");
-    return `${unsigned}.${sig}`;
+    return !!(this.#google.configured && DOCAI.projectId && DOCAI.processorId);
   }
 
   async #accessToken() {
-    if (this.#token && this.#tokenUntil > Date.now() + 5 * 60_000)
-      return this.#token;
-    const key = this.#key;
-    if (!key)
-      throw new DocumentAiError("Receipt scanning isn't set up on the server");
-    const res = await fetch(
-      key.token_uri ?? "https://oauth2.googleapis.com/token",
-      {
-        method: "POST",
-        body: new URLSearchParams({
-          grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-          assertion: this.#jwt(key),
-        }),
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    if (!res.ok) {
-      console.error(
-        "Document AI auth failed:",
-        res.status,
-        await res.text().catch(() => ""),
-      );
+    try {
+      return await this.#google.accessToken();
+    } catch (e) {
+      if (!(e instanceof GoogleAuthError)) throw e;
       throw new DocumentAiError(
-        "Receipt scanning couldn't sign in to Google",
-        res.status >= 500,
+        this.#google.configured
+          ? "Receipt scanning couldn't sign in to Google"
+          : "Receipt scanning isn't set up on the server",
+        e.retryable,
       );
     }
-    const body = (await res.json()) as {
-      access_token: string;
-      expires_in: number;
-    };
-    this.#token = body.access_token;
-    this.#tokenUntil = Date.now() + body.expires_in * 1000;
-    return this.#token;
   }
 
   /** OCR of one image or PDF (first page). Retries once when Google is busy. */
@@ -232,7 +169,7 @@ class DocumentAiService {
           ((await res.json()) as { document?: DocAiDocument }).document ?? {},
         );
       const detail = await res.text().catch(() => "");
-      if (res.status === 401) this.#token = null;
+      if (res.status === 401) this.#google.reset();
       if (
         (res.status === 429 || res.status >= 500 || res.status === 401) &&
         attempt === 0

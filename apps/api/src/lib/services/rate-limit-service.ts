@@ -6,7 +6,7 @@ class RateLimitService {
 
   constructor() {
     const timer = setInterval(() => this.#sweep(), 10 * 60 * 1000);
-    if (typeof timer === "object" && "unref" in timer) timer.unref();
+    (timer as { unref?: () => void }).unref?.();
   }
 
   /** Returns true when the call is allowed. */

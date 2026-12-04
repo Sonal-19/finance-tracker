@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, pgTable } from "drizzle-orm/pg-core";
+import type { AppInfo } from "$/lib/utils/device";
 import { usersTable } from "./users.sql";
 
 /**
@@ -26,7 +27,8 @@ export const authsTable = pgTable(
     state: authStateEnum("state").notNull().default("active"),
     device: pg.text("device").notNull().default("unknown"),
     ip: pg.text("ip"),
-    details: pg.jsonb("details").$type<{ userAgent?: string }>(),
+    /** `app`: the native app's platform/version/build at sign-in. */
+    details: pg.jsonb("details").$type<{ userAgent?: string; app?: AppInfo }>(),
     expiresAt: pg.timestamp("expires_at", { withTimezone: true }).notNull(),
     /** Last request seen, moved with the rolling expiry (so at most hourly);
      * null = not used since sign-in. */

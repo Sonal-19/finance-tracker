@@ -1,10 +1,17 @@
 import { eq, inArray } from "drizzle-orm";
 import webpush, { WebPushError } from "web-push";
 import { db } from "$/db";
-import { pushSubscriptionsTable } from "$/db/schema";
+import {
+  devicePushTokensTable,
+  pushSubscriptionsTable,
+  type SelectDevicePushToken,
+} from "$/db/schema";
 import { VAPID } from "$/env";
+import { apnsService, type SendResult } from "./apns-service";
+import { fcmService } from "./fcm-service";
 
 const P = pushSubscriptionsTable;
+const D = devicePushTokensTable;
 
 /** What the service worker (`public/push-sw.js`) draws. */
 export type PushPayload = {
@@ -23,9 +30,12 @@ const TTL_SECONDS = 24 * 60 * 60;
 const CONCURRENCY = 50;
 
 /**
- * Web Push with VAPID (no Firebase), as in task-uncle: the browser's own
- * push service (FCM in Chrome, Mozilla's, Apple's) holds the message while
- * the device is offline and hands it to our service worker, which draws it.
+ * Browsers: Web Push with VAPID (no Firebase), as in task-uncle: the
+ * browser's own push service holds the message while the device is offline
+ * and hands it to our service worker, which draws it.
+ * Native app: APNs for iOS (apns-service.ts), FCM for Android
+ * (fcm-service.ts), tokens in `device_push_tokens`. The app opens `url`
+ * (same path as the web) on tap.
  */
 class PushService {
   readonly enabled = !!(VAPID.publicKey && VAPID.privateKey);
@@ -40,9 +50,47 @@ class PushService {
     return this.enabled ? VAPID.publicKey : null;
   }
 
-  /** Sends to every browser of a user; dead subscriptions are deleted. */
+  /** Sends to every browser and app install of a user; dead subscriptions
+   * and tokens are deleted. */
   async sendToUser(userId: number, payloads: PushPayload[]) {
-    if (!this.enabled || !payloads.length) return { sent: 0, devices: 0 };
+    if (!payloads.length) return { sent: 0, devices: 0 };
+    const [web, native] = await Promise.all([
+      this.#sendWeb(userId, payloads),
+      this.#sendNative(userId, payloads),
+    ]);
+    return {
+      sent: web.sent + native.sent,
+      devices: web.devices + native.devices,
+    };
+  }
+
+  async #sendNative(userId: number, payloads: PushPayload[]) {
+    if (!apnsService.enabled && !fcmService.enabled)
+      return { sent: 0, devices: 0 };
+    const tokens = await db.select().from(D).where(eq(D.userId, userId));
+    const dead = new Set<number>();
+    const sent = new Set<number>();
+    const jobs = tokens.flatMap((t) => payloads.map((p) => ({ t, p })));
+    for (let i = 0; i < jobs.length; i += CONCURRENCY) {
+      await Promise.all(
+        jobs.slice(i, i + CONCURRENCY).map(async ({ t, p }) => {
+          const result = await sendNativeOne(t, p);
+          if (result === "dead") dead.add(t.id);
+          else if (result === "ok") sent.add(t.id);
+        }),
+      );
+    }
+    if (dead.size) await db.delete(D).where(inArray(D.id, [...dead]));
+    if (sent.size)
+      await db
+        .update(D)
+        .set({ lastSuccessAt: new Date() })
+        .where(inArray(D.id, [...sent]));
+    return { sent: sent.size, devices: tokens.length - dead.size };
+  }
+
+  async #sendWeb(userId: number, payloads: PushPayload[]) {
+    if (!this.enabled) return { sent: 0, devices: 0 };
     const subs = await db.select().from(P).where(eq(P.userId, userId));
     const dead: number[] = [];
     const sent: number[] = [];
@@ -84,6 +132,28 @@ class PushService {
         .where(inArray(P.id, [...new Set(sent)]));
     return { sent: sent.length, devices: subs.length - new Set(dead).size };
   }
+}
+
+function sendNativeOne(
+  t: SelectDevicePushToken,
+  p: PushPayload,
+): Promise<SendResult> {
+  const data = { url: p.url, tag: p.tag };
+  if (t.provider === "apns")
+    return apnsService.send(t.token, t.environment ?? "production", {
+      title: p.title,
+      body: p.body,
+      collapseId: p.tag,
+      ttl: TTL_SECONDS,
+      data,
+    });
+  return fcmService.send(t.token, {
+    title: p.title,
+    body: p.body,
+    tag: p.tag,
+    ttl: TTL_SECONDS,
+    data,
+  });
 }
 
 /** Push "topic": a newer reminder with the same tag replaces one still

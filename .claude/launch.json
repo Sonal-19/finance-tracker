@@ -37,6 +37,20 @@
         "--strictPort"
       ],
       "port": 3301
+    },
+    {
+      "name": "mobile",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "apps/mobile",
+        "start",
+        "--",
+        "--port",
+        "8081"
+      ],
+      "port": 8081
     }
   ]
 }

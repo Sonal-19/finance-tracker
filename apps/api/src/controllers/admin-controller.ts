@@ -105,7 +105,7 @@ const serializeSession = (
   ownToken: string | null,
 ) => ({
   ...row,
-  ...describeDevice(details?.userAgent),
+  ...describeDevice(details?.userAgent, details?.app),
   /** Last request, or sign-in when it hasn't been used since. */
   lastSeenAt: lastSeenAt ?? row.createdAt,
   current: token === ownToken,
@@ -260,7 +260,9 @@ export const adminController = new Elysia({
       };
     });
 
-    const devices = live.map((r) => describeDevice(r.details?.userAgent));
+    const devices = live.map((r) =>
+      describeDevice(r.details?.userAgent, r.details?.app),
+    );
     const kinds: Record<DeviceKind, number> = {
       desktop: 0,
       mobile: 0,

@@ -1,19 +1,27 @@
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { db } from "$/db";
-import { authsTable, pushSubscriptionsTable } from "$/db/schema";
+import {
+  authsTable,
+  devicePushTokensTable,
+  pushSubscriptionsTable,
+} from "$/db/schema";
 import { SESSION_DAYS } from "$/env";
-import { describeDevice } from "$/lib/utils/device";
+import { type AppInfo, describeDevice } from "$/lib/utils/device";
 
 /** A browser's push subscription belongs to the session it was made in:
  * when that session ends, the browser stops getting the account's
  * reminders. */
+/** A session's browsers and app installs stop getting pushes with it. */
 const dropPush = (tokens: string[]) =>
   tokens.length
-    ? db
-        .delete(pushSubscriptionsTable)
-        .where(inArray(pushSubscriptionsTable.sessionToken, tokens))
-        .execute()
-        .catch(console.error)
+    ? Promise.all([
+        db
+          .delete(pushSubscriptionsTable)
+          .where(inArray(pushSubscriptionsTable.sessionToken, tokens)),
+        db
+          .delete(devicePushTokensTable)
+          .where(inArray(devicePushTokensTable.sessionToken, tokens)),
+      ]).catch(console.error)
     : undefined;
 
 type CacheEntry = {
@@ -60,15 +68,13 @@ class CoreAuthService {
       );
     for (const row of rows) this.#add(row);
     const timer = setInterval(() => this.#cleanup(), 60 * 60 * 1000);
-    if (typeof timer === "object" && "unref" in timer) {
-      timer.unref();
-    }
+    (timer as { unref?: () => void }).unref?.();
     console.info(`[CoreAuthService] Loaded ${this.#cache.size} active tokens`);
   }
 
   async issueToken(
     userId: number,
-    opts?: { ip?: string | null; userAgent?: string },
+    opts?: { ip?: string | null; userAgent?: string; app?: AppInfo | null },
   ): Promise<CacheEntry> {
     const token = this.#generate();
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
@@ -76,9 +82,15 @@ class CoreAuthService {
       token,
       userId,
       state: "active",
-      device: describeDevice(opts?.userAgent).name,
+      device: describeDevice(opts?.userAgent, opts?.app).name,
       ip: opts?.ip ?? null,
-      details: opts?.userAgent ? { userAgent: opts.userAgent } : null,
+      details:
+        opts?.userAgent || opts?.app
+          ? {
+              ...(opts.userAgent ? { userAgent: opts.userAgent } : {}),
+              ...(opts.app ? { app: opts.app } : {}),
+            }
+          : null,
       expiresAt,
     });
     const entry: CacheEntry = {

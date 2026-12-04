@@ -106,8 +106,7 @@ class RecurringService {
       () => this.runDue().catch(console.error),
       60 * 60 * 1000,
     );
-    if (typeof this.#timer === "object" && "unref" in this.#timer)
-      this.#timer.unref();
+    (this.#timer as { unref?: () => void }).unref?.();
   }
 }
 

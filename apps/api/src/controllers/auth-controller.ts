@@ -6,7 +6,11 @@ import { coreAuthService } from "$/lib/services/core-auth-service";
 import { otpService } from "$/lib/services/otp-service";
 import { PasskeyError, passkeyService } from "$/lib/services/passkey-service";
 import { clientIp, rateLimitService } from "$/lib/services/rate-limit-service";
-import { publicUser, startSession } from "$/lib/services/session-service";
+import {
+  publicUser,
+  sessionUser,
+  startSession,
+} from "$/lib/services/session-service";
 import { systemConfigService } from "$/lib/services/system-config-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
 import { createUser } from "$/lib/services/user-service";
@@ -174,11 +178,14 @@ export const authController = new Elysia({
           return status(409, fail("That username or email is already taken"));
         throw e;
       }
-      await startSession(cookie, user.id, {
+      const token = await startSession(cookie, user.id, {
         ip: clientIp(request, server),
-        userAgent: headers["user-agent"],
+        headers,
       });
-      return ok(publicUser(user), "Welcome! Your account is ready");
+      return ok(
+        sessionUser(user, token, headers),
+        "Welcome! Your account is ready",
+      );
     },
     {
       body: t.Object({
@@ -210,11 +217,11 @@ export const authController = new Elysia({
       rateLimitService.reset(key);
       if (user.status === "suspended") return status(403, fail(SUSPENDED));
 
-      await startSession(cookie, user.id, {
+      const token = await startSession(cookie, user.id, {
         ip,
-        userAgent: headers["user-agent"],
+        headers,
       });
-      return ok(publicUser(user), "Login successful");
+      return ok(sessionUser(user, token, headers), "Login successful");
     },
     {
       body: t.Object({
@@ -261,11 +268,11 @@ export const authController = new Elysia({
       if (user.status === "suspended") return status(403, fail(SUSPENDED));
 
       // Same session issuance as password login.
-      await startSession(cookie, user.id, {
+      const token = await startSession(cookie, user.id, {
         ip: clientIp(request, server),
-        userAgent: headers["user-agent"],
+        headers,
       });
-      return ok(publicUser(user), "Login successful");
+      return ok(sessionUser(user, token, headers), "Login successful");
     },
     {
       body: t.Object({
@@ -317,10 +324,13 @@ export const authController = new Elysia({
     },
     { body: t.Object({ email: tEmail, otp: tOtp, password: tPassword }) },
   )
-  .post("/logout", async ({ cookie }) => {
-    if (cookie?.token?.value && typeof cookie.token.value === "string") {
-      await coreAuthService.revokeToken(cookie.token.value);
-    }
+  .post("/logout", async ({ cookie, headers }) => {
+    const bearer = headers.authorization?.startsWith("Bearer ")
+      ? headers.authorization.substring(7)
+      : undefined;
+    const value = cookie?.token?.value;
+    const token = typeof value === "string" && value ? value : bearer;
+    if (token) await coreAuthService.revokeToken(token);
     cookie?.token?.remove();
     return ok(null, "Logged out successfully");
   })

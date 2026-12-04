@@ -78,3 +78,24 @@ export const DOCAI = {
   /** the service account's JSON key, base64-encoded */
   serviceAccountB64: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_B64 || "",
 };
+
+/** APNs (iOS app pushes, sent straight to Apple, no Firebase). A token-based
+ * .p8 key from developer.apple.com → Keys, base64-encoded. Without it iOS
+ * devices still register but get nothing. */
+export const APNS = {
+  keyId: process.env.APNS_KEY_ID || "",
+  teamId: process.env.APNS_TEAM_ID || "",
+  keyP8B64: process.env.APNS_KEY_P8_B64 || "",
+  /** The app's bundle id. */
+  topic: process.env.APNS_TOPIC || "lol.u4.ft",
+};
+
+/** FCM HTTP v1 (Android app pushes). The Firebase project's service account
+ * (falls back to the Document AI one, if it is in the same project). */
+export const FCM = {
+  projectId: process.env.FIREBASE_PROJECT_ID || "",
+  serviceAccountB64:
+    process.env.FIREBASE_SERVICE_ACCOUNT_KEY_B64 ||
+    process.env.GOOGLE_SERVICE_ACCOUNT_KEY_B64 ||
+    "",
+};

@@ -179,5 +179,5 @@ export function startAttachmentSweep() {
   const run = () => sweepOrphanAttachments().catch(console.error);
   run();
   timer = setInterval(run, 60 * 60 * 1000);
-  if (typeof timer === "object" && "unref" in timer) timer.unref();
+  (timer as { unref?: () => void }).unref?.();
 }

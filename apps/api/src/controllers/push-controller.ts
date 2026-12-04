@@ -1,19 +1,35 @@
 import { and, count, eq } from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
-import { pushSubscriptionsTable } from "$/db/schema";
+import {
+  apnsEnvironments,
+  devicePushTokensTable,
+  pushProviders,
+  pushSubscriptionsTable,
+} from "$/db/schema";
+import { apnsService } from "$/lib/services/apns-service";
+import { fcmService } from "$/lib/services/fcm-service";
 import { pushService } from "$/lib/services/push-service";
 import { deliver } from "$/lib/services/reminder-service";
 import { fail, ok } from "$/lib/utils";
+import { readAppInfo } from "$/lib/utils/device";
+import { tEnum } from "$/lib/utils/schema";
 import { protectedUser } from "$/pre-processor";
 
 const P = pushSubscriptionsTable;
+const D = devicePushTokensTable;
 
-const deviceCount = async (userId: number) =>
-  (await db.select({ n: count() }).from(P).where(eq(P.userId, userId)))[0]?.n ??
-  0;
+/** Browsers plus app installs that get the user's pushes. */
+const deviceCount = async (userId: number) => {
+  const [web, native] = await Promise.all([
+    db.select({ n: count() }).from(P).where(eq(P.userId, userId)),
+    db.select({ n: count() }).from(D).where(eq(D.userId, userId)),
+  ]);
+  return (web[0]?.n ?? 0) + (native[0]?.n ?? 0);
+};
 
-/** Web Push devices (browsers) of the logged-in user. */
+/** Push devices of the logged-in user: browsers (Web Push) and the native
+ * app (APNs / FCM tokens). */
 export const pushController = new Elysia({
   name: "push_controller",
   prefix: "/push",
@@ -74,6 +90,60 @@ export const pushController = new Elysia({
       );
     },
     { body: t.Object({ endpoint: t.String({ maxLength: 2048 }) }) },
+  )
+  /** Registers (or moves to this account and session) an app install's
+   * APNs / FCM token. The app calls it on every start once notifications
+   * are allowed: tokens rotate and a new login is a new session. */
+  .post(
+    "/native",
+    async ({ user, token, body, headers, status }) => {
+      const enabled =
+        body.provider === "apns" ? apnsService.enabled : fcmService.enabled;
+      if (!enabled)
+        return status(503, fail("Notifications aren't set up on this server"));
+      if (body.provider === "apns" && !/^[0-9a-f]{64,200}$/i.test(body.token))
+        return status(400, fail("That isn't an APNs device token"));
+      const app = readAppInfo(headers);
+      const values = {
+        userId: user.id,
+        sessionToken: token,
+        provider: body.provider,
+        token: body.token,
+        environment:
+          body.provider === "apns" ? (body.environment ?? "production") : null,
+        appVersion: app?.version ?? null,
+        appBuild: app?.build ?? null,
+      };
+      await db
+        .insert(D)
+        .values(values)
+        .onConflictDoUpdate({ target: D.token, set: values });
+      return ok(
+        { devices: await deviceCount(user.id) },
+        "Notifications are on for this device",
+      );
+    },
+    {
+      body: t.Object({
+        provider: tEnum(pushProviders),
+        token: t.String({ minLength: 32, maxLength: 4096 }),
+        /** APNs only: which Apple server issued the token. */
+        environment: t.Optional(tEnum(apnsEnvironments)),
+      }),
+    },
+  )
+  .post(
+    "/native/remove",
+    async ({ user, body }) => {
+      await db
+        .delete(D)
+        .where(and(eq(D.userId, user.id), eq(D.token, body.token)));
+      return ok(
+        { devices: await deviceCount(user.id) },
+        "Notifications are off for this device",
+      );
+    },
+    { body: t.Object({ token: t.String({ maxLength: 4096 }) }) },
   )
   /** A test notification to the inbox and every browser with push on. */
   .post("/test", async ({ user }) => {
