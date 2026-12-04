@@ -188,6 +188,12 @@ export default function PersonScreen() {
             Edit
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
+            icon="square.and.arrow.up"
+            onPress={() => router.push(`/share-card?person=${id}`)}
+          >
+            Share balance
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
             icon="trash"
             destructive
             onPress={confirmRemove}

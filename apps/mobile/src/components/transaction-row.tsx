@@ -2,7 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { Link, router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useRef } from "react";
-import { Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Swipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -11,7 +11,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { confirmDelete } from "@/lib/actions";
-import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
+import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { usePrefs } from "@/lib/prefs";
 import { type Txn, useDeleteTransaction } from "@/lib/queries";
@@ -168,11 +168,7 @@ export function TransactionRow({ txn }: { txn: Txn }) {
         <Link.MenuAction
           title="Share"
           icon="square.and.arrow.up"
-          onPress={() =>
-            Share.share({
-              message: `${txn.note || txn.category.name}: ${formatAmount(txn.amount)} on ${formatDay(txn.date)}`,
-            })
-          }
+          onPress={() => router.push(`/share-card?txn=${txn.id}`)}
         />
         {txn.splitId ? null : (
           <Link.MenuAction

@@ -177,6 +177,7 @@ export default function RootLayout() {
                   statusBarStyle: "light",
                 }}
               />
+              <Stack.Screen name="share-card" options={sheet} />
               <Stack.Screen
                 name="transaction/[id]"
                 options={{ headerShown: true, title: "" }}

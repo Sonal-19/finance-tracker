@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -18,7 +17,7 @@ import {
   useDeleteAttachment,
   usePendingAttachments,
 } from "@/lib/attachments";
-import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
+import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
 import { cropSavedPhoto } from "@/lib/photo-crop";
@@ -191,11 +190,7 @@ export default function TransactionScreen() {
         <Action
           label="Share"
           color={c.primary}
-          onPress={() =>
-            Share.share({
-              message: `${t.note || t.category.name}: ${formatAmount(t.amount)} on ${formatDay(t.date)}`,
-            })
-          }
+          onPress={() => router.push(`/share-card?txn=${t.id}`)}
         />
         <Action
           label="Copy amount"
