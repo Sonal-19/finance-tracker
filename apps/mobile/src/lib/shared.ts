@@ -1,0 +1,194 @@
+import { ExtensionStorage } from "@bacons/apple-targets";
+import { useEffect, useRef } from "react";
+import { AppState, Platform } from "react-native";
+import { FtNative, type ActivityState } from "../../modules/ft-native";
+import { API_URL } from "./config";
+import { usePrefs } from "./prefs";
+import {
+  useBudget,
+  useCategories,
+  useMe,
+  useMonthSummary,
+  useTodaySummary,
+  useTotalBalance,
+  useTransactions,
+} from "./queries";
+
+/**
+ * Everything the app hands to the widget extension (targets/widget):
+ * the session (Keychain, for Siri/Shortcuts to log entries) and a snapshot
+ * of the numbers the widgets and Live Activity draw. Must match `Snapshot`
+ * in targets/widget/_shared/Shared.swift.
+ */
+export const APP_GROUP = "group.lol.u4.ft";
+const ios = Platform.OS === "ios";
+const storage = ios ? new ExtensionStorage(APP_GROUP) : null;
+
+/** Called on sign-in, app start and sign-out (null). */
+export function shareSession(token: string | null) {
+  try {
+    FtNative?.setSession(token, API_URL, APP_GROUP);
+    if (!token) {
+      storage?.remove("snapshot");
+      void FtNative?.endActivity();
+      ExtensionStorage.reloadWidget();
+    }
+  } catch (e) {
+    console.warn("[shared] session", e);
+  }
+}
+
+type Snapshot = {
+  name: string | null;
+  month: string;
+  spent: number;
+  income: number;
+  balance: number | null;
+  budget: number | null;
+  today: number;
+  todayDate: string;
+  count: number;
+  recent: {
+    id: number;
+    title: string;
+    category: string;
+    amount: number;
+    type: string;
+    date: string;
+    color: string | null;
+  }[];
+  categories: {
+    id: number;
+    name: string;
+    type: string;
+    color: string | null;
+  }[];
+  updatedAt: string;
+};
+
+/** yyyy-MM-dd in Asia/Kolkata. */
+export const todayIST = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
+
+const monthName = () =>
+  new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+
+/**
+ * Mounted once while signed in: whenever the numbers change, writes the
+ * snapshot, reloads the widgets and updates (or starts/ends) the Live
+ * Activity.
+ */
+export function useWidgetSync() {
+  const me = useMe();
+  const month = useMonthSummary();
+  const day = useTodaySummary();
+  const balance = useTotalBalance();
+  const budget = useBudget();
+  const cats = useCategories();
+  const recent = useTransactions();
+  const liveActivity = usePrefs((s) => s.liveActivity);
+  const last = useRef("");
+
+  const items = recent.data?.pages[0]?.items ?? [];
+  const ready = !!month.data && !!cats.data;
+
+  useEffect(() => {
+    if (!ios || !ready) return;
+    const today = todayIST();
+    const debitsToday = items.filter(
+      (t) => t.date === today && t.type === "debit",
+    );
+    const snapshot: Snapshot = {
+      name: me.data?.name.split(" ")[0] ?? null,
+      month: monthName(),
+      spent: month.data?.current.expense ?? 0,
+      income: month.data?.current.income ?? 0,
+      balance: balance.data?.balance ?? null,
+      budget: budget.data?.overall.budget ?? null,
+      today: day.data?.current.expense ?? 0,
+      todayDate: today,
+      count: debitsToday.length,
+      recent: items.slice(0, 8).map((t) => ({
+        id: t.id,
+        title: t.note || t.category.name,
+        category: t.category.name,
+        amount: t.amount,
+        type: t.type,
+        date: t.date,
+        color: t.category.color ?? null,
+      })),
+      // Most used first, so Quick Add shows the ones you actually use.
+      categories: [...(cats.data ?? [])]
+        .sort((a, b) => b.txnCount - a.txnCount)
+        .map((c) => ({ id: c.id, name: c.name, type: c.type, color: c.color })),
+      updatedAt: new Date().toISOString(),
+    };
+    const { updatedAt: _u, ...compare } = snapshot;
+    const key = JSON.stringify([compare, liveActivity]);
+    if (key === last.current) return;
+    last.current = key;
+
+    try {
+      storage?.set("snapshot", JSON.stringify(snapshot));
+      ExtensionStorage.reloadWidget();
+    } catch (e) {
+      console.warn("[shared] snapshot", e);
+    }
+
+    const lastTxn = debitsToday[0] ?? items[0];
+    const state: ActivityState = {
+      spentToday: snapshot.today,
+      spentMonth: snapshot.spent,
+      budget: snapshot.budget,
+      count: debitsToday.length,
+      lastTitle: lastTxn ? lastTxn.note || lastTxn.category.name : null,
+      lastAmount: lastTxn?.amount ?? null,
+      lastType: lastTxn?.type ?? null,
+    };
+    void syncActivity(liveActivity, state);
+  }, [
+    ready,
+    items,
+    me.data,
+    month.data,
+    day.data,
+    balance.data,
+    budget.data,
+    cats.data,
+    liveActivity,
+  ]);
+
+  // Coming back to the app refreshes what the widgets show.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        void month.refetch();
+        void day.refetch();
+      }
+    });
+    return () => sub.remove();
+  }, [month, day]);
+}
+
+async function syncActivity(on: boolean, state: ActivityState) {
+  if (!FtNative) return;
+  try {
+    if (!on) {
+      if (FtNative.activeActivityId()) await FtNative.endActivity();
+      return;
+    }
+    if (FtNative.activeActivityId()) await FtNative.updateActivity(state);
+    else if (FtNative.areActivitiesEnabled())
+      await FtNative.startActivity("Today's spending", state);
+  } catch (e) {
+    console.warn("[shared] live activity", e);
+  }
+}
+
+export const liveActivitiesAvailable = () =>
+  !!FtNative && FtNative.areActivitiesEnabled();

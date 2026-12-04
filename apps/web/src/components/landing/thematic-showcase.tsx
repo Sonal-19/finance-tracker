@@ -319,7 +319,7 @@ export function ThematicShowcase() {
                     </h3>
                     <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
                       Generations of shopkeepers and prudent families kept a
-                      diary with a blue or gold fountain pen. Finance Tracker
+                      diary with a blue or gold fountain pen. SpentOwl
                       honors that clarity: zero bloated ads, zero friction, and
                       an instant log of every rupee spent.
                     </p>
@@ -543,7 +543,7 @@ export function ThematicShowcase() {
                       In India, cash is still king for sabzi mandis,
                       auto-rickshaws, and neighborhood tea stalls. When you
                       withdraw ₹5,000 from an ATM, other apps count it as an
-                      &quot;Expense&quot; immediately. Finance Tracker transfers
+                      &quot;Expense&quot; immediately. SpentOwl transfers
                       it into your &quot;Physical Cash Wallet&quot; without
                       messing up your budget.
                     </p>
@@ -734,7 +734,7 @@ export function ThematicShowcase() {
                     <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
                       Fintech startups demand full access to read all your
                       private SMS texts and bank OTPs, then spam you with
-                      pre-approved loan calls. Finance Tracker was engineered as
+                      pre-approved loan calls. SpentOwl was engineered as
                       an impenetrable vault: we never touch your SMS, never
                       store bank netbanking passwords, and never sell your
                       financial footprint.

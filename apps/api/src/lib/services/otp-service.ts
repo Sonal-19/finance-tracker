@@ -52,7 +52,7 @@ class OtpService {
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
 
-    const text = `Your Finance Tracker verification code is ${code}.\nIt expires in 10 minutes. If you didn't request this, ignore this email.`;
+    const text = `Your SpentOwl verification code is ${code}.\nIt expires in 10 minutes. If you didn't request this, ignore this email.`;
     const html = `<div style="font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:24px">
       <h2 style="margin:0 0 8px">${SUBJECTS[purpose]}</h2>
       <p style="color:#555">Use this code to continue. It expires in 10 minutes.</p>

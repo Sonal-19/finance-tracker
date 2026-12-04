@@ -73,7 +73,7 @@ ssh "$REMOTE" bash <<REMOTE_EOF
   curl -fsS http://127.0.0.1:$PORT/health >/dev/null && echo "✅ Healthy on port $PORT" || echo "⚠️  Health check failed (server may still be starting)"
 REMOTE_EOF
 
-log "✅ Backend deployed: https://ft.u4.lol/api/"
+log "✅ Backend deployed: https://spentowl.com/api/"
 echo "  Logs:    bun run server:logs"
 echo "  Status:  bun run server:status"
 echo "  Restart: bun run server:restart"

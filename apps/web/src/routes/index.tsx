@@ -38,24 +38,24 @@ export const Route = createFileRoute("/")({
 
 const FAQS = [
   {
-    q: "Is Finance Tracker completely free to use?",
-    a: "Yes! Finance Tracker is completely free. There are no hidden fees, paywalls, or premium tiers. All features—including unlimited transactions, budgets, recurring rules, reports, and CSV export—are unlocked for everyone.",
+    q: "Is SpentOwl completely free to use?",
+    a: "Yes! SpentOwl is completely free. There are no hidden fees, paywalls, or premium tiers. All features—including unlimited transactions, budgets, recurring rules, reports, and CSV export—are unlocked for everyone.",
   },
   {
     q: "Do you ask for my bank netbanking password or read my SMS?",
-    a: "Never! Unlike commercial fintech apps that scrape your private SMS inbox or request bank login credentials, Finance Tracker respects your privacy completely. You log transactions cleanly without linking sensitive bank credentials.",
+    a: "Never! Unlike commercial fintech apps that scrape your private SMS inbox or request bank login credentials, SpentOwl respects your privacy completely. You log transactions cleanly without linking sensitive bank credentials.",
   },
   {
     q: "How does the email OTP verification work?",
     a: "When you sign up or reset your password, a secure 6-digit code is dispatched to your email. In local development mode, you can simply use the pre-configured code 123456 for instant testing.",
   },
   {
-    q: "Can I install Finance Tracker on my phone?",
-    a: "Yes! Finance Tracker is an installable Progressive Web App (PWA). Tap 'Add to Home Screen' in Safari on iOS or Chrome on Android. It launches fullscreen with native bottom navigation and swipe sheets.",
+    q: "Can I install SpentOwl on my phone?",
+    a: "Yes! SpentOwl is an installable Progressive Web App (PWA). Tap 'Add to Home Screen' in Safari on iOS or Chrome on Android. It launches fullscreen with native bottom navigation and swipe sheets.",
   },
   {
     q: "How does split expense tracking work?",
-    a: "You can create an Event (e.g. 'Manali Trip') and record group expenses. Finance Tracker automatically calculates your exact share, tracks who paid, and shows who owes whom without touching your personal bank accounts until settled.",
+    a: "You can create an Event (e.g. 'Manali Trip') and record group expenses. SpentOwl automatically calculates your exact share, tracks who paid, and shows who owes whom without touching your personal bank accounts until settled.",
   },
   {
     q: "Can I export my financial data for tax season?",
@@ -1353,7 +1353,7 @@ function Landing() {
               type="button"
               onClick={scrollToTop}
               className="flex items-center text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl cursor-pointer"
-              aria-label="Finance Tracker Home"
+              aria-label="SpentOwl Home"
             >
               <Logo interactive />
             </button>
@@ -1533,11 +1533,11 @@ function Landing() {
               Standards
             </span>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              Why Finance Tracker is different.
+              Why SpentOwl is different.
             </h2>
             <p className="mt-3 text-muted-foreground sm:text-lg">
               Commercial budgeting apps scrape your private SMS inbox, push
-              unwanted personal loans, and sell your data. Finance Tracker is
+              unwanted personal loans, and sell your data. SpentOwl is
               clean, private, and 100% free.
             </p>
           </motion.div>
@@ -1587,7 +1587,7 @@ function Landing() {
             <div className="rounded-3xl border-2 border-[#22c55e]/50 bg-emerald-500/5 p-6 sm:p-8 flex flex-col justify-between shadow-xl shadow-emerald-500/10">
               <div>
                 <span className="rounded-full bg-[#22c55e] text-[#052e16] px-3 py-1 text-xs font-extrabold shadow-sm">
-                  ✓ Finance Tracker
+                  ✓ SpentOwl
                 </span>
                 <h3 className="mt-4 text-lg font-bold text-foreground">
                   Tactile, Native & 100% Private
@@ -1865,7 +1865,7 @@ function Landing() {
 
           <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row">
             <p>
-              © {new Date().getFullYear()} Finance Tracker · Built with INR ₹
+              © {new Date().getFullYear()} SpentOwl · Built with INR ₹
               Standards. Your data stays yours.
             </p>
             <div className="flex items-center gap-2">

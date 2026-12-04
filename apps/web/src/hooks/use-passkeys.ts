@@ -71,7 +71,7 @@ export function useAddPasskey() {
         discoverable: "required",
         attestation: false,
         customProperties: {
-          rp: { id: window.location.hostname, name: "Finance Tracker" },
+          rp: { id: window.location.hostname, name: "SpentOwl" },
           excludeCredentials: options.excludeCredentialIds.map((id) => ({
             id: utils.parseBase64url(id),
             type: "public-key",

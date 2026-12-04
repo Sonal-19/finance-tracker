@@ -34,7 +34,7 @@ export const APP_TZ = "Asia/Kolkata";
 export const VAPID = {
   publicKey: process.env.VAPID_PUBLIC_KEY || "",
   privateKey: process.env.VAPID_PRIVATE_KEY || "",
-  subject: process.env.VAPID_SUBJECT || "https://ft.u4.lol",
+  subject: process.env.VAPID_SUBJECT || "https://spentowl.com",
 };
 
 /** USD→INR used only if every exchange-rate source is unreachable. */
@@ -44,14 +44,14 @@ export const FX_FALLBACK_USD_INR = Number(
 
 /** WebAuthn relying party. `RP_ID` must equal the browser's hostname exactly
  * (no scheme/port); a passkey registered for one RP_ID is useless on another. */
-export const RP_ID = process.env.RP_ID || (IS_PROD ? "ft.u4.lol" : "localhost");
+export const RP_ID = process.env.RP_ID || (IS_PROD ? "spentowl.com" : "localhost");
 
 /** Exact origins a passkey ceremony may come from. `null` (dev only) means
  * any `http://localhost:*` origin. */
 export const RP_ALLOWED_ORIGINS: string[] | null = process.env.RP_ORIGINS
   ? process.env.RP_ORIGINS.split(",")
   : IS_PROD
-    ? ["https://ft.u4.lol"]
+    ? ["https://spentowl.com"]
     : null;
 
 /** Object storage for attachments (Cloudflare R2 or any S3). With any of

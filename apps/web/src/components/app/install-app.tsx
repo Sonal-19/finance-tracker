@@ -88,7 +88,7 @@ export function InstallCard() {
     <div className="flex items-center gap-3 rounded-2xl border bg-accent/50 p-3 pr-2">
       <img src="/pwa-192.png" alt="" className="size-10 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">Install Finance Tracker</p>
+        <p className="text-sm font-semibold">Install SpentOwl</p>
         <p className="text-xs text-muted-foreground">
           Opens like an app and works with no connection.
         </p>

@@ -23,3 +23,23 @@ export function formatDay(date: string) {
   const label = `${d} ${months[(m ?? 1) - 1]}`;
   return y === new Date().getFullYear() ? label : `${label} ${y}`;
 }
+
+/** Typed rupees ("1,234.5") → paise (123450); 0 when not a number. */
+export function toAmount(text: string) {
+  const n = Number(text.replace(/,/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+}
+
+/** Paise → editable rupees ("1234.5"). */
+export const fromAmount = (paise: number) => String(Math.abs(paise) / 100);
+
+/** ₹12,340 · ₹1.2L · ₹3.4Cr (whole rupees), for tight spots. */
+export function formatAmountShort(value?: number | null) {
+  const rupees = Number(value ?? 0) / 100;
+  const sign = rupees < 0 ? "−" : "";
+  const r = Math.abs(rupees);
+  const trim = (v: number) => String(Number(v.toFixed(v >= 10 ? 1 : 2)));
+  if (r >= 1e7) return `${sign}₹${trim(r / 1e7)}Cr`;
+  if (r >= 1e5) return `${sign}₹${trim(r / 1e5)}L`;
+  return `${sign}₹${Math.round(r).toLocaleString("en-IN")}`;
+}

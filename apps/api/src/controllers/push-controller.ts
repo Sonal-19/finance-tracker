@@ -152,7 +152,7 @@ export const pushController = new Elysia({
       kind: "test",
       url: "/reminders",
       dedupeKey: `test:${Date.now()}`,
-      title: "🔔 Test from Finance Tracker",
+      title: "🔔 Test from SpentOwl",
       body: "Reminders reach this device even when the app is closed.",
     });
     const devices = await deviceCount(user.id);

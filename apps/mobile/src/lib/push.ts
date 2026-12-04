@@ -19,7 +19,7 @@ import { api, call } from "./api";
 const ANDROID_CHANNEL = "default";
 
 /** Paths the app has a screen for so far (`src/app`). */
-const APP_ROUTES = new Set(["/", "/transactions", "/settings"]);
+const APP_ROUTES = new Set(["/", "/transactions", "/settings", "/add"]);
 
 // Show banners while the app is open too (the default hides them).
 Notifications.setNotificationHandler({
@@ -77,7 +77,8 @@ function open(response: Notifications.NotificationResponse | null) {
   const url = response?.notification.request.content.data?.url;
   if (typeof url !== "string") return;
   const path = url.split(/[?#]/)[0] ?? "/";
-  router.push((APP_ROUTES.has(path) ? url : "/") as Href);
+  const known = APP_ROUTES.has(path) || /^\/transaction\/\d+$/.test(path);
+  router.push((known ? url : "/") as Href);
 }
 
 /**

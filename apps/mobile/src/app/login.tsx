@@ -51,7 +51,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior="padding" style={styles.body}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: c.foreground }]}>
-            Finance Tracker
+            SpentOwl
           </Text>
           <Text style={[styles.subtitle, { color: c.muted }]}>
             Sign in to your books

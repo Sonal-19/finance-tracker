@@ -66,7 +66,7 @@ export function listenForInstall() {
   window.addEventListener("appinstalled", () => {
     usePwa.setState({ installEvent: null });
     toast.success(
-      "Installed. Open Finance Tracker from your home screen or dock.",
+      "Installed. Open SpentOwl from your home screen or dock.",
     );
   });
 

@@ -755,7 +755,7 @@ function AppCard() {
         {isStandalone()
           ? "You're using the installed app. It opens straight to your dashboard and works with no connection."
           : available
-            ? "Install Finance Tracker to open it like any other app, from your home screen or dock. It keeps working offline and syncs when you're back."
+            ? "Install SpentOwl to open it like any other app, from your home screen or dock. It keeps working offline and syncs when you're back."
             : "Works offline in this browser. To install it, use a browser that supports installing web apps (Chrome, Edge, or Safari on iPhone and Mac)."}
       </p>
       <InstallButton className="sm:w-auto" />

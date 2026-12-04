@@ -1,35 +1,76 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useState } from "react";
 import {
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AddFab } from "@/components/add-fab";
 import { TransactionRow } from "@/components/transaction-row";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatAmountShort } from "@/lib/format";
+import { haptic } from "@/lib/haptics";
+import { usePrefs } from "@/lib/prefs";
 import {
+  useBudget,
   useMe,
   useMonthSummary,
+  useTodaySummary,
   useTotalBalance,
   useTransactions,
 } from "@/lib/queries";
+import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
+
+function QuickButton(props: {
+  label: string;
+  symbol: SFSymbol;
+  color: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic("medium");
+        props.onPress();
+      }}
+      style={({ pressed }) => [
+        styles.quick,
+        { backgroundColor: c.card, transform: [{ scale: pressed ? 0.96 : 1 }] },
+      ]}
+    >
+      <SymbolView name={props.symbol} size={22} tintColor={props.color} />
+      <Text style={[styles.quickText, { color: c.foreground }]}>
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
 
 export default function HomeScreen() {
   const c = useColors();
   const qc = useQueryClient();
   const me = useMe();
   const summary = useMonthSummary();
+  const today = useTodaySummary();
   const balance = useTotalBalance();
+  const budget = useBudget();
   const recent = useTransactions();
+  const liveActivity = usePrefs((s) => s.liveActivity);
+  const setPrefs = usePrefs((s) => s.set);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
     setRefreshing(true);
+    haptic("light");
     await qc.invalidateQueries();
     setRefreshing(false);
   };
@@ -37,67 +78,164 @@ export default function HomeScreen() {
   const current = summary.data?.current;
   const firstName = me.data?.name.split(" ")[0];
   const latest = recent.data?.pages[0]?.items.slice(0, 8) ?? [];
+  const overall = budget.data?.overall;
+  const progress =
+    overall?.budget && current
+      ? Math.min(1, current.expense / overall.budget)
+      : null;
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={[styles.flex, { backgroundColor: c.background }]}
-    >
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-        }
+    <View style={styles.flex}>
+      <SafeAreaView
+        edges={["top"]}
+        style={[styles.flex, { backgroundColor: c.background }]}
       >
-        <Text style={[styles.greeting, { color: c.foreground }]}>
-          {firstName ? `Hi, ${firstName}` : "Home"}
-        </Text>
-
-        <LinearGradient
-          colors={[c.hero, c.heroEnd]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+          }
         >
-          <Text style={styles.heroLabel}>Spent this month</Text>
-          <Text style={styles.heroAmount}>
-            {current ? formatAmount(current.expense) : "—"}
+          <Text style={[styles.greeting, { color: c.foreground }]}>
+            {firstName ? `Hi, ${firstName}` : "Home"}
           </Text>
-          <View style={styles.heroRow}>
-            <View>
-              <Text style={styles.heroLabel}>Income</Text>
-              <Text style={styles.heroValue}>
-                {current ? formatAmount(current.income) : "—"}
-              </Text>
-            </View>
-            <View style={styles.alignEnd}>
-              <Text style={styles.heroLabel}>Balance</Text>
-              <Text style={styles.heroValue}>
-                {balance.data ? formatAmount(balance.data.balance) : "—"}
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
 
-        <Text style={[styles.section, { color: c.muted }]}>RECENT</Text>
-        <View style={[styles.card, { borderColor: c.border }]}>
-          {latest.length === 0 ? (
-            <Text style={[styles.empty, { color: c.muted }]}>
-              {recent.isPending ? "Loading…" : "No transactions yet"}
-            </Text>
-          ) : (
-            latest.map((t) => <TransactionRow key={t.id} txn={t} />)
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+          <Pressable
+            onLongPress={() => {
+              haptic("heavy");
+              router.push("/transactions");
+            }}
+          >
+            <LinearGradient
+              colors={[c.hero, c.heroEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.hero}
+            >
+              <Text style={styles.heroLabel}>Spent this month</Text>
+              <Text style={styles.heroAmount}>
+                {current ? formatAmount(current.expense) : "—"}
+              </Text>
+              {progress !== null && overall?.budget ? (
+                <View style={styles.budget}>
+                  <View style={styles.track}>
+                    <View
+                      style={[
+                        styles.fill,
+                        {
+                          width: `${Math.max(3, progress * 100)}%`,
+                          backgroundColor: progress >= 1 ? "#fdba74" : "#fff",
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.heroLabel}>
+                    {current && current.expense <= overall.budget
+                      ? `${formatAmountShort(overall.budget - current.expense)} left of ${formatAmountShort(overall.budget)}`
+                      : `${formatAmountShort((current?.expense ?? 0) - overall.budget)} over budget`}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.heroRow}>
+                <View>
+                  <Text style={styles.heroLabel}>Today</Text>
+                  <Text style={styles.heroValue}>
+                    {today.data
+                      ? formatAmount(today.data.current.expense)
+                      : "—"}
+                  </Text>
+                </View>
+                <View>
+                  <Text style={styles.heroLabel}>Income</Text>
+                  <Text style={styles.heroValue}>
+                    {current ? formatAmount(current.income) : "—"}
+                  </Text>
+                </View>
+                <View style={styles.alignEnd}>
+                  <Text style={styles.heroLabel}>Balance</Text>
+                  <Text style={styles.heroValue}>
+                    {balance.data
+                      ? formatAmountShort(balance.data.balance)
+                      : "—"}
+                  </Text>
+                </View>
+              </View>
+            </LinearGradient>
+          </Pressable>
+
+          <View style={styles.quickRow}>
+            <QuickButton
+              label="Expense"
+              symbol="arrow.up.right.circle.fill"
+              color={c.expense}
+              onPress={() =>
+                router.push({ pathname: "/add", params: { type: "debit" } })
+              }
+            />
+            <QuickButton
+              label="Income"
+              symbol="arrow.down.left.circle.fill"
+              color={c.income}
+              onPress={() =>
+                router.push({ pathname: "/add", params: { type: "credit" } })
+              }
+            />
+          </View>
+
+          {liveActivitiesAvailable() ? (
+            <View style={[styles.live, { backgroundColor: c.card }]}>
+              <SymbolView
+                name="bolt.badge.clock.fill"
+                size={24}
+                tintColor={c.primary}
+              />
+              <View style={styles.flex}>
+                <Text style={[styles.liveTitle, { color: c.foreground }]}>
+                  Today on Lock Screen
+                </Text>
+                <Text style={[styles.liveSub, { color: c.muted }]}>
+                  Live Activity with today's spending and the Dynamic Island
+                </Text>
+              </View>
+              <Switch
+                value={liveActivity}
+                onValueChange={(v) => {
+                  haptic(v ? "success" : "light");
+                  setPrefs({ liveActivity: v });
+                }}
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.sectionRow}>
+            <Text style={[styles.section, { color: c.muted }]}>RECENT</Text>
+            <Pressable onPress={() => router.push("/transactions")}>
+              <Text style={[styles.seeAll, { color: c.primary }]}>See all</Text>
+            </Pressable>
+          </View>
+          <View style={[styles.card, { borderColor: c.border }]}>
+            {latest.length === 0 ? (
+              <Text style={[styles.empty, { color: c.muted }]}>
+                {recent.isPending ? "Loading…" : "No transactions yet"}
+              </Text>
+            ) : (
+              latest.map((t) => <TransactionRow key={t.id} txn={t} />)
+            )}
+          </View>
+          <Text style={[styles.hint, { color: c.muted }]}>
+            Swipe a row for Edit / Delete, press and hold for a preview.
+          </Text>
+        </ScrollView>
+      </SafeAreaView>
+      <AddFab />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: 16, gap: 16, paddingBottom: 120 },
+  content: { padding: 16, gap: 16, paddingBottom: 160 },
   greeting: { fontSize: 34, fontWeight: "700" },
   hero: { borderRadius: 24, padding: 20, gap: 8 },
   heroLabel: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
@@ -107,6 +245,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
+  budget: { gap: 6 },
+  track: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    overflow: "hidden",
+  },
+  fill: { height: 6, borderRadius: 3 },
   heroRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -114,16 +260,45 @@ const styles = StyleSheet.create({
   },
   heroValue: {
     color: "#fff",
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   alignEnd: { alignItems: "flex-end" },
-  section: { fontSize: 13, fontWeight: "600", marginTop: 8, marginLeft: 4 },
+  quickRow: { flexDirection: "row", gap: 12 },
+  quick: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 16,
+    paddingVertical: 14,
+  },
+  quickText: { fontSize: 16, fontWeight: "600" },
+  live: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    padding: 14,
+  },
+  liveTitle: { fontSize: 16, fontWeight: "600" },
+  liveSub: { fontSize: 13 },
+  sectionRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+    marginHorizontal: 4,
+  },
+  section: { fontSize: 13, fontWeight: "600" },
+  seeAll: { fontSize: 15, fontWeight: "500" },
   card: {
     borderRadius: 20,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
   },
   empty: { padding: 20, textAlign: "center" },
+  hint: { fontSize: 12, textAlign: "center" },
 });

@@ -1,0 +1,188 @@
+import Foundation
+import Security
+import SwiftUI
+import WidgetKit
+
+/**
+ What the app and the extension share through the App Group: the snapshot
+ the app writes after every refresh (`src/lib/shared.ts`), the API address,
+ and the session token in a Keychain item (written by modules/ft-native).
+ Linked into the app as well as the widget extension.
+ */
+enum FT {
+  static let appGroup = "group.lol.u4.ft"
+  static let scheme = "financetracker"
+  static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
+
+  static var apiUrl: String {
+    defaults?.string(forKey: "apiUrl") ?? "https://ft.u4.lol"
+  }
+
+  static var token: String? {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "lol.u4.ft.session",
+      kSecAttrAccount as String: "token",
+      kSecAttrAccessGroup as String: appGroup,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var out: AnyObject?
+    guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
+      let data = out as? Data
+    else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func url(_ path: String) -> URL {
+    URL(string: "\(scheme)://\(path)")!
+  }
+
+  static func addURL(_ type: String, categoryId: Int? = nil) -> URL {
+    var path = "add?type=\(type)"
+    if let categoryId { path += "&categoryId=\(categoryId)" }
+    return url(path)
+  }
+
+  /** Today as yyyy-MM-dd in Asia/Kolkata, like the API's dates. */
+  static func today() -> String {
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.timeZone = TimeZone(identifier: "Asia/Kolkata")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: Date())
+  }
+}
+
+struct SnapshotTxn: Codable, Hashable, Identifiable {
+  var id: Int
+  var title: String
+  var category: String
+  var amount: Int
+  var type: String
+  var date: String
+  var color: String?
+}
+
+struct SnapshotCategory: Codable, Hashable {
+  var id: Int
+  var name: String
+  var type: String
+  var color: String?
+}
+
+/** Amounts are paise (integers), as everywhere else in the project. */
+struct Snapshot: Codable {
+  var name: String?
+  var month: String
+  var spent: Int
+  var income: Int
+  var balance: Int?
+  var budget: Int?
+  var today: Int
+  var todayDate: String
+  var count: Int
+  var recent: [SnapshotTxn]
+  var categories: [SnapshotCategory]
+  var updatedAt: String
+
+  static func load() -> Snapshot? {
+    guard let raw = FT.defaults?.string(forKey: "snapshot"), let data = raw.data(using: .utf8)
+    else { return nil }
+    return try? JSONDecoder().decode(Snapshot.self, from: data)
+  }
+
+  func save() {
+    guard let data = try? JSONEncoder().encode(self), let raw = String(data: data, encoding: .utf8)
+    else { return }
+    FT.defaults?.set(raw, forKey: "snapshot")
+  }
+
+  /** Spent today, or 0 when the snapshot is from an earlier day. */
+  var spentToday: Int { todayDate == FT.today() ? today : 0 }
+
+  var budgetProgress: Double? {
+    guard let budget, budget > 0 else { return nil }
+    return min(Double(spent) / Double(budget), 1)
+  }
+
+  static let preview = Snapshot(
+    name: "Asha", month: "December", spent: 2_345_000, income: 8_500_000, balance: 12_430_050,
+    budget: 4_000_000, today: 45_000, todayDate: FT.today(), count: 3,
+    recent: [
+      .init(id: 1, title: "Groceries", category: "Food", amount: 124_000, type: "debit", date: FT.today(), color: "#f97316"),
+      .init(id: 2, title: "Salary", category: "Salary", amount: 8_500_000, type: "credit", date: FT.today(), color: "#0f766e"),
+      .init(id: 3, title: "Metro card", category: "Travel", amount: 50_000, type: "debit", date: FT.today(), color: "#6366f1"),
+      .init(id: 4, title: "Coffee", category: "Food", amount: 18_000, type: "debit", date: FT.today(), color: "#f97316"),
+    ],
+    categories: [
+      .init(id: 1, name: "Food", type: "debit", color: "#f97316"),
+      .init(id: 2, name: "Travel", type: "debit", color: "#6366f1"),
+      .init(id: 3, name: "Shopping", type: "debit", color: "#ec4899"),
+      .init(id: 4, name: "Bills", type: "debit", color: "#0ea5e9"),
+    ],
+    updatedAt: "")
+}
+
+enum Money {
+  private static let full: NumberFormatter = {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.locale = Locale(identifier: "en_IN")
+    f.currencyCode = "INR"
+    f.minimumFractionDigits = 2
+    f.maximumFractionDigits = 2
+    return f
+  }()
+
+  private static let whole: NumberFormatter = {
+    let f = NumberFormatter()
+    f.numberStyle = .currency
+    f.locale = Locale(identifier: "en_IN")
+    f.currencyCode = "INR"
+    f.maximumFractionDigits = 0
+    return f
+  }()
+
+  /** ₹1,23,456.00 */
+  static func format(_ paise: Int) -> String {
+    full.string(from: NSNumber(value: Double(paise) / 100)) ?? "₹0.00"
+  }
+
+  /** ₹12,340 · ₹1.2L · ₹3.4Cr, for tight spots. */
+  static func short(_ paise: Int) -> String {
+    let rupees = Double(paise) / 100
+    let sign = rupees < 0 ? "−" : ""
+    let r = abs(rupees)
+    if r >= 1_00_00_000 { return "\(sign)₹\(trim(r / 1_00_00_000))Cr" }
+    if r >= 1_00_000 { return "\(sign)₹\(trim(r / 1_00_000))L" }
+    return sign + (whole.string(from: NSNumber(value: r)) ?? "₹0")
+  }
+
+  static func signed(_ paise: Int, type: String) -> String {
+    (type == "credit" ? "+" : "−") + format(abs(paise))
+  }
+
+  private static func trim(_ v: Double) -> String {
+    let s = String(format: v >= 10 ? "%.1f" : "%.2f", v)
+    return s.replacingOccurrences(of: "\\.?0+$", with: "", options: .regularExpression)
+  }
+}
+
+extension Color {
+  init(hex: String?, fallback: Color = .gray) {
+    guard var s = hex?.trimmingCharacters(in: .whitespaces), s.hasPrefix("#") else {
+      self = fallback
+      return
+    }
+    s.removeFirst()
+    guard s.count == 6, let v = UInt32(s, radix: 16) else {
+      self = fallback
+      return
+    }
+    self.init(
+      red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
+      blue: Double(v & 0xFF) / 255)
+  }
+}
