@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
+  ActionSheetIOS,
   ActivityIndicator,
   Pressable,
   ScrollView,
@@ -37,6 +38,9 @@ export function AttachmentStrip(props: {
   onRemoveLocal?: (key: string) => void;
   onRotateLocal?: (key: string) => void;
   onLongPressSaved?: (a: Attachment) => void;
+  /** Crop a local photo / a saved one (the scan screen's crop editor). */
+  onCropLocal?: (key: string) => void;
+  onCropSaved?: (a: Attachment) => void;
   loading?: boolean;
 }) {
   const c = useColors();
@@ -63,11 +67,26 @@ export function AttachmentStrip(props: {
             });
           }}
           onLongPress={
-            props.onLongPressSaved &&
-            (() => {
-              haptic("medium");
-              props.onLongPressSaved?.(a);
-            })
+            props.onLongPressSaved || (props.onCropSaved && isImage(a))
+              ? () => {
+                  haptic("medium");
+                  const crop = isImage(a) ? props.onCropSaved : undefined;
+                  const remove = props.onLongPressSaved;
+                  if (!crop) return remove?.(a);
+                  if (!remove) return crop(a);
+                  ActionSheetIOS.showActionSheetWithOptions(
+                    {
+                      options: ["Crop", "Remove", "Cancel"],
+                      destructiveButtonIndex: 1,
+                      cancelButtonIndex: 2,
+                    },
+                    (i) => {
+                      if (i === 0) crop(a);
+                      else if (i === 1) remove(a);
+                    },
+                  );
+                }
+              : undefined
           }
           accessibilityRole="imagebutton"
           accessibilityLabel={a.fileName}
@@ -99,6 +118,9 @@ export function AttachmentStrip(props: {
               </Text>
             </View>
           )}
+          {props.onCropSaved && isImage(a) ? (
+            <CropButton onPress={() => props.onCropSaved?.(a)} />
+          ) : null}
         </Pressable>
       ))}
       {props.local.map((p) => (
@@ -130,6 +152,9 @@ export function AttachmentStrip(props: {
             >
               <SymbolView name="rotate.right.fill" size={14} tintColor="#fff" />
             </Pressable>
+          ) : null}
+          {props.onCropLocal && !p.status ? (
+            <CropButton onPress={() => props.onCropLocal?.(p.key)} />
           ) : null}
           {props.onRemoveLocal && !p.status ? (
             <Pressable
@@ -178,6 +203,23 @@ export function AttachmentStrip(props: {
   );
 }
 
+function CropButton(props: { onPress: () => void }) {
+  return (
+    <Pressable
+      hitSlop={8}
+      onPress={() => {
+        haptic("tap");
+        props.onPress();
+      }}
+      style={[styles.corner, styles.bottomLeft]}
+      accessibilityRole="button"
+      accessibilityLabel="Crop"
+    >
+      <SymbolView name="crop" size={13} tintColor="#fff" />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   strip: { gap: 10, paddingVertical: 2 },
   tile: {
@@ -216,5 +258,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   left: { left: 5 },
+  bottomLeft: { left: 5, top: undefined, bottom: 5 },
   right: { right: 5 },
 });

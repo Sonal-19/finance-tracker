@@ -19,8 +19,9 @@ import {
   useAttachments,
   useDeleteAttachment,
 } from "@/lib/attachments";
-import { formatDay } from "@/lib/format";
+import { formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { cropSavedPhoto } from "@/lib/photo-crop";
 
 const kb = (n: number) =>
   n > 1024 * 1024
@@ -100,19 +101,32 @@ export default function AttachmentsViewer() {
             {photos.length > 1 ? `${index + 1} of ${photos.length}` : ""}
           </Text>
           {current ? (
-            <Pressable
-              hitSlop={12}
-              onPress={() =>
-                del(current.id, () => {
-                  if (photos.length <= 1) router.back();
-                  else setIndex((i) => Math.max(0, i - 1));
-                })
-              }
-              style={styles.round}
-              accessibilityLabel="Remove this file"
-            >
-              <SymbolView name="trash" size={16} tintColor="#fff" />
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable
+                hitSlop={12}
+                onPress={() => {
+                  haptic("tap");
+                  void cropSavedPhoto(txnId, current);
+                }}
+                style={styles.round}
+                accessibilityLabel="Crop this photo"
+              >
+                <SymbolView name="crop" size={16} tintColor="#fff" />
+              </Pressable>
+              <Pressable
+                hitSlop={12}
+                onPress={() =>
+                  del(current.id, () => {
+                    if (photos.length <= 1) router.back();
+                    else setIndex((i) => Math.max(0, i - 1));
+                  })
+                }
+                style={styles.round}
+                accessibilityLabel="Remove this file"
+              >
+                <SymbolView name="trash" size={16} tintColor="#fff" />
+              </Pressable>
+            </View>
           ) : (
             <View style={styles.round} />
           )}
@@ -124,7 +138,7 @@ export default function AttachmentsViewer() {
             </Text>
             <Text style={styles.sub}>
               {kb(current.size)} · added{" "}
-              {formatDay(String(current.createdAt).slice(0, 10))}
+              {formatDayOf(current.createdAt)}
             </Text>
           </View>
         ) : null}
@@ -154,6 +168,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  actions: { flexDirection: "row", gap: 10 },
   counter: { color: "#fff", fontSize: 15, fontWeight: "600" },
   bottom: {
     position: "absolute",

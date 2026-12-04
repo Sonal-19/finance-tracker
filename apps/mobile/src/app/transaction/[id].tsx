@@ -21,6 +21,7 @@ import {
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
+import { cropSavedPhoto } from "@/lib/photo-crop";
 import { useDeleteTransaction, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -144,6 +145,7 @@ export default function TransactionScreen() {
                 haptic("success");
               }
             }}
+            onCropSaved={(a) => void cropSavedPhoto(t.id, a)}
             onLongPressSaved={(a) => removeFile(a.id)}
           />
         </View>

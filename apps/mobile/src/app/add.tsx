@@ -32,6 +32,7 @@ import { fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { queueAttachment } from "@/lib/outbox";
+import { cropLocalPhoto, cropSavedPhoto } from "@/lib/photo-crop";
 import {
   useAccounts,
   useCategories,
@@ -369,6 +370,17 @@ export default function AddScreen() {
                 setPhotos((list) => list.map((u) => (u === key ? turned : u)));
               } catch {}
             }}
+            onCropLocal={async (key) => {
+              if (!photos.includes(key)) return;
+              Keyboard.dismiss();
+              const cropped = await cropLocalPhoto(key);
+              if (!cropped) return;
+              forgetReceiptImage(key);
+              setPhotos((list) => list.map((u) => (u === key ? cropped : u)));
+            }}
+            onCropSaved={
+              editId ? (a) => void cropSavedPhoto(editId, a) : undefined
+            }
             onLongPressSaved={editId ? (a) => removeSaved(a.id) : undefined}
           />
         )}

@@ -24,6 +24,13 @@ export function formatDay(date: string) {
   return y === new Date().getFullYear() ? label : `${label} ${y}`;
 }
 
+const istDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** A timestamp (ISO string or Date) → its day in Asia/Kolkata, as
+ * `formatDay` shows it. Slicing the ISO string would give the UTC day. */
+export const formatDayOf = (at: unknown) =>
+  formatDay(istDay.format(new Date(at as string | Date)));
+
 /** Typed rupees ("1,234.5") → paise (123450); 0 when not a number. */
 export function toAmount(text: string) {
   const n = Number(text.replace(/,/g, ""));

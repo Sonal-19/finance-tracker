@@ -15,7 +15,7 @@ import {
   usePathname,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
@@ -24,6 +24,7 @@ import { clearOutbox } from "@/lib/outbox";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
 import { shareSession, usePendingOpen, useWidgetSync } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useThemeSync } from "@/lib/theme-sync";
@@ -131,6 +132,7 @@ export default function RootLayout() {
 
   // The widget extension and Siri use the same session; signing out clears
   // every cached answer of the previous user, here and in the widgets.
+  const hadToken = useRef(false);
   useEffect(() => {
     if (token === undefined) return;
     shareSession(token);
@@ -138,8 +140,14 @@ export default function RootLayout() {
       void forgetCache();
       clearOutbox();
       void QuickActions.setItems([]).catch(() => {});
+      // A photo shared while signed in goes with that user; one shared
+      // before signing in waits for the sign-in.
+      if (hadToken.current) forgetSharedReceipt();
     }
+    hadToken.current = !!token;
   }, [token]);
+  // Receipts shared from Photos & co. (signed in or not: it asks first).
+  useSharedReceipt();
 
   if (token === undefined) return null;
 
@@ -207,6 +215,14 @@ export default function RootLayout() {
               <Stack.Screen name="settle" options={sheet} />
               <Stack.Screen
                 name="attachments"
+                options={{
+                  presentation: "fullScreenModal",
+                  animation: "fade",
+                  statusBarStyle: "light",
+                }}
+              />
+              <Stack.Screen
+                name="crop"
                 options={{
                   presentation: "fullScreenModal",
                   animation: "fade",

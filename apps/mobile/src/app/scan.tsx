@@ -70,7 +70,7 @@ function Scanner() {
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const reduce = useReducedMotion();
-  const p = useLocalSearchParams<{ source?: string }>();
+  const p = useLocalSearchParams<{ source?: string; shared?: string }>();
   const guest = useIsGuest();
   const save = useSaveTransaction();
   const phase = useScanStore((s) => s.phase);
@@ -106,6 +106,7 @@ function Scanner() {
   const { take, read } = useScanFlow(p.source, reduce, {
     area: () => readingArea,
     autoCrop: (quad) => cropper.apply({ quad, turns: 0 }, "auto"),
+    shared: p.shared,
   });
   const editing = useScanStore((s) => s.editing);
   const original = useScanStore((s) => s.original);

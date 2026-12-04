@@ -17,6 +17,7 @@ import {
   uprightTurns,
 } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";
+import { takeSharedReceipt } from "@/lib/share-in";
 import {
   AUTO_CROP_BELOW,
   coverage,
@@ -43,8 +44,14 @@ let turnIds = 0;
 export function useScanFlow(
   source: string | undefined,
   reduce: boolean,
-  opts: { area: () => Rect; autoCrop: (quad: Quad) => Promise<void> },
+  opts: {
+    area: () => Rect;
+    autoCrop: (quad: Quad) => Promise<void>;
+    /** A photo shared from another app, read at once. */
+    shared?: string;
+  },
 ) {
+  const shared = opts.shared;
   const cats = useCategories();
   const accounts = useAccounts();
   const store = useScanStore;
@@ -153,10 +160,28 @@ export function useScanFlow(
     if (useOutbox.getState().hydrated) sweepReceiptImages();
     // After the modal has finished sliding in, or UIKit won't present.
     setTimeout(() => {
-      if (source === "photos") void take("photos");
+      if (shared) void readShared(shared);
+      else if (source === "photos") void take("photos");
       else if (source === "camera" && canUseCamera()) void take("camera");
     }, 450);
-  }, [source, take, store]);
+  }, [source, shared, take, store]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** A photo shared from another app (`?shared=`, `lib/share-in.ts`). */
+  const readShared = async (name: string) => {
+    try {
+      const img = await takeSharedReceipt(name);
+      if (img) return void read(img, "photos");
+      store.getState().set({
+        phase: "error",
+        error: "That photo isn't here any more. Share it again.",
+      });
+    } catch (e) {
+      store.getState().set({
+        phase: "error",
+        error: message(e, "Couldn't read that photo"),
+      });
+    }
+  };
 
   // A photo nobody saved doesn't stay on the phone.
   useEffect(

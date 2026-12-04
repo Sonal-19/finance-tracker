@@ -2,7 +2,7 @@ import { Link } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card, Empty, SectionLabel } from "@/components/ui";
-import { formatAmount, formatDay } from "@/lib/format";
+import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { copyLink, shareLink, useAnswerClaim } from "@/lib/links";
 import { useColors } from "@/lib/theme";
@@ -22,7 +22,7 @@ type LinkItem = {
   toDate?: string | null;
 };
 
-const day = (at: unknown) => formatDay(String(at).slice(0, 10));
+const day = formatDayOf;
 
 function period(from?: string | null, to?: string | null) {
   if (from && to) return `${formatDay(from)} – ${formatDay(to)}`;

@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { File, Paths, UploadType } from "expo-file-system";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { ActionSheetIOS, Alert } from "react-native";
-import { FtNative } from "../../modules/ft-native";
+import { FtNative, type ReceiptImage } from "../../modules/ft-native";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
@@ -50,7 +51,7 @@ export function usePendingAttachments(txnId: number) {
 export const isImage = (a: { contentType: string }) =>
   a.contentType.startsWith("image/");
 
-const authHeaders = () => {
+export const authHeaders = () => {
   const token = currentToken();
   return {
     ...APP_HEADERS,
@@ -175,4 +176,58 @@ export function pickAttachment(): Promise<string | null> {
       },
     );
   });
+}
+
+/**
+ * A saved photo as a JPEG on the device, for the crop editor: downloaded
+ * with the Bearer token, then redrawn under Documents/receipts (so
+ * `cropImage` and `removeReceiptImage` work on it like on a picked photo).
+ */
+export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
+  if (!FtNative) throw new Error("Cropping needs the iPhone app");
+  const tmp = new File(Paths.cache, `att-${a.id}-${a.v}`);
+  try {
+    const file = await File.downloadFileAsync(
+      `${API_URL}/api/attachments/${a.id}/bytes?v=${a.v}`,
+      tmp,
+      { headers: authHeaders(), idempotent: true },
+    );
+    return await FtNative.prepareImage(file.uri);
+  } catch (e) {
+    const offline = /network|offline|internet/i.test((e as Error).message);
+    throw new Error(
+      offline
+        ? "You're offline. This needs a connection."
+        : "Couldn't load the photo",
+    );
+  } finally {
+    try {
+      if (tmp.exists) tmp.delete();
+    } catch {}
+  }
+}
+
+/** Swaps a saved photo for an edited copy (`PUT /api/attachments/:id/file`).
+ * Sent natively from the file on disk: React Native's fetch here can't send
+ * `{ uri }` file parts, and `FtNative.uploadFile` only POSTs. */
+export async function replaceAttachment(id: number, uri: string) {
+  let res: { status: number; body: string };
+  try {
+    res = await new File(uri).upload(`${API_URL}/api/attachments/${id}/file`, {
+      httpMethod: "PUT",
+      uploadType: UploadType.MULTIPART,
+      fieldName: "file",
+      mimeType: "image/jpeg",
+      headers: authHeaders(),
+      sessionType: "foreground",
+    });
+  } catch {
+    throw new Error("You're offline. This needs a connection.");
+  }
+  if (res.status >= 200 && res.status < 300) return;
+  let message = `Couldn't save the crop (${res.status})`;
+  try {
+    message = (JSON.parse(res.body) as { message?: string }).message ?? message;
+  } catch {}
+  throw new Error(message);
 }

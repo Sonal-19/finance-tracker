@@ -153,15 +153,27 @@ const tween = (
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const pop = () => haptic("select");
 
-/** Plays the store's current crop job, if any. */
+const revealScanPhoto = () => useScanStore.getState().set({ hidePhoto: false });
+
+/** Plays the scan store's current crop job, if any. */
 export function CropFx() {
   const job = useScanStore((s) => s.job);
-  return job ? <Play key={job.id} job={job} /> : null;
+  return job ? (
+    <Play key={job.id} job={job} onReveal={revealScanPhoto} />
+  ) : null;
+}
+
+/**
+ * The same crop animation anywhere else (cropping an attachment): plays
+ * `job`; `onReveal` is when the real (cropped) photo should show under it.
+ */
+export function CropPlayer(props: { job: CropJob; onReveal: () => void }) {
+  return <Play key={props.job.id} {...props} />;
 }
 
 const SPARKS = 7;
 
-function Play({ job }: { job: CropJob }) {
+function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
   const { kind, ghost } = job;
   const from = useMemo(() => job.from.flat(), [job.from]);
   const to = useMemo(() => job.to.flat(), [job.to]);
@@ -266,7 +278,7 @@ function Play({ job }: { job: CropJob }) {
     started.current = true;
     void run();
   };
-  const reveal = () => useScanStore.getState().set({ hidePhoto: false });
+  const reveal = onReveal;
 
   const run = async () => {
     const fadeOut = (sv: SharedValue<number>) =>
