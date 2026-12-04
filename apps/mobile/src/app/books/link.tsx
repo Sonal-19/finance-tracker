@@ -1,0 +1,237 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView } from "react-native";
+import {
+  Footnote,
+  OptionalDateRow,
+  SwitchRow,
+  TextRow,
+  toYmd,
+} from "@/components/form-rows";
+import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import {
+  bookLinkUrl,
+  copyLink,
+  UPI_ID,
+  useBookLinks,
+  useSaveBookLink,
+} from "@/lib/links";
+import { useBooks } from "@/lib/manage";
+import { useColors } from "@/lib/theme";
+
+const today = () => toYmd(new Date());
+
+/**
+ * New / edit a book's public link (`/s/<token>`): title, message, which
+ * dates, expiry, password, UPI QR and attached bills. A new link is copied
+ * to the clipboard when it's made.
+ */
+export default function BookLinkSheet() {
+  const c = useColors();
+  const p = useLocalSearchParams<{ bookId: string; id?: string }>();
+  const bookId = Number(p.bookId);
+  const id = Number(p.id) || 0;
+  const book = useBooks().data?.find((b) => b.id === bookId);
+  const links = useBookLinks().data ?? [];
+  const editing = links.find((l) => l.id === id);
+  // A new link starts with the UPI details of the latest one.
+  const last = links.find((l) => l.upiId);
+  const save = useSaveBookLink();
+
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [fromDate, setFrom] = useState("");
+  const [toDate, setTo] = useState("");
+  const [expiresOn, setExpires] = useState("");
+  const [password, setPassword] = useState("");
+  const [removePassword, setRemovePassword] = useState(false);
+  const [upiId, setUpi] = useState("");
+  const [payeeName, setPayee] = useState("");
+  const [showFiles, setShowFiles] = useState(false);
+  const filled = useRef(false);
+
+  useEffect(() => {
+    if (filled.current || (id && !editing)) return;
+    filled.current = true;
+    if (!editing) {
+      setUpi(last?.upiId ?? "");
+      setPayee(last?.payeeName ?? "");
+      return;
+    }
+    setTitle(editing.title ?? "");
+    setMessage(editing.message ?? "");
+    setFrom(editing.fromDate ?? "");
+    setTo(editing.toDate ?? "");
+    setExpires(editing.expiresOn ?? "");
+    setUpi(editing.upiId ?? "");
+    setPayee(editing.payeeName ?? "");
+    setShowFiles(editing.attachments === "shown");
+  }, [id, editing, last]);
+
+  const upi = upiId.trim();
+  const upiOk = !upi || UPI_ID.test(upi);
+  const periodOk = !fromDate || !toDate || toDate >= fromDate;
+  const passwordOk = !password || password.length >= 4;
+  const hasPassword = editing?.protection === "password";
+  const canSave = upiOk && periodOk && passwordOk && bookId > 0;
+
+  const submit = () => {
+    if (!canSave) return;
+    save.mutate(
+      {
+        id: id || undefined,
+        bookId,
+        title: title.trim() || null,
+        message: message.trim() || null,
+        fromDate: fromDate || null,
+        toDate: toDate || null,
+        expiresOn: expiresOn || null,
+        upiId: upi || null,
+        payeeName: payeeName.trim() || null,
+        attachments: showFiles ? "shown" : "hidden",
+        ...(password ? { password } : removePassword ? { password: null } : {}),
+      },
+      {
+        onSuccess: (row) => {
+          if (!id && row) void copyLink(bookLinkUrl(row.token));
+          router.back();
+        },
+      },
+    );
+  };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={ui.sheet}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <SheetHeader
+        title={id ? "Edit link" : "Share book"}
+        canSave={canSave}
+        saving={save.isPending}
+        onSave={submit}
+      />
+      <Footnote>
+        Anyone with the link can see the entries in{" "}
+        {book ? book.name : "this book"}, but can't change anything.
+        {id ? "" : " The link is copied when you save."}
+      </Footnote>
+
+      <SectionLabel>PAGE</SectionLabel>
+      <Card>
+        <TextRow
+          first
+          label="Title"
+          value={title}
+          onChangeText={setTitle}
+          placeholder={book?.name ?? "Book name"}
+          maxLength={80}
+        />
+        <TextRow
+          label="Message"
+          value={message}
+          onChangeText={setMessage}
+          placeholder="Optional"
+          maxLength={300}
+        />
+      </Card>
+
+      <SectionLabel>ENTRIES</SectionLabel>
+      <Card>
+        <OptionalDateRow
+          first
+          label="From"
+          value={fromDate}
+          max={toDate || today()}
+          onChange={setFrom}
+        />
+        <OptionalDateRow
+          label="To"
+          value={toDate}
+          min={fromDate || undefined}
+          onChange={setTo}
+        />
+        <SwitchRow
+          label="Show attached bills"
+          detail="Photo previews and PDFs of each entry."
+          value={showFiles}
+          onChange={setShowFiles}
+        />
+      </Card>
+      <Footnote error={!periodOk}>
+        {periodOk
+          ? "Leave both off to share the whole book. Payments received after the end date still count."
+          : "The end date is before the start date."}
+      </Footnote>
+
+      <SectionLabel>ACCESS</SectionLabel>
+      <Card>
+        <OptionalDateRow
+          first
+          label="Expires"
+          value={expiresOn}
+          min={today()}
+          onChange={setExpires}
+        />
+        <TextRow
+          label={hasPassword ? "New password" : "Password"}
+          value={password}
+          onChangeText={setPassword}
+          placeholder={hasPassword ? "Keep current" : "None"}
+          secureTextEntry
+          textContentType="newPassword"
+          autoComplete="new-password"
+          maxLength={64}
+          editable={!removePassword}
+          invalid={!passwordOk}
+        />
+        {hasPassword ? (
+          <SwitchRow
+            label="Remove the password"
+            value={removePassword}
+            onChange={(v) => {
+              setRemovePassword(v);
+              setPassword("");
+            }}
+          />
+        ) : null}
+      </Card>
+      <Footnote error={!passwordOk}>
+        {!passwordOk
+          ? "At least 4 characters."
+          : "A password is asked once per device. Without an expiry the link works until you delete it."}
+      </Footnote>
+
+      <SectionLabel>GET PAID</SectionLabel>
+      <Card>
+        <TextRow
+          first
+          label="UPI ID"
+          value={upiId}
+          onChangeText={setUpi}
+          placeholder="name@bank"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          invalid={!upiOk}
+        />
+        <TextRow
+          label="Name on UPI"
+          value={payeeName}
+          onChangeText={setPayee}
+          placeholder="Your name"
+          maxLength={60}
+        />
+      </Card>
+      <Footnote error={!upiOk}>
+        {upiOk
+          ? "Shown as a QR code to scan and an ID to copy, for what's still due."
+          : "That doesn't look like a UPI ID (name@bank)."}
+      </Footnote>
+    </ScrollView>
+  );
+}

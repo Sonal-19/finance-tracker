@@ -54,6 +54,14 @@ type FtNativeModule = {
   pickPhoto(): Promise<ReceiptImage | null>;
   prepareImage(uri: string): Promise<ReceiptImage>;
   recognizeText(uri: string): Promise<OcrResult>;
+  /** The paper's corners on a saved photo: [tlx, tly, trx, try, brx, bry,
+   * blx, bly], 0–1 from the top-left, clockwise; null when none is found. */
+  detectReceipt(uri: string): Promise<number[] | null>;
+  /** Quarter turns clockwise that make the photo upright (0 = already). */
+  uprightTurns(uri: string): Promise<number>;
+  /** Turns the photo `turns` quarter turns clockwise, flattens the four
+   * corners (same order, on the turned photo) and saves it as a new photo. */
+  cropImage(uri: string, quad: number[], turns: number): Promise<ReceiptImage>;
   removeReceiptImage(uri: string): void;
   /** Deletes saved receipt photos except these (still queued to upload). */
   sweepReceiptImages(keep: string[]): void;

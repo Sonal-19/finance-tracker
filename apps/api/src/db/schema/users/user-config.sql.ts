@@ -51,6 +51,9 @@ export const USER_CONFIG = {
     HERO: "spending" as DashboardHero,
     /** Where the payment-method balances strip sits. */
     ACCOUNTS: "bottom" as DashboardAccounts,
+    /** Home's "Coming up" card shows a reminder or a recurring entry from
+     * this many days before it (0 = no card). */
+    COMING_UP_DAYS: 3 as number,
   },
   CHAT: {
     /** Online dot and "last seen" shown to people they chat with. Like

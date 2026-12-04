@@ -9,169 +9,42 @@
 //    scan found, padded. Always available after a scan, and used when the
 //    paper can't be told from the background.
 
-/** A normalised point on the image, 0–1. */
-export type Pt = [number, number];
-/** Corners, clockwise from top-left. */
-export type Quad = [Pt, Pt, Pt, Pt];
-/** Word boxes as the scan returns them: [left, top, right, bottom], 0–1. */
-export type CropWord = { b: number[] };
+import {
+  type CropWord,
+  contains,
+  isConvex,
+  type Pt,
+  type Quad,
+  squareToQuad,
+  textQuad,
+} from "$/lib/utils/crop";
 
-export const FULL: Quad = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-];
+export {
+  AUTO_CROP_BELOW,
+  type CropWord,
+  coverage,
+  FULL,
+  isConvex,
+  orderQuad,
+  type Pt,
+  type Quad,
+  rotateQuad,
+  squareToQuad,
+  textQuad,
+  unrotatePoints,
+} from "$/lib/utils/crop";
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-/** Shoelace area of a quad in pixels. */
-function area(q: Pt[], w = 1, h = 1) {
+/** Shoelace area of a quad (0–1 units). */
+function area(q: Pt[]) {
   let s = 0;
   for (let i = 0; i < q.length; i++) {
     const [x1, y1] = q[i]!;
     const [x2, y2] = q[(i + 1) % q.length]!;
-    s += x1 * w * y2 * h - x2 * w * y1 * h;
+    s += x1 * y2 - x2 * y1;
   }
   return Math.abs(s) / 2;
-}
-
-/** Share of the image the quad covers. */
-export const coverage = (q: Quad) => area(q);
-
-/** Puts any four points in clockwise-from-top-left order. */
-export function orderQuad(pts: Pt[]): Quad {
-  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-  const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-  const sorted = [...pts].sort(
-    (a, b) =>
-      Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx),
-  );
-  // atan2 order (y down) is clockwise on screen; start at the top-left one.
-  let start = 0;
-  for (let i = 1; i < 4; i++)
-    if (sorted[i]![0] + sorted[i]![1] < sorted[start]![0] + sorted[start]![1])
-      start = i;
-  return [0, 1, 2, 3].map((k) => sorted[(start + k) % 4]!) as Quad;
-}
-
-/** Whether the four corners make a convex, non-crossing shape. */
-export function isConvex(q: Quad) {
-  let sign = 0;
-  for (let i = 0; i < 4; i++) {
-    const [ax, ay] = q[i]!;
-    const [bx, by] = q[(i + 1) % 4]!;
-    const [cx, cy] = q[(i + 2) % 4]!;
-    const z = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-    if (Math.abs(z) < 1e-9) return false;
-    const s = Math.sign(z);
-    if (sign && s !== sign) return false;
-    sign = s;
-  }
-  return true;
-}
-
-/** The quad after turning the image a quarter clockwise `turns` times. */
-export function rotateQuad(q: Quad, turns: number): Quad {
-  let pts: Pt[] = q;
-  for (let k = 0; k < ((turns % 4) + 4) % 4; k++)
-    pts = pts.map(([x, y]) => [1 - y, x] as Pt);
-  return orderQuad(pts);
-}
-
-/** Undoes `turns` quarter turns on each point, keeping their order (so
- * corner i of a crop still matches corner i of its output). */
-export function unrotatePoints(q: Quad, turns: number): Quad {
-  let pts: Pt[] = q;
-  for (let k = 0; k < ((turns % 4) + 4) % 4; k++)
-    pts = pts.map(([x, y]) => [y, 1 - x] as Pt);
-  return pts as Quad;
-}
-
-// ── From the words ─────────────────────────────────────────────────────────
-
-function hull(points: Pt[]): Pt[] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (p.length < 3) return p;
-  const cross = (o: Pt, a: Pt, b: Pt) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: Pt[] = [];
-  for (const pt of p) {
-    while (lower.length >= 2 && cross(lower.at(-2)!, lower.at(-1)!, pt) <= 0)
-      lower.pop();
-    lower.push(pt);
-  }
-  const upper: Pt[] = [];
-  for (const pt of p.reverse()) {
-    while (upper.length >= 2 && cross(upper.at(-2)!, upper.at(-1)!, pt) <= 0)
-      upper.pop();
-    upper.push(pt);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
-
-/**
- * The smallest rectangle (at any angle, found along the hull's edges) around
- * every word, padded by `pad` of the shorter image side. Null without words.
- */
-export function textQuad(
-  words: CropWord[],
-  width: number,
-  height: number,
-  pad = 0.03,
-): Quad | null {
-  const pts: Pt[] = [];
-  for (const { b } of words) {
-    const [l = 0, t = 0, r = 0, btm = 0] = b;
-    pts.push(
-      [l * width, t * height],
-      [r * width, t * height],
-      [r * width, btm * height],
-      [l * width, btm * height],
-    );
-  }
-  if (words.length < 3) return null;
-  const h = hull(pts);
-  if (h.length < 3) return null;
-
-  let best: { a: number; ux: number; uy: number; box: number[] } | null = null;
-  for (let i = 0; i < h.length; i++) {
-    const [x1, y1] = h[i]!;
-    const [x2, y2] = h[(i + 1) % h.length]!;
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    if (!len) continue;
-    const ux = (x2 - x1) / len;
-    const uy = (y2 - y1) / len;
-    let minU = Number.POSITIVE_INFINITY;
-    let maxU = Number.NEGATIVE_INFINITY;
-    let minV = Number.POSITIVE_INFINITY;
-    let maxV = Number.NEGATIVE_INFINITY;
-    for (const [x, y] of h) {
-      const u = x * ux + y * uy;
-      const v = -x * uy + y * ux;
-      minU = Math.min(minU, u);
-      maxU = Math.max(maxU, u);
-      minV = Math.min(minV, v);
-      maxV = Math.max(maxV, v);
-    }
-    const a = (maxU - minU) * (maxV - minV);
-    if (!best || a < best.a)
-      best = { a, ux, uy, box: [minU, maxU, minV, maxV] };
-  }
-  if (!best) return null;
-  const p = Math.min(width, height) * pad;
-  const [minU, maxU, minV, maxV] = best.box as [number, number, number, number];
-  const { ux, uy } = best;
-  const corner = (u: number, v: number): Pt => [
-    clamp01((u * ux - v * uy) / width),
-    clamp01((u * uy + v * ux) / height),
-  ];
-  return orderQuad([
-    corner(minU - p, minV - p),
-    corner(maxU + p, minV - p),
-    corner(maxU + p, maxV + p),
-    corner(minU - p, maxV + p),
-  ]);
 }
 
 // ── From the pixels ────────────────────────────────────────────────────────
@@ -304,17 +177,6 @@ export function paperQuad(
   return q;
 }
 
-/** Whether every point of `inner` lies inside `outer` (with some slack). */
-function contains(outer: Quad, inner: Quad, slack = 0.02) {
-  return inner.every(([px, py]) =>
-    outer.every(([ax, ay], i) => {
-      const [bx, by] = outer[(i + 1) % 4]!;
-      const len = Math.hypot(bx - ax, by - ay) || 1;
-      return ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / len >= -slack;
-    }),
-  );
-}
-
 /**
  * The best guess at where the bill is: the paper when it was found and holds
  * all the text, else the box around the text, else nothing.
@@ -368,41 +230,6 @@ export function rotated(
   ctx.rotate((t * Math.PI) / 2);
   ctx.drawImage(img, -w / 2, -h / 2);
   return canvas;
-}
-
-/**
- * The projective map from the unit square onto four points (clockwise from
- * top-left), Heckbert's closed form: (u, v) ↦ ((a·u + b·v + c) / w,
- * (d·u + e·v + f) / w) with w = g·u + h·v + 1.
- */
-export function squareToQuad(P: readonly (readonly number[])[]) {
-  const [x0, y0] = P[0] as [number, number];
-  const [x1, y1] = P[1] as [number, number];
-  const [x2, y2] = P[2] as [number, number];
-  const [x3, y3] = P[3] as [number, number];
-  const dx1 = x1 - x2;
-  const dx2 = x3 - x2;
-  const dx3 = x0 - x1 + x2 - x3;
-  const dy1 = y1 - y2;
-  const dy2 = y3 - y2;
-  const dy3 = y0 - y1 + y2 - y3;
-  let g = 0;
-  let h = 0;
-  const den = dx1 * dy2 - dx2 * dy1;
-  if ((Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) && Math.abs(den) > 1e-12) {
-    g = (dx3 * dy2 - dx2 * dy3) / den;
-    h = (dx1 * dy3 - dx3 * dy1) / den;
-  }
-  return {
-    a: x1 - x0 + g * x1,
-    b: x3 - x0 + h * x3,
-    c: x0,
-    d: y1 - y0 + g * y1,
-    e: y3 - y0 + h * y3,
-    f: y0,
-    g,
-    h,
-  };
 }
 
 /**

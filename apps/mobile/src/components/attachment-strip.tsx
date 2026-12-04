@@ -1,0 +1,220 @@
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import {
+  type Attachment,
+  imageSource,
+  isImage,
+  MAX_ATTACHMENTS,
+  openFile,
+} from "@/lib/attachments";
+import { haptic } from "@/lib/haptics";
+import { useColors } from "@/lib/theme";
+
+const SIZE = 84;
+
+/** A local photo not saved yet (add sheet) or still uploading. */
+export type LocalPhoto = { key: string; uri: string; status?: string };
+
+/**
+ * A row of file thumbnails: saved files (tap opens the viewer, PDFs open in
+ * the system viewer), local photos waiting to upload, and an Add tile.
+ */
+export function AttachmentStrip(props: {
+  txnId?: number;
+  saved: Attachment[];
+  local: LocalPhoto[];
+  onAdd?: () => void;
+  /** Long press / × on a local photo. */
+  onRemoveLocal?: (key: string) => void;
+  onRotateLocal?: (key: string) => void;
+  onLongPressSaved?: (a: Attachment) => void;
+  loading?: boolean;
+}) {
+  const c = useColors();
+  const count = props.saved.length + props.local.length;
+  const images = props.saved.filter(isImage);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.strip}
+    >
+      {props.saved.map((a) => (
+        <Pressable
+          key={a.id}
+          onPress={() => {
+            haptic("tap");
+            if (!isImage(a)) return void openFile(a);
+            router.push({
+              pathname: "/attachments",
+              params: {
+                txnId: String(props.txnId ?? 0),
+                start: String(images.indexOf(a)),
+              },
+            });
+          }}
+          onLongPress={
+            props.onLongPressSaved &&
+            (() => {
+              haptic("medium");
+              props.onLongPressSaved?.(a);
+            })
+          }
+          accessibilityRole="imagebutton"
+          accessibilityLabel={a.fileName}
+          style={({ pressed }) => [
+            styles.tile,
+            { backgroundColor: c.card, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          {isImage(a) ? (
+            <Image
+              source={imageSource(a)}
+              style={styles.fill}
+              contentFit="cover"
+              transition={150}
+              recyclingKey={`${a.id}-${a.v}`}
+            />
+          ) : (
+            <View style={styles.pdf}>
+              <SymbolView
+                name="doc.richtext.fill"
+                size={28}
+                tintColor={c.expense}
+              />
+              <Text
+                style={[styles.pdfName, { color: c.muted }]}
+                numberOfLines={2}
+              >
+                {a.fileName}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      ))}
+      {props.local.map((p) => (
+        <View key={p.key} style={[styles.tile, { backgroundColor: c.card }]}>
+          <Image
+            source={{ uri: p.uri }}
+            style={styles.fill}
+            contentFit="cover"
+          />
+          {p.status ? (
+            <View style={styles.badge}>
+              {p.status === "failed" ? (
+                <SymbolView
+                  name="exclamationmark.triangle.fill"
+                  size={14}
+                  tintColor="#fbbf24"
+                />
+              ) : (
+                <ActivityIndicator size="small" color="#fff" />
+              )}
+            </View>
+          ) : null}
+          {props.onRotateLocal && !p.status ? (
+            <Pressable
+              hitSlop={8}
+              onPress={() => props.onRotateLocal?.(p.key)}
+              style={[styles.corner, styles.left]}
+              accessibilityLabel="Rotate"
+            >
+              <SymbolView name="rotate.right.fill" size={14} tintColor="#fff" />
+            </Pressable>
+          ) : null}
+          {props.onRemoveLocal && !p.status ? (
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                haptic("tap");
+                props.onRemoveLocal?.(p.key);
+              }}
+              style={[styles.corner, styles.right]}
+              accessibilityLabel="Remove"
+            >
+              <SymbolView
+                name="xmark"
+                size={12}
+                tintColor="#fff"
+                weight="bold"
+              />
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+      {props.loading && !count ? (
+        <View style={[styles.tile, styles.center, { backgroundColor: c.card }]}>
+          <ActivityIndicator />
+        </View>
+      ) : null}
+      {props.onAdd && count < MAX_ATTACHMENTS ? (
+        <Pressable
+          onPress={props.onAdd}
+          accessibilityRole="button"
+          accessibilityLabel="Attach a bill or receipt"
+          style={({ pressed }) => [
+            styles.tile,
+            styles.center,
+            styles.add,
+            { borderColor: c.border, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <SymbolView name="paperclip" size={22} tintColor={c.primary} />
+          <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>
+            {count ? "Add" : "Attach"}
+          </Text>
+        </Pressable>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  strip: { gap: 10, paddingVertical: 2 },
+  tile: {
+    width: SIZE,
+    height: SIZE * 1.25,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  fill: { width: "100%", height: "100%" },
+  center: { alignItems: "center", justifyContent: "center", gap: 4 },
+  add: { borderWidth: 1.5, borderStyle: "dashed" },
+  pdf: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    padding: 6,
+  },
+  pdfName: { fontSize: 10, textAlign: "center" },
+  badge: {
+    position: "absolute",
+    bottom: 6,
+    right: 6,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 10,
+    padding: 3,
+  },
+  corner: {
+    position: "absolute",
+    top: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  left: { left: 5 },
+  right: { right: 5 },
+});

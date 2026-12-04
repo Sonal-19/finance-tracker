@@ -70,6 +70,7 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         HERO: tEnum(DASHBOARD_HEROES),
         ACCOUNTS: tEnum(DASHBOARD_ACCOUNTS),
+        COMING_UP_DAYS: t.Integer({ minimum: 0, maximum: 30 }),
       }),
     ),
   ),

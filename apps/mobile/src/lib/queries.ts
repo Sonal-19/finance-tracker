@@ -7,7 +7,12 @@ import { useCallback } from "react";
 import { api, call } from "./api";
 import { queryClient } from "./cache";
 import { haptic } from "./haptics";
-import { localApi, localReady, localWrite } from "./local";
+import {
+  type LocalTxnFilters,
+  localApi,
+  localReady,
+  localWrite,
+} from "./local";
 import {
   overlayTxns,
   pendingTxn,
@@ -129,6 +134,86 @@ export function useTransactions() {
     getNextPageParam: (last, _all, offset) =>
       last?.hasMore ? offset + PAGE : undefined,
     select,
+  });
+}
+
+/** The Transactions tab's filters (the API's `filterQuery`, every book). */
+export type TxnFilters = LocalTxnFilters;
+
+const LIST_PAGE = 100;
+
+/**
+ * The Transactions tab's list for one period and its filters, with this
+ * device's queued changes on top (only the ones that fall in the period).
+ */
+export function useTxnList(f: TxnFilters) {
+  const ops = useOutbox((s) => s.ops);
+  const idMap = useOutbox((s) => s.idMap);
+  const select = useCallback(
+    (d: InfiniteData<TxnPage>) => ({
+      ...d,
+      pages: d.pages.map((p, i) =>
+        p
+          ? {
+              ...p,
+              items: overlayTxns(p.items, ops, idMap, i === 0).filter(
+                (t) =>
+                  (!f.from || t.date >= f.from) &&
+                  (!f.to || t.date <= f.to) &&
+                  (!f.type || t.type === f.type) &&
+                  (!f.categoryIds ||
+                    f.categoryIds.split(",").includes(String(t.category.id))),
+              ),
+            }
+          : p,
+      ),
+    }),
+    [ops, idMap, f.from, f.to, f.type, f.categoryIds],
+  );
+  return useInfiniteQuery({
+    queryKey: ["transactions", "list", f],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      either(
+        () =>
+          call(
+            api.transactions.get({
+              query: { ...f, limit: LIST_PAGE, offset: pageParam },
+            }),
+          ),
+        () => localApi.txnList(f, pageParam, LIST_PAGE),
+      ),
+    getNextPageParam: (last, _all, offset) =>
+      last?.hasMore ? offset + LIST_PAGE : undefined,
+    placeholderData: (prev) => prev,
+    select,
+  });
+}
+
+/** Totals, a bar per day and the categories of everything `f` matches,
+ * plus the totals over `previous` to compare with. */
+export function useTxnSummary(
+  f: TxnFilters,
+  previous?: { from: string; to: string },
+) {
+  return useQuery({
+    queryKey: ["transactions", "summary", f, previous ?? null],
+    queryFn: () =>
+      either(
+        () =>
+          call(
+            api.transactions.summary.get({
+              query: {
+                ...f,
+                ...(previous
+                  ? { prevFrom: previous.from, prevTo: previous.to }
+                  : {}),
+              },
+            }),
+          ),
+        () => localApi.txnSummary(f, previous),
+      ),
+    placeholderData: (prev) => prev,
   });
 }
 

@@ -18,7 +18,7 @@ import { api, call } from "@/lib/api";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
-import { useCategories } from "@/lib/queries";
+import { useCategories, useTransaction } from "@/lib/queries";
 import { usePeople, useSplitGroups } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
@@ -45,7 +45,9 @@ const METHODS: { value: SplitMethod; label: string }[] = [
 /**
  * Add (or edit) a bill shared with people. A new bill is queued in the
  * outbox (works offline); editing or deleting needs a connection.
- * Params: `personId` / `groupId` to start with them, `id` to edit.
+ * Params: `personId` / `groupId` to start with them, `id` to edit,
+ * `fromTxn` to split an expense already recorded (it becomes the bill, and
+ * its files move to your share).
  */
 export default function BillScreen() {
   const c = useColors();
@@ -54,8 +56,11 @@ export default function BillScreen() {
     personId?: string;
     groupId?: string;
     id?: string;
+    fromTxn?: string;
   }>();
   const editId = Number(p.id) || 0;
+  const fromTxn = editId ? 0 : Number(p.fromTxn) || 0;
+  const source = useTransaction(fromTxn);
   const people = usePeople().data ?? [];
   const groups = useSplitGroups().data ?? [];
   const cats = (useCategories().data ?? []).filter((x) => x.type === "debit");
@@ -88,6 +93,18 @@ export default function BillScreen() {
     filled.current = true;
     setWho([ME, ...group.members.map((m) => String(m.id))]);
   }, [group, editId]);
+
+  // Split an expense: start from what was recorded.
+  const fromFilled = useRef(false);
+  useEffect(() => {
+    const t = source.data;
+    if (!t || fromFilled.current) return;
+    fromFilled.current = true;
+    setDescription(t.note || t.category.name);
+    setTotal(fromAmount(t.amount));
+    setDate(t.date);
+    setCategoryId(t.category.id);
+  }, [source.data]);
 
   // Edit: fill once from the saved bill.
   useEffect(() => {
@@ -149,6 +166,7 @@ export default function BillScreen() {
     !saving;
 
   const body = (): SplitBody => ({
+    ...(fromTxn ? { fromTransactionId: fromTxn } : {}),
     description: description.trim(),
     total: paise,
     date,
@@ -258,7 +276,7 @@ export default function BillScreen() {
       keyboardDismissMode="interactive"
     >
       <SheetHeader
-        title={editId ? "Edit bill" : "New bill"}
+        title={editId ? "Edit bill" : fromTxn ? "Split expense" : "New bill"}
         canSave={canSave}
         saving={saving}
         onSave={() => void submit()}

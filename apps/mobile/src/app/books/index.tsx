@@ -1,11 +1,6 @@
 import { router, Stack } from "expo-router";
-import {
-  ActionSheetIOS,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Text,
-} from "react-native";
+import { ActionSheetIOS, Alert, ScrollView, Text } from "react-native";
+import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
   Empty,
@@ -107,7 +102,8 @@ export default function BooksScreen() {
               : formatAmount(b.spent)}
           </Text>
         }
-        onPress={() => router.push(`/books/edit?id=${b.id}`)}
+        onPress={() => router.push(`/books/${b.id}`)}
+        href
         onLongPress={() => menu(b)}
         dim={b.status === "archived"}
       />
@@ -133,12 +129,7 @@ export default function BooksScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
         contentContainerStyle={ui.screen}
-        refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {active.length ? <Card>{active.map(row)}</Card> : null}
@@ -150,8 +141,8 @@ export default function BooksScreen() {
         ) : null}
         <Text style={{ color: c.muted, fontSize: 13, marginHorizontal: 4 }}>
           Books say who an entry was for: Personal, Family, Office… Pick one
-          when adding an entry. Share links and payment claims are on the web
-          for now.
+          when adding an entry. Open one to share it with a link or answer
+          payments people report.
         </Text>
       </ScrollView>
     </>

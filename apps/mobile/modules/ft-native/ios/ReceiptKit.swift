@@ -1,3 +1,5 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import PhotosUI
 import UIKit
@@ -23,6 +25,10 @@ import VisionKit
    the server, so the shared parser `lib/utils/receipt.ts` reads both.
    iOS 26+: `RecognizeDocumentsRequest` (document layout aware), else
    `RecognizeTextRequest`.
+ - `ReceiptCrop`: where the paper is (Vision's document segmentation, else
+   its rectangle finder) and the flattening of any four corners into an
+   upright photo (Core Image perspective correction), for the crop editor
+   and the auto-crop after a scan.
  - `ReceiptAI`: Apple Intelligence's on-device model (iOS 26+) reads the
    receipt's text once more for the shop, total, date and category. The app
    checks its answer against the words before using any of it.
@@ -321,6 +327,116 @@ enum ReceiptOCR {
       clamp(xs.min() ?? 0), clamp(1 - (ys.max() ?? 0)),
       clamp(xs.max() ?? 0), clamp(1 - (ys.min() ?? 0)),
     ]
+  }
+}
+
+// MARK: - Crop
+
+enum ReceiptCrop {
+  private static let context = CIContext(options: [.useSoftwareRenderer: false])
+
+  /** The paper's corners [tlx, tly, trx, try, brx, bry, blx, bly] (0–1,
+   top-left origin, clockwise from top-left), or nil when none is found. */
+  static func detect(_ uri: String) -> [Double]? {
+    guard let url = ReceiptImage.resolve(uri), let image = UIImage(contentsOfFile: url.path),
+      let cg = image.cgImage
+    else { return nil }
+    let handler = VNImageRequestHandler(cgImage: cg, orientation: .up)
+
+    let doc = VNDetectDocumentSegmentationRequest()
+    if (try? handler.perform([doc])) != nil,
+      let r = doc.results?.first, r.confidence >= 0.5
+    {
+      return corners(r)
+    }
+    let rect = VNDetectRectanglesRequest()
+    rect.maximumObservations = 1
+    rect.minimumSize = 0.2
+    rect.minimumConfidence = 0.6
+    rect.minimumAspectRatio = 0.1
+    rect.quadratureTolerance = 30
+    if (try? handler.perform([rect])) != nil, let r = rect.results?.first {
+      return corners(r)
+    }
+    return nil
+  }
+
+  /** Quarter turns clockwise that make the photo upright (0 when it
+   already is): text is read quickly at each turn and the turn where the
+   most text is read with confidence wins, only when clearly ahead. */
+  static func uprightTurns(_ uri: String) -> Int {
+    guard let url = ReceiptImage.resolve(uri), let image = UIImage(contentsOfFile: url.path),
+      let full = image.cgImage
+    else { return 0 }
+    let cg = small(full, side: 1280) ?? full
+    let orientations: [CGImagePropertyOrientation] = [.up, .right, .down, .left]
+    var scores: [Double] = []
+    for o in orientations {
+      let req = VNRecognizeTextRequest()
+      req.recognitionLevel = .fast
+      req.usesLanguageCorrection = false
+      try? VNImageRequestHandler(cgImage: cg, orientation: o).perform([req])
+      let score = (req.results ?? []).reduce(0.0) { acc, obs in
+        guard let c = obs.topCandidates(1).first else { return acc }
+        let n = c.string.filter { $0.isLetter || $0.isNumber }.count
+        return acc + Double(n) * Double(c.confidence)
+      }
+      scores.append(score)
+    }
+    guard let best = scores.indices.max(by: { scores[$0] < scores[$1] }) else { return 0 }
+    return best != 0 && scores[best] >= 20 && scores[best] > scores[0] * 1.6 ? best : 0
+  }
+
+  private static func small(_ cg: CGImage, side: CGFloat) -> CGImage? {
+    let k = side / CGFloat(max(cg.width, cg.height))
+    if k >= 1 { return cg }
+    let w = Int(CGFloat(cg.width) * k)
+    let h = Int(CGFloat(cg.height) * k)
+    guard
+      let ctx = CGContext(
+        data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { return nil }
+    ctx.interpolationQuality = .medium
+    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+    return ctx.makeImage()
+  }
+
+  private static func corners(_ r: VNRectangleObservation) -> [Double] {
+    [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft].flatMap {
+      [min(1, max(0, Double($0.x))), min(1, max(0, 1 - Double($0.y)))]
+    }
+  }
+
+  /** The photo turned `turns` quarter turns clockwise, then the four corners
+   (0–1 on the turned photo, clockwise from top-left) flattened into an
+   upright rectangle and saved like any receipt photo. */
+  static func crop(_ uri: String, quad: [Double], turns: Int) throws -> [String: Any] {
+    guard quad.count == 8, let url = ReceiptImage.resolve(uri),
+      let image = UIImage(contentsOfFile: url.path), let cg = image.cgImage
+    else { throw ReceiptError.image }
+    let orientations: [CGImagePropertyOrientation] = [.up, .right, .down, .left]
+    var ci = CIImage(cgImage: cg).oriented(orientations[((turns % 4) + 4) % 4])
+    ci = ci.transformed(
+      by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
+    let w = ci.extent.width
+    let h = ci.extent.height
+    // Core Image's origin is the bottom-left.
+    let pt = { (i: Int) in CGPoint(x: quad[i * 2] * w, y: (1 - quad[i * 2 + 1]) * h) }
+    let filter = CIFilter.perspectiveCorrection()
+    filter.inputImage = ci
+    filter.topLeft = pt(0)
+    filter.topRight = pt(1)
+    filter.bottomRight = pt(2)
+    filter.bottomLeft = pt(3)
+    guard var out = filter.outputImage else { throw ReceiptError.image }
+    out = out.transformed(
+      by: CGAffineTransform(translationX: -out.extent.minX, y: -out.extent.minY))
+    guard out.extent.width >= 8, out.extent.height >= 8,
+      let flat = context.createCGImage(out, from: out.extent)
+    else { throw ReceiptError.image }
+    return try ReceiptImage.save(UIImage(cgImage: flat))
   }
 }
 

@@ -80,6 +80,14 @@ struct SpendingLiveActivity: Widget {
                   .frame(maxWidth: .infinity).padding(.vertical, 6)
                   .background(Color("Income").opacity(0.25), in: Capsule())
               }
+              // Signed in: the receipt scanner, straight on the camera.
+              if FT.token != nil {
+                Link(destination: FT.scanURL) {
+                  Label("Scan", systemImage: "camera.viewfinder").font(.caption.weight(.semibold))
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .background(Color.white.opacity(0.18), in: Capsule())
+                }
+              }
             }
           }
         }

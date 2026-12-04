@@ -1,6 +1,5 @@
 import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
 import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
-import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
@@ -17,8 +16,18 @@ import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from "react-native-reanimated";
+import { openScan } from "@/components/account-needed";
+import { AttachmentStrip } from "@/components/attachment-strip";
 import { CategoryPicker } from "@/components/category-picker";
 import { MenuRow } from "@/components/ui";
+import {
+  MAX_ATTACHMENTS,
+  pickAttachment,
+  rotateLocal,
+  useAttachments,
+  useDeleteAttachment,
+  usePendingAttachments,
+} from "@/lib/attachments";
 import { fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
@@ -30,6 +39,7 @@ import {
   useTransaction,
 } from "@/lib/queries";
 import { canScan, forgetReceiptImage } from "@/lib/receipt";
+import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { onColor } from "$/lib/utils/theme";
 
@@ -41,6 +51,8 @@ type Params = {
   /** yyyy-MM-dd (from a scan). */
   date?: string;
   accountId?: string;
+  /** Book to put it in (e.g. "Mark as paid" on a book). */
+  bookId?: string;
   /** A scanned receipt photo to attach (Documents/receipts/…). */
   receipt?: string;
   /** Edit this transaction. */
@@ -82,22 +94,39 @@ export default function AddScreen() {
   const [accountId, setAccountId] = useState<number | null>(
     Number(p.accountId) || null,
   );
-  const [bookId, setBookId] = useState<number | null>(null);
+  const [bookId, setBookId] = useState<number | null>(Number(p.bookId) || null);
   const [date, setDate] = useState(
     p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : toYmd(new Date()),
   );
-  const [receipt, setReceipt] = useState(p.receipt ?? null);
-  const receiptRef = useRef(receipt);
-  receiptRef.current = receipt;
+  // Photos to attach when saved: the scanned receipt plus any picked here
+  // (local JPEGs, already upright).
+  const [photos, setPhotos] = useState<string[]>(p.receipt ? [p.receipt] : []);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const attached = useRef(false);
-  // A scanned photo that wasn't saved with an entry is dropped.
+  // Photos that weren't saved with an entry are dropped.
   useEffect(
     () => () => {
-      if (receiptRef.current && !attached.current)
-        forgetReceiptImage(receiptRef.current);
+      if (!attached.current)
+        for (const u of photosRef.current) forgetReceiptImage(u);
     },
     [],
   );
+  const guest = useIsGuest();
+  const saved = useAttachments(guest ? 0 : editId);
+  const uploading = usePendingAttachments(editId || -1);
+  const removeSaved = useDeleteAttachment(editId);
+  const fileCount =
+    (saved.data?.length ?? 0) + uploading.length + photos.length;
+  const addPhoto = async () => {
+    if (fileCount >= MAX_ATTACHMENTS) return;
+    Keyboard.dismiss();
+    const uri = await pickAttachment();
+    if (uri) {
+      haptic("success");
+      setPhotos((list) => [...list, uri]);
+    }
+  };
   const [note, setNote] = useState(p.note ?? "");
   const prefilled = useRef(false);
 
@@ -157,9 +186,15 @@ export default function AddScreen() {
       date,
       note: note.trim() || null,
     });
-    if (receipt && id !== null) {
+    if (id !== null && photos.length) {
       attached.current = true;
-      queueAttachment(id, receipt);
+      photos.forEach((uri, i) => {
+        queueAttachment(
+          id,
+          uri,
+          i === 0 && p.receipt ? "Receipt photo" : "Photo",
+        );
+      });
     }
     // Saved on the device; it goes to the server in the background.
     if (router.canGoBack()) router.back();
@@ -195,12 +230,12 @@ export default function AddScreen() {
             <Text style={[styles.headerTitle, { color: c.foreground }]}>
               {editId ? "Edit transaction" : "New transaction"}
             </Text>
-            {!sourceId && !receipt && canScan() ? (
+            {!sourceId && !photos.length && canScan() ? (
               <Pressable
                 hitSlop={10}
                 onPress={() => {
                   haptic("tap");
-                  router.replace("/scan");
+                  openScan(undefined, "replace");
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Scan a receipt"
@@ -308,35 +343,35 @@ export default function AddScreen() {
           </View>
         </View>
 
-        {receipt ? (
-          <View style={[styles.receipt, { backgroundColor: c.card }]}>
-            <Image source={{ uri: receipt }} style={styles.receiptThumb} />
-            <View style={styles.flex}>
-              <Text style={[styles.cardLabel, { color: c.foreground }]}>
-                Receipt
-              </Text>
-              <Text style={{ color: c.muted, fontSize: 13 }}>
-                Attached when saved
-              </Text>
-            </View>
-            <Pressable
-              hitSlop={10}
-              onPress={() => {
-                haptic("tap");
-                forgetReceiptImage(receipt);
-                setReceipt(null);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Remove the receipt photo"
-            >
-              <SymbolView
-                name="xmark.circle.fill"
-                size={22}
-                tintColor={c.muted}
-              />
-            </Pressable>
-          </View>
-        ) : null}
+        {guest ? null : (
+          <AttachmentStrip
+            txnId={editId}
+            saved={saved.data ?? []}
+            local={[
+              ...uploading.map((o) => ({
+                key: o.opId,
+                uri: o.uri,
+                status: o.status,
+              })),
+              ...photos.map((uri) => ({ key: uri, uri })),
+            ]}
+            onAdd={() => void addPhoto()}
+            onRemoveLocal={(key) => {
+              if (!photos.includes(key)) return;
+              forgetReceiptImage(key);
+              setPhotos((list) => list.filter((u) => u !== key));
+            }}
+            onRotateLocal={async (key) => {
+              if (!photos.includes(key)) return;
+              haptic("tap");
+              try {
+                const turned = await rotateLocal(key);
+                setPhotos((list) => list.map((u) => (u === key ? turned : u)));
+              } catch {}
+            }}
+            onLongPressSaved={editId ? (a) => removeSaved(a.id) : undefined}
+          />
+        )}
 
         <TextInput
           value={note}

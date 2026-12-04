@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { Link, router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useRef } from "react";
 import { Pressable, Share, StyleSheet, Text, View } from "react-native";
 import Swipeable, {
@@ -14,6 +15,7 @@ import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { usePrefs } from "@/lib/prefs";
 import { type Txn, useDeleteTransaction } from "@/lib/queries";
+import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
 const ACTION_W = 76;
@@ -42,6 +44,14 @@ function Body({ txn }: { txn: Txn }) {
           {formatDay(txn.date)} · {txn.category.name} · {txn.account.name}
         </Text>
       </View>
+      <View style={styles.marks}>
+        {txn.splitId || txn.sharedSplitId ? (
+          <SymbolView name="person.2.fill" size={12} tintColor={c.muted} />
+        ) : null}
+        {txn.attachmentCount ? (
+          <SymbolView name="paperclip" size={12} tintColor={c.muted} />
+        ) : null}
+      </View>
       <Text
         style={[styles.amount, { color: credit ? c.income : c.expense }]}
         numberOfLines={1}
@@ -56,6 +66,7 @@ function Body({ txn }: { txn: Txn }) {
 function SwipeAction(props: {
   label: string;
   color: string;
+  textColor: string;
   progress: SharedValue<number>;
   onPress: () => void;
 }) {
@@ -75,7 +86,9 @@ function SwipeAction(props: {
         accessibilityRole="button"
         accessibilityLabel={props.label}
       >
-        <Animated.Text style={[styles.actionText, style]}>
+        <Animated.Text
+          style={[styles.actionText, { color: props.textColor }, style]}
+        >
           {props.label}
         </Animated.Text>
       </Pressable>
@@ -97,10 +110,18 @@ export function TransactionRow({ txn }: { txn: Txn }) {
   const del = useDeleteTransaction();
   const ref = useRef<SwipeableMethods>(null);
 
-  const edit = () => router.push({ pathname: "/add", params: { id: txn.id } });
+  const edit = () =>
+    txn.splitId
+      ? router.push(`/bill?id=${txn.splitId}`)
+      : router.push({ pathname: "/add", params: { id: txn.id } });
+  // An expense recorded alone can become a bill shared with people.
+  const canSplit =
+    txn.type === "debit" && !txn.splitId && !txn.sharedSplitId && !isGuest();
   const duplicate = () =>
     router.push({ pathname: "/add", params: { copy: txn.id } });
-  const remove = () => confirmDelete(txn.id, (id) => del.mutate(id));
+  // A split's own share goes with the bill: open it instead.
+  const remove = () =>
+    txn.splitId ? edit() : confirmDelete(txn.id, (id) => del.mutate(id));
   const after = (fn: () => void) => () => {
     haptic("tap");
     ref.current?.close();
@@ -119,7 +140,18 @@ export function TransactionRow({ txn }: { txn: Txn }) {
       </Link.Trigger>
       <Link.Preview />
       <Link.Menu>
-        <Link.MenuAction title="Edit" icon="pencil" onPress={edit} />
+        <Link.MenuAction
+          title={txn.splitId ? "Open bill" : "Edit"}
+          icon={txn.splitId ? "person.2" : "pencil"}
+          onPress={edit}
+        />
+        {canSplit ? (
+          <Link.MenuAction
+            title="Split with people"
+            icon="person.2.badge.plus"
+            onPress={() => router.push(`/bill?fromTxn=${txn.id}`)}
+          />
+        ) : null}
         <Link.MenuAction
           title="Duplicate"
           icon="plus.square.on.square"
@@ -142,12 +174,14 @@ export function TransactionRow({ txn }: { txn: Txn }) {
             })
           }
         />
-        <Link.MenuAction
-          title="Delete"
-          icon="trash"
-          destructive
-          onPress={remove}
-        />
+        {txn.splitId ? null : (
+          <Link.MenuAction
+            title="Delete"
+            icon="trash"
+            destructive
+            onPress={remove}
+          />
+        )}
       </Link.Menu>
     </Link>
   );
@@ -168,12 +202,14 @@ export function TransactionRow({ txn }: { txn: Txn }) {
           <SwipeAction
             label="Edit"
             color={c.primary}
+            textColor={c.onPrimary}
             progress={progress}
             onPress={after(edit)}
           />
           <SwipeAction
             label="Copy"
-            color="#6366f1"
+            color={c.muted}
+            textColor={c.background}
             progress={progress}
             onPress={after(duplicate)}
           />
@@ -183,7 +219,8 @@ export function TransactionRow({ txn }: { txn: Txn }) {
         <View style={styles.actions}>
           <SwipeAction
             label="Delete"
-            color={c.expense}
+            color={c.destructive}
+            textColor={c.onDestructive}
             progress={progress}
             onPress={after(remove)}
           />
@@ -214,6 +251,7 @@ const styles = StyleSheet.create({
   },
   iconText: { color: "#fff", fontWeight: "700", fontSize: 17 },
   middle: { flex: 1, gap: 2 },
+  marks: { flexDirection: "row", gap: 4, alignItems: "center" },
   title: { fontSize: 16, fontWeight: "600" },
   meta: { fontSize: 13 },
   amount: { fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
@@ -225,5 +263,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  actionText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  actionText: { fontWeight: "700", fontSize: 14 },
 });

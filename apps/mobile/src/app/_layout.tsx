@@ -185,8 +185,18 @@ export default function RootLayout() {
               <Stack.Screen name="categories/edit" options={sheet} />
               <Stack.Screen name="books/index" options={list("Books")} />
               <Stack.Screen name="books/edit" options={sheet} />
+              <Stack.Screen name="books/[id]" options={list("")} />
               <Stack.Screen name="budgets/index" options={list("Budgets")} />
               <Stack.Screen name="budgets/edit" options={sheet} />
+              {/* Guests see what they'd get with an account. */}
+              <Stack.Screen
+                name="recurring/index"
+                options={list("Recurring")}
+              />
+              <Stack.Screen
+                name="reminders/index"
+                options={list("Reminders")}
+              />
             </Stack.Protected>
             {/* Other people and the server: only with an account. */}
             <Stack.Protected guard={!!token}>
@@ -195,7 +205,24 @@ export default function RootLayout() {
                 options={{ ...sheet, sheetAllowedDetents: [1] }}
               />
               <Stack.Screen name="settle" options={sheet} />
+              <Stack.Screen
+                name="attachments"
+                options={{
+                  presentation: "fullScreenModal",
+                  animation: "fade",
+                  statusBarStyle: "light",
+                }}
+              />
               <Stack.Screen name="person/new" options={sheet} />
+              <Stack.Screen name="person/link" options={sheet} />
+              <Stack.Screen name="recurring/edit" options={sheet} />
+              <Stack.Screen name="recurring/share" options={sheet} />
+              <Stack.Screen name="reminders/edit" options={sheet} />
+              <Stack.Screen
+                name="notifications"
+                options={list("Notifications")}
+              />
+              <Stack.Screen name="books/link" options={sheet} />
               <Stack.Screen name="person/[id]" options={list("")} />
               <Stack.Screen name="group/[id]" options={list("")} />
               <Stack.Screen

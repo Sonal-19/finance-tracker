@@ -20,19 +20,23 @@ export function ScanHeader(props: {
   const hasImage = useScanStore((s) => !!s.image);
 
   const text =
-    phase === "reading"
-      ? "Reading on your iPhone…"
-      : phase === "found"
-        ? `Found ${words} words`
-        : phase === "thinking"
-          ? "AI is checking…"
-          : phase === "saved"
-            ? "Added"
-            : phase === "review"
-              ? checked
-                ? "Checked by AI"
-                : "Here's what it says"
-              : "";
+    phase === "turning"
+      ? "Turning it upright…"
+      : phase === "cropping"
+        ? "Cropping to the bill…"
+        : phase === "reading"
+          ? "Reading on your iPhone…"
+          : phase === "found"
+            ? `Found ${words} words`
+            : phase === "thinking"
+              ? "AI is checking…"
+              : phase === "saved"
+                ? "Added"
+                : phase === "review"
+                  ? checked
+                    ? "Checked by AI"
+                    : "Here's what it says"
+                  : "";
 
   return (
     <View style={[styles.header, { top: insets.top }]}>
@@ -78,7 +82,8 @@ export function ScanHeader(props: {
           />
         </Pressable>
       ) : (
-        <View style={styles.round} />
+        // Same width as the close button so the status stays centred; empty.
+        <View style={styles.spacer} />
       )}
     </View>
   );
@@ -123,6 +128,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     zIndex: 5,
   },
+  spacer: { width: 36, height: 36 },
   round: {
     width: 36,
     height: 36,

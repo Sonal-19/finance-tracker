@@ -1,14 +1,19 @@
+import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
+import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { Link } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
-  RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
+import { PullRefresh } from "@/components/pull-refresh";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
 import {
   type ChatRoomItem,
@@ -130,39 +135,149 @@ function Row({ room }: { room: ChatRoomItem }) {
   );
 }
 
+type Filter = "all" | "people" | "groups" | "unread";
+
+/** Lower-case, accents off: "Café" finds "cafe". */
+const fold = (v: string) =>
+  v
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Every word typed must appear in the name, @username or last message. */
+function matches(room: ChatRoomItem, words: string[]) {
+  if (!words.length) return true;
+  const hay = fold(
+    [
+      room.title,
+      (room as { username?: string | null }).username ?? "",
+      room.last?.text ?? "",
+      room.last?.senderName ?? "",
+    ].join(" "),
+  );
+  return words.every((w) => hay.includes(w));
+}
+
 /** Chats with people you split with (tagged on SpentOwl) and your groups. */
 function ChatsScreenSigned() {
   const c = useColors();
   const q = useChatRooms();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [text, setText] = useState("");
+  const query = useDeferredValue(text);
+  const rooms = q.data ?? [];
+  const unread = rooms.filter((r) => r.unread > 0).length;
+  const hasGroups = rooms.some((r) => r.kind === "group");
+  const hasPeople = rooms.some((r) => r.kind !== "group");
+  // "Unread" shows only while something is unread (or it's picked).
+  const showUnread = unread > 0 || filter === "unread";
+
+  const shown = useMemo(() => {
+    const words = fold(query.trim()).split(/\s+/).filter(Boolean);
+    return rooms.filter(
+      (r) =>
+        (filter === "all" ||
+          (filter === "people" && r.kind !== "group") ||
+          (filter === "groups" && r.kind === "group") ||
+          (filter === "unread" && r.unread > 0)) &&
+        matches(r, words),
+    );
+  }, [rooms, filter, query]);
+
+  const header = (
+    <View style={styles.header}>
+      <Text style={[styles.h1, { color: c.foreground }]}>Chats</Text>
+      {rooms.length ? (
+        <>
+          <View style={[styles.search, { backgroundColor: c.card }]}>
+            <SymbolView name="magnifyingglass" size={16} tintColor={c.muted} />
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder="Search"
+              placeholderTextColor={c.muted}
+              style={[styles.searchInput, { color: c.foreground }]}
+              clearButtonMode="while-editing"
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search chats"
+            />
+          </View>
+          {hasGroups && hasPeople ? (
+            <Host style={styles.segment}>
+              <Picker
+                selection={filter}
+                onSelectionChange={(v) => {
+                  haptic("select");
+                  setFilter(v as Filter);
+                }}
+                modifiers={[pickerStyle("segmented")]}
+              >
+                <SText modifiers={[tag("all")]}>All</SText>
+                <SText modifiers={[tag("people")]}>People</SText>
+                <SText modifiers={[tag("groups")]}>Groups</SText>
+                {showUnread ? (
+                  <SText modifiers={[tag("unread")]}>
+                    {unread ? `Unread ${unread}` : "Unread"}
+                  </SText>
+                ) : null}
+              </Picker>
+            </Host>
+          ) : showUnread ? (
+            <Host style={styles.segment}>
+              <Picker
+                selection={filter === "unread" ? "unread" : "all"}
+                onSelectionChange={(v) => {
+                  haptic("select");
+                  setFilter(v as Filter);
+                }}
+                modifiers={[pickerStyle("segmented")]}
+              >
+                <SText modifiers={[tag("all")]}>All</SText>
+                <SText modifiers={[tag("unread")]}>
+                  {unread ? `Unread ${unread}` : "Unread"}
+                </SText>
+              </Picker>
+            </Host>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+
   return (
     <SafeAreaView
       edges={["top"]}
       style={[styles.flex, { backgroundColor: c.background }]}
     >
       <FlatList
-        data={q.data ?? []}
+        data={shown}
         keyExtractor={(r) => r.key}
         renderItem={({ item }) => <Row room={item} />}
         ItemSeparatorComponent={() => (
           <View style={[styles.sep, { backgroundColor: c.border }]} />
         )}
-        ListHeaderComponent={
-          <Text style={[styles.h1, { color: c.foreground }]}>Chats</Text>
-        }
+        ListHeaderComponent={header}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
           <Empty>
             {q.isPending
               ? "Loading…"
               : (q.error?.message ??
-                "Chats open with people you've tagged by @username and with your groups. Add someone in Split & share.")}
+                (rooms.length
+                  ? query.trim()
+                    ? `No chats match “${query.trim()}”.`
+                    : filter === "unread"
+                      ? "You're all caught up."
+                      : filter === "groups"
+                        ? "No group chats yet."
+                        : "No chats here yet."
+                  : "Chats open with people you've tagged by @username and with your groups. Add someone in Split & share."))}
           </Empty>
         }
-        refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
         contentContainerStyle={{ paddingBottom: 140 }}
       />
     </SafeAreaView>
@@ -171,7 +286,18 @@ function ChatsScreenSigned() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  h1: { fontSize: 34, fontWeight: "700", padding: 16 },
+  header: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
+  h1: { fontSize: 34, fontWeight: "700", paddingTop: 16 },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    height: 36,
+  },
+  searchInput: { flex: 1, fontSize: 17, paddingVertical: 0 },
+  segment: { width: "100%", height: 32 },
   row: {
     flexDirection: "row",
     gap: 12,

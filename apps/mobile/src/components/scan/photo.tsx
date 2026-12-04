@@ -1,7 +1,13 @@
 import { Image } from "expo-image";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  ZoomIn,
+} from "react-native-reanimated";
 import { useScanStore } from "@/lib/scan-store";
 import { onColor } from "$/lib/utils/theme";
 import { GlowRim, Sweep, WordBox } from "./fx";
@@ -16,7 +22,26 @@ export function ScanPhoto(props: {
   const phase = useScanStore((s) => s.phase);
   const image = useScanStore((s) => s.image);
   const scan = useScanStore((s) => s.scan);
+  const cropWords = useScanStore((s) => s.cropWords);
+  const hide = useScanStore((s) => s.hidePhoto);
+  const upright = useScanStore((s) => s.upright);
+  const words = cropWords ?? scan?.words ?? [];
   const { groups, reduce } = props;
+
+  // Turned upright: the photo swings round from how it was taken.
+  const spin = useSharedValue(0);
+  const size = useSharedValue(1);
+  useEffect(() => {
+    if (!upright || reduce) return;
+    const deg = upright.turns === 3 ? 90 : -upright.turns * 90;
+    spin.value = deg;
+    size.value = upright.k;
+    spin.value = withSpring(0, { damping: 16, stiffness: 120 });
+    size.value = withSpring(1, { damping: 16, stiffness: 120 });
+  }, [upright, reduce, spin, size]);
+  const turnStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }, { scale: size.value }],
+  }));
 
   const owner = useMemo(() => {
     const m = new Map<number, string>();
@@ -28,9 +53,16 @@ export function ScanPhoto(props: {
 
   if (!image) return null;
   return (
-    <Animated.View style={[styles.wrap, props.style]}>
+    <Animated.View
+      style={[styles.wrap, props.style, turnStyle, hide && styles.hidden]}
+    >
       <GlowRim
-        on={phase === "reading" || phase === "thinking"}
+        on={
+          phase === "turning" ||
+          phase === "reading" ||
+          phase === "thinking" ||
+          phase === "cropping"
+        }
         fast={phase === "thinking"}
         reduce={reduce}
       />
@@ -42,7 +74,7 @@ export function ScanPhoto(props: {
         />
         {phase === "reading" && !reduce ? <Sweep /> : null}
         {scan && phase !== "error"
-          ? scan.words.map((w, i) => (
+          ? words.map((w, i) => (
               <WordBox
                 key={`${scan.image.uri}-${i}`}
                 box={w.b}
@@ -54,7 +86,7 @@ export function ScanPhoto(props: {
           : null}
         {scan && phase !== "reading" && phase !== "error"
           ? groups.map((g) => {
-              const b = unionBox(scan, g.ids);
+              const b = unionBox(words, g.ids);
               return b ? (
                 <Animated.View
                   key={`${g.key}-${g.ids.join(",")}`}
@@ -82,6 +114,7 @@ export function ScanPhoto(props: {
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute" },
+  hidden: { opacity: 0 },
   photo: {
     ...StyleSheet.absoluteFill,
     borderRadius: 17,

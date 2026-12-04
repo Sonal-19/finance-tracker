@@ -21,6 +21,7 @@ type Answer<F extends () => Promise<unknown>> = Wire<
 const summary = () =>
   call(api.reports.summary.get({ query: { period: "month" } }));
 const txns = () => call(api.transactions.get({ query: {} }));
+const txnSummary = () => call(api.transactions.summary.get({ query: {} }));
 const txn = () => call(api.transactions({ id: 1 }).get());
 const balance = () => call(api.reports.balance.get());
 const budgets = () => call(api.budgets.get({ query: {} }));
@@ -33,6 +34,12 @@ export type LocalShapesMatch = [
     ? true
     : never,
   ReturnType<typeof localApi.transactions> extends Answer<typeof txns>
+    ? true
+    : never,
+  ReturnType<typeof localApi.txnList> extends Answer<typeof txns>
+    ? true
+    : never,
+  ReturnType<typeof localApi.txnSummary> extends Answer<typeof txnSummary>
     ? true
     : never,
   NonNullable<ReturnType<typeof localApi.transaction>> extends Answer<
@@ -55,5 +62,16 @@ export type LocalShapesMatch = [
   ReturnType<typeof localApi.books> extends Answer<typeof books> ? true : never,
 ];
 
-const ok: LocalShapesMatch = [true, true, true, true, true, true, true, true];
+const ok: LocalShapesMatch = [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+];
 void ok;

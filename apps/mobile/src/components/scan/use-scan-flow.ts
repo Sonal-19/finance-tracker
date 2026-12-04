@@ -5,6 +5,8 @@ import { useAccounts, useCategories } from "@/lib/queries";
 import {
   aiStatus,
   canUseCamera,
+  cropReceipt,
+  detectPaper,
   forgetReceiptImage,
   pickReceiptPhoto,
   prewarmAI,
@@ -12,30 +14,82 @@ import {
   refineWithAI,
   scanWithCamera,
   sweepReceiptImages,
+  uprightTurns,
 } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";
+import {
+  AUTO_CROP_BELOW,
+  coverage,
+  FULL,
+  pickQuad,
+  type Quad,
+} from "$/lib/utils/crop";
 import type { ReceiptImage } from "../../../modules/ft-native";
+import { fit, type Rect } from "./geometry";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const message = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message : fallback;
 
+let turnIds = 0;
+
 /**
- * The scan's steps: photo → on-device reading → (AI check) → review.
- * Everything lands in `useScanStore`; returns `take` for the buttons.
+ * The scan's steps: photo → turned upright (when it was sideways or upside
+ * down) → on-device reading → auto-crop (when the bill is clearly smaller
+ * than the photo) → (AI check) → review. Everything lands in
+ * `useScanStore`; returns `take` for the buttons and `read` for "Read again".
+ * `area` is where the photo sits while it's read; `autoCrop` plays a crop.
  */
-export function useScanFlow(source: string | undefined, reduce: boolean) {
+export function useScanFlow(
+  source: string | undefined,
+  reduce: boolean,
+  opts: { area: () => Rect; autoCrop: (quad: Quad) => Promise<void> },
+) {
   const cats = useCategories();
   const accounts = useAccounts();
   const store = useScanStore;
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
 
   const read = useCallback(
-    async (img: ReceiptImage) => {
-      store.getState().reset(img);
+    async (first: ReceiptImage, from: "camera" | "photos" | null = null) => {
+      store.getState().reset(first);
+      store.getState().set({ source: from });
       haptic("light");
+      let img = first;
       try {
-        const [s] = await Promise.all([
+        // Sideways or upside down: turn it upright before reading, and let
+        // the photo swing round to it.
+        const turns = await uprightTurns(img.uri);
+        if (store.getState().original !== first) return;
+        if (turns) {
+          store.getState().set({ phase: "turning" });
+          const up = await cropReceipt(img, FULL, turns);
+          if (store.getState().original !== first) {
+            forgetReceiptImage(up.uri);
+            return;
+          }
+          const area = optsRef.current.area();
+          const was = fit(img, area);
+          const now = fit(up, area);
+          forgetReceiptImage(img.uri);
+          img = up;
+          store.getState().set({
+            image: up,
+            original: up,
+            phase: "reading",
+            upright: {
+              id: ++turnIds,
+              turns,
+              k: turns % 2 ? was.w / now.h : was.w / now.w,
+            },
+          });
+          haptic("medium");
+          await wait(reduce ? 0 : 600);
+        }
+        const [s, paper] = await Promise.all([
           readOnDevice(img, cats.data ?? [], accounts.data?.accounts ?? []),
+          detectPaper(img.uri),
           // Long enough for the sweep to be seen, even when Vision is quick.
           wait(reduce ? 0 : 900),
         ]);
@@ -49,6 +103,10 @@ export function useScanFlow(source: string | undefined, reduce: boolean) {
           return;
         }
         store.getState().fill(s);
+        store.getState().set({
+          autoQuad:
+            pickQuad(paper, s.words, img.width, img.height)?.quad ?? null,
+        });
       } catch (e) {
         store.getState().set({
           phase: "error",
@@ -68,10 +126,9 @@ export function useScanFlow(source: string | undefined, reduce: boolean) {
         const img = await (from === "camera"
           ? scanWithCamera()
           : pickReceiptPhoto());
-        const { image, kept } = store.getState();
         if (img) {
-          if (image && !kept) forgetReceiptImage(image.uri);
-          void read(img);
+          forgetPhotos();
+          void read(img, from);
         }
       } catch (e) {
         store.getState().set({
@@ -104,8 +161,7 @@ export function useScanFlow(source: string | undefined, reduce: boolean) {
   // A photo nobody saved doesn't stay on the phone.
   useEffect(
     () => () => {
-      const { image, kept } = store.getState();
-      if (image && !kept) forgetReceiptImage(image.uri);
+      forgetPhotos();
       store.getState().reset();
     },
     [store],
@@ -121,6 +177,20 @@ export function useScanFlow(source: string | undefined, reduce: boolean) {
     void (async () => {
       await wait(reduce ? 300 : 1100);
       if (!live) return;
+      // Trim the photo to the bill when that's clearly smaller than the
+      // photo. Not after the document camera, which already did.
+      const { autoQuad, source: from } = store.getState();
+      if (
+        autoQuad &&
+        from !== "camera" &&
+        coverage(autoQuad) < AUTO_CROP_BELOW
+      ) {
+        store.getState().set({ phase: "cropping" });
+        await optsRef.current.autoCrop(autoQuad);
+        if (!live) return;
+        await wait(reduce ? 0 : 250);
+        if (!live) return;
+      }
       if (aiStatus() === "available") {
         store.getState().set({ phase: "thinking" });
         const patch = await refineWithAI(scan, cats.data ?? []);
@@ -139,5 +209,13 @@ export function useScanFlow(source: string | undefined, reduce: boolean) {
     };
   }, [scan]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return take;
+  return { take, read };
+}
+
+/** Deletes this scan's photos from the phone, except one saved with an entry. */
+export function forgetPhotos() {
+  const { image, original, kept } = useScanStore.getState();
+  const uris = new Set([image?.uri, original?.uri].filter((u) => !!u));
+  if (kept && image) uris.delete(image.uri);
+  for (const uri of uris) if (uri) forgetReceiptImage(uri);
 }

@@ -1,11 +1,6 @@
 import { router, Stack } from "expo-router";
-import {
-  ActionSheetIOS,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Text,
-} from "react-native";
+import { ActionSheetIOS, Alert, ScrollView, Text } from "react-native";
+import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
   Empty,
@@ -116,12 +111,7 @@ export default function CategoriesScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
         contentContainerStyle={ui.screen}
-        refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {section("debit", "EXPENSES")}

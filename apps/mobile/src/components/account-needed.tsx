@@ -3,6 +3,7 @@ import { type SFSymbol, SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { haptic } from "@/lib/haptics";
+import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
 /** Opens sign-in / sign-up as a sheet, saying why it's needed. */
@@ -12,6 +13,23 @@ export function askForAccount(
 ) {
   haptic("light");
   router.push({ pathname: "/login", params: { mode, reason } });
+}
+
+export const SCAN_REASON =
+  "Scan receipts with AI and keep the photo with each entry.";
+
+/**
+ * Opens the receipt scanner, or for someone without an account the same
+ * sign-up sheet as the other account-only features.
+ */
+export function openScan(
+  params?: { source?: "camera" | "photos" },
+  how: "push" | "replace" = "push",
+) {
+  if (isGuest()) return askForAccount(SCAN_REASON);
+  const href = { pathname: "/scan" as const, params: params ?? {} };
+  if (how === "replace") router.replace(href);
+  else router.push(href);
 }
 
 /**

@@ -160,6 +160,21 @@ public class FtNativeModule: Module {
       try await ReceiptOCR.read(uri)
     }
 
+    /** The paper's four corners on a saved photo, or nil. */
+    AsyncFunction("detectReceipt") { (uri: String) -> [Double]? in
+      ReceiptCrop.detect(uri)
+    }
+
+    /** Quarter turns clockwise that make the photo upright. */
+    AsyncFunction("uprightTurns") { (uri: String) -> Int in
+      ReceiptCrop.uprightTurns(uri)
+    }
+
+    /** Turns, then flattens four corners into a new saved photo. */
+    AsyncFunction("cropImage") { (uri: String, quad: [Double], turns: Int) -> [String: Any] in
+      try ReceiptCrop.crop(uri, quad: quad, turns: turns)
+    }
+
     Function("removeReceiptImage") { (uri: String) in
       ReceiptImage.remove(uri)
     }

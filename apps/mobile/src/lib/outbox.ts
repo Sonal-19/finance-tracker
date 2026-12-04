@@ -36,6 +36,9 @@ export type TxnBody = {
 };
 
 export type SplitBody = {
+  /** Turn this transaction into the split (temp id until it's sent); its
+   * files move to the split's "your share" row. */
+  fromTransactionId?: number;
   description: string;
   total: number;
   date: string;
@@ -257,8 +260,13 @@ export const queueSettlement = (body: SettlementBody, name: string) =>
       : `${formatAmount(body.amount)} paid to ${name}`,
   );
 
-/** A file for a transaction, uploaded after the transaction is saved. */
-export const queueAttachment = (txnId: number, uri: string) =>
+/** A photo for a transaction (a local JPEG under Documents/receipts),
+ * uploaded after the transaction is saved. */
+export const queueAttachment = (
+  txnId: number,
+  uri: string,
+  label = "Receipt photo",
+) =>
   push(
     {
       kind: "attach.add",
@@ -267,7 +275,7 @@ export const queueAttachment = (txnId: number, uri: string) =>
       name: "receipt.jpg",
       type: "image/jpeg",
     },
-    "Receipt photo",
+    label,
   );
 
 export const queueChat = (key: string, body: string, replyToId?: number) =>
@@ -311,6 +319,8 @@ const MONEY = [
   "splits",
   // Chat balance strips and bill/payment cards.
   "chat",
+  // A transaction's files, once a queued photo is up.
+  "attachments",
 ];
 const refetchMoney = () =>
   Promise.all(
@@ -348,8 +358,15 @@ async function send(op: Op): Promise<number | null> {
       return null;
     }
     case "split.create": {
+      const { fromTransactionId, ...body } = op.body;
+      const from = fromTransactionId ? realId(fromTransactionId) : undefined;
+      if (fromTransactionId && !from) throw new Waiting();
       const row = await call(
-        api.splits.post({ ...op.body, clientId: op.opId }),
+        api.splits.post({
+          ...body,
+          ...(from ? { fromTransactionId: from } : {}),
+          clientId: op.opId,
+        }),
       );
       return row?.id ?? null;
     }

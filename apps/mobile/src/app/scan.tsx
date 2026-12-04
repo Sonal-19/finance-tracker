@@ -10,6 +10,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SCAN_REASON } from "@/components/account-needed";
+import { CropBar } from "@/components/scan/crop-bar";
+import { CropEditor } from "@/components/scan/crop-editor";
+import { CropFx } from "@/components/scan/crop-fx";
 import { Flight } from "@/components/scan/fx";
 import {
   fieldGroups,
@@ -21,8 +25,9 @@ import { SavedOverlay, ScanHeader } from "@/components/scan/header";
 import { ScanPhoto } from "@/components/scan/photo";
 import { ErrorCard, Picker } from "@/components/scan/picker";
 import { ReviewCard } from "@/components/scan/review-card";
+import { useCrop } from "@/components/scan/use-crop";
 import { useFlights } from "@/components/scan/use-flights";
-import { useScanFlow } from "@/components/scan/use-scan-flow";
+import { forgetPhotos, useScanFlow } from "@/components/scan/use-scan-flow";
 import { toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
@@ -44,6 +49,23 @@ import { useColors } from "@/lib/theme";
  * State lives in `useScanStore`; the pieces are in `components/scan/`.
  */
 export default function ScanScreen() {
+  // Scanning needs an account: a guest arriving by deep link, widget or
+  // quick action gets the sign-up sheet instead.
+  if (useIsGuest()) return <AskForAccount />;
+  return <Scanner />;
+}
+
+function AskForAccount() {
+  useEffect(() => {
+    router.replace({
+      pathname: "/login",
+      params: { mode: "signup", reason: SCAN_REASON },
+    });
+  }, []);
+  return <View style={{ flex: 1, backgroundColor: "#000" }} />;
+}
+
+function Scanner() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -51,8 +73,6 @@ export default function ScanScreen() {
   const p = useLocalSearchParams<{ source?: string }>();
   const guest = useIsGuest();
   const save = useSaveTransaction();
-  const take = useScanFlow(p.source, reduce);
-
   const phase = useScanStore((s) => s.phase);
   const image = useScanStore((s) => s.image);
   const scan = useScanStore((s) => s.scan);
@@ -78,6 +98,28 @@ export default function ScanScreen() {
   const fromRect = image ? fit(image, readingArea) : readingArea;
   const toRect = image ? fit(image, reviewArea) : reviewArea;
   const reviewing = phase === "review" || phase === "saved";
+
+  // ── cropping: always fitted into the area the photo is in now ────────
+  const areaRef = useRef(readingArea);
+  areaRef.current = reviewing ? reviewArea : readingArea;
+  const cropper = useCrop(() => areaRef.current, reduce);
+  const { take, read } = useScanFlow(p.source, reduce, {
+    area: () => readingArea,
+    autoCrop: (quad) => cropper.apply({ quad, turns: 0 }, "auto"),
+  });
+  const editing = useScanStore((s) => s.editing);
+  const original = useScanStore((s) => s.original);
+  const crop = useScanStore((s) => s.crop);
+  const autoQuad = useScanStore((s) => s.autoQuad);
+  /** "Read again": the cropped photo is read from the start. */
+  const readAgain = () => {
+    const s = useScanStore.getState();
+    if (!s.image || !s.original) return;
+    const img = s.image;
+    if (s.original.uri !== img.uri) forgetReceiptImage(s.original.uri);
+    s.set({ original: img });
+    void read(img, s.source);
+  };
 
   const t = useSharedValue(0);
   useEffect(() => {
@@ -156,8 +198,7 @@ export default function ScanScreen() {
   /** Back to the picker: camera or a photo. */
   const again = () => {
     haptic("light");
-    const { image, kept } = useScanStore.getState();
-    if (image && !kept) forgetReceiptImage(image.uri);
+    forgetPhotos();
     useScanStore.getState().reset();
   };
 
@@ -170,6 +211,15 @@ export default function ScanScreen() {
 
       {image && phase !== "pick" ? (
         <ScanPhoto style={photoStyle} groups={groups} reduce={reduce} />
+      ) : null}
+
+      {phase === "review" && original ? (
+        <CropBar
+          photo={toRect}
+          onEdit={() => useScanStore.getState().set({ editing: true })}
+          onUndo={() => void cropper.undo()}
+          onReadAgain={readAgain}
+        />
       ) : null}
 
       {phase === "error" ? (
@@ -212,6 +262,21 @@ export default function ScanScreen() {
           }}
         />
       ))}
+
+      {editing && original ? (
+        <CropEditor
+          original={original}
+          initial={crop}
+          auto={autoQuad}
+          onCancel={() => {
+            haptic("light");
+            useScanStore.getState().set({ editing: false });
+          }}
+          onApply={(next, view) => void cropper.apply(next, "manual", view)}
+        />
+      ) : null}
+
+      <CropFx />
 
       {phase === "saved" ? <SavedOverlay tint={tint} reduce={reduce} /> : null}
     </View>

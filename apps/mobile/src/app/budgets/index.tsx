@@ -2,12 +2,12 @@ import { router, Stack } from "expo-router";
 import {
   Alert,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
   Empty,
@@ -102,12 +102,7 @@ export default function BudgetsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
         contentContainerStyle={ui.screen}
-        refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
         {!d ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {d ? (

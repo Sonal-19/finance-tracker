@@ -46,6 +46,9 @@ enum FT {
     return url(path)
   }
 
+  /** The scan screen, opening the camera at once. */
+  static var scanURL: URL { url("scan?source=camera") }
+
   /** Today as yyyy-MM-dd in Asia/Kolkata, like the API's dates. */
   static func today() -> String {
     let f = DateFormatter()

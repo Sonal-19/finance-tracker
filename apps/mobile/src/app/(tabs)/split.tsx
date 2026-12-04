@@ -1,15 +1,9 @@
 import { Link, router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
+import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
 import {
   Avatar,
@@ -52,12 +46,8 @@ function SplitScreenSigned() {
   const owed = list.reduce((s, p) => s + Math.max(0, p.balance.net), 0);
   const owe = list.reduce((s, p) => s + Math.max(0, -p.balance.net), 0);
 
-  const refreshing = people.isRefetching || groups.isRefetching;
-  const refresh = () => {
-    void people.refetch();
-    void groups.refetch();
-    void summary.refetch();
-  };
+  const refresh = () =>
+    Promise.all([people.refetch(), groups.refetch(), summary.refetch()]);
 
   return (
     <SafeAreaView
@@ -66,9 +56,7 @@ function SplitScreenSigned() {
     >
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-        }
+        refreshControl={<PullRefresh onRefresh={refresh} />}
       >
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: c.foreground }]}>

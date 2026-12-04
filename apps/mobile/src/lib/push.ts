@@ -29,6 +29,9 @@ const APP_ROUTES = new Set([
   "/chat",
   "/accounts",
   "/budgets",
+  "/books",
+  "/recurring",
+  "/notifications",
 ]);
 
 // Show banners while the app is open too (the default hides them).
@@ -83,15 +86,22 @@ export async function enablePush() {
   return true;
 }
 
+/** The app screen for a web path from a notification, or null. */
+export function appPathFor(url: string): string | null {
+  const path = url.split(/[?#]/)[0] ?? "/";
+  if (path === "/chat") return "/chats";
+  if (path === "/reminders") return "/notifications";
+  const known =
+    APP_ROUTES.has(path) ||
+    /^\/(transaction|person|group|books)\/\d+$/.test(path) ||
+    /^\/chat\/[ug]\d+$/.test(path);
+  return known ? url : null;
+}
+
 function open(response: Notifications.NotificationResponse | null) {
   const url = response?.notification.request.content.data?.url;
   if (typeof url !== "string") return;
-  const path = url.split(/[?#]/)[0] ?? "/";
-  const known =
-    APP_ROUTES.has(path) ||
-    /^\/(transaction|person|group)\/\d+$/.test(path) ||
-    /^\/chat\/[ug]\d+$/.test(path);
-  router.push((known ? (path === "/chat" ? "/chats" : url) : "/") as Href);
+  router.push((appPathFor(url) ?? "/") as Href);
 }
 
 /**

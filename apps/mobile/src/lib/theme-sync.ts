@@ -9,7 +9,7 @@ import { haptic } from "./haptics";
 import { isGuest } from "./session";
 import { type ThemePrefs, useColors, useThemeStore } from "./theme";
 
-const CONFIG_KEY = ["profile", "config"] as const;
+export const CONFIG_KEY = ["profile", "config"] as const;
 
 /**
  * Applies the theme to everything native (headers, sheets, alerts, keyboard,

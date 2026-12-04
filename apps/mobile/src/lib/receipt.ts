@@ -1,4 +1,5 @@
 import type { InfiniteData } from "@tanstack/react-query";
+import type { Quad } from "$/lib/utils/crop";
 import {
   type Box,
   normalizeWord,
@@ -268,6 +269,41 @@ export async function refineWithAI(
     });
   }
   return patch;
+}
+
+/** The paper's corners on a photo (Vision), or null. Never throws. */
+export async function detectPaper(uri: string): Promise<Quad | null> {
+  try {
+    const q = await FtNative?.detectReceipt(uri);
+    if (!q || q.length !== 8) return null;
+    return [
+      [q[0]!, q[1]!],
+      [q[2]!, q[3]!],
+      [q[4]!, q[5]!],
+      [q[6]!, q[7]!],
+    ];
+  } catch {
+    return null;
+  }
+}
+
+/** Quarter turns clockwise that make a photo upright; 0 on any doubt. */
+export async function uprightTurns(uri: string): Promise<number> {
+  try {
+    return (await FtNative?.uprightTurns(uri)) ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A new photo: `image` turned `turns` quarter turns, `quad` flattened. */
+export async function cropReceipt(
+  image: ReceiptImage,
+  quad: Quad,
+  turns: number,
+): Promise<ReceiptImage> {
+  if (!FtNative) throw new Error("Cropping needs the iPhone app");
+  return FtNative.cropImage(image.uri, quad.flat(), turns);
 }
 
 export const pickReceiptPhoto = () => FtNative?.pickPhoto() ?? null;

@@ -1,0 +1,178 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as WebBrowser from "expo-web-browser";
+import { useMemo } from "react";
+import { ActionSheetIOS, Alert } from "react-native";
+import { FtNative } from "../../modules/ft-native";
+import { APP_HEADERS, api, call } from "./api";
+import { API_URL } from "./config";
+import { haptic } from "./haptics";
+import { useOutbox } from "./outbox";
+import { canScan } from "./receipt";
+import { currentToken, isGuest } from "./session";
+
+/**
+ * Bills and receipts kept with a transaction (`/api/attachments`). Up to 5
+ * per transaction; photos are re-encoded to WebP by the server. Adding goes
+ * through the outbox (`queueAttachment`), so it works offline too.
+ */
+
+export const MAX_ATTACHMENTS = 5;
+
+const fetchList = (transactionId: number) =>
+  call(api.attachments.get({ query: { transactionId } }));
+export type Attachment = Awaited<ReturnType<typeof fetchList>>[number];
+
+export const attachmentsKey = (txnId: number) => ["attachments", txnId];
+
+export const useAttachments = (txnId: number) =>
+  useQuery({
+    queryKey: attachmentsKey(txnId),
+    queryFn: () => fetchList(txnId),
+    enabled: txnId > 0 && !isGuest(),
+  });
+
+/** Photos still waiting to upload for this transaction (local files).
+ * Selects the ops and filters outside the store: a selector that builds a
+ * new array every time makes zustand re-render forever. */
+export function usePendingAttachments(txnId: number) {
+  const ops = useOutbox((s) => s.ops);
+  return useMemo(
+    () =>
+      ops.flatMap((o) =>
+        o.kind === "attach.add" && o.txnId === txnId
+          ? [{ opId: o.opId, uri: o.uri, status: o.status }]
+          : [],
+      ),
+    [ops, txnId],
+  );
+}
+
+export const isImage = (a: { contentType: string }) =>
+  a.contentType.startsWith("image/");
+
+const authHeaders = () => {
+  const token = currentToken();
+  return {
+    ...APP_HEADERS,
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  };
+};
+
+/** An expo-image source for a stored photo (through the API: the signed
+ * storage URL is a redirect that can't carry the token). `v` changes when
+ * the file is replaced, so the cache never shows an old one. */
+export const imageSource = (a: Attachment) => ({
+  uri: `${API_URL}/api/attachments/${a.id}/bytes?v=${a.v}`,
+  headers: authHeaders(),
+  cacheKey: `att-${a.id}-${a.v}`,
+});
+
+/** Opens a PDF (or any file) in the system viewer from a signed link. */
+export async function openFile(a: Attachment) {
+  try {
+    const { url } = await call(api.attachments({ id: a.id }).url.get());
+    if (!url) throw new Error("This file can only be opened on the web.");
+    await WebBrowser.openBrowserAsync(url, {
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+    });
+  } catch (e) {
+    Alert.alert("Couldn't open the file", (e as Error).message);
+  }
+}
+
+export function useDeleteAttachment(txnId: number) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (id: number) => call(api.attachments({ id }).delete()),
+    onSuccess: () => {
+      haptic("success");
+      void qc.invalidateQueries({ queryKey: attachmentsKey(txnId) });
+      void qc.invalidateQueries({ queryKey: ["transactions"] });
+    },
+    onError: (e: Error) => {
+      haptic("error");
+      Alert.alert("Couldn't remove the file", e.message);
+    },
+  });
+  return (id: number, after?: () => void) => {
+    haptic("warning");
+    Alert.alert("Remove this file?", "It's deleted for good.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => m.mutate(id, { onSuccess: () => after?.() }),
+      },
+    ]);
+  };
+}
+
+/** The whole photo, as corners for `cropImage` (nothing cut off). */
+const WHOLE = [0, 0, 1, 0, 1, 1, 0, 1];
+
+/**
+ * Turns a saved photo upright: Vision reads the text at each quarter turn
+ * and the photo is turned the way the words read (a bill shot sideways).
+ * Returns the upright copy (the original is dropped) or the same uri.
+ */
+export async function autoUpright(uri: string): Promise<string> {
+  if (!FtNative) return uri;
+  try {
+    const turns = await FtNative.uprightTurns(uri);
+    if (!turns) return uri;
+    const turned = await FtNative.cropImage(uri, WHOLE, turns);
+    FtNative.removeReceiptImage(uri);
+    return turned.uri;
+  } catch {
+    return uri;
+  }
+}
+
+/** A quarter turn clockwise, by hand. */
+export async function rotateLocal(uri: string): Promise<string> {
+  if (!FtNative) return uri;
+  const turned = await FtNative.cropImage(uri, WHOLE, 1);
+  FtNative.removeReceiptImage(uri);
+  return turned.uri;
+}
+
+/**
+ * Asks Camera / Photo Library (a native action sheet), then returns the
+ * picked photo saved on the device, already upright; null when cancelled.
+ */
+export function pickAttachment(): Promise<string | null> {
+  if (!FtNative) {
+    Alert.alert("Attachments need the iPhone app");
+    return Promise.resolve(null);
+  }
+  const options = [
+    ...(canScan() && FtNative.canScanDocuments() ? ["Scan with camera"] : []),
+    "Choose photo",
+    "Cancel",
+  ];
+  return new Promise((resolve) => {
+    haptic("tap");
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: "Attach a bill or receipt",
+        options,
+        cancelButtonIndex: options.length - 1,
+      },
+      async (i) => {
+        const pick = options[i];
+        try {
+          const img =
+            pick === "Scan with camera"
+              ? await FtNative!.scanDocument()
+              : pick === "Choose photo"
+                ? await FtNative!.pickPhoto()
+                : null;
+          resolve(img ? await autoUpright(img.uri) : null);
+        } catch (e) {
+          Alert.alert("Couldn't add the photo", (e as Error).message);
+          resolve(null);
+        }
+      },
+    );
+  });
+}

@@ -3,12 +3,13 @@ import { type SFSymbol, SymbolView } from "expo-symbols";
 import {
   Alert,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { ClaimList, LinkList } from "@/components/link-list";
+import { PullRefresh } from "@/components/pull-refresh";
 import {
   Avatar,
   Card,
@@ -19,6 +20,12 @@ import {
 } from "@/components/ui";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import {
+  personLinkUrl,
+  useDeleteLink,
+  usePersonClaims,
+  usePersonLinks,
+} from "@/lib/links";
 import { useOutbox } from "@/lib/outbox";
 import { useMe } from "@/lib/queries";
 import {
@@ -66,6 +73,9 @@ export default function PersonScreen() {
   const listed = usePeople().data?.find((p) => p.id === id);
   const me = useMe();
   const remove = useDeletePerson();
+  const links = usePersonLinks();
+  const claims = usePersonClaims(id);
+  const delLink = useDeleteLink("person");
   const pending = useOutbox((s) => s.ops).filter(
     (o) =>
       (o.kind === "settlement.create" && o.body.personId === id) ||
@@ -191,9 +201,10 @@ export default function PersonScreen() {
         style={{ backgroundColor: c.background }}
         contentContainerStyle={ui.screen}
         refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
+          <PullRefresh
+            onRefresh={() =>
+              void Promise.all([q.refetch(), links.refetch(), claims.refetch()])
+            }
           />
         }
       >
@@ -272,6 +283,8 @@ export default function PersonScreen() {
           </>
         ) : null}
 
+        <ClaimList kind="person" claims={claims.data ?? []} />
+
         <SectionLabel>ACTIVITY</SectionLabel>
         {q.data?.activity.length ? (
           <Card>{q.data.activity.map(row)}</Card>
@@ -282,6 +295,19 @@ export default function PersonScreen() {
               : (q.error?.message ?? "No bills or payments yet.")}
           </Empty>
         )}
+
+        <LinkList
+          links={(links.data ?? []).filter((l) => l.personId === id)}
+          urlOf={personLinkUrl}
+          newHref={`/person/link?personId=${id}`}
+          editHref={(lid) => `/person/link?personId=${id}&id=${lid}`}
+          onDelete={delLink}
+          intro={
+            links.isPending
+              ? "Loading…"
+              : "Send a read-only page of every bill and payment between you, with your UPI QR for what they owe. No account needed to open it."
+          }
+        />
       </ScrollView>
     </>
   );

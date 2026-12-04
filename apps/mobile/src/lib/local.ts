@@ -238,6 +238,33 @@ const counted = () => {
   return get().txns.filter((t) => included.has(t.bookId));
 };
 
+/** Transactions matching the Transactions tab's filters (every book). */
+export type LocalTxnFilters = {
+  type?: "credit" | "debit";
+  categoryIds?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+};
+function filterTxns(f: LocalTxnFilters) {
+  const s = get();
+  const cats = f.categoryIds
+    ? new Set(f.categoryIds.split(",").map(Number))
+    : null;
+  const q = f.q?.trim().toLowerCase();
+  return s.txns.filter((t) => {
+    if (f.type && t.type !== f.type) return false;
+    if (cats && !cats.has(t.categoryId)) return false;
+    if (f.from && t.date < f.from) return false;
+    if (f.to && t.date > f.to) return false;
+    if (q) {
+      const cat = s.categories.find((c) => c.id === t.categoryId)?.name ?? "";
+      if (!`${t.note ?? ""} ${cat}`.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+}
+
 const newestFirst = (a: LocalTxn, b: LocalTxn) =>
   a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1;
 
@@ -369,6 +396,37 @@ export const localApi = {
       hasMore: all.length > offset + limit,
       totals: { count: all.length, income, expense },
       dayTotals,
+    };
+  },
+
+  /** The list with the Transactions tab's filters (every book, like the API). */
+  txnList: (f: LocalTxnFilters, offset: number, limit: number) => {
+    const all = filterTxns(f).sort(newestFirst);
+    const items = all.slice(offset, offset + limit);
+    const { income, expense } = sums(all);
+    const dayTotals: Record<string, { income: number; expense: number }> = {};
+    for (const d of new Set(items.map((i) => i.date)))
+      dayTotals[d] = sums(all.filter((t) => t.date === d));
+    return {
+      items: items.map(txnView),
+      hasMore: all.length > offset + limit,
+      totals: { count: all.length, income, expense },
+      dayTotals,
+    };
+  },
+
+  /** `GET /transactions/summary` on the phone. */
+  txnSummary: (f: LocalTxnFilters, previous?: { from: string; to: string }) => {
+    const rows = filterTxns(f);
+    const { income, expense } = sums(rows);
+    const byDay = new Map<string, LocalTxn[]>();
+    for (const t of rows) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
+    const prev = previous ? sums(filterTxns({ ...f, ...previous })) : null;
+    return {
+      totals: { count: rows.length, income, expense },
+      previous: prev,
+      days: [...byDay].map(([date, list]) => ({ date, ...sums(list) })),
+      categories: categoryTotals(rows).sort((a, b) => b.total - a.total),
     };
   },
 

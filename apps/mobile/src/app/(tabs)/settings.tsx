@@ -17,10 +17,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount } from "@/components/account-needed";
 import { AppIconPicker } from "@/components/app-icon-picker";
 import { ThemePicker } from "@/components/theme-picker";
-import { api } from "@/lib/api";
+import { api, call } from "@/lib/api";
 import { moveDeviceData } from "@/lib/auth";
 import { API_URL, SITE_URL } from "@/lib/config";
 import { haptic } from "@/lib/haptics";
+import { UPI_ID } from "@/lib/links";
 import { useLocal, wipeLocal } from "@/lib/local";
 import { useDeleteMyAccount } from "@/lib/manage";
 import { usePrefs } from "@/lib/prefs";
@@ -159,6 +160,42 @@ export default function SettingsScreen() {
     );
   };
 
+  const editUpi = () => {
+    haptic("tap");
+    Alert.prompt(
+      "Your UPI ID",
+      "Shown to people you chat with as a QR code to scan and an ID to copy, and filled in on new share links. Leave empty to hide it.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Save",
+          onPress: async (value?: string) => {
+            const upiId = (value ?? "").trim();
+            if (upiId && !UPI_ID.test(upiId)) {
+              haptic("error");
+              Alert.alert(
+                "That doesn't look like a UPI ID",
+                "It looks like name@bank.",
+              );
+              return;
+            }
+            try {
+              await call(api.profile.patch({ upiId: upiId || null }));
+              haptic("success");
+              void me.refetch();
+            } catch (e) {
+              haptic("error");
+              Alert.alert("Couldn't save", (e as Error).message);
+            }
+          },
+        },
+      ],
+      "plain-text",
+      me.data?.upiId ?? "",
+      "email-address",
+    );
+  };
+
   const open = (path: string) =>
     void WebBrowser.openBrowserAsync(`${SITE_URL}${path}`);
 
@@ -240,6 +277,24 @@ export default function SettingsScreen() {
           </View>
         ) : null}
 
+        {guest ? null : (
+          <>
+            <Text style={label}>GET PAID</Text>
+            <View style={card}>
+              <Row
+                first
+                symbol="qrcode"
+                title="UPI ID"
+                subtitle={
+                  me.data?.upiId ??
+                  "Add yours so people can pay you back by scanning a QR"
+                }
+                onPress={editUpi}
+              />
+            </View>
+          </>
+        )}
+
         <Text style={label}>MANAGE</Text>
         <View style={card}>
           <Row
@@ -264,6 +319,18 @@ export default function SettingsScreen() {
             symbol="chart.pie.fill"
             title="Budgets"
             onPress={() => router.push("/budgets")}
+          />
+          <Row
+            symbol="arrow.triangle.2.circlepath"
+            title="Recurring"
+            subtitle="Rent, subscriptions, salary: added on their date"
+            onPress={() => router.push("/recurring")}
+          />
+          <Row
+            symbol="bell.badge.fill"
+            title="Reminders"
+            subtitle="Your own, and before recurring bills are due"
+            onPress={() => router.push("/reminders")}
           />
         </View>
 

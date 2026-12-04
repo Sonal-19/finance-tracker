@@ -31,8 +31,8 @@ export const prettyDate = (s: string) =>
   fromYmd(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 /** The words' box, as fractions of the photo. */
-export function unionBox(scan: Scan, ids: number[]) {
-  const boxes = ids.map((i) => scan.words[i]?.b).filter((b) => !!b);
+export function unionBox(words: Scan["words"], ids: number[]) {
+  const boxes = ids.map((i) => words[i]?.b).filter((b) => !!b);
   if (!boxes.length) return null;
   return [
     Math.min(...boxes.map((b) => b[0])),

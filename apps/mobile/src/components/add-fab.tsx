@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openScan } from "@/components/account-needed";
 import { GLOW } from "@/components/scan/geometry";
 import { haptic } from "@/lib/haptics";
 import { canScan } from "@/lib/receipt";
@@ -70,11 +71,11 @@ function AiButton() {
     <Pressable
       onPress={() => {
         haptic("tap");
-        router.push("/scan");
+        openScan();
       }}
       onLongPress={() => {
         haptic("medium");
-        router.push({ pathname: "/scan", params: { source: "photos" } });
+        openScan({ source: "photos" });
       }}
       delayLongPress={350}
       accessibilityRole="button"

@@ -59,7 +59,7 @@ export function useFlights(
         const jobs = groups.map(
           (g, i) =>
             new Promise<FlightJob | null>((resolve) => {
-              const box = unionBox(s.scan!, g.ids);
+              const box = unionBox(s.cropWords ?? s.scan!.words, g.ids);
               const el = targets.current[g.key];
               if (!box || !el || !texts[g.key]) return resolve(null);
               el.measureInWindow((x, y, w, h) =>

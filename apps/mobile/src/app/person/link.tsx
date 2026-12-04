@@ -1,0 +1,195 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView } from "react-native";
+import {
+  Footnote,
+  OptionalDateRow,
+  SwitchRow,
+  TextRow,
+  toYmd,
+} from "@/components/form-rows";
+import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import {
+  copyLink,
+  personLinkUrl,
+  UPI_ID,
+  usePersonLinks,
+  useSavePersonLink,
+} from "@/lib/links";
+import { usePeople } from "@/lib/split";
+import { useColors } from "@/lib/theme";
+
+/**
+ * New / edit a person's public link (`/p/<token>`): every bill and payment
+ * between you, a running balance and your UPI QR for what they owe. A new
+ * link is copied when it's made.
+ */
+export default function PersonLinkSheet() {
+  const c = useColors();
+  const p = useLocalSearchParams<{ personId: string; id?: string }>();
+  const personId = Number(p.personId);
+  const id = Number(p.id) || 0;
+  const person = usePeople().data?.find((x) => x.id === personId);
+  const links = usePersonLinks().data ?? [];
+  const editing = links.find((l) => l.id === id);
+  const last = links.find((l) => l.upiId);
+  const save = useSavePersonLink();
+
+  const [message, setMessage] = useState("");
+  const [expiresOn, setExpires] = useState("");
+  const [password, setPassword] = useState("");
+  const [removePassword, setRemovePassword] = useState(false);
+  const [upiId, setUpi] = useState("");
+  const [payeeName, setPayee] = useState("");
+  const [others, setOthers] = useState(true);
+  const filled = useRef(false);
+
+  useEffect(() => {
+    if (filled.current || (id && !editing)) return;
+    filled.current = true;
+    if (!editing) {
+      setUpi(last?.upiId ?? "");
+      setPayee(last?.payeeName ?? "");
+      return;
+    }
+    setMessage(editing.message ?? "");
+    setExpires(editing.expiresOn ?? "");
+    setUpi(editing.upiId ?? "");
+    setPayee(editing.payeeName ?? "");
+    setOthers(editing.participants === "shown");
+  }, [id, editing, last]);
+
+  const upi = upiId.trim();
+  const upiOk = !upi || UPI_ID.test(upi);
+  const passwordOk = !password || password.length >= 4;
+  const hasPassword = editing?.protection === "password";
+  const canSave = upiOk && passwordOk && personId > 0;
+
+  const submit = () => {
+    if (!canSave) return;
+    save.mutate(
+      {
+        id: id || undefined,
+        personId,
+        message: message.trim() || null,
+        expiresOn: expiresOn || null,
+        upiId: upi || null,
+        payeeName: payeeName.trim() || null,
+        participants: others ? "shown" : "hidden",
+        ...(password ? { password } : removePassword ? { password: null } : {}),
+      },
+      {
+        onSuccess: (row) => {
+          if (!id && row) void copyLink(personLinkUrl(row.token));
+          router.back();
+        },
+      },
+    );
+  };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={ui.sheet}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <SheetHeader
+        title={id ? "Edit link" : "Share with link"}
+        canSave={canSave}
+        saving={save.isPending}
+        onSave={submit}
+      />
+      <Footnote>
+        {person ? person.name : "They"} can open it without an account and see
+        every bill and payment between you. They can't change anything.
+        {id ? "" : " The link is copied when you save."}
+      </Footnote>
+
+      <SectionLabel>PAGE</SectionLabel>
+      <Card>
+        <TextRow
+          first
+          label="Message"
+          value={message}
+          onChangeText={setMessage}
+          placeholder="Optional"
+          maxLength={300}
+        />
+        <SwitchRow
+          label="Show others on each bill"
+          detail="Off: they only see their own share."
+          value={others}
+          onChange={setOthers}
+        />
+      </Card>
+
+      <SectionLabel>ACCESS</SectionLabel>
+      <Card>
+        <OptionalDateRow
+          first
+          label="Expires"
+          value={expiresOn}
+          min={toYmd(new Date())}
+          onChange={setExpires}
+        />
+        <TextRow
+          label={hasPassword ? "New password" : "Password"}
+          value={password}
+          onChangeText={setPassword}
+          placeholder={hasPassword ? "Keep current" : "None"}
+          secureTextEntry
+          textContentType="newPassword"
+          autoComplete="new-password"
+          maxLength={64}
+          editable={!removePassword}
+          invalid={!passwordOk}
+        />
+        {hasPassword ? (
+          <SwitchRow
+            label="Remove the password"
+            value={removePassword}
+            onChange={(v) => {
+              setRemovePassword(v);
+              setPassword("");
+            }}
+          />
+        ) : null}
+      </Card>
+      <Footnote error={!passwordOk}>
+        {passwordOk
+          ? "A password is asked once per device."
+          : "At least 4 characters."}
+      </Footnote>
+
+      <SectionLabel>GET PAID</SectionLabel>
+      <Card>
+        <TextRow
+          first
+          label="UPI ID"
+          value={upiId}
+          onChangeText={setUpi}
+          placeholder="name@bank"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          invalid={!upiOk}
+        />
+        <TextRow
+          label="Name on UPI"
+          value={payeeName}
+          onChangeText={setPayee}
+          placeholder="Your name"
+          maxLength={60}
+        />
+      </Card>
+      <Footnote error={!upiOk}>
+        {upiOk
+          ? "Shown as a QR code to scan and an ID to copy, for what they owe you."
+          : "That doesn't look like a UPI ID (name@bank)."}
+      </Footnote>
+    </ScrollView>
+  );
+}

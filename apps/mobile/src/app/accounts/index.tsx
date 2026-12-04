@@ -1,12 +1,6 @@
 import { router, Stack } from "expo-router";
-import {
-  ActionSheetIOS,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActionSheetIOS, Alert, ScrollView, Text, View } from "react-native";
+import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
   Empty,
@@ -118,12 +112,7 @@ export default function AccountsScreen() {
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
         contentContainerStyle={ui.screen}
-        refreshControl={
-          <RefreshControl
-            refreshing={q.isRefetching}
-            onRefresh={() => void q.refetch()}
-          />
-        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
         {q.data ? (
           <View style={{ flexDirection: "row", gap: 10 }}>

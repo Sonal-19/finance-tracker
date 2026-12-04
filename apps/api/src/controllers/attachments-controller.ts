@@ -161,6 +161,18 @@ export const attachmentsController = new Elysia({
     },
     { params: tId },
   )
+  // A short-lived signed link to the file, for the iPhone app to open a
+  // PDF in the system viewer (it can't follow `/file` with its Bearer
+  // token). Null when files are kept on the server's disk.
+  .get(
+    "/:id/url",
+    async ({ user, params, status }) => {
+      const row = await ownedAttachment(user.id, params.id);
+      if (!row) return status(404, fail("File not found"));
+      return ok({ url: storageService.signedUrl(row.key) });
+    },
+    { params: tId },
+  )
   // The image's bytes from this origin, so the device can draw it on a
   // canvas to crop it (a signed storage URL is cross-origin).
   .get(

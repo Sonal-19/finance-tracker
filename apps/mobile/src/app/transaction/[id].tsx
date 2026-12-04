@@ -9,10 +9,20 @@ import {
   Text,
   View,
 } from "react-native";
+import { AttachmentStrip } from "@/components/attachment-strip";
+import { SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
+import {
+  pickAttachment,
+  useAttachments,
+  useDeleteAttachment,
+  usePendingAttachments,
+} from "@/lib/attachments";
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { queueAttachment } from "@/lib/outbox";
 import { useDeleteTransaction, useTransaction } from "@/lib/queries";
+import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
 /** One transaction; also what a long press previews from the lists. */
@@ -22,6 +32,10 @@ export default function TransactionScreen() {
   const q = useTransaction(Number(id));
   const del = useDeleteTransaction();
   const t = q.data;
+  const guest = useIsGuest();
+  const files = useAttachments(guest ? 0 : Number(id));
+  const pendingFiles = usePendingAttachments(Number(id));
+  const removeFile = useDeleteAttachment(Number(id));
 
   if (!t)
     return (
@@ -107,14 +121,64 @@ export default function TransactionScreen() {
           ))}
       </View>
 
+      {guest ? null : (
+        <View style={styles.files}>
+          <SectionLabel>
+            {files.data?.length || pendingFiles.length
+              ? `BILLS & RECEIPTS · ${(files.data?.length ?? 0) + pendingFiles.length}`
+              : "BILLS & RECEIPTS"}
+          </SectionLabel>
+          <AttachmentStrip
+            txnId={t.id}
+            saved={files.data ?? []}
+            loading={files.isPending && t.id > 0}
+            local={pendingFiles.map((o) => ({
+              key: o.opId,
+              uri: o.uri,
+              status: o.status,
+            }))}
+            onAdd={async () => {
+              const uri = await pickAttachment();
+              if (uri) {
+                queueAttachment(t.id, uri, "Photo");
+                haptic("success");
+              }
+            }}
+            onLongPressSaved={(a) => removeFile(a.id)}
+          />
+        </View>
+      )}
+
+      {t.splitId ? (
+        <Text style={[styles.hint, { color: c.muted }]}>
+          Your share of a split bill. Change the amount, people or category from
+          the bill.
+        </Text>
+      ) : null}
+
       <View style={styles.actions}>
-        <Action
-          label="Edit"
-          color={c.primary}
-          onPress={() =>
-            router.push({ pathname: "/add", params: { id: t.id } })
-          }
-        />
+        {t.splitId ? (
+          <Action
+            label="Open bill"
+            color={c.primary}
+            onPress={() => router.push(`/bill?id=${t.splitId}`)}
+          />
+        ) : (
+          <Action
+            label="Edit"
+            color={c.primary}
+            onPress={() =>
+              router.push({ pathname: "/add", params: { id: t.id } })
+            }
+          />
+        )}
+        {!guest && t.type === "debit" && !t.splitId && !t.sharedSplitId ? (
+          <Action
+            label="Split"
+            color={c.primary}
+            onPress={() => router.push(`/bill?fromTxn=${t.id}`)}
+          />
+        ) : null}
         <Action
           label="Duplicate"
           color={c.primary}
@@ -139,16 +203,18 @@ export default function TransactionScreen() {
             haptic("success");
           }}
         />
-        <Action
-          label="Delete"
-          color={c.expense}
-          onPress={() =>
-            confirmDelete(t.id, (id) => {
-              del.mutate(id);
-              router.back();
-            })
-          }
-        />
+        {t.splitId ? null : (
+          <Action
+            label="Delete"
+            color={c.destructive}
+            onPress={() =>
+              confirmDelete(t.id, (id) => {
+                del.mutate(id);
+                router.back();
+              })
+            }
+          />
+        )}
       </View>
     </ScrollView>
   );
@@ -199,6 +265,8 @@ const styles = StyleSheet.create({
   key: { fontSize: 15 },
   value: { fontSize: 15, fontWeight: "500", flexShrink: 1, textAlign: "right" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  files: { gap: 8 },
+  hint: { fontSize: 13, marginHorizontal: 4, marginTop: -8 },
   action: {
     flexGrow: 1,
     flexBasis: "30%",

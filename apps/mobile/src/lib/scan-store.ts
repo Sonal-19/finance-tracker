@@ -1,18 +1,47 @@
 import { create } from "zustand";
 import { fromAmount } from "@/lib/format";
-import type { AiPatch, Scan } from "@/lib/receipt";
+import type { AiPatch, Scan, Word } from "@/lib/receipt";
+import type { Quad } from "$/lib/utils/crop";
 import type { ReceiptImage } from "../../modules/ft-native";
 
 export type ScanPhase =
   | "pick"
+  | "turning"
   | "reading"
   | "found"
+  | "cropping"
   | "thinking"
   | "review"
   | "saved"
   | "error";
 
 export type FieldKey = "amount" | "merchant" | "date";
+
+/** A crop of `original`: corners on the photo turned `turns` times. */
+export type Crop = { quad: Quad; turns: number; auto: boolean };
+
+/** Four points on screen, clockwise from top-left. */
+export type Corners = [number, number][];
+export type ScreenRect = { x: number; y: number; w: number; h: number };
+
+/**
+ * One crop animation for `CropFx` to play (`components/scan/crop-fx.tsx`).
+ * `layer` is the photo that moves, from `from` to `to`; `commit` swaps the
+ * real photo (hidden while it plays); `done` ends it.
+ */
+export type CropJob = {
+  id: number;
+  kind: "auto" | "manual" | "undo";
+  layer: ReceiptImage;
+  from: Corners;
+  to: Corners;
+  /** the photo under the layer: fades out (auto/manual) or in (undo) */
+  ghost: { uri: string; rect: ScreenRect; turns: number; radius: number };
+  /** a black screen under it all (leaving the crop editor) */
+  backdrop: boolean;
+  commit: () => void;
+  done: () => void;
+};
 
 export const toYmd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -31,6 +60,24 @@ type ScanState = {
   date: string;
   categoryId: number | null;
   accountId: number | null;
+  /** the photo as read, before any crop; crops always start from it */
+  original: ReceiptImage | null;
+  /** the best guess at where the bill is on `original` (paper or text) */
+  autoQuad: Quad | null;
+  crop: Crop | null;
+  /** the scan's words moved onto the cropped photo (null: `scan.words`) */
+  cropWords: Word[] | null;
+  /** the crop editor is open */
+  editing: boolean;
+  cropFailed: boolean;
+  /** where the photo came from (the document camera crops by itself) */
+  source: "camera" | "photos" | null;
+  /** the photo was turned upright: it swings round from how it was */
+  upright: { id: number; turns: number; k: number } | null;
+  /** a crop animation playing */
+  job: CropJob | null;
+  /** the real photo is hidden while the animation stands in for it */
+  hidePhoto: boolean;
   /** which fields have had their value fly in (they pop in then) */
   landed: Partial<Record<FieldKey, boolean>>;
   set: (
@@ -57,6 +104,16 @@ const blank = () => ({
   categoryId: null,
   accountId: null,
   landed: {},
+  original: null,
+  autoQuad: null,
+  crop: null,
+  cropWords: null,
+  editing: false,
+  cropFailed: false,
+  job: null,
+  hidePhoto: false,
+  source: null as "camera" | "photos" | null,
+  upright: null,
 });
 
 /**
@@ -69,7 +126,12 @@ export const useScanStore = create<ScanState>()((set) => ({
   ...blank(),
   set: (patch) => set(patch),
   reset: (image = null) =>
-    set({ ...blank(), image, phase: image ? "reading" : "pick" }),
+    set({
+      ...blank(),
+      image,
+      original: image,
+      phase: image ? "reading" : "pick",
+    }),
   fill: (scan) =>
     set({
       scan,

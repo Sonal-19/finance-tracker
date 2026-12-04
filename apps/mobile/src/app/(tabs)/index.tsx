@@ -2,10 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { type SFSymbol, SymbolView } from "expo-symbols";
-import { useState } from "react";
 import {
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,12 +11,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { askForAccount } from "@/components/account-needed";
+import { askForAccount, openScan } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
+import { ComingUpCard } from "@/components/coming-up";
+import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useInbox } from "@/lib/notifications";
 import { usePrefs } from "@/lib/prefs";
 import {
   useBudget,
@@ -32,6 +33,42 @@ import { canScan } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
+
+/** The inbox, with a count of unread ones. */
+function Bell() {
+  const c = useColors();
+  const unread = useInbox().data?.unread ?? 0;
+  return (
+    <Pressable
+      hitSlop={10}
+      onPress={() => {
+        haptic("tap");
+        router.push("/notifications");
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={
+        unread ? `Notifications, ${unread} unread` : "Notifications"
+      }
+      style={({ pressed }) => [
+        styles.scanBtn,
+        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <SymbolView
+        name={unread ? "bell.badge.fill" : "bell"}
+        size={19}
+        tintColor={c.primary}
+      />
+      {unread ? (
+        <View style={[styles.badge, { backgroundColor: c.expense }]}>
+          <Text style={[styles.badgeText, { color: c.onDestructive }]}>
+            {unread > 99 ? "99+" : unread}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
 
 function QuickButton(props: {
   label: string;
@@ -71,13 +108,9 @@ export default function HomeScreen() {
   const guest = useIsGuest();
   const liveActivity = usePrefs((s) => s.liveActivity);
   const setPrefs = usePrefs((s) => s.set);
-  const [refreshing, setRefreshing] = useState(false);
-
   const refresh = async () => {
-    setRefreshing(true);
     haptic("light");
     await qc.invalidateQueries();
-    setRefreshing(false);
   };
 
   const current = summary.data?.current;
@@ -98,35 +131,36 @@ export default function HomeScreen() {
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          }
+          refreshControl={<PullRefresh onRefresh={refresh} />}
         >
           <View style={styles.greetingRow}>
             <Text style={[styles.greeting, { color: c.foreground }]}>
               {firstName ? `Hi, ${firstName}` : "Home"}
             </Text>
-            {canScan() ? (
-              <Pressable
-                hitSlop={10}
-                onPress={() => {
-                  haptic("tap");
-                  router.push("/scan");
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Scan a receipt"
-                style={({ pressed }) => [
-                  styles.scanBtn,
-                  { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <SymbolView
-                  name="doc.text.viewfinder"
-                  size={20}
-                  tintColor={c.primary}
-                />
-              </Pressable>
-            ) : null}
+            <View style={styles.headerButtons}>
+              {guest ? null : <Bell />}
+              {canScan() ? (
+                <Pressable
+                  hitSlop={10}
+                  onPress={() => {
+                    haptic("tap");
+                    openScan();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan a receipt"
+                  style={({ pressed }) => [
+                    styles.scanBtn,
+                    { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <SymbolView
+                    name="doc.text.viewfinder"
+                    size={20}
+                    tintColor={c.primary}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           {guest ? (
@@ -151,6 +185,8 @@ export default function HomeScreen() {
               <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
             </Pressable>
           ) : null}
+
+          <ComingUpCard />
 
           <Pressable
             onLongPress={() => {
@@ -287,6 +323,19 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerButtons: { flexDirection: "row", gap: 10 },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { fontSize: 11, fontWeight: "700" },
   greetingRow: {
     flexDirection: "row",
     alignItems: "center",

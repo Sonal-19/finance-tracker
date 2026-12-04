@@ -5,6 +5,7 @@ import {
   Paperclip,
   Pencil,
   Repeat,
+  Split,
   Trash2,
   Users,
 } from "lucide-react";
@@ -64,6 +65,29 @@ function useTxnActions(t: Txn): RowAction[] {
           note: t.note ?? undefined,
         }),
     },
+    // An expense recorded alone can become a bill shared with people.
+    ...(t.type === "debit" && !t.sharedSplitId
+      ? [
+          {
+            label: "Split with people",
+            icon: Split,
+            onSelect: () =>
+              useSplitSheet.getState().openNew({
+                fromTransaction: {
+                  id: t.id,
+                  amount: t.amount,
+                  date: ymd(t.date),
+                  categoryId: t.category.id,
+                  note: t.note,
+                  categoryName: t.category.name,
+                  accountId: t.account.id,
+                  eventId: t.event?.id ?? null,
+                  bookId: t.book.id,
+                },
+              }),
+          } satisfies RowAction,
+        ]
+      : []),
     {
       label: "Delete",
       icon: Trash2,
