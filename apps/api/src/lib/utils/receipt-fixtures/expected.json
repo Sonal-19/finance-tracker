@@ -49,5 +49,10 @@
     "date": "2026-11-02",
     "currency": "USD",
     "category": "food"
+  },
+  "10-tilted-narrow-vision": {
+    "amount": 63000,
+    "date": "2026-02-12",
+    "merchant": "Cafe Sunrise"
   }
 }

@@ -149,6 +149,9 @@ export function normalizeWord(raw: string) {
     .replace(/[‘’`´]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, "-");
+  // "Rs" read as "R$" (Vision does this on monospaced bills): it isn't a
+  // dollar sign, and "$" alone would turn the whole receipt into USD.
+  s = s.replace(/^R\$(?=\.?$|\.?\d)/, "Rs");
   // "1O0.00" / "l25" — letters inside what is otherwise a number.
   if (/\d/.test(s) && /^[₹$]?[\dOoIl.,]+$/.test(s) && /\d.*\d/.test(s))
     s = s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
@@ -194,7 +197,9 @@ export function deskew(words: OcrWord[], aspect = 1): OcrWord[] {
       (w) => [(w.box[0] + w.box[2]) / 2, (w.box[1] + w.box[3]) / 2] as const,
     );
     const xs = pts.map((p) => p[0]);
-    if (Math.max(...xs) - Math.min(...xs) < 0.15) continue;
+    // Short spans give noisy slopes, but a narrow bill in a wide photo has
+    // no long lines at all; the median below evens the noise out.
+    if (Math.max(...xs) - Math.min(...xs) < 0.06) continue;
     const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
     const my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
     let num = 0;

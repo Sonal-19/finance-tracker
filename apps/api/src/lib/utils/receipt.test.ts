@@ -53,6 +53,13 @@ describe("normalizeWord", () => {
     expect(normalizeWord("l25")).toBe("125");
     expect(normalizeWord("Oil")).toBe("Oil");
   });
+  test("reads R$ as Rs, not dollars", () => {
+    expect(normalizeWord("R$")).toBe("Rs");
+    expect(normalizeWord("R$.")).toBe("Rs.");
+    expect(normalizeWord("R$630.00")).toBe("Rs630.00");
+    expect(normalizeWord("$4.50")).toBe("$4.50");
+    expect(normalizeWord("R$X")).toBe("R$X");
+  });
   test("folds full-width digits", () => {
     expect(normalizeWord("１２３")).toBe("123");
   });

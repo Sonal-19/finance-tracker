@@ -2,13 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { formatAmount, toAmount } from "@/lib/format";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { type FieldGroup, prettyDate, type Rect, unionBox } from "./geometry";
+import { HOP_STAGGER } from "./fx";
 import type { FieldTargets } from "./review-card";
 
 export type FlightJob = {
   key: FieldKey;
   text: string;
-  from: Rect;
+  /** the photo as drawn, and the words' box on it (fractions) */
+  uri: string;
+  photo: Rect;
+  box: readonly number[];
   to: Rect;
+  align: "center" | "left";
   delay: number;
 };
 
@@ -61,19 +66,20 @@ export function useFlights(
             new Promise<FlightJob | null>((resolve) => {
               const box = unionBox(s.cropWords ?? s.scan!.words, g.ids);
               const el = targets.current[g.key];
-              if (!box || !el || !texts[g.key]) return resolve(null);
+              if (!box || !el || !texts[g.key] || !s.image)
+                return resolve(null);
               el.measureInWindow((x, y, w, h) =>
                 resolve({
                   key: g.key,
                   text: texts[g.key],
-                  from: {
-                    x: photo.x + box[0] * photo.w,
-                    y: photo.y + box[1] * photo.h,
-                    w: (box[2] - box[0]) * photo.w,
-                    h: Math.max(8, (box[3] - box[1]) * photo.h),
-                  },
+                  uri: s.image!.uri,
+                  photo,
+                  box,
                   to: { x, y, w, h },
-                  delay: i * 140,
+                  // The amount sits in the middle of the card, the rest left.
+                  align: g.key === "amount" ? "center" : "left",
+                  // Right after its words hopped (HOP_STAGGER apart).
+                  delay: i * HOP_STAGGER,
                 }),
               );
             }),
@@ -91,7 +97,7 @@ export function useFlights(
           });
           setFlights(real);
           // Whatever happens to an animation, every field shows once due.
-          const last = Math.max(0, ...real.map((f) => f.delay)) + 900;
+          const last = Math.max(0, ...real.map((f) => f.delay)) + 1300;
           setTimeout(
             () => useScanStore.getState().set({ landed: all() }),
             last,

@@ -254,8 +254,11 @@ function Scanner() {
         <Flight
           key={f.key}
           text={f.text}
-          from={f.from}
+          uri={f.uri}
+          photo={f.photo}
+          box={f.box}
           to={f.to}
+          align={f.align}
           delay={f.delay}
           onLand={() => {
             haptic("light");
