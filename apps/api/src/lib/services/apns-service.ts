@@ -18,7 +18,9 @@ export type ApnsMessage = {
   collapseId: string;
   /** Seconds after which Apple drops it rather than deliver it late. */
   ttl: number;
-  /** Custom keys next to `aps` (the in-app route to open on tap). */
+  /** Custom keys (the in-app route to open on tap). Sent under `body`,
+   * where expo-notifications reads a remote push's `data`, and next to
+   * `aps` as before. */
   data: Record<string, string>;
 };
 
@@ -130,6 +132,7 @@ class ApnsService {
         "thread-id": msg.collapseId.split(":")[0],
       },
       ...msg.data,
+      body: msg.data,
     });
     return new Promise((resolve) => {
       let req: http2.ClientHttp2Stream;

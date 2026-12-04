@@ -26,13 +26,17 @@ class ShareViewController: UIViewController {
     label.numberOfLines = 0
     let stack = UIStackView(arrangedSubviews: [spinner, label])
     stack.axis = .vertical
+    stack.alignment = .center
     stack.spacing = 12
     stack.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(stack)
     NSLayoutConstraint.activate([
       stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-      stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
+      // Both edges, or the stack shrinks to its narrowest and the
+      // multi-line label wraps a few letters per line.
+      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
+      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
     ])
     spinner.startAnimating()
   }
