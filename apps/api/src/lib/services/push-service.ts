@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import webpush, { WebPushError } from "web-push";
 import { db } from "$/db";
 import {
+  type ApnsEnvironment,
   devicePushTokensTable,
   pushSubscriptionsTable,
   type SelectDevicePushToken,
@@ -70,17 +71,22 @@ class PushService {
     const tokens = await db.select().from(D).where(eq(D.userId, userId));
     const dead = new Set<number>();
     const sent = new Set<number>();
+    /** APNs tokens that turned out to belong to the other Apple server. */
+    const moved = new Map<number, ApnsEnvironment>();
     const jobs = tokens.flatMap((t) => payloads.map((p) => ({ t, p })));
     for (let i = 0; i < jobs.length; i += CONCURRENCY) {
       await Promise.all(
         jobs.slice(i, i + CONCURRENCY).map(async ({ t, p }) => {
-          const result = await sendNativeOne(t, p);
+          const result = await sendNativeOne(t, p, moved);
           if (result === "dead") dead.add(t.id);
           else if (result === "ok") sent.add(t.id);
         }),
       );
     }
     if (dead.size) await db.delete(D).where(inArray(D.id, [...dead]));
+    for (const [id, environment] of moved)
+      if (!dead.has(id))
+        await db.update(D).set({ environment }).where(eq(D.id, id));
     if (sent.size)
       await db
         .update(D)
@@ -134,19 +140,24 @@ class PushService {
   }
 }
 
-function sendNativeOne(
+async function sendNativeOne(
   t: SelectDevicePushToken,
   p: PushPayload,
+  moved: Map<number, ApnsEnvironment>,
 ): Promise<SendResult> {
   const data = { url: p.url, tag: p.tag };
-  if (t.provider === "apns")
-    return apnsService.send(t.token, t.environment ?? "production", {
+  if (t.provider === "apns") {
+    const registered = moved.get(t.id) ?? t.environment ?? "production";
+    const { result, env } = await apnsService.sendAny(t.token, registered, {
       title: p.title,
       body: p.body,
       collapseId: p.tag,
       ttl: TTL_SECONDS,
       data,
     });
+    if (env !== (t.environment ?? "production")) moved.set(t.id, env);
+    return result;
+  }
   return fcmService.send(t.token, {
     title: p.title,
     body: p.body,

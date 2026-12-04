@@ -13,9 +13,11 @@ enum FT {
   static let appGroup = "group.lol.u4.ft"
   static let scheme = "financetracker"
   static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
+  /** A screen an intent wants the app to open (read by `usePendingOpen`). */
+  static let pendingOpenKey = "pendingOpen"
 
   static var apiUrl: String {
-    defaults?.string(forKey: "apiUrl") ?? "https://ft.u4.lol"
+    defaults?.string(forKey: "apiUrl") ?? "https://spentowl.com"
   }
 
   static var token: String? {

@@ -10,6 +10,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { useColors } from "@/lib/theme";
+import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * What's waiting to sync: hidden when nothing is. Offline / waiting is
@@ -58,7 +59,7 @@ export function SyncBanner() {
       style={[
         styles.box,
         {
-          backgroundColor: failed.length ? c.expense : c.card,
+          backgroundColor: failed.length ? c.destructive : c.card,
           borderColor: c.border,
         },
       ]}
@@ -78,18 +79,20 @@ export function SyncBanner() {
                 : "wifi.slash"
           }
           size={18}
-          tintColor={failed.length ? "#fff" : c.muted}
+          tintColor={failed.length ? c.onDestructive : c.muted}
         />
         <Text
           style={[
             styles.title,
-            { color: failed.length ? "#fff" : c.foreground },
+            { color: failed.length ? c.onDestructive : c.foreground },
           ]}
         >
           {title}
         </Text>
         {failed.length ? (
-          <Text style={styles.more}>{open ? "Hide" : "Review"}</Text>
+          <Text style={[styles.more, { color: c.onDestructive }]}>
+            {open ? "Hide" : "Review"}
+          </Text>
         ) : null}
       </Pressable>
       {open
@@ -99,12 +102,24 @@ export function SyncBanner() {
               onPress={() =>
                 act(o.opId, o.label, (o.error ?? "").includes("another device"))
               }
-              style={styles.item}
+              style={[
+                styles.item,
+                { borderTopColor: withAlpha(c.onDestructive, 0.35) },
+              ]}
             >
-              <Text style={styles.itemTitle} numberOfLines={1}>
+              <Text
+                style={[styles.itemTitle, { color: c.onDestructive }]}
+                numberOfLines={1}
+              >
                 {o.label}
               </Text>
-              <Text style={styles.itemSub} numberOfLines={2}>
+              <Text
+                style={[
+                  styles.itemSub,
+                  { color: withAlpha(c.onDestructive, 0.85) },
+                ]}
+                numberOfLines={2}
+              >
                 {o.error}
               </Text>
             </Pressable>
@@ -122,14 +137,13 @@ const styles = StyleSheet.create({
   },
   head: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12 },
   title: { flex: 1, fontSize: 15, fontWeight: "500" },
-  more: { color: "#fff", fontSize: 15, fontWeight: "600" },
+  more: { fontSize: 15, fontWeight: "600" },
   item: {
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.35)",
     gap: 2,
   },
-  itemTitle: { color: "#fff", fontSize: 15, fontWeight: "600" },
-  itemSub: { color: "rgba(255,255,255,0.85)", fontSize: 13 },
+  itemTitle: { fontSize: 15, fontWeight: "600" },
+  itemSub: { fontSize: 13 },
 });

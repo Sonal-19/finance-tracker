@@ -390,7 +390,7 @@ struct AddExpenseControl: ControlWidget {
       }
     }
     .displayName("Add Expense")
-    .description("Opens SpentOwl on a new expense.")
+    .description("Opens SpentOwl straight on a new expense.")
   }
 }
 
@@ -404,7 +404,7 @@ struct AddIncomeControl: ControlWidget {
       }
     }
     .displayName("Add Income")
-    .description("Opens SpentOwl on a new income.")
+    .description("Opens SpentOwl straight on a new income.")
   }
 }
 

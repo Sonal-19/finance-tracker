@@ -191,7 +191,7 @@ export default function LoginScreen() {
                 <Text
                   style={[
                     styles.segmentText,
-                    { color: mode === m ? "#fff" : c.foreground },
+                    { color: mode === m ? c.onPrimary : c.foreground },
                   ]}
                 >
                   {m === "signin" ? "Sign in" : "Create account"}
@@ -314,9 +314,9 @@ export default function LoginScreen() {
               ]}
             >
               {busy === "password" ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={c.onPrimary} />
               ) : (
-                <Text style={styles.buttonText}>
+                <Text style={[styles.buttonText, { color: c.onPrimary }]}>
                   {mode === "signin"
                     ? "Sign in"
                     : needsCode && !codeSent

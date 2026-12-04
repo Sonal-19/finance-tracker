@@ -57,6 +57,9 @@ export default function EditCategory() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
     >
       <SheetHeader
         title={id ? "Edit category" : "New category"}

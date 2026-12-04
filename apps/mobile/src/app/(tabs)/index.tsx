@@ -28,6 +28,7 @@ import {
   useTotalBalance,
   useTransactions,
 } from "@/lib/queries";
+import { canScan } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
@@ -101,9 +102,32 @@ export default function HomeScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={refresh} />
           }
         >
-          <Text style={[styles.greeting, { color: c.foreground }]}>
-            {firstName ? `Hi, ${firstName}` : "Home"}
-          </Text>
+          <View style={styles.greetingRow}>
+            <Text style={[styles.greeting, { color: c.foreground }]}>
+              {firstName ? `Hi, ${firstName}` : "Home"}
+            </Text>
+            {canScan() ? (
+              <Pressable
+                hitSlop={10}
+                onPress={() => {
+                  haptic("tap");
+                  router.push("/scan");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Scan a receipt"
+                style={({ pressed }) => [
+                  styles.scanBtn,
+                  { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <SymbolView
+                  name="doc.text.viewfinder"
+                  size={20}
+                  tintColor={c.primary}
+                />
+              </Pressable>
+            ) : null}
+          </View>
 
           {guest ? (
             <Pressable
@@ -263,6 +287,18 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  greetingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  scanBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   nudge: {
     flexDirection: "row",
     alignItems: "center",

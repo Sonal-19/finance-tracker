@@ -1,7 +1,6 @@
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
-  ActionSheetIOS,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -27,7 +26,6 @@ import { useIsGuest } from "@/lib/session";
 import {
   balanceText,
   chatKeyFor,
-  type Person,
   sendReminder,
   usePeople,
   useSplitGroups,
@@ -53,34 +51,6 @@ function SplitScreenSigned() {
   // The overlay counts queued payments; the summary refreshes after sync.
   const owed = list.reduce((s, p) => s + Math.max(0, p.balance.net), 0);
   const owe = list.reduce((s, p) => s + Math.max(0, -p.balance.net), 0);
-
-  const menu = (p: Person) => {
-    const key = chatKeyFor(p);
-    const options = [
-      "Add bill",
-      "Settle up",
-      ...(p.balance.net >= 1 ? ["Remind"] : []),
-      ...(key ? ["Chat"] : []),
-      "Cancel",
-    ];
-    haptic("medium");
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: p.name,
-        message: balanceText(p.balance.net),
-        options,
-        cancelButtonIndex: options.length - 1,
-      },
-      (i) => {
-        const pick = options[i];
-        if (pick === "Add bill") router.push(`/bill?personId=${p.id}`);
-        if (pick === "Settle up") router.push(`/settle?personId=${p.id}`);
-        if (pick === "Remind")
-          void sendReminder(p, p.balance.net, me.data?.name ?? "");
-        if (pick === "Chat" && key) router.push(`/chat/${key}`);
-      },
-    );
-  };
 
   const refreshing = people.isRefetching || groups.isRefetching;
   const refresh = () => {
@@ -152,8 +122,10 @@ function SplitScreenSigned() {
             { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <SymbolView name="plus" size={18} tintColor="#fff" />
-          <Text style={styles.addBillText}>Add a bill</Text>
+          <SymbolView name="plus" size={18} tintColor={c.onPrimary} />
+          <Text style={[styles.addBillText, { color: c.onPrimary }]}>
+            Add a bill
+          </Text>
         </Pressable>
 
         <SyncBanner />
@@ -161,42 +133,91 @@ function SplitScreenSigned() {
         <SectionLabel>PEOPLE</SectionLabel>
         {list.length ? (
           <Card>
-            {list.map((p, i) => (
-              <ListRow
-                key={p.id}
-                first={i === 0}
-                left={<Avatar name={p.name} linked={!!p.linkedUserId} />}
-                title={p.name}
-                subtitle={p.username ? `@${p.username}` : null}
-                right={
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      color:
-                        Math.abs(p.balance.net) < 1
-                          ? c.muted
-                          : p.balance.net > 0
-                            ? c.income
-                            : c.expense,
-                    }}
+            {list.map((p, i) => {
+              const key = chatKeyFor(p);
+              return (
+                <Link key={p.id} href={`/person/${p.id}`} asChild>
+                  <Link.Trigger>
+                    {/* The Link drives this Pressable; ListRow only draws. */}
+                    <Pressable onPressIn={() => haptic("select")}>
+                      <ListRow
+                        first={i === 0}
+                        left={
+                          <Avatar name={p.name} linked={!!p.linkedUserId} />
+                        }
+                        title={p.name}
+                        subtitle={p.username ? `@${p.username}` : null}
+                        right={
+                          <Text
+                            style={{
+                              fontSize: 14,
+                              fontWeight: "600",
+                              color:
+                                Math.abs(p.balance.net) < 1
+                                  ? c.muted
+                                  : p.balance.net > 0
+                                    ? c.income
+                                    : c.expense,
+                            }}
+                          >
+                            {Math.abs(p.balance.net) < 1
+                              ? "Settled"
+                              : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
+                          </Text>
+                        }
+                      />
+                    </Pressable>
+                  </Link.Trigger>
+                  {/* Touch and hold: a peek at the person + the native menu. */}
+                  <Link.Preview />
+                  <Link.Menu
+                    title={`${p.name} · ${balanceText(p.balance.net)}`}
                   >
-                    {Math.abs(p.balance.net) < 1
-                      ? "Settled"
-                      : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
-                  </Text>
-                }
-                onPress={() => router.push(`/person/${p.id}`)}
-                onLongPress={() => menu(p)}
-              />
-            ))}
+                    <Link.MenuAction
+                      title="Add bill"
+                      icon="plus"
+                      onPress={() => router.push(`/bill?personId=${p.id}`)}
+                    />
+                    <Link.MenuAction
+                      title="Settle up"
+                      icon="indianrupeesign.circle"
+                      onPress={() => router.push(`/settle?personId=${p.id}`)}
+                    />
+                    {p.balance.net >= 1 ? (
+                      <Link.MenuAction
+                        title="Remind"
+                        icon="bell"
+                        onPress={() =>
+                          void sendReminder(
+                            p,
+                            p.balance.net,
+                            me.data?.name ?? "",
+                          )
+                        }
+                      />
+                    ) : null}
+                    {key ? (
+                      <Link.MenuAction
+                        title="Chat"
+                        icon="bubble.left.and.bubble.right"
+                        onPress={() => router.push(`/chat/${key}`)}
+                      />
+                    ) : null}
+                    <Link.MenuAction
+                      title="Edit"
+                      icon="pencil"
+                      onPress={() => router.push(`/person/new?id=${p.id}`)}
+                    />
+                  </Link.Menu>
+                </Link>
+              );
+            })}
           </Card>
         ) : (
           <Empty>
-            {people.isPending
-              ? "Loading…"
-              : (people.error?.message ??
-                "Add the people you split bills with. Tag friends on SpentOwl by @username so they see the bills too.")}
+            people.isPending ? "Loading…" : (people.error?.message ?? "Add the
+            people you split bills with. Tag friends on SpentOwl by @username so
+            they see the bills too.")
           </Empty>
         )}
 
@@ -205,15 +226,33 @@ function SplitScreenSigned() {
             <SectionLabel>GROUPS</SectionLabel>
             <Card>
               {groups.data.map((g, i) => (
-                <ListRow
-                  key={g.id}
-                  first={i === 0}
-                  left={<EntityIcon icon={g.icon} color={g.color} />}
-                  title={g.name}
-                  subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
-                  href
-                  onPress={() => router.push(`/group/${g.id}`)}
-                />
+                <Link key={g.id} href={`/group/${g.id}`} asChild>
+                  <Link.Trigger>
+                    {/* The Link drives this Pressable; ListRow only draws. */}
+                    <Pressable onPressIn={() => haptic("select")}>
+                      <ListRow
+                        first={i === 0}
+                        left={<EntityIcon icon={g.icon} color={g.color} />}
+                        title={g.name}
+                        subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
+                        href
+                      />
+                    </Pressable>
+                  </Link.Trigger>
+                  <Link.Preview />
+                  <Link.Menu>
+                    <Link.MenuAction
+                      title="Add bill"
+                      icon="plus"
+                      onPress={() => router.push(`/bill?groupId=${g.id}`)}
+                    />
+                    <Link.MenuAction
+                      title="Chat"
+                      icon="bubble.left.and.bubble.right"
+                      onPress={() => router.push(`/chat/g${g.id}`)}
+                    />
+                  </Link.Menu>
+                </Link>
               ))}
             </Card>
           </>

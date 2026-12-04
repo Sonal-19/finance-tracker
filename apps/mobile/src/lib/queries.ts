@@ -180,19 +180,24 @@ export type TxnInput = {
   note?: string | null;
 };
 
-/** Queued, shown at once, sent when there's a connection. */
+/** Queued, shown at once, sent when there's a connection. Returns the
+ * row's id (a negative temp id until the server has it), or null for a
+ * guest (their rows live on the phone). */
 export function useSaveTransaction() {
   return {
     save: ({
       id,
       updatedAt,
       ...body
-    }: TxnInput & { id?: number; updatedAt?: string }) => {
+    }: TxnInput & { id?: number; updatedAt?: string }): number | null => {
+      haptic("success");
       if (isGuest()) {
         localWrite.saveTxn(body, id);
         void refreshLocal();
-      } else queueSaveTxn(body, id ? { id, base: updatedAt } : undefined);
-      haptic("success");
+        return null;
+      }
+      const op = queueSaveTxn(body, id ? { id, base: updatedAt } : undefined);
+      return "tempId" in op ? op.tempId : (id ?? null);
     },
   };
 }

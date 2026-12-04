@@ -1,7 +1,13 @@
 import * as Clipboard from "expo-clipboard";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import {
+  router,
+  Stack,
+  useFocusEffect,
+  useIsPreview,
+  useLocalSearchParams,
+} from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActionSheetIOS,
   Alert,
@@ -18,6 +24,8 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PaymentCard, SplitCard } from "@/components/chat/cards";
+import { SwipeReply } from "@/components/chat/swipe-reply";
 import { queryClient } from "@/lib/cache";
 import {
   deleteMessage,
@@ -32,10 +40,12 @@ import {
   useChatLive,
   useChatRoom,
 } from "@/lib/chat";
-import { formatAmount, formatDay } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { discardOp, queueChat, retryOp, useOutbox } from "@/lib/outbox";
+import { usePrefs } from "@/lib/prefs";
 import { useColors } from "@/lib/theme";
+import { withAlpha } from "$/lib/utils/theme";
 
 const clock = (at: unknown) =>
   new Date(String(at)).toLocaleTimeString("en-IN", {
@@ -46,121 +56,22 @@ const clock = (at: unknown) =>
 
 type Quote = { id: number; who: string; text: string };
 
-/** A bill card: what it was, who paid, and what it means for you. */
-function SplitCard({ m }: { m: ShownMessage }) {
+/** +₹ they owe you / −₹ you owe, or "settled". */
+function Signed({ value }: { value: number }) {
   const c = useColors();
-  const s = m.split;
-  const meta = (m.meta ?? {}) as {
-    action?: string;
-    description?: string;
-    total?: number;
-  };
-  if (!s)
-    return (
-      <Text style={[styles.system, { color: c.muted }]}>
-        Bill {meta.action === "deleted" ? "deleted" : "changed"}:{" "}
-        {meta.description ?? ""} {meta.total ? formatAmount(meta.total) : ""}
-      </Text>
-    );
-  const effect = s.myEffect;
   return (
-    <View
-      style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}
+    <Text
+      style={{
+        color: Math.abs(value) < 1 ? c.muted : value > 0 ? c.income : c.expense,
+        fontSize: 15,
+        fontWeight: "600",
+        fontVariant: ["tabular-nums"],
+      }}
     >
-      <View style={styles.cardTop}>
-        <SymbolView name="receipt.fill" size={18} tintColor={c.primary} />
-        <Text
-          style={[styles.cardTitle, { color: c.foreground }]}
-          numberOfLines={2}
-        >
-          {s.description}
-        </Text>
-        <Text style={[styles.cardTotal, { color: c.foreground }]}>
-          {formatAmount(s.total)}
-        </Text>
-      </View>
-      <Text style={{ color: c.muted, fontSize: 13 }}>
-        {formatDay(s.date)} ·{" "}
-        {s.paidBy.isMe ? "You paid" : `${s.paidBy.name} paid`}
-        {meta.action && meta.action !== "created" ? ` · ${meta.action}` : ""}
-      </Text>
-      {s.shares.map((x, i) => (
-        <View key={i} style={styles.shareRow}>
-          <Text style={{ color: c.foreground, fontSize: 14 }}>
-            {x.isMe ? "You" : x.name}
-          </Text>
-          <Text
-            style={{
-              color: c.muted,
-              fontSize: 14,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {formatAmount(x.amount)}
-          </Text>
-        </View>
-      ))}
-      {Math.abs(effect) >= 1 ? (
-        <Text
-          style={{
-            color: effect > 0 ? c.income : c.expense,
-            fontWeight: "600",
-            fontSize: 14,
-          }}
-        >
-          {effect > 0
-            ? `You get back ${formatAmount(effect)}`
-            : `You owe ${formatAmount(-effect)}`}
-        </Text>
-      ) : null}
-      {s.disputes.length ? (
-        <Text style={{ color: c.expense, fontSize: 13 }}>
-          Questioned by {s.disputes.map((d) => d.name).join(", ")}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function PaymentCard({ m }: { m: ShownMessage }) {
-  const c = useColors();
-  const meta = (m.meta ?? {}) as {
-    amount?: number;
-    from?: { name?: string; userId?: number | null } | string;
-    to?: { name?: string; userId?: number | null } | string;
-    removed?: boolean;
-  };
-  const nameOf = (x: typeof meta.from) =>
-    typeof x === "string" ? x : (x?.name ?? "Someone");
-  return (
-    <View
-      style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}
-    >
-      <View style={styles.cardTop}>
-        <SymbolView
-          name="indianrupeesign.circle.fill"
-          size={18}
-          tintColor={c.income}
-        />
-        <Text style={[styles.cardTitle, { color: c.foreground }]}>
-          {nameOf(meta.from)} paid {nameOf(meta.to)}
-        </Text>
-        <Text
-          style={[
-            styles.cardTotal,
-            {
-              color: c.foreground,
-              textDecorationLine: meta.removed ? "line-through" : "none",
-            },
-          ]}
-        >
-          {formatAmount(meta.amount ?? 0)}
-        </Text>
-      </View>
-      {meta.removed ? (
-        <Text style={{ color: c.muted, fontSize: 13 }}>Payment removed</Text>
-      ) : null}
-    </View>
+      {Math.abs(value) < 1
+        ? "settled"
+        : `${value > 0 ? "+" : "−"}${formatAmount(Math.abs(value))}`}
+    </Text>
   );
 }
 
@@ -174,6 +85,12 @@ export default function ChatRoomScreen() {
   const ops = useOutbox((s) => s.ops);
   const [text, setText] = useState("");
   const [reply, setReply] = useState<Quote | null>(null);
+  /** Selection mode (long press): ids of the picked messages. */
+  const [picked, setPicked] = useState<number[]>([]);
+  const selecting = picked.length > 0;
+  /** The group owner's per-member breakdown under the balance strip. */
+  const [open, setOpen] = useState(false);
+  const swipe = usePrefs((s) => s.swipe);
   const kb = useAnimatedKeyboard();
   const lift = useAnimatedStyle(() => ({ paddingBottom: kb.height.value }));
   // The home-indicator inset only matters while the keyboard is down.
@@ -198,10 +115,18 @@ export default function ChatRoomScreen() {
     () => q.messages.reduce((a, m) => (m.id > a ? m.id : a), 0),
     [q.messages],
   );
+  // A peek from the chat list (touch and hold) doesn't count as read.
+  const preview = useIsPreview();
   useEffect(() => {
-    if (newestReal > 0) markRead(key, newestReal);
-  }, [key, newestReal]);
+    if (newestReal > 0 && !preview) markRead(key, newestReal);
+  }, [key, newestReal, preview]);
   useEffect(() => () => stopTyping(), []);
+  // Coming back from a bill or payment: show the latest balance and cards.
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: roomKey(key) });
+    }, [key]),
+  );
 
   const send = () => {
     const body = text.trim();
@@ -220,70 +145,89 @@ export default function ChatRoomScreen() {
       text: m.kind === "text" ? m.body : (m.split?.description ?? "Payment"),
     });
 
-  const actions = (m: ShownMessage) => {
-    if (m.id < 0) {
-      // Not sent yet.
-      const op = ops.find((o) => o.kind === "chat.send" && o.tempId === m.id);
-      if (!op) return;
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: m._error ?? "Waiting to send",
-          options: ["Try again", "Delete", "Cancel"],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
-        },
-        (i) => {
-          if (i === 0) retryOp(op.opId);
-          if (i === 1) discardOp(op.opId);
-        },
-      );
-      return;
-    }
-    haptic("medium");
-    const canUnsend = m.mine && m.kind === "text" && !m.deleted;
-    const options = [
-      "Reply",
-      ...(m.kind === "text" && !m.deleted ? ["Copy"] : []),
-      "Delete for me",
-      ...(canUnsend ? ["Delete for everyone"] : []),
-      "Cancel",
-    ];
+  /** A message not sent yet: try again or drop it. */
+  const unsent = (m: ShownMessage) => {
+    const op = ops.find((o) => o.kind === "chat.send" && o.tempId === m.id);
+    if (!op) return;
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options,
-        cancelButtonIndex: options.length - 1,
-        destructiveButtonIndex: options
-          .map((o, i) => (o.startsWith("Delete") ? i : -1))
-          .filter((i) => i >= 0),
+        title: m._error ?? "Waiting to send",
+        options: ["Try again", "Delete", "Cancel"],
+        destructiveButtonIndex: 1,
+        cancelButtonIndex: 2,
       },
       (i) => {
-        const pick = options[i];
-        if (pick === "Reply") startReply(m);
-        if (pick === "Copy") void Clipboard.setStringAsync(m.body);
-        if (pick === "Delete for me")
-          void hideMessage(m.id)
-            .then(() =>
-              queryClient.invalidateQueries({ queryKey: roomKey(key) }),
-            )
-            .catch((e: Error) => Alert.alert("Couldn't delete", e.message));
-        if (pick === "Delete for everyone")
-          void deleteMessage(m.id)
-            .then(() =>
-              queryClient.invalidateQueries({ queryKey: roomKey(key) }),
-            )
-            .catch((e: Error) => Alert.alert("Couldn't delete", e.message));
+        if (i === 0) retryOp(op.opId);
+        if (i === 1) discardOp(op.opId);
       },
     );
   };
 
-  const settle = async () => {
+  const toggle = (m: ShownMessage) => {
+    haptic("select");
+    setPicked((p) =>
+      p.includes(m.id) ? p.filter((id) => id !== m.id) : [...p, m.id],
+    );
+  };
+  /** Long press: starts selection mode (or adds to it). */
+  const hold = (m: ShownMessage) => {
+    if (m.id < 0) return unsent(m);
+    if (selecting) return toggle(m);
+    haptic("medium");
+    Keyboard.dismiss();
+    setPicked([m.id]);
+  };
+  const tap = (m: ShownMessage) => {
+    if (selecting) {
+      if (m.id > 0) toggle(m);
+      return;
+    }
+    if (m.id < 0) unsent(m);
+  };
+
+  const chosen = q.messages.filter((m) => picked.includes(m.id));
+  const texts = chosen.filter((m) => m.kind === "text" && !m.deleted);
+  const canCopy = chosen.length > 0 && texts.length === chosen.length;
+  const canUnsend =
+    chosen.length > 0 &&
+    chosen.every((m) => m.mine && m.kind === "text" && !m.deleted);
+  const done = () => setPicked([]);
+  const refreshRoom = () =>
+    queryClient.invalidateQueries({ queryKey: roomKey(key) });
+  const removeChosen = (everyone: boolean) => {
+    const ids = chosen.map((m) => m.id);
+    done();
+    haptic("success");
+    void Promise.all(
+      ids.map((id) => (everyone ? deleteMessage(id) : hideMessage(id))),
+    )
+      .then(refreshRoom)
+      .catch((e: Error) => {
+        void refreshRoom();
+        Alert.alert("Couldn't delete", e.message);
+      });
+  };
+
+  const groupOwner = d?.room.kind === "group" && d.room.isOwner;
+  const groupQuery = d?.room.groupId ? `&groupId=${d.room.groupId}` : "";
+  /** Settle up: with the other person, or (group owner) one member. */
+  const settle = async (memberPersonId?: number) => {
     if (!d) return;
+    if (groupOwner) {
+      const owing = d.balance.members.filter((m) => Math.abs(m.net) >= 1);
+      const only = owing.length === 1 ? owing[0] : undefined;
+      const pid = memberPersonId ?? only?.personId;
+      if (pid) router.push(`/settle?personId=${pid}${groupQuery}`);
+      else setOpen(true);
+      return;
+    }
     try {
       const personId =
-        d.balance.kind === "direct"
-          ? (d.balance.myPersonId ?? (await ensurePerson(key)))
-          : null;
-      if (personId) router.push(`/settle?personId=${personId}`);
+        d.balance.myPersonId ??
+        (await ensurePerson(
+          d.balance.kind === "direct" ? key : `u${d.balance.other.id}`,
+        ));
+      router.push(`/settle?personId=${personId}${groupQuery}`);
     } catch (e) {
       Alert.alert("Couldn't open", (e as Error).message);
     }
@@ -313,26 +257,24 @@ export default function ChatRoomScreen() {
     return " · Sent";
   };
 
-  const render = ({ item: m }: { item: ShownMessage }) => {
+  const bubble = (m: ShownMessage) => {
     if (m.kind === "split")
       return (
-        <Pressable onLongPress={() => actions(m)} style={styles.cardWrap}>
+        <View style={styles.cardWrap}>
           <SplitCard m={m} />
-        </Pressable>
+        </View>
       );
     if (m.kind === "settlement")
       return (
-        <Pressable onLongPress={() => actions(m)} style={styles.cardWrap}>
+        <View style={styles.cardWrap}>
           <PaymentCard m={m} />
-        </Pressable>
+        </View>
       );
     if (m.kind !== "text")
       return <Text style={[styles.system, { color: c.muted }]}>{m.body}</Text>;
     const mine = m.mine;
     return (
-      <Pressable
-        onLongPress={() => actions(m)}
-        onPress={m.id < 0 ? () => actions(m) : undefined}
+      <View
         style={[
           styles.bubbleRow,
           { justifyContent: mine ? "flex-end" : "flex-start" },
@@ -356,12 +298,12 @@ export default function ChatRoomScreen() {
             <View
               style={[
                 styles.quote,
-                { borderLeftColor: mine ? "#fff" : c.primary },
+                { borderLeftColor: mine ? c.onPrimary : c.primary },
               ]}
             >
               <Text
                 style={{
-                  color: mine ? "#fff" : c.primary,
+                  color: mine ? c.onPrimary : c.primary,
                   fontSize: 12,
                   fontWeight: "600",
                 }}
@@ -370,7 +312,7 @@ export default function ChatRoomScreen() {
               </Text>
               <Text
                 style={{
-                  color: mine ? "rgba(255,255,255,0.85)" : c.muted,
+                  color: mine ? withAlpha(c.onPrimary, 0.85) : c.muted,
                   fontSize: 13,
                 }}
                 numberOfLines={2}
@@ -381,7 +323,7 @@ export default function ChatRoomScreen() {
           ) : null}
           <Text
             style={{
-              color: mine ? "#fff" : c.foreground,
+              color: mine ? c.onPrimary : c.foreground,
               fontSize: 16,
               fontStyle: m.deleted ? "italic" : "normal",
             }}
@@ -390,7 +332,7 @@ export default function ChatRoomScreen() {
           </Text>
           <Text
             style={{
-              color: mine ? "rgba(255,255,255,0.75)" : c.muted,
+              color: mine ? withAlpha(c.onPrimary, 0.75) : c.muted,
               fontSize: 11,
               alignSelf: "flex-end",
             }}
@@ -399,32 +341,134 @@ export default function ChatRoomScreen() {
             {tick(m)}
           </Text>
         </View>
-      </Pressable>
+      </View>
+    );
+  };
+
+  const render = ({ item: m }: { item: ShownMessage }) => {
+    const on = picked.includes(m.id);
+    const content = bubble(m);
+    if (!content) return null;
+    return (
+      <SwipeReply
+        enabled={swipe && !selecting && m.id > 0 && !m.deleted}
+        onReply={() => startReply(m)}
+      >
+        <Pressable
+          onLongPress={() => hold(m)}
+          onPress={() => tap(m)}
+          delayLongPress={350}
+          style={[
+            styles.pickRow,
+            on && { backgroundColor: withAlpha(c.primary, 0.14) },
+          ]}
+          accessibilityState={selecting ? { selected: on } : undefined}
+        >
+          {selecting ? (
+            <SymbolView
+              name={on ? "checkmark.circle.fill" : "circle"}
+              size={22}
+              tintColor={on ? c.primary : c.muted}
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>{content}</View>
+        </Pressable>
+      </SwipeReply>
     );
   };
 
   return (
     <>
+      {selecting ? (
+        <Stack.Toolbar placement="right">
+          {picked.length === 1 ? (
+            <Stack.Toolbar.Button
+              icon="arrowshape.turn.up.left"
+              accessibilityLabel="Reply"
+              onPress={() => {
+                if (chosen[0]) startReply(chosen[0]);
+                done();
+              }}
+            />
+          ) : null}
+          {canCopy ? (
+            <Stack.Toolbar.Button
+              icon="doc.on.doc"
+              accessibilityLabel="Copy"
+              onPress={() => {
+                void Clipboard.setStringAsync(
+                  texts.map((m) => m.body).join("\n"),
+                );
+                haptic("success");
+                done();
+              }}
+            />
+          ) : null}
+          <Stack.Toolbar.Menu icon="trash" accessibilityLabel="Delete">
+            <Stack.Toolbar.MenuAction
+              icon="eye.slash"
+              destructive
+              onPress={() => removeChosen(false)}
+            >
+              Delete for me
+            </Stack.Toolbar.MenuAction>
+            {canUnsend ? (
+              <Stack.Toolbar.MenuAction
+                icon="trash"
+                destructive
+                onPress={() => removeChosen(true)}
+              >
+                Delete for everyone
+              </Stack.Toolbar.MenuAction>
+            ) : null}
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+      ) : null}
       <Stack.Screen
         options={{
           title: d?.room.title ?? "",
-          headerTitle: () => (
-            <View style={{ alignItems: "center" }}>
-              <Text
-                style={{ color: c.foreground, fontSize: 17, fontWeight: "600" }}
-              >
-                {d?.room.title ?? ""}
-              </Text>
-              <Text
-                style={{
-                  color: typing.length ? c.primary : c.muted,
-                  fontSize: 12,
-                }}
-              >
-                {typing.length ? "typing…" : (d?.room.subtitle ?? "")}
-              </Text>
-            </View>
-          ),
+          headerBackVisible: !selecting,
+          gestureEnabled: !selecting,
+          headerLeft: selecting
+            ? () => (
+                <Pressable onPress={done} hitSlop={10}>
+                  <Text style={{ color: c.primary, fontSize: 17 }}>Cancel</Text>
+                </Pressable>
+              )
+            : undefined,
+          headerTitle: selecting
+            ? () => (
+                <Text
+                  style={{
+                    color: c.foreground,
+                    fontSize: 17,
+                    fontWeight: "600",
+                  }}
+                >
+                  {picked.length} selected
+                </Text>
+              )
+            : () => (
+                <View style={{ alignItems: "center" }}>
+                  <Text
+                    style={{
+                      color: c.foreground,
+                      fontSize: 17,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {d?.room.title ?? ""}
+                  </Text>
+                  <Text
+                    style={{
+                      color: typing.length ? c.primary : c.muted,
+                      fontSize: 12,
+                    }}
+                  >
+                    {typing.length ? "typing…" : (d?.room.subtitle ?? "")}
+                  </Text>
+                </View>
+              ),
         }}
       />
       {/* Follows the keyboard frame by frame (and always lets go when it
@@ -437,21 +481,42 @@ export default function ChatRoomScreen() {
               { backgroundColor: c.card, borderBottomColor: c.border },
             ]}
           >
-            <Text
-              style={{
-                flex: 1,
-                color:
-                  Math.abs(net) < 1 ? c.muted : net > 0 ? c.income : c.expense,
-                fontSize: 15,
-                fontWeight: "600",
+            <Pressable
+              onPress={() => {
+                haptic("select");
+                setOpen((o) => !o);
               }}
+              style={styles.stripMain}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityHint="Shows how the balance adds up"
             >
-              {Math.abs(net) < 1
-                ? "All settled"
-                : net > 0
-                  ? `${d.room.kind === "group" ? "They owe you" : "Owes you"} ${formatAmount(net)}`
-                  : `You owe ${formatAmount(-net)}`}
-            </Text>
+              <Text
+                style={{
+                  flexShrink: 1,
+                  color:
+                    Math.abs(net) < 1
+                      ? c.muted
+                      : net > 0
+                        ? c.income
+                        : c.expense,
+                  fontSize: 15,
+                  fontWeight: "600",
+                }}
+                numberOfLines={1}
+              >
+                {Math.abs(net) < 1
+                  ? "All settled"
+                  : net > 0
+                    ? `${groupOwner ? "They owe you" : "Owes you"} ${formatAmount(net)}`
+                    : `You owe ${formatAmount(-net)}`}
+              </Text>
+              <SymbolView
+                name={open ? "chevron.up" : "chevron.down"}
+                size={12}
+                tintColor={c.muted}
+              />
+            </Pressable>
             {d.room.isOwner ? (
               <Pressable onPress={() => void addBill()} hitSlop={8}>
                 <Text
@@ -461,7 +526,7 @@ export default function ChatRoomScreen() {
                 </Text>
               </Pressable>
             ) : null}
-            {d.balance.kind === "direct" ? (
+            {Math.abs(net) >= 1 ? (
               <Pressable onPress={() => void settle()} hitSlop={8}>
                 <Text
                   style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}
@@ -472,10 +537,92 @@ export default function ChatRoomScreen() {
             ) : null}
           </View>
         ) : null}
+        {d && open ? (
+          <View
+            style={[
+              styles.breakdown,
+              { backgroundColor: c.card, borderBottomColor: c.border },
+            ]}
+          >
+            {groupOwner ? (
+              d.balance.members.length ? (
+                d.balance.members.map((m) => (
+                  <View key={m.personId} style={styles.memberRow}>
+                    <Text
+                      style={{ flex: 1, color: c.foreground, fontSize: 15 }}
+                      numberOfLines={1}
+                    >
+                      {m.name}
+                    </Text>
+                    <Text
+                      style={{
+                        color:
+                          Math.abs(m.net) < 1
+                            ? c.muted
+                            : m.net > 0
+                              ? c.income
+                              : c.expense,
+                        fontSize: 15,
+                        fontWeight: "600",
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {Math.abs(m.net) < 1
+                        ? "settled"
+                        : `${m.net > 0 ? "+" : "−"}${formatAmount(Math.abs(m.net))}`}
+                    </Text>
+                    <Pressable
+                      onPress={() => void settle(m.personId)}
+                      disabled={Math.abs(m.net) < 1}
+                      hitSlop={8}
+                    >
+                      <Text
+                        style={{
+                          color: Math.abs(m.net) < 1 ? c.muted : c.primary,
+                          fontSize: 15,
+                          fontWeight: "600",
+                        }}
+                      >
+                        Settle
+                      </Text>
+                    </Pressable>
+                  </View>
+                ))
+              ) : (
+                <Text style={{ color: c.muted, fontSize: 14 }}>
+                  No members yet.
+                </Text>
+              )
+            ) : (
+              <>
+                <View style={styles.memberRow}>
+                  <Text style={{ flex: 1, color: c.foreground, fontSize: 15 }}>
+                    From your bills with them
+                  </Text>
+                  <Signed value={d.balance.fromMyBooks} />
+                </View>
+                <View style={styles.memberRow}>
+                  <Text style={{ flex: 1, color: c.foreground, fontSize: 15 }}>
+                    From {d.balance.other.name.split(" ")[0]}'s bills with you
+                  </Text>
+                  <Signed value={d.balance.fromTheirBooks} />
+                </View>
+              </>
+            )}
+            <Text style={{ color: c.muted, fontSize: 12 }}>
+              {groupOwner
+                ? "Overall with each member, across all bills and groups, the same as on the group page. Payments anyone records count here."
+                : d.room.kind === "group"
+                  ? `Everything between you and ${d.balance.other.name.split(" ")[0]}, this group and any other bills. Payments either of you records count here.`
+                  : "Every bill and payment between you, whoever recorded it."}
+            </Text>
+          </View>
+        ) : null}
         <FlatList
           inverted
           data={items}
           keyExtractor={(m) => String(m.id)}
+          extraData={picked}
           renderItem={render}
           contentContainerStyle={{ padding: 12, gap: 6 }}
           onEndReached={() => void fetchOlder(key).catch(() => {})}
@@ -571,7 +718,7 @@ export default function ChatRoomScreen() {
             ]}
             accessibilityLabel="Send"
           >
-            <SymbolView name="arrow.up" size={18} tintColor="#fff" />
+            <SymbolView name="arrow.up" size={18} tintColor={c.onPrimary} />
           </Pressable>
         </View>
       </Animated.View>
@@ -588,6 +735,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  stripMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  breakdown: {
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  memberRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  pickRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
   bubbleRow: { flexDirection: "row" },
   bubble: {
     maxWidth: "80%",
@@ -599,17 +762,6 @@ const styles = StyleSheet.create({
   quote: { borderLeftWidth: 3, paddingLeft: 8, marginBottom: 4 },
   system: { textAlign: "center", fontSize: 13, paddingVertical: 6 },
   cardWrap: { alignItems: "center" },
-  card: {
-    width: "88%",
-    borderRadius: 16,
-    padding: 12,
-    gap: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  cardTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardTitle: { flex: 1, fontSize: 16, fontWeight: "600" },
-  cardTotal: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  shareRow: { flexDirection: "row", justifyContent: "space-between" },
   replyBar: {
     flexDirection: "row",
     alignItems: "center",

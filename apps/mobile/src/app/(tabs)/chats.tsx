@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { Link } from "expo-router";
 import {
   FlatList,
   Pressable,
@@ -10,7 +10,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
-import { type ChatRoomItem, useChatLive, useChatRooms } from "@/lib/chat";
+import {
+  type ChatRoomItem,
+  markRead,
+  useChatLive,
+  useChatRooms,
+} from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -41,65 +46,87 @@ function Row({ room }: { room: ChatRoomItem }) {
       ? `${last.mine ? "You: " : room.kind === "group" && last.senderName ? `${last.senderName.split(" ")[0]}: ` : ""}${last.text}`
       : "No messages yet";
   return (
-    <Pressable
-      onPress={() => {
-        haptic("select");
-        router.push(`/chat/${room.key}`);
-      }}
-      style={({ pressed }) => [
-        styles.row,
-        pressed && { backgroundColor: c.border },
-      ]}
-    >
-      <View>
-        {room.kind === "group" ? (
-          <EntityIcon
-            icon={room.icon ?? "users"}
-            color={room.color ?? c.primary}
-            size={48}
-          />
-        ) : (
-          <Avatar name={room.title} linked size={48} />
-        )}
-        {room.online ? (
-          <View style={[styles.dot, { borderColor: c.background }]} />
-        ) : null}
-      </View>
-      <View style={styles.middle}>
-        <View style={styles.top}>
-          <Text
-            style={[styles.title, { color: c.foreground }]}
-            numberOfLines={1}
-          >
-            {room.title}
-          </Text>
-          <Text
-            style={{ color: room.unread ? c.primary : c.muted, fontSize: 13 }}
-          >
-            {last ? when(room.lastMessageAt) : ""}
-          </Text>
-        </View>
-        <View style={styles.top}>
-          <Text
-            style={{
-              flex: 1,
-              color: typing.length ? c.primary : c.muted,
-              fontSize: 15,
-            }}
-            numberOfLines={2}
-          >
-            {preview}
-          </Text>
-          {room.unread ? (
-            <View style={[styles.badge, { backgroundColor: c.primary }]}>
-              <Text style={styles.badgeText}>
-                {room.unread > 99 ? "99+" : room.unread}
-              </Text>
+    <Link href={`/chat/${room.key}`} asChild>
+      <Link.Trigger>
+        {/* Layout on an inner view: Link passes props through and
+            can't carry a style function. */}
+        <Pressable onPressIn={() => haptic("select")}>
+          {({ pressed }) => (
+            <View
+              style={[styles.row, pressed && { backgroundColor: c.border }]}
+            >
+              <View>
+                {room.kind === "group" ? (
+                  <EntityIcon
+                    icon={room.icon ?? "users"}
+                    color={room.color ?? c.primary}
+                    size={48}
+                  />
+                ) : (
+                  <Avatar name={room.title} linked size={48} />
+                )}
+                {room.online ? (
+                  <View style={[styles.dot, { borderColor: c.background }]} />
+                ) : null}
+              </View>
+              <View style={styles.middle}>
+                <View style={styles.top}>
+                  <Text
+                    style={[styles.title, { color: c.foreground }]}
+                    numberOfLines={1}
+                  >
+                    {room.title}
+                  </Text>
+                  <Text
+                    style={{
+                      color: room.unread ? c.primary : c.muted,
+                      fontSize: 13,
+                    }}
+                  >
+                    {last ? when(room.lastMessageAt) : ""}
+                  </Text>
+                </View>
+                <View style={styles.top}>
+                  <Text
+                    style={{
+                      flex: 1,
+                      color: typing.length ? c.primary : c.muted,
+                      fontSize: 15,
+                    }}
+                    numberOfLines={2}
+                  >
+                    {preview}
+                  </Text>
+                  {room.unread ? (
+                    <View
+                      style={[styles.badge, { backgroundColor: c.primary }]}
+                    >
+                      <Text style={[styles.badgeText, { color: c.onPrimary }]}>
+                        {room.unread > 99 ? "99+" : room.unread}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
             </View>
-          ) : null}
-        </View>
-      </View>
-    </Pressable>
+          )}
+        </Pressable>
+      </Link.Trigger>
+      {/* Touch and hold: peek at the chat (not marked read) + actions. */}
+      <Link.Preview />
+      {room.unread && last ? (
+        <Link.Menu>
+          <Link.MenuAction
+            title="Mark as read"
+            icon="checkmark.message"
+            onPress={() => {
+              markRead(room.key, last.id);
+              haptic("success");
+            }}
+          />
+        </Link.Menu>
+      ) : null}
+    </Link>
   );
 }
 

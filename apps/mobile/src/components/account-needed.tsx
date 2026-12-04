@@ -59,7 +59,9 @@ export function AccountNeeded(props: {
             { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <Text style={styles.buttonText}>Create a free account</Text>
+          <Text style={[styles.buttonText, { color: c.onPrimary }]}>
+            Create a free account
+          </Text>
         </Pressable>
         <Pressable
           onPress={() => askForAccount(props.body, "signin")}

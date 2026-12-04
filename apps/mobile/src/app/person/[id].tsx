@@ -1,7 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type SFSymbol, SymbolView } from "expo-symbols";
 import {
-  ActionSheetIOS,
   Alert,
   Pressable,
   RefreshControl,
@@ -79,32 +78,19 @@ export default function PersonScreen() {
   const net = listed?.balance.net ?? q.data?.balance.net ?? 0;
   const key = person ? chatKeyFor(person) : null;
 
-  const more = () => {
+  const confirmRemove = () => {
     if (!person) return;
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: person.name,
-        options: ["Edit", "Remove", "Cancel"],
-        destructiveButtonIndex: 1,
-        cancelButtonIndex: 2,
-      },
-      (i) => {
-        if (i === 0) router.push(`/person/new?id=${id}`);
-        if (i === 1)
-          Alert.alert(
-            `Remove ${person.name}?`,
-            "Only people with no bills or payments can be removed.",
-            [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Remove",
-                style: "destructive",
-                onPress: () =>
-                  remove.mutate(id, { onSuccess: () => router.back() }),
-              },
-            ],
-          );
-      },
+    Alert.alert(
+      `Remove ${person.name}?`,
+      "Only people with no bills or payments can be removed.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => remove.mutate(id, { onSuccess: () => router.back() }),
+        },
+      ],
     );
   };
 
@@ -181,20 +167,25 @@ export default function PersonScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: person?.name ?? "",
-          headerRight: () => (
-            <Pressable hitSlop={10} onPress={more} accessibilityLabel="More">
-              <SymbolView
-                name="ellipsis.circle"
-                size={24}
-                tintColor={c.primary}
-              />
-            </Pressable>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: person?.name ?? "" }} />
+      {/* The native pull-down menu, no action sheet. */}
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            icon="pencil"
+            onPress={() => router.push(`/person/new?id=${id}`)}
+          >
+            Edit
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="trash"
+            destructive
+            onPress={confirmRemove}
+          >
+            Remove
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}

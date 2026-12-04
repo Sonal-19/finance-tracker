@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount } from "@/components/account-needed";
 import { AppIconPicker } from "@/components/app-icon-picker";
+import { ThemePicker } from "@/components/theme-picker";
 import { api } from "@/lib/api";
 import { moveDeviceData } from "@/lib/auth";
 import { API_URL, SITE_URL } from "@/lib/config";
@@ -188,7 +189,11 @@ export default function SettingsScreen() {
                 }
                 style={[styles.accountButton, { backgroundColor: c.primary }]}
               >
-                <Text style={styles.accountButtonText}>Create account</Text>
+                <Text
+                  style={[styles.accountButtonText, { color: c.onPrimary }]}
+                >
+                  Create account
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() =>
@@ -260,6 +265,11 @@ export default function SettingsScreen() {
             title="Budgets"
             onPress={() => router.push("/budgets")}
           />
+        </View>
+
+        <Text style={label}>APPEARANCE</Text>
+        <View style={card}>
+          <ThemePicker />
         </View>
 
         <Text style={label}>APP ICON</Text>

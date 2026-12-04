@@ -13,6 +13,19 @@
       "port": 4300
     },
     {
+      "name": "api-localdb",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_URL=postgres://localhost/finance_tracker",
+        "bun",
+        "run",
+        "--cwd",
+        "apps/api",
+        "dev"
+      ],
+      "port": 4300
+    },
+    {
       "name": "web",
       "runtimeExecutable": "bun",
       "runtimeArgs": [

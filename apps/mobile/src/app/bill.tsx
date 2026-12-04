@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { CategoryPicker } from "@/components/category-picker";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
@@ -237,7 +238,7 @@ export default function BillScreen() {
     >
       <Text
         style={{
-          color: on ? "#fff" : c.foreground,
+          color: on ? c.onPrimary : c.foreground,
           fontSize: 15,
           fontWeight: "500",
         }}
@@ -252,6 +253,8 @@ export default function BillScreen() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="interactive"
     >
       <SheetHeader
@@ -410,19 +413,12 @@ export default function BillScreen() {
       ) : null}
 
       <SectionLabel>CATEGORY (YOUR SHARE)</SectionLabel>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
-      >
-        {chip("auto", "Auto", categoryId === null, () => setCategoryId(null))}
-        {cats.map((x) =>
-          chip(String(x.id), x.name, categoryId === x.id, () => {
-            haptic("select");
-            setCategoryId(x.id);
-          }),
-        )}
-      </ScrollView>
+      <CategoryPicker
+        categories={cats}
+        value={categoryId}
+        onChange={setCategoryId}
+        autoLabel="Auto"
+      />
 
       {editId ? (
         <Pressable onPress={remove} style={{ padding: 12 }}>

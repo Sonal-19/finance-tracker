@@ -10,12 +10,12 @@ import {
   DefaultTheme,
   router,
   Stack,
+  type Theme,
   ThemeProvider,
   usePathname,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
-import { useColorScheme } from "react-native";
+import { useEffect, useMemo } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
@@ -24,9 +24,16 @@ import { clearOutbox } from "@/lib/outbox";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
-import { shareSession, useWidgetSync } from "@/lib/shared";
+import { shareSession, usePendingOpen, useWidgetSync } from "@/lib/shared";
+import { useColors } from "@/lib/theme";
+import { useThemeSync } from "@/lib/theme-sync";
 
 SplashScreen.preventAutoHideAsync();
+
+/** A link that opens the app (widget, Control Center, Shortcuts:
+ * `financetracker://add`) still gets the tabs underneath, so the add form is
+ * a sheet over Home rather than a bare full-screen page under the status bar. */
+export const unstable_settings = { initialRouteName: "(tabs)" };
 
 /** Live chat: only with an account. */
 function ChatSocket() {
@@ -38,6 +45,7 @@ function ChatSocket() {
  * quick actions read the same hooks, which answer from the device then). */
 function InApp() {
   useWidgetSync();
+  usePendingOpen();
   const recent = useTransactions();
   const last = recent.data?.pages[0]?.items.find((t) => t.type === "debit");
 
@@ -61,7 +69,9 @@ function InApp() {
 /** Form sheets for the manage screens' add / edit forms. */
 const sheet: NativeStackNavigationOptions = {
   presentation: "formSheet",
-  sheetAllowedDetents: [0.75, 1],
+  // Full height: these forms type, and a shorter sheet is pushed up by the
+  // keyboard until its header slides under the status bar.
+  sheetAllowedDetents: [1],
   sheetGrabberVisible: true,
   sheetCornerRadius: 28,
 };
@@ -77,13 +87,30 @@ const list = (title: string): NativeStackNavigationOptions => ({
 });
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
   const token = useSession((s) => s.token);
   const guest = useSession((s) => s.guest);
   const inApp = !!token || guest;
   const hydrate = useSession((s) => s.hydrate);
   usePush(!!token);
   useQuickActionRouting();
+  useThemeSync(!!token);
+  const c = useColors();
+  // Headers, tab bar and sheets in the theme's own colours (AMOLED black).
+  const navTheme = useMemo<Theme>(() => {
+    const base = c.dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: c.primary,
+        background: c.background,
+        card: c.dark ? c.card : c.background,
+        text: c.foreground,
+        border: c.border,
+        notification: c.destructive,
+      },
+    };
+  }, [c]);
 
   useEffect(() => {
     void hydrate();
@@ -122,7 +149,7 @@ export default function RootLayout() {
         client={queryClient}
         persistOptions={persistOptions}
       >
-        <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={navTheme}>
           {inApp ? <InApp /> : null}
           {token ? <ChatSocket /> : null}
           <Stack screenOptions={{ headerShown: false }}>
@@ -132,11 +159,14 @@ export default function RootLayout() {
                 name="add"
                 // A widget/shortcut link with other params opens a fresh form.
                 getId={({ params }) => JSON.stringify(params ?? {})}
+                options={sheet}
+              />
+              <Stack.Screen
+                name="scan"
                 options={{
-                  presentation: "formSheet",
-                  sheetAllowedDetents: [0.75, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
+                  presentation: "fullScreenModal",
+                  animation: "fade",
+                  statusBarStyle: "light",
                 }}
               />
               <Stack.Screen

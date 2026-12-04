@@ -60,6 +60,9 @@ export default function EditBook() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
     >
       <SheetHeader
         title={id ? "Edit book" : "New book"}

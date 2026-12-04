@@ -1,0 +1,365 @@
+import { SymbolView } from "expo-symbols";
+import { useMemo, useState } from "react";
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { haptic } from "@/lib/haptics";
+import { useColors } from "@/lib/theme";
+import { EntityIcon } from "./ui";
+
+export type PickerCategory = {
+  id: number;
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+  txnCount?: number;
+};
+
+/** How many of the most-used categories get a one-tap chip. */
+const QUICK = 6;
+
+/**
+ * Category choice that stays one row tall however many categories there
+ * are: the chosen one (tap to open the full, searchable grid) and a single
+ * scrolling line of the most-used ones. `autoLabel` adds a "no category"
+ * option (the bill's "Auto"), chosen when `value` is null.
+ */
+export function CategoryPicker(props: {
+  categories: PickerCategory[];
+  value: number | null;
+  onChange: (id: number | null) => void;
+  autoLabel?: string;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const sorted = useMemo(
+    () =>
+      [...props.categories].sort(
+        (a, b) => (b.txnCount ?? 0) - (a.txnCount ?? 0),
+      ),
+    [props.categories],
+  );
+  const selected = sorted.find((x) => x.id === props.value);
+  const quick = sorted.slice(0, QUICK);
+  // The chosen one is always first in the quick line, even if rarely used.
+  if (selected && !quick.includes(selected)) quick.unshift(selected);
+
+  const pick = (id: number | null) => {
+    haptic("select");
+    props.onChange(id);
+    setOpen(false);
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <Pressable
+        onPress={() => {
+          haptic("tap");
+          setOpen(true);
+        }}
+        style={({ pressed }) => [
+          styles.field,
+          { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={`Category: ${selected?.name ?? props.autoLabel ?? "none"}. Choose`}
+      >
+        {selected ? (
+          <EntityIcon icon={selected.icon} color={selected.color} size={34} />
+        ) : (
+          <View style={[styles.emptyIcon, { borderColor: c.border }]}>
+            <SymbolView name="tag" size={16} tintColor={c.muted} />
+          </View>
+        )}
+        <Text
+          style={[
+            styles.fieldText,
+            { color: selected || props.autoLabel ? c.foreground : c.muted },
+          ]}
+          numberOfLines={1}
+        >
+          {selected?.name ?? props.autoLabel ?? "Choose a category"}
+        </Text>
+        <Text style={{ color: c.muted, fontSize: 14 }}>
+          {props.categories.length} ›
+        </Text>
+      </Pressable>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.quick}
+        keyboardShouldPersistTaps="handled"
+      >
+        {props.autoLabel ? (
+          <Chip
+            label={props.autoLabel}
+            on={props.value === null}
+            onPress={() => pick(null)}
+          />
+        ) : null}
+        {quick.map((x) => (
+          <Chip
+            key={x.id}
+            label={x.name}
+            color={x.color}
+            on={x.id === props.value}
+            onPress={() => pick(x.id)}
+          />
+        ))}
+      </ScrollView>
+
+      <Modal
+        visible={open}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setOpen(false)}
+      >
+        <Grid
+          categories={sorted}
+          value={props.value}
+          autoLabel={props.autoLabel}
+          onPick={pick}
+          onClose={() => setOpen(false)}
+        />
+      </Modal>
+    </View>
+  );
+}
+
+function Chip(props: {
+  label: string;
+  color?: string | null;
+  on: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const fill = props.color ?? c.primary;
+  return (
+    <Pressable
+      onPress={props.onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: props.on ? fill : c.card,
+          borderColor: props.on ? fill : c.border,
+        },
+      ]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: props.on }}
+    >
+      {props.color && !props.on ? (
+        <View style={[styles.dot, { backgroundColor: props.color }]} />
+      ) : null}
+      <Text
+        style={[
+          styles.chipText,
+          // Category colours are picked to carry white text (as on the web).
+          {
+            color: props.on
+              ? props.color
+                ? "#fff"
+                : c.onPrimary
+              : c.foreground,
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {props.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Every category as an icon grid with search, in a page sheet. */
+function Grid(props: {
+  categories: PickerCategory[];
+  value: number | null;
+  autoLabel?: string;
+  onPick: (id: number | null) => void;
+  onClose: () => void;
+}) {
+  const c = useColors();
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s
+      ? props.categories.filter((x) => x.name.toLowerCase().includes(s))
+      : props.categories;
+  }, [q, props.categories]);
+
+  return (
+    <View style={[styles.sheet, { backgroundColor: c.background }]}>
+      <View style={styles.sheetHead}>
+        <Text style={[styles.sheetTitle, { color: c.foreground }]}>
+          Category
+        </Text>
+        <Pressable hitSlop={12} onPress={props.onClose}>
+          <Text style={{ color: c.primary, fontSize: 17, fontWeight: "600" }}>
+            Done
+          </Text>
+        </Pressable>
+      </View>
+      <View style={[styles.search, { backgroundColor: c.surface }]}>
+        <SymbolView name="magnifyingglass" size={16} tintColor={c.muted} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Search categories"
+          placeholderTextColor={c.muted}
+          style={[styles.searchInput, { color: c.foreground }]}
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+        />
+      </View>
+      <FlatList
+        data={shown}
+        keyExtractor={(x) => String(x.id)}
+        numColumns={4}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.grid}
+        ListHeaderComponent={
+          props.autoLabel && !q ? (
+            <Pressable
+              onPress={() => props.onPick(null)}
+              style={[
+                styles.autoRow,
+                {
+                  backgroundColor: props.value === null ? c.accent : c.card,
+                },
+              ]}
+            >
+              <SymbolView
+                name="wand.and.stars"
+                size={18}
+                tintColor={c.primary}
+              />
+              <Text style={{ color: c.foreground, fontSize: 16, flex: 1 }}>
+                {props.autoLabel}
+              </Text>
+              {props.value === null ? (
+                <SymbolView name="checkmark" size={16} tintColor={c.primary} />
+              ) : null}
+            </Pressable>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <Text style={[styles.none, { color: c.muted }]}>
+            No category matches “{q.trim()}”
+          </Text>
+        }
+        renderItem={({ item }) => {
+          const on = item.id === props.value;
+          return (
+            <Pressable
+              onPress={() => props.onPick(item.id)}
+              style={({ pressed }) => [
+                styles.cell,
+                on && { backgroundColor: c.accent },
+                pressed && { opacity: 0.6 },
+              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={item.name}
+            >
+              <EntityIcon icon={item.icon} color={item.color} size={44} />
+              <Text
+                style={[
+                  styles.cellText,
+                  { color: on ? c.accentText : c.foreground },
+                  on && { fontWeight: "600" },
+                ]}
+                numberOfLines={2}
+              >
+                {item.name}
+              </Text>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 10 },
+  field: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  emptyIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fieldText: { flex: 1, fontSize: 17, fontWeight: "500" },
+  quick: { gap: 8 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: 180,
+  },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  chipText: { fontSize: 14, fontWeight: "500" },
+  sheet: { flex: 1 },
+  sheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  sheetTitle: { fontSize: 20, fontWeight: "700" },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
+  grid: { padding: 10, paddingBottom: 40 },
+  autoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    margin: 6,
+    padding: 14,
+    borderRadius: 14,
+  },
+  cell: {
+    width: "25%",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 14,
+  },
+  cellText: { fontSize: 12, textAlign: "center" },
+  none: { textAlign: "center", marginTop: 40, fontSize: 15 },
+});

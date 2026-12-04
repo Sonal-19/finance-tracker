@@ -1,9 +1,10 @@
 import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
 import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { SymbolView } from "expo-symbols";
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   ScrollView,
@@ -16,22 +17,32 @@ import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from "react-native-reanimated";
+import { CategoryPicker } from "@/components/category-picker";
+import { MenuRow } from "@/components/ui";
 import { fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
+import { queueAttachment } from "@/lib/outbox";
 import {
   useAccounts,
   useCategories,
   useSaveTransaction,
   useTransaction,
 } from "@/lib/queries";
+import { canScan, forgetReceiptImage } from "@/lib/receipt";
 import { useColors } from "@/lib/theme";
+import { onColor } from "$/lib/utils/theme";
 
 type Params = {
   type?: string;
   categoryId?: string;
   amount?: string;
   note?: string;
+  /** yyyy-MM-dd (from a scan). */
+  date?: string;
+  accountId?: string;
+  /** A scanned receipt photo to attach (Documents/receipts/…). */
+  receipt?: string;
   /** Edit this transaction. */
   id?: string;
   /** Start from a copy of this one (dated today). */
@@ -68,9 +79,25 @@ export default function AddScreen() {
   const [categoryId, setCategoryId] = useState<number | null>(
     Number(p.categoryId) || null,
   );
-  const [accountId, setAccountId] = useState<number | null>(null);
+  const [accountId, setAccountId] = useState<number | null>(
+    Number(p.accountId) || null,
+  );
   const [bookId, setBookId] = useState<number | null>(null);
-  const [date, setDate] = useState(toYmd(new Date()));
+  const [date, setDate] = useState(
+    p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : toYmd(new Date()),
+  );
+  const [receipt, setReceipt] = useState(p.receipt ?? null);
+  const receiptRef = useRef(receipt);
+  receiptRef.current = receipt;
+  const attached = useRef(false);
+  // A scanned photo that wasn't saved with an entry is dropped.
+  useEffect(
+    () => () => {
+      if (receiptRef.current && !attached.current)
+        forgetReceiptImage(receiptRef.current);
+    },
+    [],
+  );
   const [note, setNote] = useState(p.note ?? "");
   const prefilled = useRef(false);
 
@@ -100,6 +127,8 @@ export default function AddScreen() {
   );
   // Default first (the API orders books that way).
   const activeBooks = (books.data ?? []).filter((b) => b.status === "active");
+  const defaultAccount = active.find((a) => a.defaultSince) ?? active[0];
+  const defaultBook = activeBooks.find((b) => b.defaultSince) ?? activeBooks[0];
 
   // A category of the other type doesn't fit after switching.
   useEffect(() => {
@@ -115,7 +144,7 @@ export default function AddScreen() {
       haptic("warning");
       return;
     }
-    save.save({
+    const id = save.save({
       id: editId || undefined,
       // A string at runtime (Eden `parseDate: false`), typed as Date.
       updatedAt:
@@ -128,12 +157,17 @@ export default function AddScreen() {
       date,
       note: note.trim() || null,
     });
+    if (receipt && id !== null) {
+      attached.current = true;
+      queueAttachment(id, receipt);
+    }
     // Saved on the device; it goes to the server in the background.
     if (router.canGoBack()) router.back();
     else router.replace("/");
   };
 
   const tint = type === "credit" ? c.income : c.expense;
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const keyboard = useAnimatedKeyboard();
   const barStyle = useAnimatedStyle(() => ({
     opacity: keyboard.height.value > 0 ? 1 : 0,
@@ -144,18 +178,41 @@ export default function AddScreen() {
     <>
       {/* The ScrollView must be the sheet's first view for formSheet sizing. */}
       <ScrollView
+        ref={scroll}
         style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        // Keeps the focused field above the keyboard and its toolbar.
+        automaticallyAdjustKeyboardInsets
+        contentInsetAdjustmentBehavior="automatic"
       >
         <View style={styles.header}>
           <Pressable hitSlop={12} onPress={() => router.back()}>
             <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
           </Pressable>
-          <Text style={[styles.headerTitle, { color: c.foreground }]}>
-            {editId ? "Edit transaction" : "New transaction"}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.headerTitle, { color: c.foreground }]}>
+              {editId ? "Edit transaction" : "New transaction"}
+            </Text>
+            {!sourceId && !receipt && canScan() ? (
+              <Pressable
+                hitSlop={10}
+                onPress={() => {
+                  haptic("tap");
+                  router.replace("/scan");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Scan a receipt"
+              >
+                <SymbolView
+                  name="doc.text.viewfinder"
+                  size={20}
+                  tintColor={c.primary}
+                />
+              </Pressable>
+            ) : null}
+          </View>
           <Pressable hitSlop={12} onPress={submit} disabled={!canSave}>
             <Text
               style={[
@@ -197,142 +254,89 @@ export default function AddScreen() {
           />
         </View>
 
-        <Text style={[styles.label, { color: c.muted }]}>CATEGORY</Text>
-        <View style={styles.chips}>
-          {options.map((o) => {
-            const on = o.id === categoryId;
-            return (
-              <Pressable
-                key={o.id}
-                onPress={() => {
-                  haptic("select");
-                  setCategoryId(o.id);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: on ? (o.color ?? c.primary) : c.card,
-                    borderColor: on ? "transparent" : c.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.dot,
-                    { backgroundColor: on ? "#fff" : (o.color ?? c.muted) },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: on ? "#fff" : c.foreground },
-                  ]}
-                >
-                  {o.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {cats.isPending ? <ActivityIndicator /> : null}
-        </View>
+        <CategoryPicker
+          categories={options}
+          value={categoryId}
+          onChange={setCategoryId}
+        />
 
-        {active.length > 1 ? (
-          <>
-            <Text style={[styles.label, { color: c.muted }]}>
-              PAYMENT METHOD
+        <View style={[styles.form, { backgroundColor: c.card }]}>
+          {active.length > 1 ? (
+            <>
+              <MenuRow
+                label="Paid with"
+                value={String(accountId ?? defaultAccount?.id ?? "")}
+                options={active.map((a) => ({
+                  value: String(a.id),
+                  label: a.name,
+                }))}
+                onChange={(v) => setAccountId(Number(v))}
+              />
+              <View style={[styles.line, { backgroundColor: c.border }]} />
+            </>
+          ) : null}
+          {activeBooks.length > 1 ? (
+            <>
+              <MenuRow
+                label="Book"
+                value={String(bookId ?? defaultBook?.id ?? "")}
+                options={activeBooks.map((b) => ({
+                  value: String(b.id),
+                  label: b.name,
+                }))}
+                onChange={(v) => setBookId(Number(v))}
+              />
+              <View style={[styles.line, { backgroundColor: c.border }]} />
+            </>
+          ) : null}
+          <View style={styles.formRow}>
+            <Text style={[styles.cardLabel, { color: c.foreground }]}>
+              Date
             </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.row}
-            >
-              {active.map((a, i) => {
-                const on = accountId ? a.id === accountId : i === 0;
-                return (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => {
-                      haptic("select");
-                      setAccountId(a.id);
-                    }}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: on ? c.primary : c.card,
-                        borderColor: on ? "transparent" : c.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: on ? "#fff" : c.foreground },
-                      ]}
-                    >
-                      {a.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </>
-        ) : null}
-
-        {activeBooks.length > 1 ? (
-          <>
-            <Text style={[styles.label, { color: c.muted }]}>BOOK</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.row}
-            >
-              {activeBooks.map((b) => {
-                const on = bookId ? b.id === bookId : !!b.defaultSince;
-                return (
-                  <Pressable
-                    key={b.id}
-                    onPress={() => {
-                      haptic("select");
-                      setBookId(b.id);
-                    }}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: on ? b.color : c.card,
-                        borderColor: on ? "transparent" : c.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: on ? "#fff" : c.foreground },
-                      ]}
-                    >
-                      {b.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </>
-        ) : null}
-
-        <View style={[styles.card, { backgroundColor: c.card }]}>
-          <Text style={[styles.cardLabel, { color: c.foreground }]}>Date</Text>
-          <Host matchContents>
-            <DatePicker
-              selection={fromYmd(date)}
-              range={{ end: new Date() }}
-              displayedComponents={["date"]}
-              onDateChange={(d) => {
-                haptic("select");
-                setDate(toYmd(d));
-              }}
-              modifiers={[datePickerStyle("compact")]}
-            />
-          </Host>
+            <Host matchContents>
+              <DatePicker
+                selection={fromYmd(date)}
+                range={{ end: new Date() }}
+                displayedComponents={["date"]}
+                onDateChange={(d) => {
+                  haptic("select");
+                  setDate(toYmd(d));
+                }}
+                modifiers={[datePickerStyle("compact")]}
+              />
+            </Host>
+          </View>
         </View>
+
+        {receipt ? (
+          <View style={[styles.receipt, { backgroundColor: c.card }]}>
+            <Image source={{ uri: receipt }} style={styles.receiptThumb} />
+            <View style={styles.flex}>
+              <Text style={[styles.cardLabel, { color: c.foreground }]}>
+                Receipt
+              </Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>
+                Attached when saved
+              </Text>
+            </View>
+            <Pressable
+              hitSlop={10}
+              onPress={() => {
+                haptic("tap");
+                forgetReceiptImage(receipt);
+                setReceipt(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Remove the receipt photo"
+            >
+              <SymbolView
+                name="xmark.circle.fill"
+                size={22}
+                tintColor={c.muted}
+              />
+            </Pressable>
+          </View>
+        ) : null}
 
         <TextInput
           value={note}
@@ -342,6 +346,13 @@ export default function AddScreen() {
           maxLength={500}
           returnKeyType="done"
           onSubmitEditing={submit}
+          // Last field: show it and Save above the keyboard's toolbar.
+          onFocus={() =>
+            setTimeout(
+              () => scroll.current?.scrollToEnd({ animated: true }),
+              300,
+            )
+          }
           style={[
             styles.note,
             { backgroundColor: c.card, color: c.foreground },
@@ -359,7 +370,7 @@ export default function AddScreen() {
             },
           ]}
         >
-          <Text style={styles.saveText}>
+          <Text style={[styles.saveText, { color: onColor(tint) }]}>
             {editId
               ? "Save changes"
               : type === "credit"
@@ -387,7 +398,7 @@ export default function AddScreen() {
             { backgroundColor: tint, opacity: canSave ? 1 : 0.45 },
           ]}
         >
-          <Text style={styles.saveText}>
+          <Text style={[styles.saveText, { color: onColor(tint) }]}>
             {editId ? "Save" : type === "credit" ? "Add income" : "Add expense"}
           </Text>
         </Pressable>
@@ -404,9 +415,19 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   headerTitle: { fontSize: 17, fontWeight: "600" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  flex: { flex: 1 },
+  receipt: {
+    borderRadius: 14,
+    padding: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  receiptThumb: { width: 44, height: 58, borderRadius: 6 },
   headerBtn: { fontSize: 17 },
   bold: { fontWeight: "700" },
-  body: { padding: 20, paddingTop: 22, gap: 14, paddingBottom: 60 },
+  body: { padding: 20, paddingTop: 22, gap: 14, paddingBottom: 90 },
   segment: { width: "100%", height: 36 },
   amountRow: {
     flexDirection: "row",
@@ -422,28 +443,16 @@ const styles = StyleSheet.create({
     minWidth: 80,
     textAlign: "center",
   },
-  label: { fontSize: 13, fontWeight: "600", marginTop: 4 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  row: { gap: 8 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  chipText: { fontSize: 15, fontWeight: "500" },
-  card: {
-    borderRadius: 14,
+  form: { borderRadius: 14, overflow: "hidden" },
+  formRow: {
     paddingHorizontal: 16,
     paddingVertical: 8,
+    minHeight: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
   cardLabel: { fontSize: 16 },
   note: { borderRadius: 14, padding: 16, fontSize: 16 },
   save: {

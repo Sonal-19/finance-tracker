@@ -1,15 +1,16 @@
 Pod::Spec.new do |s|
   s.name           = 'FtNative'
   s.version        = '1.0.0'
-  s.summary        = 'Finance Tracker: Live Activities and the session shared with extensions'
+  s.summary        = 'Finance Tracker: Live Activities, the session shared with extensions, on-device receipt scanning'
   s.author         = 'Finance Tracker'
-  s.homepage       = 'https://ft.u4.lol'
+  s.homepage       = 'https://spentowl.com'
   s.license        = 'UNLICENSED'
-  s.platforms      = { :ios => '17.0' }
+  s.platforms      = { :ios => '18.0' }
   s.source         = { git: '' }
   s.static_framework = true
   s.swift_version  = '5.9'
   s.dependency 'ExpoModulesCore'
-  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security'
+  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security', 'Vision', 'VisionKit', 'PhotosUI'
+  s.weak_frameworks = 'FoundationModels'
   s.source_files   = '**/*.swift'
 end

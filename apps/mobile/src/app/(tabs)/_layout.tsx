@@ -1,11 +1,13 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { useChatUnread } from "@/lib/chat";
+import { useColors } from "@/lib/theme";
 
 /** Native UITabBar: Liquid Glass on iOS 26, Material on Android. */
 export default function TabsLayout() {
   const unread = useChatUnread().data?.total ?? 0;
+  const c = useColors();
   return (
-    <NativeTabs>
+    <NativeTabs tintColor={c.primary} badgeBackgroundColor={c.destructive}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" />

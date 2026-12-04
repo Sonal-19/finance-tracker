@@ -79,6 +79,9 @@ export default function EditAccount() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
     >
       <SheetHeader
         title={id ? "Edit payment method" : "New payment method"}
@@ -118,7 +121,7 @@ export default function EditAccount() {
             >
               <Text
                 style={{
-                  color: on ? "#fff" : c.foreground,
+                  color: on ? c.onPrimary : c.foreground,
                   fontSize: 15,
                   fontWeight: "500",
                 }}

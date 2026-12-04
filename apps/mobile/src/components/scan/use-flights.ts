@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from "react";
+import { formatAmount, toAmount } from "@/lib/format";
+import { type FieldKey, useScanStore } from "@/lib/scan-store";
+import { type FieldGroup, prettyDate, type Rect, unionBox } from "./geometry";
+import type { FieldTargets } from "./review-card";
+
+export type FlightJob = {
+  key: FieldKey;
+  text: string;
+  from: Rect;
+  to: Rect;
+  delay: number;
+};
+
+const ALL: FieldKey[] = ["amount", "merchant", "date"];
+const all = () => ({ amount: true, merchant: true, date: true });
+
+/**
+ * Once the card has slid up, each value flies from its words on the photo
+ * into its field. `photo` is where the photo sits in review.
+ */
+export function useFlights(
+  groups: FieldGroup[],
+  targets: FieldTargets,
+  photo: Rect,
+  reduce: boolean,
+) {
+  const phase = useScanStore((s) => s.phase);
+  const [flights, setFlights] = useState<FlightJob[]>([]);
+  const flown = useRef(false);
+  const args = useRef({ groups, photo });
+  args.current = { groups, photo };
+
+  // A new scan flies again.
+  const scan = useScanStore((s) => s.scan);
+  useEffect(() => {
+    flown.current = false;
+    setFlights([]);
+  }, [scan]);
+
+  useEffect(() => {
+    if (phase !== "review") return;
+    const id = setTimeout(
+      () => {
+        const s = useScanStore.getState();
+        if (!s.scan || flown.current) return;
+        flown.current = true;
+        if (reduce) return s.set({ landed: all() });
+        const { groups, photo } = args.current;
+        const texts: Record<FieldKey, string> = {
+          amount: s.amount ? formatAmount(toAmount(s.amount)) : "",
+          merchant: (
+            s.ai?.merchant?.value ??
+            s.scan.fields.merchant?.value ??
+            s.note
+          ).split(" · ")[0]!,
+          date: prettyDate(s.date),
+        };
+        const jobs = groups.map(
+          (g, i) =>
+            new Promise<FlightJob | null>((resolve) => {
+              const box = unionBox(s.scan!, g.ids);
+              const el = targets.current[g.key];
+              if (!box || !el || !texts[g.key]) return resolve(null);
+              el.measureInWindow((x, y, w, h) =>
+                resolve({
+                  key: g.key,
+                  text: texts[g.key],
+                  from: {
+                    x: photo.x + box[0] * photo.w,
+                    y: photo.y + box[1] * photo.h,
+                    w: (box[2] - box[0]) * photo.w,
+                    h: Math.max(8, (box[3] - box[1]) * photo.h),
+                  },
+                  to: { x, y, w, h },
+                  delay: i * 140,
+                }),
+              );
+            }),
+        );
+        void Promise.all(jobs).then((list) => {
+          const real = list.filter((f) => !!f);
+          // Fields with nothing to fly show at once.
+          s.set({
+            landed: Object.fromEntries(
+              ALL.filter((k) => !real.some((f) => f.key === k)).map((k) => [
+                k,
+                true,
+              ]),
+            ),
+          });
+          setFlights(real);
+          // Whatever happens to an animation, every field shows once due.
+          const last = Math.max(0, ...real.map((f) => f.delay)) + 900;
+          setTimeout(
+            () => useScanStore.getState().set({ landed: all() }),
+            last,
+          );
+        });
+      },
+      reduce ? 0 : 480,
+    );
+    return () => clearTimeout(id);
+  }, [phase, reduce, targets]);
+
+  const land = (key: FieldKey) =>
+    useScanStore.setState((s) => ({ landed: { ...s.landed, [key]: true } }));
+
+  return { flights, land };
+}

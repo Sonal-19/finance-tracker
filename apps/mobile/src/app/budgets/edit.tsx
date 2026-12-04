@@ -57,6 +57,9 @@ export default function EditBudget() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
     >
       <SheetHeader
         title={overall ? "Monthly budget" : "Category budget"}

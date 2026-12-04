@@ -5,9 +5,12 @@ import Storage from "expo-sqlite/kv-store";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ApiError, api, call } from "./api";
+import { FtNative } from "../../modules/ft-native";
+import { APP_HEADERS, ApiError, api, call } from "./api";
 import { queryClient } from "./cache";
+import { API_URL } from "./config";
 import { formatAmount } from "./format";
+import { currentToken } from "./session";
 
 /**
  * The outbox, same model as the web's `lib/offline`: daily entries
@@ -66,6 +69,15 @@ export type OpData =
   | { kind: "txn.delete"; id: number }
   | { kind: "split.create"; tempId: number; body: SplitBody }
   | { kind: "settlement.create"; tempId: number; body: SettlementBody }
+  | {
+      kind: "attach.add";
+      /** The transaction (temp id until its create has gone out). */
+      txnId: number;
+      /** A local file (the scanned receipt under Documents/receipts). */
+      uri: string;
+      name: string;
+      type: string;
+    }
   | {
       kind: "chat.send";
       tempId: number;
@@ -215,7 +227,12 @@ export function queueSaveTxn(
 export function queueDeleteTxn(id: number) {
   if (unsentCreate(id)) {
     // Never reached the server: forget everything about it.
-    setOps((ops) => ops.filter((o) => targetOf(o) !== id));
+    setOps((ops) =>
+      ops.filter(
+        (o) =>
+          targetOf(o) !== id && !(o.kind === "attach.add" && o.txnId === id),
+      ),
+    );
     return;
   }
   setOps((ops) =>
@@ -238,6 +255,19 @@ export const queueSettlement = (body: SettlementBody, name: string) =>
     body.direction === "received"
       ? `${formatAmount(body.amount)} from ${name}`
       : `${formatAmount(body.amount)} paid to ${name}`,
+  );
+
+/** A file for a transaction, uploaded after the transaction is saved. */
+export const queueAttachment = (txnId: number, uri: string) =>
+  push(
+    {
+      kind: "attach.add",
+      txnId,
+      uri,
+      name: "receipt.jpg",
+      type: "image/jpeg",
+    },
+    "Receipt photo",
   );
 
 export const queueChat = (key: string, body: string, replyToId?: number) =>
@@ -279,6 +309,8 @@ const MONEY = [
   "people",
   "split-groups",
   "splits",
+  // Chat balance strips and bill/payment cards.
+  "chat",
 ];
 const refetchMoney = () =>
   Promise.all(
@@ -327,6 +359,13 @@ async function send(op: Op): Promise<number | null> {
       );
       return row?.id ?? null;
     }
+    case "attach.add": {
+      const id = realId(op.txnId);
+      if (!id) throw new Waiting();
+      await upload(id, op);
+      FtNative?.removeReceiptImage(op.uri);
+      return null;
+    }
     case "chat.send": {
       const msg = await call(
         api.chat.rooms({ key: op.key }).messages.post({
@@ -341,6 +380,43 @@ async function send(op: Op): Promise<number | null> {
       return msg.id;
     }
   }
+}
+
+/** Multipart upload, done natively from the file on disk (React Native's
+ * fetch here can't send `{ uri }` file parts). */
+async function upload(
+  transactionId: number,
+  op: { uri: string; name: string; type: string },
+) {
+  if (!FtNative) throw new ApiError("Attachments need the iPhone app", 400);
+  const token = currentToken();
+  let res: { status: number; body: string };
+  try {
+    res = await FtNative.uploadFile(
+      `${API_URL}/api/attachments`,
+      {
+        ...APP_HEADERS,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      { transactionId: String(transactionId) },
+      op.uri,
+      op.name,
+      op.type,
+    );
+  } catch {
+    throw new ApiError("You're offline. This needs a connection.", 0);
+  }
+  if (res.status >= 200 && res.status < 300) return;
+  // The transaction is gone: nothing to attach to, drop the photo.
+  if (res.status === 404) {
+    FtNative.removeReceiptImage(op.uri);
+    return;
+  }
+  let message = `Upload failed (${res.status})`;
+  try {
+    message = (JSON.parse(res.body) as { message?: string }).message ?? message;
+  } catch {}
+  throw new ApiError(message, res.status);
 }
 
 /** An edit of a row whose create hasn't gone out yet. */
@@ -416,7 +492,12 @@ export async function flush() {
           );
           continue;
         }
-        // Offline / server trouble: try again later, in order.
+        // Offline / server trouble: try again later, in order (the
+        // reason stays on the op for the sync panel).
+        const why = e instanceof Error ? e.message : String(e);
+        setOps((ops) =>
+          ops.map((o) => (o.opId === op.opId ? { ...o, error: why } : o)),
+        );
         scheduleFlush(backoff);
         backoff = Math.min(backoff * 2, 60_000);
         break;

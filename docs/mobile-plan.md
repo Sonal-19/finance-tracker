@@ -8,7 +8,7 @@ Goal: native iOS app (`apps/mobile`, Expo SDK 58) with the web's features, fully
 - **Works without an account**: a new screen either reads/writes through `either()` + `lib/local.ts` (add the `localApi` reader, keep its shape checked in `local-check.ts`) or is gated with `useIsGuest()` → `AccountNeeded` / `askForAccount()`. Account-only routes go in the `!!token` guard in `_layout.tsx`.
 - **Offline with an account**: daily-entry writes go through `lib/outbox.ts` (`clientId`, `baseUpdatedAt`/`editedAt`); screens overlay pending ops.
 - Check the versioned Expo docs before touching an Expo API (`apps/mobile/AGENTS.md`). Add native libs with `bunx expo install <pkg>@<version at least 2 weeks old>`.
-- Done = `bun run typecheck` + `bunx biome check` clean, built and tried in the Simulator (Release build: `xcodebuild … -configuration Release -sdk iphonesimulator`, needs `LANG=en_US.UTF-8` for `pod install`), `CLAUDE.md` updated in one line if a rule changed. (`expo lint` is broken by TypeScript 7; Biome is the linter.)
+- Done = `bun run typecheck` + `bunx biome check` clean, built and tried in the Simulator (Release build: `xcodebuild … -configuration Release -sdk iphonesimulator -allowProvisioningUpdates`, signed: `CODE_SIGNING_ALLOWED=NO` drops the entitlements, so the Keychain, sign-in and App Group fail; `EXPO_PUBLIC_API_URL=http://localhost:4300` points it at the local API; needs `LANG=en_US.UTF-8` for `pod install`), `CLAUDE.md` updated in one line if a rule changed. (`expo lint` is broken by TypeScript 7; Biome is the linter.)
 - Keep each task to one PR; don't mix two queue items.
 
 ## Done (v1.0, 4 Dec 2026)
@@ -18,13 +18,15 @@ Home, Transactions, add/edit/detail, Payment methods, Categories, Books, Budgets
 ## Release checklist (v1.0 → TestFlight → App Store)
 
 - [x] Archive from Xcode (automatic signing, `-allowProvisioningUpdates`) works; see "How to ship a build".
-- [ ] App Store Connect app record for `lol.u4.ft` (upload fails without it), then the upload.
-- [ ] App Store Connect: privacy labels (name, email, financial info, photos, user ID, device ID; linked, not tracking), category Finance, subtitle, keywords, support/privacy URLs (`spentowl.com/support`, `/privacy`).
+- [x] App Store Connect app record for `lol.u4.ft` (Apple ID 6842924085, SKU `spentowl-ios`), build 1.0.0 (1) uploaded and in the internal TestFlight group "Team".
+- [x] App Store Connect: privacy labels (answered; publish pending) (name, email, financial info, photos, user ID, device ID; linked, not tracking), category Finance, subtitle, keywords, support/privacy URLs (`spentowl.com/support`, `/privacy`).
 - [ ] `support@spentowl.com` mailbox reachable.
-- [ ] Review demo account on prod with seed data (password login) in the review notes.
-- [ ] Screenshots 6.9" + 6.5" from the Simulator.
+- [x] Review demo account on prod (`appreview`, seeded; password in gitignored `apps/mobile/review-account.local.json`), notes filled.
+- [x] Screenshots 6.9" iPhone + 13" iPad from the Simulator in `apps/mobile/store-screenshots/` (upload to ASC by hand).
 - [ ] External TestFlight group → beta review → release.
+- [ ] APNs key on prod: `APNS_KEY_ID=8ZY7CULDAB` (team key, Sandbox & Production, all topics), `APNS_TEAM_ID=8TS6Q6LYTG`, `APNS_KEY_P8_B64` in `server/.env` (added 4 Dec), restart (without them `/api/push/native` answers 503 and no iPhone ever registers; `device_push_tokens` was empty on 4 Dec).
 - [ ] Check `device_push_tokens.environment = production` for TestFlight installs.
+- [ ] FCM on prod: `FIREBASE_PROJECT_ID=finance-tracker-423c5` + `FIREBASE_SERVICE_ACCOUNT_KEY_B64` (a key for `firebase-adminsdk-fbsvc@finance-tracker-423c5`); Android config is `apps/mobile/google-services.json`.
 
 ### How to ship a build
 
@@ -35,19 +37,20 @@ xcodebuild -exportArchive -archivePath build/SpentOwl.xcarchive -exportOptionsPl
 ```
 Bump `expo.version` in `app.json` for a new marketing version; build numbers are bumped by the upload.
 
-## Work queue (one agent task each, in order)
+## Work queue: web parity, then iPhone-only (one TestFlight build per item)
 
-Each item: what, where, done when. Pick the first unchecked one.
+v1.0 is in App Review; every item below ships to TestFlight only until it is out. Order = what users feel most. Each item: what, where, done when.
 
-1. **Book switcher on Home** (1.0.x). Header menu like web `book-store.ts`; pass `bookId` to summary/budgets/transactions hooks (and `localApi`). Done: switching books changes every Home number, persists per user, reset by sign-out.
-2. **Shared sync package** (`packages/sync`). Move the platform-free parts of web `lib/offline/*` and mobile `lib/outbox.ts` into one package with adapters (storage, notify, online, files); both apps on the same query keys. Done: web tests/flows unchanged, mobile outbox imports it, ~400 lines fewer.
-3. **Receipt scan, on-device** (1.2). VisionKit document camera + Vision OCR in `modules/ft-native` → word/box shape of Document AI → existing parser `lib/utils/receipt.ts` runs on the phone (works offline and for guests). "Read again" calls `/api/receipts/scan` (account only). Fly-into-fields animation with Reanimated; Reduce Motion = cross-fade. Done: scan → prefilled add sheet, photo attached on save (account) or kept as a local file (guest).
-4. **Auto-scan inbox**: Share extension + Photos picker ("scan last receipt photo"); Control Center "Scan receipt" button. Depends on 3.
-5. **Bank SMS via Shortcuts**: App Intent "Log from bank message" parsing amount/merchant/card (pure parser in `lib/utils/bank-sms.ts` with fixtures + `bun test`). Guest: writes to `local.ts` through the App Group queue. Done: a Shortcuts automation logs an HDFC/ICICI/SBI SMS correctly.
-6. **Interactive widgets**: Quick Add category buttons run an App Intent that posts to the API, or queues in the App Group for the app to flush (guest → local store).
-7. **Delta sync mirror** (1.3). API `GET /api/sync/changes?since=` + `sync_tombstones`; app pulls into SQLite tables; lists/search/reports read SQLite. Also lets guest data and account data share one store later.
-8. **Reports & charts** (1.4). Month/year, categories, trends (Swift Charts via `@expo/ui` or `ft-native`); pure report maths shared with `localApi.summary`.
-9. **Recurring, reminders, goals, events** (1.4). Same API; reminders via local notifications for guests.
-10. **Split extras**: Shared with me decisions, disputes, person share links, group create/edit, presence dots, swipe-to-reply.
-11. **More surfaces** (1.5+): Spotlight, notification actions (reply, settle, accept), lock-screen budget widget, StandBy, Focus filters per book, Sign in with Apple, Apple Watch quick add.
-12. **Android** after iOS 1.2: same app, FCM already on the server; adaptive icon exists.
+1. [x] **Theme engine** (1.1). `lib/theme.ts` resolves the shared `$/lib/utils/theme` (base → admin `SYSTEM_CONFIG.THEME` → user `THEME`): System / Light / Dark / AMOLED, dark style for System, 8 accent presets, the user's own web colours applied (Reset). Synced to `user_config` with an account (`lib/theme-sync.ts`), on the phone without. `Appearance.setColorScheme` forces native chrome; nav theme + root view use the palette; text on fills uses `onPrimary` / `onDestructive` / `onColor()`, never `#fff`. Not done: per-token colour editor (web only), Liquid/frosted glass toggle (iOS 26 glass is always on).
+1b. [x] **Forms & shortcuts** (1.1): add sheet with a one-row category picker (searchable grid) and dropdowns for payment method / book; every form sheet keeps the focused field above the keyboard and opens full height; Control Center buttons open the add sheet reliably (cold start too); Shortcuts "Scan Receipt" (photo → server scan → saved + attached). Push: the app side is ready; prod needs `APNS_*` (see Release checklist).
+2. **Attachments** on transactions: view (signed URL via `/api/attachments/:id/file`), add from camera / Photos / Files (`expo-image-picker`, `expo-document-picker`), up to 5 × 10 MB, queued in the outbox with the op (files kept in the app's documents dir), remove. Count badge on rows (`attachmentCount`). Guest: kept as local files, moved on upgrade.
+3. [x] **Receipt scan, on-device** (1.1): `/scan` (Home button, add sheet header, `financetracker://scan`, `?source=photos`). VisionKit document camera (edge detection, flattening; up to 4 pages of a long receipt stitched into one) or the system photo picker → `ReceiptKit.swift` in `modules/ft-native`: upright JPEG ≤ 2560 px under Documents/receipts, Vision OCR (`RecognizeDocumentsRequest` on iOS 26+, `RecognizeTextRequest` on 18) → Document AI's word/box shape → shared parser `lib/utils/receipt.ts` + shared guesses `lib/utils/receipt-guess.ts` (`lib/receipt.ts`; works offline and for guests). Apple Intelligence (Foundation Models, iOS 26+, when on) reads the text again; its total/shop/date/category are kept only when the receipt backs them up (`refineWithAI`). Animation: rainbow rim + light sweep while reading, words light up top to bottom, Total/Shop/Date tagged, values fly into the review card (Reduce Motion: fades). Save attaches the photo through the outbox (`attach.add`, uploaded natively by `uploadFile` after the entry's create; the file is found by name if the app container moved; photos of abandoned scans are swept); "Edit details" opens the add sheet with the photo. Tested in the Simulator online and offline → sync (Simulator has no document camera: photo path only; Apple Intelligence works there). Not done: "Read again" on the server (`/api/receipts/scan`, admins only today), the Shortcuts intent still uses the server scan.
+4. **Split & share, proper**: bill edit/delete (outbox), Shared with me (accept/decline, category sheet with `categoryMatch`), disputes (open/withdraw/resolve), group create/edit/members, person links (create, password, copy, QR), pending claims confirm/dismiss, untag/link a person, UPI QR + copy ID (never a `upi://` link), CSV share sheet.
+5. **Chat, proper**: swipe right to reply (RNGH, reveal only), long press → selection mode (multi-select; header bar reply / copy / delete for me / for everyone, like web `useChatUi`), quote tap jumps to original (loads older pages), presence dot + last seen, delivered/seen ticks honouring Chat privacy, typing dots in list rows, image of UPI QR in the strip, Chat privacy settings, keyboard-pinned composer polish.
+6. **Transactions page parity**: day/week/month/year/all periods with the `/api/transactions/summary` card and bar chart, search, filters (category, account, book, event, type), book switcher (header menu like web `book-store.ts`, also on Home), multi-select long press → bulk delete/move book.
+7. **Reports & charts**: month/year, categories, trends (Swift Charts via `@expo/ui`); shared report maths with `localApi.summary`.
+8. **Recurring, reminders, events, goals**: lists + forms on the same API; recurring shares accept/decline; reminders inbox (`notifications`, read/unread/remove) with the bell; guests get local notifications.
+9. **Payment method & book pages**: account detail with transfers (create/edit in outbox), book detail with share links and pending payment claims.
+10. **Settings parity**: Dashboard (hero/accounts strip), username change, UPI ID, passkeys list/add/remove, blocked users, sessions/sign out others.
+11. **Shared sync package** (`packages/sync`): one outbox/overlay for web + mobile (adapters for storage, notify, online, files).
+12. **iPhone extras**: Bank SMS via Shortcuts (`lib/utils/bank-sms.ts`), share extension "scan receipt", interactive Quick Add widget, delta sync mirror, Spotlight, notification actions, StandBy, Focus filters per book, Sign in with Apple, Watch quick add. Android after these.

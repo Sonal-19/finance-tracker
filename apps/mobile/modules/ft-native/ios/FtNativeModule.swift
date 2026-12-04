@@ -76,6 +76,23 @@ public class FtNativeModule: Module {
     }
   }
 
+  private func resolveImage(_ result: Result<UIImage?, Error>, _ promise: Promise) {
+    switch result {
+    case .failure(let error):
+      promise.reject("ERR_SCAN", error.localizedDescription)
+    case .success(nil):
+      promise.resolve(nil)
+    case .success(let image?):
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          promise.resolve(try ReceiptImage.save(image))
+        } catch {
+          promise.reject("ERR_SCAN", error.localizedDescription)
+        }
+      }
+    }
+  }
+
   public func definition() -> ModuleDefinition {
     Name("FtNative")
 
@@ -107,6 +124,69 @@ public class FtNativeModule: Module {
         }
       }
     }.runOnQueue(.main)
+
+    // Receipt scanning on the device (ReceiptKit.swift).
+
+    Function("canScanDocuments") { () -> Bool in
+      DocumentCamera.isSupported
+    }
+
+    /** VisionKit document camera → saved upright JPEG, or nil when cancelled. */
+    AsyncFunction("scanDocument") { (promise: Promise) in
+      guard let host = self.appContext?.utilities?.currentViewController() else {
+        return promise.reject("ERR_SCAN", "Nothing to show the camera from")
+      }
+      DocumentCamera.present(from: host) { result in
+        self.resolveImage(result, promise)
+      }
+    }.runOnQueue(.main)
+
+    /** The system photo picker → saved upright JPEG, or nil when cancelled. */
+    AsyncFunction("pickPhoto") { (promise: Promise) in
+      guard let host = self.appContext?.utilities?.currentViewController() else {
+        return promise.reject("ERR_SCAN", "Nothing to show the picker from")
+      }
+      PhotoPicker.present(from: host) { result in
+        self.resolveImage(result, promise)
+      }
+    }.runOnQueue(.main)
+
+    /** Any image file (HEIC too) → upright JPEG under Documents/receipts. */
+    AsyncFunction("prepareImage") { (uri: String) -> [String: Any] in
+      try ReceiptImage.prepare(uri)
+    }
+
+    AsyncFunction("recognizeText") { (uri: String) -> [String: Any] in
+      try await ReceiptOCR.read(uri)
+    }
+
+    Function("removeReceiptImage") { (uri: String) in
+      ReceiptImage.remove(uri)
+    }
+
+    AsyncFunction("uploadFile") {
+      (url: String, headers: [String: String], fields: [String: String], fileUri: String,
+        fileName: String, mimeType: String) -> [String: Any] in
+      try await Upload.send(
+        url: url, headers: headers, fields: fields, fileUri: fileUri,
+        fileName: fileName, mimeType: mimeType)
+    }
+
+    Function("sweepReceiptImages") { (keep: [String]) in
+      ReceiptImage.sweep(keep: keep)
+    }
+
+    Function("aiStatus") { () -> String in
+      ReceiptAI.status
+    }
+
+    Function("aiPrewarm") {
+      ReceiptAI.prewarm()
+    }
+
+    AsyncFunction("aiReadReceipt") { (input: String) -> String? in
+      try await ReceiptAI.read(input)
+    }
 
     Function("areActivitiesEnabled") { () -> Bool in
       ActivityAuthorizationInfo().areActivitiesEnabled

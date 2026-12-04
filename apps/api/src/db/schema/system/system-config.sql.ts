@@ -56,7 +56,7 @@ export const SYSTEM_CONFIG = {
   SCAN: {
     /** who gets "Scan receipt": "off", "admins" (to try it out first) or
      * "everyone" */
-    AVAILABILITY: "admins" as ScanAvailability,
+    AVAILABILITY: "everyone" as ScanAvailability,
     /** scans one user may run per 24 hours; 0 = unlimited */
     DAILY_LIMIT_PER_USER: 30,
   },

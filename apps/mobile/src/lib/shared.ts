@@ -1,4 +1,5 @@
 import { ExtensionStorage } from "@bacons/apple-targets";
+import { type Href, router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { type ActivityState, FtNative } from "../../modules/ft-native";
@@ -192,3 +193,33 @@ async function syncActivity(on: boolean, state: ActivityState) {
 
 export const liveActivitiesAvailable = () =>
   !!FtNative && FtNative.areActivitiesEnabled();
+
+/**
+ * Opens the screen an App Intent left in the App Group (`pendingOpen`, e.g.
+ * the Control Center "Add Expense" button), on launch and whenever the app
+ * comes to the front. Only app paths are taken.
+ */
+export function usePendingOpen() {
+  useEffect(() => {
+    if (!storage) return;
+    const take = () => {
+      const path = storage.get("pendingOpen");
+      if (!path) return;
+      storage.remove("pendingOpen");
+      if (/^\/add(\?|$)/.test(path))
+        // After the navigator has mounted on a cold start.
+        setTimeout(() => router.push(path as Href), 50);
+    };
+    // A cold start for the intent can mount us before its perform() has
+    // written the key, so look again for the first few seconds too.
+    take();
+    const timers = [400, 1200, 2500, 5000].map((ms) => setTimeout(take, ms));
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") take();
+    });
+    return () => {
+      sub.remove();
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
+}

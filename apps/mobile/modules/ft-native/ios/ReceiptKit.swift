@@ -1,0 +1,444 @@
+import Foundation
+import PhotosUI
+import UIKit
+import UniformTypeIdentifiers
+import Vision
+import VisionKit
+
+#if canImport(FoundationModels)
+  import FoundationModels
+#endif
+
+/**
+ On-device receipt reading for the scan screen (`src/app/scan.tsx`):
+
+ - `DocumentCamera`: VisionKit's document camera (finds the paper's edges,
+   flattens it, fixes the light). A long receipt shot as several pages is
+   stitched top to bottom into one image.
+ - `PhotoPicker`: the system photo picker (out of process, no permission).
+ - `ReceiptImage.prepare`: any photo → upright JPEG, longest side ≤ 2560,
+   saved under Documents/receipts so it survives until it is uploaded.
+ - `ReceiptOCR.read`: Vision text recognition → words with normalised boxes
+   [left, top, right, bottom] (top-left origin), the shape Document AI gives
+   the server, so the shared parser `lib/utils/receipt.ts` reads both.
+   iOS 26+: `RecognizeDocumentsRequest` (document layout aware), else
+   `RecognizeTextRequest`.
+ - `ReceiptAI`: Apple Intelligence's on-device model (iOS 26+) reads the
+   receipt's text once more for the shop, total, date and category. The app
+   checks its answer against the words before using any of it.
+ */
+
+// MARK: - Images
+
+enum ReceiptImage {
+  static let maxSide: CGFloat = 2560
+
+  static var folder: URL {
+    let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("receipts", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }
+
+  /** Redraws upright (EXIF orientation applied), scaled down, as JPEG. */
+  static func save(_ image: UIImage) throws -> [String: Any] {
+    let size = image.size
+    let scale = min(1, maxSide / max(size.width, size.height, 1))
+    let target = CGSize(
+      width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let upright = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: target))
+    }
+    guard let data = upright.jpegData(compressionQuality: 0.85) else {
+      throw ReceiptError.image
+    }
+    let url = folder.appendingPathComponent("\(UUID().uuidString).jpg")
+    try data.write(to: url, options: .atomic)
+    return [
+      "uri": url.absoluteString,
+      "width": Int(target.width),
+      "height": Int(target.height),
+      "size": data.count,
+    ]
+  }
+
+  /** A saved photo's file now. The app's container folder can move (an
+   update, a reinstall), so a stored path is found again by its name. */
+  static func resolve(_ uri: String) -> URL? {
+    guard let url = URL(string: uri) else { return nil }
+    if FileManager.default.fileExists(atPath: url.path) { return url }
+    let moved = folder.appendingPathComponent(url.lastPathComponent)
+    return FileManager.default.fileExists(atPath: moved.path) ? moved : nil
+  }
+
+  static func prepare(_ uri: String) throws -> [String: Any] {
+    guard let url = URL(string: uri), let image = UIImage(contentsOfFile: url.path) else {
+      throw ReceiptError.image
+    }
+    return try save(image)
+  }
+
+  /** Pages of one long receipt, one under the other at the same width. */
+  static func stitch(_ pages: [UIImage]) -> UIImage? {
+    guard let first = pages.first else { return nil }
+    if pages.count == 1 { return first }
+    let width = min(pages.map(\.size.width).max() ?? first.size.width, maxSide)
+    let heights = pages.map { $0.size.height * width / max($0.size.width, 1) }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    return UIGraphicsImageRenderer(
+      size: CGSize(width: width, height: heights.reduce(0, +)), format: format
+    ).image { _ in
+      var y: CGFloat = 0
+      for (i, page) in pages.enumerated() {
+        page.draw(in: CGRect(x: 0, y: y, width: width, height: heights[i]))
+        y += heights[i]
+      }
+    }
+  }
+
+  /** Deletes every saved receipt photo except `keep` (still queued). */
+  static func sweep(keep: [String]) {
+    let kept = Set(keep.compactMap { URL(string: $0)?.lastPathComponent })
+    let files =
+      (try? FileManager.default.contentsOfDirectory(
+        at: folder, includingPropertiesForKeys: nil)) ?? []
+    for file in files where !kept.contains(file.lastPathComponent) {
+      try? FileManager.default.removeItem(at: file)
+    }
+  }
+
+  static func remove(_ uri: String) {
+    guard let url = resolve(uri), url.path.hasPrefix(folder.path) else { return }
+    try? FileManager.default.removeItem(at: url)
+  }
+}
+
+enum ReceiptError: Error, LocalizedError {
+  case image
+  case unsupported
+  case busy
+
+  var errorDescription: String? {
+    switch self {
+    case .image: return "Couldn't open that photo"
+    case .unsupported: return "This device can't scan documents"
+    case .busy: return "A scan is already open"
+    }
+  }
+}
+
+// MARK: - Upload
+
+/** multipart/form-data POST of one file plus plain fields, straight from
+ disk (React Native's fetch can't send `{ uri }` file parts here). Resolves
+ with the status and body; a thrown error means no answer (offline). */
+enum Upload {
+  static func send(
+    url: String, headers: [String: String], fields: [String: String],
+    fileUri: String, fileName: String, mimeType: String
+  ) async throws -> [String: Any] {
+    guard let target = URL(string: url) else { throw ReceiptError.image }
+    // Gone (e.g. deleted by iOS): a refusal, not "offline", so it isn't retried forever.
+    guard let file = ReceiptImage.resolve(fileUri) else {
+      return ["status": 410, "body": "{\"message\":\"The receipt photo is no longer on this iPhone\"}"]
+    }
+    let data = try Data(contentsOf: file)
+    let boundary = "ft-\(UUID().uuidString)"
+    var body = Data()
+    for (k, v) in fields {
+      body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8))
+    }
+    body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\nContent-Type: \(mimeType)\r\n\r\n".utf8))
+    body.append(data)
+    body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+    var req = URLRequest(url: target, timeoutInterval: 60)
+    req.httpMethod = "POST"
+    for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+    req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "content-type")
+    let (respData, resp) = try await URLSession.shared.upload(for: req, from: body)
+    return [
+      "status": (resp as? HTTPURLResponse)?.statusCode ?? 0,
+      "body": String(data: respData, encoding: .utf8) ?? "",
+    ]
+  }
+}
+
+// MARK: - Document camera
+
+final class DocumentCamera: NSObject, VNDocumentCameraViewControllerDelegate {
+  private var done: ((Result<UIImage?, Error>) -> Void)?
+  private var retained: DocumentCamera?
+
+  static var isSupported: Bool { VNDocumentCameraViewController.isSupported }
+
+  /** Calls back with the stitched pages, or nil when cancelled. */
+  static func present(
+    from host: UIViewController, _ done: @escaping (Result<UIImage?, Error>) -> Void
+  ) {
+    guard isSupported else { return done(.failure(ReceiptError.unsupported)) }
+    let camera = DocumentCamera()
+    camera.done = done
+    camera.retained = camera
+    let vc = VNDocumentCameraViewController()
+    vc.delegate = camera
+    host.present(vc, animated: true)
+  }
+
+  private func finish(_ vc: UIViewController, _ result: Result<UIImage?, Error>) {
+    vc.dismiss(animated: true) {
+      self.done?(result)
+      self.done = nil
+      self.retained = nil
+    }
+  }
+
+  func documentCameraViewController(
+    _ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan
+  ) {
+    let pages = (0..<min(scan.pageCount, 4)).map { scan.imageOfPage(at: $0) }
+    finish(controller, .success(ReceiptImage.stitch(pages)))
+  }
+
+  func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+    finish(controller, .success(nil))
+  }
+
+  func documentCameraViewController(
+    _ controller: VNDocumentCameraViewController, didFailWithError error: Error
+  ) {
+    finish(controller, .failure(error))
+  }
+}
+
+// MARK: - Photo picker
+
+final class PhotoPicker: NSObject, PHPickerViewControllerDelegate {
+  private var done: ((Result<UIImage?, Error>) -> Void)?
+  private var retained: PhotoPicker?
+
+  static func present(
+    from host: UIViewController, _ done: @escaping (Result<UIImage?, Error>) -> Void
+  ) {
+    var config = PHPickerConfiguration()
+    config.filter = .images
+    config.selectionLimit = 1
+    let picker = PhotoPicker()
+    picker.done = done
+    picker.retained = picker
+    let vc = PHPickerViewController(configuration: config)
+    vc.delegate = picker
+    host.present(vc, animated: true)
+  }
+
+  func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+    let finish: (Result<UIImage?, Error>) -> Void = { result in
+      DispatchQueue.main.async {
+        picker.dismiss(animated: true) {
+          self.done?(result)
+          self.done = nil
+          self.retained = nil
+        }
+      }
+    }
+    guard let provider = results.first?.itemProvider else { return finish(.success(nil)) }
+    // Data, not UIImage: HEIC and every other format UIImage can decode.
+    provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
+      if let data, let image = UIImage(data: data) {
+        finish(.success(image))
+      } else {
+        finish(.failure(error ?? ReceiptError.image))
+      }
+    }
+  }
+}
+
+// MARK: - OCR
+
+enum ReceiptOCR {
+  /** Every word with its box; `line` groups the words Vision read as one line. */
+  static func read(_ uri: String) async throws -> [String: Any] {
+    guard let url = URL(string: uri), let image = UIImage(contentsOfFile: url.path),
+      let cg = image.cgImage
+    else { throw ReceiptError.image }
+
+    var lines: [RecognizedTextObservation] = []
+    var engine = "text"
+    if #available(iOS 26.0, *) {
+      var request = RecognizeDocumentsRequest()
+      request.textRecognitionOptions.useLanguageCorrection = true
+      request.barcodeDetectionOptions.enabled = false
+      if let docs = try? await request.perform(on: cg, orientation: nil) {
+        lines = docs.flatMap { $0.document.text.lines }
+        engine = "documents"
+      }
+    }
+    if lines.isEmpty {
+      var request = RecognizeTextRequest()
+      request.recognitionLevel = .accurate
+      request.usesLanguageCorrection = true
+      lines = try await request.perform(on: cg, orientation: nil)
+      engine = "text"
+    }
+
+    var words: [[String: Any]] = []
+    for (index, line) in lines.enumerated() {
+      guard let text = line.topCandidates(1).first else { continue }
+      let s = text.string
+      var i = s.startIndex
+      while i < s.endIndex {
+        guard let start = s[i...].firstIndex(where: { !$0.isWhitespace }) else { break }
+        let end = s[start...].firstIndex(where: { $0.isWhitespace }) ?? s.endIndex
+        let range = start..<end
+        if let quad = text.boundingBox(for: range) {
+          words.append([
+            "text": String(s[range]),
+            "box": box(quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft),
+            "line": index,
+          ])
+        }
+        i = end
+      }
+    }
+    return [
+      "width": cg.width,
+      "height": cg.height,
+      "words": words,
+      "engine": engine,
+    ]
+  }
+
+  /** Vision's lower-left origin → [left, top, right, bottom], top-left origin. */
+  private static func box(_ pts: NormalizedPoint...) -> [Double] {
+    let xs = pts.map { Double($0.x) }
+    let ys = pts.map { Double($0.y) }
+    let clamp = { (v: Double) in min(1, max(0, v)) }
+    return [
+      clamp(xs.min() ?? 0), clamp(1 - (ys.max() ?? 0)),
+      clamp(xs.max() ?? 0), clamp(1 - (ys.min() ?? 0)),
+    ]
+  }
+}
+
+// MARK: - Apple Intelligence
+
+#if canImport(FoundationModels)
+  @available(iOS 26.0, *)
+  @Generable
+  struct AIReceipt {
+    @Guide(
+      description:
+        "The shop, restaurant or company that issued the receipt, as printed near the top, without address or tax ids. Empty when unclear."
+    )
+    var merchant: String
+
+    @Guide(
+      description:
+        "The final amount the customer paid (grand total, net payable, amount paid), copied from the text: digits with an optional decimal point, like 1234.50. Not a subtotal, tax, discount or change. Empty when unclear."
+    )
+    var total: String
+
+    @Guide(
+      description:
+        "The receipt's date as yyyy-MM-dd. Indian receipts write the day first (04/12/26 is 2026-12-04). Empty when no date is printed."
+    )
+    var date: String
+
+    @Guide(
+      description:
+        "Exactly one name from the category list that best fits what was bought; empty when none fits."
+    )
+    var category: String
+
+    @Guide(description: "Up to six things bought, short names in Title Case.", .maximumCount(6))
+    var items: [String]
+
+    @Guide(description: "True only when this is a refund or money received, not a purchase.")
+    var isRefund: Bool
+  }
+#endif
+
+enum ReceiptAI {
+  /** available, deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady or unsupported. */
+  static var status: String {
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *) {
+        switch SystemLanguageModel.default.availability {
+        case .available: return "available"
+        case .unavailable(.deviceNotEligible): return "deviceNotEligible"
+        case .unavailable(.appleIntelligenceNotEnabled): return "appleIntelligenceNotEnabled"
+        case .unavailable(.modelNotReady): return "modelNotReady"
+        case .unavailable: return "unsupported"
+        }
+      }
+    #endif
+    return "unsupported"
+  }
+
+  private static let instructions = """
+    You read photos of shop receipts and bills, mostly from India, for a personal finance app. \
+    You get the receipt's text line by line as read by OCR (it can contain mistakes, and ₹ is \
+    sometimes read as 7 or Rs). Answer only from what is printed; never invent a value. \
+    Amounts are in rupees unless a $ shows.
+    """
+
+  /** A prewarmed `LanguageModelSession` (typed Any: stored properties can't be iOS 26-only). */
+  private static var warm: Any?
+
+  /** Loads the model while the user is still pointing the camera. */
+  static func prewarm() {
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *), status == "available" {
+        let session = LanguageModelSession(instructions: instructions)
+        session.prewarm()
+        warm = session
+      }
+    #endif
+  }
+
+  /** `input` is JSON: { text, categories: [String], today }. Returns JSON. */
+  static func read(_ input: String) async throws -> String? {
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *), status == "available" {
+        struct Input: Decodable {
+          let text: String
+          let categories: [String]
+          let today: String
+        }
+        let req = try JSONDecoder().decode(Input.self, from: Data(input.utf8))
+        let session =
+          (warm as? LanguageModelSession) ?? LanguageModelSession(instructions: instructions)
+        warm = nil
+        // The model's context is small: long receipts keep the top and the
+        // bottom, where the shop, the date and the totals are.
+        var text = req.text
+        if text.count > 3000 {
+          text = String(text.prefix(1200)) + "\n…\n" + String(text.suffix(1800))
+        }
+        let prompt = """
+          Today is \(req.today).
+          Category list: \(req.categories.joined(separator: ", "))
+
+          Receipt text:
+          \(text)
+          """
+        var options = GenerationOptions()
+        options.temperature = 0
+        let res = try await session.respond(
+          to: prompt, generating: AIReceipt.self, options: options)
+        let r = res.content
+        let out: [String: Any] = [
+          "merchant": r.merchant, "total": r.total, "date": r.date,
+          "category": r.category, "items": r.items, "isRefund": r.isRefund,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: out)
+        return String(data: data, encoding: .utf8)
+      }
+    #endif
+    return nil
+  }
+}

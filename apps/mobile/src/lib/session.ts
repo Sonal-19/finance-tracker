@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
 import { create } from "zustand";
+import { useThemeStore } from "./theme";
 
 const TOKEN_KEY = "session-token";
 const GUEST_KEY = "guest-mode";
@@ -48,6 +49,8 @@ export const useSession = create<SessionState>((set) => ({
   },
   signOut: async () => {
     await SecureStore.deleteItemAsync(TOKEN_KEY, keychain).catch(() => {});
+    // Their colours are theirs: the next person starts on the defaults.
+    useThemeStore.getState().reset();
     set({ token: null });
   },
   startGuest: () => {

@@ -68,6 +68,9 @@ export default function NewPerson() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardDismissMode="interactive"
     >
       <SheetHeader
         title={id ? "Edit person" : "Add a person"}
@@ -152,7 +155,10 @@ export default function NewPerson() {
                   ]}
                 >
                   <Text
-                    style={{ color: on ? "#fff" : c.foreground, fontSize: 15 }}
+                    style={{
+                      color: on ? c.onPrimary : c.foreground,
+                      fontSize: 15,
+                    }}
                   >
                     {r.label}
                   </Text>

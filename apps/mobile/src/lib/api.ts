@@ -12,7 +12,7 @@ import { currentToken, useSession } from "./session";
  * the session (`readAppInfo`), and its presence makes login/register return
  * the token in the body.
  */
-const APP_HEADERS = {
+export const APP_HEADERS = {
   "x-app-platform": Platform.OS,
   "x-app-version": Application.nativeApplicationVersion ?? "",
   "x-app-build": Application.nativeBuildVersion ?? "",

@@ -1,3 +1,5 @@
+import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
+import { pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { router } from "expo-router";
 import { type SFSymbol, SymbolView } from "expo-symbols";
 import { type ReactNode, useState } from "react";
@@ -64,7 +66,7 @@ export function Avatar(props: {
     >
       <Text
         style={{
-          color: props.linked ? "#fff" : c.foreground,
+          color: props.linked ? c.onPrimary : c.foreground,
           fontWeight: "700",
           fontSize: size * 0.4,
         }}
@@ -120,44 +122,52 @@ export function ListRow(props: {
         })
       }
       disabled={!props.onPress && !props.onLongPress}
-      style={({ pressed }) => [
-        styles.row,
-        !props.first && {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: c.border,
-        },
-        pressed && { backgroundColor: c.border },
-        props.dim && { opacity: 0.55 },
-      ]}
     >
-      {props.left ??
-        (props.symbol ? (
-          <SymbolView
-            name={props.symbol}
-            size={22}
-            tintColor={props.destructive ? c.expense : c.primary}
-          />
-        ) : null)}
-      <View style={styles.rowText}>
-        <Text
+      {({ pressed }) => (
+        <View
           style={[
-            styles.rowTitle,
-            { color: props.destructive ? c.expense : c.foreground },
+            styles.row,
+            !props.first && {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: c.border,
+            },
+            pressed && { backgroundColor: c.border },
+            props.dim && { opacity: 0.55 },
           ]}
-          numberOfLines={1}
         >
-          {props.title}
-        </Text>
-        {props.subtitle ? (
-          <Text style={[styles.rowSub, { color: c.muted }]} numberOfLines={2}>
-            {props.subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {props.right}
-      {props.href ? (
-        <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
-      ) : null}
+          {props.left ??
+            (props.symbol ? (
+              <SymbolView
+                name={props.symbol}
+                size={22}
+                tintColor={props.destructive ? c.expense : c.primary}
+              />
+            ) : null)}
+          <View style={styles.rowText}>
+            <Text
+              style={[
+                styles.rowTitle,
+                { color: props.destructive ? c.expense : c.foreground },
+              ]}
+              numberOfLines={1}
+            >
+              {props.title}
+            </Text>
+            {props.subtitle ? (
+              <Text
+                style={[styles.rowSub, { color: c.muted }]}
+                numberOfLines={2}
+              >
+                {props.subtitle}
+              </Text>
+            ) : null}
+          </View>
+          {props.right}
+          {props.href ? (
+            <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
+          ) : null}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -174,6 +184,38 @@ export function Field(props: TextInputProps & { label: string }) {
         {...rest}
         style={[styles.fieldInput, { color: c.foreground }, style]}
       />
+    </View>
+  );
+}
+
+/** A form row: label on the left, a native iOS dropdown menu on the right
+ * (for short lists like payment methods and books). */
+export function MenuRow(props: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.menuRow}>
+      <Text style={{ color: c.foreground, fontSize: 16 }}>{props.label}</Text>
+      <Host matchContents>
+        <Picker
+          selection={props.value}
+          onSelectionChange={(v) => {
+            haptic("select");
+            props.onChange(String(v));
+          }}
+          modifiers={[pickerStyle("menu"), tint(c.primary)]}
+        >
+          {props.options.map((o) => (
+            <SText key={o.value} modifiers={[tag(o.value)]}>
+              {o.label}
+            </SText>
+          ))}
+        </Picker>
+      </Host>
     </View>
   );
 }
@@ -331,6 +373,14 @@ export const ui = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 8,
+    minHeight: 50,
+  },
   section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
   card: { borderRadius: 16, overflow: "hidden" },
   row: {
