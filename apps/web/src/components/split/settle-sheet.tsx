@@ -35,9 +35,7 @@ export function SettleSheet({
     if (value) {
       setDirection(value.net < 0 ? "paid" : "received");
       setAmount(
-        Math.abs(value.net) > 0
-          ? String(fromAmount(Math.abs(value.net)))
-          : "",
+        Math.abs(value.net) > 0 ? String(fromAmount(Math.abs(value.net))) : "",
       );
       setDate(todayStr());
       setNote("");

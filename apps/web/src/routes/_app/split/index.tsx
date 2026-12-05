@@ -23,14 +23,20 @@ import {
   PersonSheet,
 } from "@/components/split/person-sheet";
 import {
-  type SettleTarget,
   SettleSheet,
+  type SettleTarget,
 } from "@/components/split/settle-sheet";
 import { SharedCategorySheet } from "@/components/split/shared-category-sheet";
 import { BalanceLabel, PersonAvatar } from "@/components/split/split-common";
 import { SplitRow } from "@/components/split/split-row";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  personShareUrl,
+  useCachedPersonShares,
+  usePrefetchPersonShares,
+} from "@/hooks/use-person-shares";
 import {
   type GroupInput,
   type SharedSplit,
@@ -41,12 +47,6 @@ import {
   useSplitSummary,
   useSplits,
 } from "@/hooks/use-splits";
-import { useAuth } from "@/hooks/use-auth";
-import {
-  personShareUrl,
-  useCachedPersonShares,
-  usePrefetchPersonShares,
-} from "@/hooks/use-person-shares";
 import { formatAmount } from "@/lib/format";
 import {
   RELATIONS,

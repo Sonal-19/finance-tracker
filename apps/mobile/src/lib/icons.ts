@@ -128,3 +128,19 @@ export const BOOK_ICONS = [
   "graduation-cap",
   "wallet",
 ];
+
+/** For events (trips, weddings, festivals); all in `ICON_SYMBOLS`. */
+export const EVENT_ICONS = [
+  "party-popper",
+  "plane",
+  "tent",
+  "cake",
+  "gift",
+  "heart",
+  "music",
+  "flame",
+  "sparkles",
+  "home",
+  "briefcase",
+  "graduation-cap",
+] as const;

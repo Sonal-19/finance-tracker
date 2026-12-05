@@ -8,3 +8,6 @@ build/
 server.js
 storage/
 review-account.local.json
+
+# large media kept out of git
+apps/mobile/store/*.mp4

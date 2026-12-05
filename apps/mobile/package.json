@@ -60,7 +60,7 @@
     "ios": "expo run:ios",
     "android": "expo run:android",
     "prebuild": "expo prebuild --clean",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "lint": "expo lint",
     "doctor": "expo-doctor"
   },

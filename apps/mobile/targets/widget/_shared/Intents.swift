@@ -94,7 +94,7 @@ struct AddTransactionIntent: AppIntent {
   var note: String?
 
   static var parameterSummary: some ParameterSummary {
-    Summary("Log \(\.$kind) of ₹\(\.$amount)") {
+    Summary("Log \(\.$kind) of \(\.$amount)") {
       \.$category
       \.$note
     }

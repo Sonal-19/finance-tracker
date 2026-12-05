@@ -4,7 +4,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Card, Field, SheetHeader, ui } from "@/components/ui";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import {
+  CURRENCY_SYMBOL,
+  formatAmount,
+  fromAmount,
+  toAmount,
+} from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSettlement } from "@/lib/outbox";
 import { balanceText, usePeople } from "@/lib/split";
@@ -90,7 +95,7 @@ export default function SettleScreen() {
       </Host>
       <Card>
         <Field
-          label="AMOUNT (₹)"
+          label={`AMOUNT (${CURRENCY_SYMBOL})`}
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"

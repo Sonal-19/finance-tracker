@@ -54,5 +54,12 @@
     "amount": 63000,
     "date": "2026-02-12",
     "merchant": "Cafe Sunrise"
+  },
+  "11-bus-ticket-vision": {
+    "amount": 17000,
+    "date": "2026-12-05",
+    "today": "2026-12-05",
+    "merchant": "Punbus/Punjab",
+    "confidence": "high"
   }
 }

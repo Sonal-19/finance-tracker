@@ -1,16 +1,25 @@
+import {
+  APP_CURRENCY,
+  APP_LOCALE,
+  CURRENCY_SYMBOL,
+} from "$/lib/utils/currency";
+
 /**
- * Amounts are integers in paise everywhere (same rule as web and API);
- * they only become "₹1,23,456.00" here.
+ * Amounts are integers in minor units everywhere (same rule as web and
+ * API); they only become "₹1,23,456.00" here. The currency and its symbol
+ * come from `$/lib/utils/currency`, never a literal on a screen.
  */
-const inr = new Intl.NumberFormat("en-IN", {
+export { CURRENCY_SYMBOL };
+
+const money = new Intl.NumberFormat(APP_LOCALE, {
   style: "currency",
-  currency: "INR",
+  currency: APP_CURRENCY,
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
 export const formatAmount = (value?: number | string | null) =>
-  inr.format(Number(value ?? 0) / 100);
+  money.format(Number(value ?? 0) / 100);
 
 /** "+₹500.00" for credits, "−₹500.00" for debits. */
 export const formatSignedAmount = (value: number, type: "credit" | "debit") =>
@@ -46,7 +55,8 @@ export function formatAmountShort(value?: number | null) {
   const sign = rupees < 0 ? "−" : "";
   const r = Math.abs(rupees);
   const trim = (v: number) => String(Number(v.toFixed(v >= 10 ? 1 : 2)));
-  if (r >= 1e7) return `${sign}₹${trim(r / 1e7)}Cr`;
-  if (r >= 1e5) return `${sign}₹${trim(r / 1e5)}L`;
-  return `${sign}₹${Math.round(r).toLocaleString("en-IN")}`;
+  const sym = CURRENCY_SYMBOL;
+  if (r >= 1e7) return `${sign}${sym}${trim(r / 1e7)}Cr`;
+  if (r >= 1e5) return `${sign}${sym}${trim(r / 1e5)}L`;
+  return `${sign}${sym}${Math.round(r).toLocaleString(APP_LOCALE)}`;
 }

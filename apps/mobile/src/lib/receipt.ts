@@ -211,9 +211,11 @@ export async function refineWithAI(
   const patch: AiPatch = {};
   const f = scan.fields;
 
-  // Total: only an amount the parser also saw on the receipt.
+  // Total: only an amount the parser also saw on the receipt, and only when
+  // the parser wasn't sure: the small model is a tie-breaker, not a judge
+  // (it once picked "TOT.DISTANCE: 112.0" over a printed ₹170.00).
   const total = ai.total ? paiseOf(ai.total) : null;
-  if (total && total !== f.amount?.value) {
+  if (total && total !== f.amount?.value && f.confidence !== "high") {
     const hit = f.candidates.find((c) => c.amount === total);
     if (hit) patch.amount = { value: hit.amount, words: hit.words };
   }

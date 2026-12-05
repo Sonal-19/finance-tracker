@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -28,7 +29,8 @@ import {
   useDeleteAttachment,
   usePendingAttachments,
 } from "@/lib/attachments";
-import { fromAmount, toAmount } from "@/lib/format";
+import { useActiveEvent } from "@/lib/events";
+import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { queueAttachment } from "@/lib/outbox";
@@ -131,6 +133,16 @@ export default function AddScreen() {
   const [note, setNote] = useState(p.note ?? "");
   const prefilled = useRef(false);
 
+  // Events show here only while one is running (or on an entry that is
+  // already tagged): never a "no event" choice. A new entry starts tagged
+  // to the running event, like the web.
+  const running = useActiveEvent();
+  const [eventId, setEventId] = useState<number | null | undefined>(undefined);
+  const tagged = source.data?.event ?? null;
+  const eventShown = editId ? (tagged ?? running) : running;
+  const eventOn =
+    eventId !== undefined ? eventId !== null : editId ? !!tagged : !!running;
+
   // Edit / duplicate: fill the form once from the saved row.
   useEffect(() => {
     const t = source.data;
@@ -184,6 +196,13 @@ export default function AddScreen() {
       categoryId,
       accountId: accountId ?? undefined,
       bookId: bookId ?? undefined,
+      // Unchanged on an edit unless the switch was touched.
+      eventId:
+        eventId !== undefined
+          ? eventId
+          : editId
+            ? undefined
+            : (running?.id ?? undefined),
       date,
       note: note.trim() || null,
     });
@@ -277,7 +296,7 @@ export default function AddScreen() {
         </Host>
 
         <View style={styles.amountRow}>
-          <Text style={[styles.rupee, { color: tint }]}>₹</Text>
+          <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
           <TextInput
             value={amount}
             onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
@@ -286,7 +305,7 @@ export default function AddScreen() {
             keyboardType="decimal-pad"
             autoFocus={!sourceId}
             style={[styles.amount, { color: tint }]}
-            accessibilityLabel="Amount in rupees"
+            accessibilityLabel="Amount"
           />
         </View>
 
@@ -322,6 +341,27 @@ export default function AddScreen() {
                 }))}
                 onChange={(v) => setBookId(Number(v))}
               />
+              <View style={[styles.line, { backgroundColor: c.border }]} />
+            </>
+          ) : null}
+          {eventShown ? (
+            <>
+              <View style={styles.formRow}>
+                <Text
+                  style={[styles.cardLabel, { color: c.foreground, flex: 1 }]}
+                  numberOfLines={1}
+                >
+                  {eventShown.name}
+                </Text>
+                <Switch
+                  value={eventOn}
+                  onValueChange={(v) => {
+                    haptic("select");
+                    setEventId(v ? eventShown.id : null);
+                  }}
+                  accessibilityLabel={`Tag to ${eventShown.name}`}
+                />
+              </View>
               <View style={[styles.line, { backgroundColor: c.border }]} />
             </>
           ) : null}

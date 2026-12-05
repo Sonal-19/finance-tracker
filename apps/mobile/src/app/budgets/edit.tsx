@@ -9,7 +9,7 @@ import {
   SheetHeader,
   ui,
 } from "@/components/ui";
-import { fromAmount, toAmount } from "@/lib/format";
+import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
 import { useBudget, useCategories } from "@/lib/queries";
@@ -69,7 +69,7 @@ export default function EditBudget() {
       />
       <Card>
         <Field
-          label="EVERY MONTH (₹)"
+          label={`EVERY MONTH (${CURRENCY_SYMBOL})`}
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"

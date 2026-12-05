@@ -15,7 +15,12 @@ import {
 import { CategoryPicker } from "@/components/category-picker";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { api, call } from "@/lib/api";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import {
+  CURRENCY_SYMBOL,
+  formatAmount,
+  fromAmount,
+  toAmount,
+} from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
 import { useCategories, useTransaction } from "@/lib/queries";
@@ -37,7 +42,7 @@ const fromYmd = (s: string) => {
 
 const METHODS: { value: SplitMethod; label: string }[] = [
   { value: "equal", label: "Equally" },
-  { value: "exact", label: "₹" },
+  { value: "exact", label: CURRENCY_SYMBOL },
   { value: "percent", label: "%" },
   { value: "shares", label: "Shares" },
 ];
@@ -292,7 +297,7 @@ export default function BillScreen() {
         />
         <View style={[styles.line, { backgroundColor: c.border }]} />
         <Field
-          label="TOTAL (₹)"
+          label={`TOTAL (${CURRENCY_SYMBOL})`}
           value={total}
           onChangeText={(v) => setTotal(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"
@@ -397,7 +402,11 @@ export default function BillScreen() {
                   setValues((s) => ({ ...s, [k]: v.replace(/[^0-9.]/g, "") }))
                 }
                 placeholder={
-                  method === "exact" ? "₹0" : method === "percent" ? "0%" : "1"
+                  method === "exact"
+                    ? `${CURRENCY_SYMBOL}0`
+                    : method === "percent"
+                      ? "0%"
+                      : "1"
                 }
                 placeholderTextColor={c.muted}
                 keyboardType="decimal-pad"

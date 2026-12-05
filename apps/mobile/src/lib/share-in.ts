@@ -16,8 +16,7 @@ import { APP_GROUP } from "./shared";
  */
 const KEY = "sharedReceipt";
 const FOLDER = "SharedReceipts";
-const storage =
-  Platform.OS === "ios" ? new ExtensionStorage(APP_GROUP) : null;
+const storage = Platform.OS === "ios" ? new ExtensionStorage(APP_GROUP) : null;
 
 export const SHARE_REASON =
   "Sign in to add the receipt you shared. SpentOwl reads it with AI and keeps the photo with the entry.";

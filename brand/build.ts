@@ -377,14 +377,18 @@ writeFileSync(
       groups: [
         {
           name: "eyes",
-          layers: [{ "image-name": "owl-eyes.svg", name: "eyes", position: at }],
+          layers: [
+            { "image-name": "owl-eyes.svg", name: "eyes", position: at },
+          ],
           shadow: { kind: "layer-color", opacity: 0.5 },
           translucency: { enabled: true, value: 0.2 },
           specular: true,
         },
         {
           name: "body",
-          layers: [{ "image-name": "owl-body.svg", name: "body", position: at }],
+          layers: [
+            { "image-name": "owl-body.svg", name: "body", position: at },
+          ],
           shadow: { kind: "neutral", opacity: 0.5 },
           translucency: { enabled: true, value: 0.4 },
         },

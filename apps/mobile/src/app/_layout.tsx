@@ -209,6 +209,8 @@ export default function RootLayout() {
             </Stack.Protected>
             {/* Other people and the server: only with an account. */}
             <Stack.Protected guard={!!token}>
+              <Stack.Screen name="events/index" options={list("Events")} />
+              <Stack.Screen name="events/edit" options={sheet} />
               <Stack.Screen
                 name="bill"
                 options={{ ...sheet, sheetAllowedDetents: [1] }}

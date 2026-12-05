@@ -4,12 +4,7 @@
     {
       "name": "api",
       "runtimeExecutable": "bun",
-      "runtimeArgs": [
-        "run",
-        "--cwd",
-        "apps/api",
-        "dev"
-      ],
+      "runtimeArgs": ["run", "--cwd", "apps/api", "dev"],
       "port": 4300
     },
     {
@@ -28,12 +23,7 @@
     {
       "name": "web",
       "runtimeExecutable": "bun",
-      "runtimeArgs": [
-        "run",
-        "--cwd",
-        "apps/web",
-        "dev"
-      ],
+      "runtimeArgs": ["run", "--cwd", "apps/web", "dev"],
       "port": 3300
     },
     {

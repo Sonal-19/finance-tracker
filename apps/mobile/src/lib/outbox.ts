@@ -31,6 +31,8 @@ export type TxnBody = {
   categoryId: number;
   accountId?: number;
   bookId?: number;
+  /** Event to tag it to; null removes the tag on an edit. */
+  eventId?: number | null;
   date: string;
   note?: string | null;
 };
@@ -309,6 +311,7 @@ export function clearOutbox() {
 
 const MONEY = [
   "transactions",
+  "events",
   "reports",
   "budgets",
   "accounts",

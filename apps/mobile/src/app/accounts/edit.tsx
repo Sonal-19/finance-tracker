@@ -11,7 +11,7 @@ import {
   SheetHeader,
   ui,
 } from "@/components/ui";
-import { fromAmount, toAmount } from "@/lib/format";
+import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { ACCOUNT_TYPES, type AccountType } from "@/lib/icons";
 import { useSaveAccount } from "@/lib/manage";
@@ -137,7 +137,9 @@ export default function EditAccount() {
       <Card>
         <Field
           label={
-            owes ? "DUES WHEN YOU STARTED (₹)" : "BALANCE WHEN YOU STARTED (₹)"
+            owes
+              ? `DUES WHEN YOU STARTED (${CURRENCY_SYMBOL})`
+              : `BALANCE WHEN YOU STARTED (${CURRENCY_SYMBOL})`
           }
           value={opening}
           onChangeText={(v) => setOpening(v.replace(/[^0-9.]/g, ""))}

@@ -65,9 +65,7 @@ export function listenForInstall() {
   });
   window.addEventListener("appinstalled", () => {
     usePwa.setState({ installEvent: null });
-    toast.success(
-      "Installed. Open SpentOwl from your home screen or dock.",
-    );
+    toast.success("Installed. Open SpentOwl from your home screen or dock.");
   });
 
   const updateSW = registerSW({

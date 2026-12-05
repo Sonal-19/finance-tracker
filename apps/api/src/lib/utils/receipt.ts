@@ -41,6 +41,9 @@ export type ReceiptFields = {
   type: "debit" | "credit";
   currency: "INR" | "USD";
   amount: Found<number> | null;
+  /** How sure the parser is of `amount`. "high" means a strong label or a
+   * clear lead: a second opinion (on-device AI) must not override it. */
+  confidence: "high" | "low";
   /** Other totals the user might mean, best first (includes `amount`). */
   candidates: AmountCandidate[];
   date: Found<string> | null;
@@ -317,6 +320,8 @@ const NOT_MONEY = [
   /\+?\b\d{10,}\b/g,
   /\b\d+(?:\.\d+)?\s*%/g,
   /\b\d+\s*(?:items?|nos?|pcs?|qty|kg|gm?s?|ml|ltrs?|l|serves?)\b/gi,
+  // Distances on tickets and cab bills ("112.0 KMs", read as "KM$" too).
+  /\b\d+(?:\.\d+)?\s*(?:km[s$]?|kilomet(?:er|re)s?|miles?|mi)(?![\p{L}])/giu,
   /\(serves\s+\d+\)/gi,
   /^\s*(?:[^\p{L}\d\s]+\s*|[OoQ0]\s+)?\d{1,3}\s*[x×*]\s/giu,
   /\b\d{1,3}\s*[x×]\s/gi,
@@ -348,6 +353,13 @@ function readMoney(rows: Row[]): Money[] {
       // Years and short codes standing alone.
       if (!marked && !hasDecimals && digits.length > 7) continue;
       const start = m.index! + m[0].indexOf(num!);
+      // The tail of a code ("ASR2CTC60", "V1.3"): letters glued in front.
+      // A quantity ("1x170.0") or a ₹ read as one letter ("F170.0") isn't.
+      if (!mark) {
+        const glued = masked.slice(0, start).match(/[^\s=:(/]*$/)![0];
+        if (/\p{L}/u.test(glued) && !/^(?:\d*[x×*]|[FRZ₹])$/i.test(glued))
+          continue;
+      }
       const end = start + num!.length;
       const lower = (mark ?? "").toLowerCase();
       out.push({
@@ -440,7 +452,13 @@ const LABELS: { kind: Kind; re: RegExp; score: number; name: string }[] = [
     score: 0,
     name: "Charges",
   },
-  { kind: "total", re: /\btotal\b/i, score: 75, name: "Total" },
+  {
+    kind: "total",
+    // Not "Total distance / qty / items / weight": those count something.
+    re: /\btotal\b(?![\s.:]*(?:dist|km|qty|quantity|items?|weight|wt|units?|pcs|kg|savings?)\b)/i,
+    score: 75,
+    name: "Total",
+  },
   {
     kind: "paid",
     re: /\b(?:cash|card|upi|change|tendered|received|balance|visa|mastercard|master\s*card|rupay|amex|maestro)\b/i,
@@ -803,7 +821,11 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
     }
 
   // Ranked candidates for the amount.
-  const ranked: (AmountCandidate & { score: number })[] = [];
+  const heights = rows.map((r) => r.height).sort((a, b) => a - b);
+  const typical = heights[Math.floor(heights.length / 2)] ?? 0;
+  /** `backed`: something besides its size says this is the total (a total
+   * label, bigger type, or the same amount printed twice). */
+  const ranked: (AmountCandidate & { score: number; backed: boolean })[] = [];
   for (const t of tagged) {
     if (t.kind === "saved" || t.kind === "paid") continue;
     const row = rows[t.row]!;
@@ -816,13 +838,32 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
     if (!t.kind) score = 10 + (t.currency ? 15 : 0) + (decimals ? 5 : 0);
     // Bigger type and lower on the page both lean towards "the total".
     score += row.height * 40 + row.top * 4;
-    ranked.push({ amount: t.value, label: t.label, words: t.words, score });
+    // Printed bigger than the rest of the bill (the "₹ 170.00" of a ticket).
+    const big =
+      typical > 0 && score >= 0
+        ? Math.min(25, Math.max(0, (row.height / typical - 1.2) * 40))
+        : 0;
+    score += big;
+    ranked.push({
+      amount: t.value,
+      label: t.label,
+      words: t.words,
+      score,
+      backed: big >= 10 || (t.kind === "total" && t.score >= 70),
+    });
   }
-  // The largest unlabelled amount is the best guess when nothing is labelled.
+  // The largest unlabelled amount is the best guess when nothing is labelled,
+  // more so when it is printed again elsewhere ("1x170.0=₹170.0", "₹170.00").
   if (!ranked.some((c) => c.label && c.score >= 70)) {
     const plain = ranked.filter((c) => !c.label);
     const max = Math.max(0, ...plain.map((c) => c.amount));
-    for (const c of plain) if (c.amount === max) c.score += 30;
+    const repeated =
+      tagged.filter((t) => t.value === max && t.kind !== "saved").length > 1;
+    for (const c of plain)
+      if (c.amount === max) {
+        c.score += 30 + (repeated ? 20 : 0);
+        if (repeated) c.backed = true;
+      }
   }
   ranked.sort((a, b) => b.score - a.score);
   const candidates: AmountCandidate[] = [];
@@ -843,7 +884,18 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
   );
 
   const top = candidates[0];
+  // Sure: a strong label (grand total, to pay, paid), or a clear lead over
+  // every other amount that something besides "it's the largest" backs.
+  const best = ranked.find((c) => c.amount === top?.amount);
+  const runnerUp = ranked.find((c) => c.amount !== top?.amount);
+  const confidence: ReceiptFields["confidence"] =
+    best &&
+    ((best.label && best.score >= 90) ||
+      (best.backed && best.score - (runnerUp?.score ?? 0) >= 30))
+      ? "high"
+      : "low";
   return {
+    confidence,
     type: /\b(?:refund(?:ed)?|credited|amount\s+received|money\s+received|reversal)\b/i.test(
       allText,
     )

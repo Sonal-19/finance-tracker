@@ -1537,8 +1537,8 @@ function Landing() {
             </h2>
             <p className="mt-3 text-muted-foreground sm:text-lg">
               Commercial budgeting apps scrape your private SMS inbox, push
-              unwanted personal loans, and sell your data. SpentOwl is
-              clean, private, and 100% free.
+              unwanted personal loans, and sell your data. SpentOwl is clean,
+              private, and 100% free.
             </p>
           </motion.div>
 

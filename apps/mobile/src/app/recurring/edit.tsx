@@ -19,7 +19,12 @@ import {
   toYmd,
 } from "@/components/form-rows";
 import { Card, MenuRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import {
+  CURRENCY_SYMBOL,
+  formatAmount,
+  fromAmount,
+  toAmount,
+} from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { useAccounts, useCategories } from "@/lib/queries";
@@ -206,7 +211,7 @@ export default function RecurringEditSheet() {
       </Host>
 
       <View style={styles.amountRow}>
-        <Text style={[styles.rupee, { color: tint }]}>₹</Text>
+        <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
         <TextInput
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}

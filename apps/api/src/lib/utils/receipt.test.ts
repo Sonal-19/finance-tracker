@@ -208,6 +208,45 @@ describe("dates", () => {
   });
 });
 
+describe("tickets and amounts that aren't money", () => {
+  // Punjab Roadways ticket as the iPhone's Vision read it: "KMs" as "KM$",
+  // the ₹ of the big total dropped, "TOT." possibly corrected to "TOTAL".
+  const ticket = (distance: string) =>
+    page([
+      { text: "PUNBUS/PUNJAB ROADWAYS", size: 1.3 },
+      "No:00000933 05/12/26 10:18:30",
+      "ORDINARY AM20000100 C -ASR2CTC60",
+      "Kharar -- Phagwara",
+      distance,
+      "TOLL: 8",
+      "FULL: 1x170.0=F170.0",
+      { text: "· 170.00", size: 1.8 },
+      "PB02DQ4154 004 D - ASR2CTD",
+      "V1.3 OTPLP3260715002640",
+    ]);
+  for (const d of [
+    "TOT.DISTANCE: 112.0 KM$",
+    "TOTAL DISTANCE: 112.0 KMs",
+    "Total Distance | 112.0 km",
+  ])
+    test(d, () => {
+      const r = readReceipt(ticket(d), "2026-12-05");
+      expect(r.amount?.value).toBe(17000);
+      expect(r.confidence).toBe("high");
+      expect(r.candidates.map((c) => c.amount)).not.toContain(11200);
+    });
+  test("code tails are not amounts", () => {
+    const r = readReceipt(ticket("TOT.DISTANCE: 112.0 KM$"), "2026-12-05");
+    const amounts = r.candidates.map((c) => c.amount);
+    expect(amounts).not.toContain(6000); // ASR2CTC60
+    expect(amounts).not.toContain(130); // V1.3
+  });
+  test("a close call stays low confidence", () => {
+    const r = readReceipt(page(["Tea | 40.00", "Coffee | 45.00"]), TODAY);
+    expect(r.confidence).toBe("low");
+  });
+});
+
 /**
  * Real Document AI output for generated receipts (thermal and tilted,
  * pharmacy invoice, petrol slip, long grocery bill, food-app and cab
@@ -224,13 +263,16 @@ describe("generated receipts (saved OCR)", () => {
       merchant?: string;
       currency?: string;
       items?: number;
+      today?: string;
+      confidence?: "high" | "low";
     }
   >;
   for (const [id, e] of Object.entries(expected))
     test(id, async () => {
       const page = (await Bun.file(`${dir}/${id}.ocr.json`).json()) as OcrPage;
-      const r = readReceipt(page, TODAY);
+      const r = readReceipt(page, e.today ?? TODAY);
       expect(r.amount?.value).toBe(e.amount);
+      if (e.confidence) expect(r.confidence).toBe(e.confidence);
       expect(r.date?.value).toBe(e.date);
       expect(r.currency).toBe((e.currency ?? "INR") as "INR" | "USD");
       if (e.merchant) expect(r.merchant?.value).toBe(e.merchant);

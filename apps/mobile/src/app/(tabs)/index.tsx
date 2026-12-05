@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount, openScan } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { ComingUpCard } from "@/components/coming-up";
+import { EventCard } from "@/components/event-card";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
@@ -187,6 +188,8 @@ export default function HomeScreen() {
           ) : null}
 
           <ComingUpCard />
+
+          <EventCard />
 
           <Pressable
             onLongPress={() => {

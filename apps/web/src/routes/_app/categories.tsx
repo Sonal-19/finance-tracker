@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { ActionRow } from "@/components/common/action-row";
 import {
   CategoryIcon,
   COLORS,
   ICON_NAMES,
 } from "@/components/common/category-icon";
-import { ActionRow } from "@/components/common/action-row";
 import { CollapsibleGrid } from "@/components/common/collapsible-grid";
 import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";

@@ -44,6 +44,7 @@ import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { discardOp, queueChat, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
+import { confirmBlock, reportChat } from "@/lib/safety";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
@@ -419,6 +420,61 @@ export default function ChatRoomScreen() {
                 onPress={() => removeChosen(true)}
               >
                 Delete for everyone
+              </Stack.Toolbar.MenuAction>
+            ) : null}
+          </Stack.Toolbar.Menu>
+          {chosen.some((m) => !m.mine) ? (
+            <Stack.Toolbar.Button
+              icon="exclamationmark.bubble"
+              accessibilityLabel="Report"
+              onPress={() => {
+                void reportChat(
+                  d?.room.title ?? "",
+                  chosen.map((m) => ({
+                    who: m.mine ? "Me" : (m.sender?.name ?? "Them"),
+                    text:
+                      m.kind === "text"
+                        ? m.body
+                        : (m.split?.description ?? m.kind),
+                  })),
+                );
+                done();
+              }}
+            />
+          ) : null}
+        </Stack.Toolbar>
+      ) : d ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="More">
+            <Stack.Toolbar.MenuAction
+              icon="exclamationmark.bubble"
+              onPress={() =>
+                void reportChat(
+                  d.room.title,
+                  q.messages
+                    .filter((m) => !m.mine && m.kind === "text" && !m.deleted)
+                    .slice(-5)
+                    .map((m) => ({
+                      who: m.sender?.name ?? d.room.title,
+                      text: m.body,
+                    })),
+                )
+              }
+            >
+              Report
+            </Stack.Toolbar.MenuAction>
+            {d.room.kind === "direct" && d.balance.other.username ? (
+              <Stack.Toolbar.MenuAction
+                icon="hand.raised"
+                destructive
+                onPress={() =>
+                  confirmBlock(
+                    d.balance.other.username ?? "",
+                    d.balance.other.name,
+                  )
+                }
+              >
+                {`Block ${d.balance.other.name.split(" ")[0]}`}
               </Stack.Toolbar.MenuAction>
             ) : null}
           </Stack.Toolbar.Menu>

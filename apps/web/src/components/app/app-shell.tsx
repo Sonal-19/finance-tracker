@@ -21,14 +21,14 @@ import { TransactionSheet } from "@/components/transactions/transaction-sheet";
 import { Button } from "@/components/ui/button";
 import { usePublicConfig } from "@/hooks/use-passkeys";
 import { useScanAvailable } from "@/hooks/use-receipt-scan";
-import { useUserConfig } from "@/hooks/use-user-config";
-import { haptic, setHapticsEnabled } from "@/lib/haptics";
 import { useNotifications } from "@/hooks/use-reminders";
 import {
   bindingText,
   useGlobalShortcuts,
   useShortcutMap,
 } from "@/hooks/use-shortcuts";
+import { useUserConfig } from "@/hooks/use-user-config";
+import { haptic, setHapticsEnabled } from "@/lib/haptics";
 import { syncNow } from "@/lib/offline/sync";
 import { syncPush } from "@/lib/push";
 import { cn } from "@/lib/utils";

@@ -6,7 +6,7 @@
     "dev": "vite --port 3300 --host",
     "build": "vite build && bun scripts/precompress.ts",
     "serve": "vite preview --port 3300",
-    "typecheck": "tsc --project ./tsconfig.json"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@elysiajs/eden": "catalog:",

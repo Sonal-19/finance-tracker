@@ -12,7 +12,12 @@ import {
 } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
 import { MenuRow } from "@/components/ui";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import {
+  CURRENCY_SYMBOL,
+  formatAmount,
+  fromAmount,
+  toAmount,
+} from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useAccounts, useCategories } from "@/lib/queries";
 import { type FieldKey, toYmd, useScanStore } from "@/lib/scan-store";
@@ -61,7 +66,7 @@ export function ReviewCard(props: {
       automaticallyAdjustKeyboardInsets
     >
       <View style={styles.amountRow}>
-        <Text style={[styles.rupee, { color: tint }]}>₹</Text>
+        <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
         <View ref={target("amount")} collapsable={false}>
           <Landing on={!!s.landed.amount} reduce={reduce}>
             <TextInput

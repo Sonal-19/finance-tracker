@@ -131,11 +131,18 @@ struct Snapshot: Codable {
 }
 
 enum Money {
+  /// The app's currency and locale: same as `$/lib/utils/currency.ts`.
+  static let currencyCode = "INR"
+  static let localeId = "en_IN"
+
+  /// "₹" for INR: the symbol the formatter uses, never a literal.
+  static let symbol: String = full.currencySymbol ?? currencyCode
+
   private static let full: NumberFormatter = {
     let f = NumberFormatter()
     f.numberStyle = .currency
-    f.locale = Locale(identifier: "en_IN")
-    f.currencyCode = "INR"
+    f.locale = Locale(identifier: localeId)
+    f.currencyCode = currencyCode
     f.minimumFractionDigits = 2
     f.maximumFractionDigits = 2
     return f
@@ -144,15 +151,15 @@ enum Money {
   private static let whole: NumberFormatter = {
     let f = NumberFormatter()
     f.numberStyle = .currency
-    f.locale = Locale(identifier: "en_IN")
-    f.currencyCode = "INR"
+    f.locale = Locale(identifier: localeId)
+    f.currencyCode = currencyCode
     f.maximumFractionDigits = 0
     return f
   }()
 
   /** ₹1,23,456.00 */
   static func format(_ paise: Int) -> String {
-    full.string(from: NSNumber(value: Double(paise) / 100)) ?? "₹0.00"
+    full.string(from: NSNumber(value: Double(paise) / 100)) ?? "\(symbol)0.00"
   }
 
   /** ₹12,340 · ₹1.2L · ₹3.4Cr, for tight spots. */
@@ -160,9 +167,9 @@ enum Money {
     let rupees = Double(paise) / 100
     let sign = rupees < 0 ? "−" : ""
     let r = abs(rupees)
-    if r >= 1_00_00_000 { return "\(sign)₹\(trim(r / 1_00_00_000))Cr" }
-    if r >= 1_00_000 { return "\(sign)₹\(trim(r / 1_00_000))L" }
-    return sign + (whole.string(from: NSNumber(value: r)) ?? "₹0")
+    if r >= 1_00_00_000 { return "\(sign)\(symbol)\(trim(r / 1_00_00_000))Cr" }
+    if r >= 1_00_000 { return "\(sign)\(symbol)\(trim(r / 1_00_000))L" }
+    return sign + (whole.string(from: NSNumber(value: r)) ?? "\(symbol)0")
   }
 
   static func signed(_ paise: Int, type: String) -> String {

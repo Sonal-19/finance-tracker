@@ -320,6 +320,14 @@ export default function SettingsScreen() {
             title="Budgets"
             onPress={() => router.push("/budgets")}
           />
+          {guest ? null : (
+            <Row
+              symbol="party.popper.fill"
+              title="Events"
+              subtitle="Trips, weddings, festivals: spending grouped together"
+              onPress={() => router.push("/events")}
+            />
+          )}
           <Row
             symbol="arrow.triangle.2.circlepath"
             title="Recurring"

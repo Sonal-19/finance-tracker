@@ -18,7 +18,12 @@ import {
   SheetHeader,
   ui,
 } from "@/components/ui";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import {
+  CURRENCY_SYMBOL,
+  formatAmount,
+  fromAmount,
+  toAmount,
+} from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useRecurring, useSetRuleShares } from "@/lib/recurring";
 import { usePeople } from "@/lib/split";
@@ -172,7 +177,9 @@ export default function RecurringShareSheet() {
                 </Pressable>
                 {on ? (
                   <View style={styles.amountBox}>
-                    <Text style={{ color: c.muted, fontSize: 16 }}>₹</Text>
+                    <Text style={{ color: c.muted, fontSize: 16 }}>
+                      {CURRENCY_SYMBOL}
+                    </Text>
                     <TextInput
                       value={picked[p.id]}
                       onChangeText={(v) =>
