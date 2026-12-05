@@ -1,4 +1,4 @@
-# iPhone app (Expo SDK 58, Expo Router in `src/app`)
+# Mobile app: iPhone + Android (Expo SDK 58, Expo Router in `src/app`)
 
 The root `CLAUDE.md` rules apply. Read `AGENTS.md` here too: check the versioned Expo docs, never trust memory. Feature map; details live in the named files' comments.
 
@@ -9,7 +9,7 @@ The root `CLAUDE.md` rules apply. Read `AGENTS.md` here too: check the versioned
 - **Offline**: `src/lib/outbox.ts` (zustand on `expo-sqlite/kv-store`) holds transaction create/edit/delete, bill and payment creates, chat sends and attachment uploads; failures show in `SyncBanner`. Screens overlay pending ops (`overlayTxns`, `overlayPeople`) instead of writing them into the cache. Query cache persists to SQLite (`src/lib/cache.ts`, `forgetCache()` on sign-out).
 - **UI**: colours only from `useColors()` (`src/lib/theme.ts`, synced to `user_config.THEME` by `theme-sync.ts`); text on fills uses `onPrimary` / `onDestructive` / `onColor()`, never `#fff`. Haptics via `haptic()` (`src/lib/haptics.ts`), device prefs in `src/lib/prefs.ts`. Row menus are native (`Link.Preview` + `Link.Menu`, `Stack.Toolbar.Menu`), not action sheets; a `Link asChild` child can't take a `style` function, so put layout on an inner view. Manage screens (`accounts`, `categories`, `books`, `budgets`) are `index.tsx` + `edit.tsx` form sheet, sharing `components/ui.tsx`; Lucide names map to SF Symbols in `lib/icons.ts`. `/add` is a formSheet whose root must be the ScrollView.
 - **Native extras**: one widget extension `targets/widget/` (widgets, Live Activity UI, Control Center buttons); `targets/widget/_shared/` holds App Intents and the `Snapshot` model. Control buttons can't ask for input: they leave a path in the App Group (`pendingOpen`) for `usePendingOpen`. `src/lib/shared.ts` writes the widget snapshot and shares the session via a Keychain access group. Live Activities via `modules/ft-native` (`SpendingActivityAttributes` must match the widget's field for field). Deep links: `financetracker://add?...`, `transaction/<id>`, `scan?source=camera`.
-- **Push**: `src/lib/push.ts` registers the raw device token with `POST /api/push/native` on every start (no Expo push service); a push's `url` opens that screen when the app has it, else Home.
+- **Push**: `src/lib/push.ts` registers the raw device token with `POST /api/push/native` on every start (no Expo push service): APNs on iOS, FCM on Android (`google-services.json`, Firebase project `finance-tracker-423c5`; the API needs `FIREBASE_PROJECT_ID` + `FIREBASE_SERVICE_ACCOUNT_KEY_B64`). A push's `url` opens that screen when the app has it, else Home. Android reports a never-asked permission as `denied` + `canAskAgain`, so ask on `canAskAgain`, not on `undetermined`. Test: `POST /api/push/test`.
 - **Receipt scanning** (on device): VisionKit + Vision OCR + Foundation Models (`modules/ft-native/ios/ReceiptKit.swift`, `src/lib/receipt.ts`), same shared parser as the server. Screen `src/app/scan.tsx` from `src/components/scan/*` over `lib/scan-store.ts`. The UI only ever says "AI". Share sheet "SpentOwl" (`targets/share/`, images only) copies the photo into the App Group and wakes the app (`financetracker://shared-receipt`, swallowed by `+native-intent.tsx`); `useSharedReceipt` (`lib/share-in.ts`) opens `/scan?shared=<file>`, or sign-in first and the photo waits; dropped on sign-out. Crop editor and animation: `components/scan/crop-editor.tsx`, `crop-fx.tsx` (`CropFx` for the scan store, `CropPlayer` for anywhere else); geometry shared in `$/lib/utils/crop`.
 - **Attachments** (`lib/attachments.ts`, `components/attachment-strip.tsx`, viewer `app/attachments.tsx`): photos are turned upright on the device (`autoUpright`) and queued through the outbox. Stored images load from `/api/attachments/:id/bytes` with the Bearer header; PDFs open from `GET /api/attachments/:id/url`. Attachment photos (new or saved) crop with the scan screen's editor and animation via `app/crop.tsx` (`lib/photo-crop.ts`); saved ones are replaced with `PUT /api/attachments/:id/file`.
 - **Split & share**: tab `(tabs)/split.tsx`, `person/[id]`, `group/[id]`, sheets `bill` (`/bill?fromTxn=<id>` splits an existing expense), `settle`, `person/new`; hooks in `lib/split.ts`. Bill edits/deletes, people and groups need a connection. Links: `books/link`, `person/link` (`components/link-list.tsx`, `lib/links.ts`).
@@ -18,3 +18,46 @@ The root `CLAUDE.md` rules apply. Read `AGENTS.md` here too: check the versioned
 - **Chat**: tab `(tabs)/chats.tsx` (peeking a row with `useIsPreview` doesn't mark it read), room `chat/[key]` (same `u<id>` / `g<id>` keys as web). Header ••• menu has Report (email to support, `lib/safety.ts`) and Block (`POST /api/profile/blocks`), required by App Review 1.2. `lib/chat.ts` opens `/api/chat/ws` with the Bearer header while the app is in front, else polls.
 - **Transactions tab** mirrors the web page (`lib/periods.ts`, `useTxnList` / `useTxnSummary`, `localApi.txnList` / `txnSummary` for guests).
 - Recurring, Reminders and the inbox need an account. Home's "Coming up" card uses `USER_CONFIG.DASHBOARD.COMING_UP_DAYS` (0 = hidden).
+
+## Android
+
+Same JS app; the Android name is **SpentOwl** (`plugins/with-android.js` sets the launcher label; `expo.name` stays "Finance Tracker" because it also names the iOS Xcode project). Android-only native settings go in `plugins/with-android.js`, never in `android/` (regenerated by prebuild).
+
+- **iOS-only UI crashes on Android** ("Can't find ViewManager 'ViewManagerAdapter_ExpoUI_…'"). Never use `@expo/ui/swift-ui` in a screen directly: use a cross-platform component from `src/components/native/` (`segmented`, `pick-menu`, `donut`), each a `.tsx` (SwiftUI) + `.android.tsx` (`@expo/ui/jetpack-compose` / SVG) pair with the same props. Still SwiftUI-only (port before those screens work on Android): `DatePicker` (add, bill, recurring, events, reminders, scan review), `Toggle` (`form-rows`), segmented `Picker` in `add`, `bill`, `settle`, `person/new`, `categories/edit`, `recurring/edit`, `components/ui.tsx`.
+- **Icons**: `SymbolView` draws nothing on Android unless given a Material Symbol: `name={{ ios: "…", android: "…" }}` (names in `expo-symbols/build/android/symbols.json`).
+
+### Toolchain (installed once on this Mac)
+
+- JDK **21** from Homebrew (`openjdk@21`), the version the build is verified with. The system `java` is missing and Homebrew's default `openjdk` is 27, newer than Gradle supports; don't use it.
+- Android SDK in `~/Library/Android/sdk` (cmdline-tools, platform-tools, emulator, platforms 36 + 37.0, build-tools 36/37, NDK 27.1.12297006, CMake 3.22.1). Emulator AVD `Pixel_9` (Android 16, Google Play image, arm64).
+- Every shell that builds needs:
+  ```
+  export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+  export ANDROID_HOME=~/Library/Android/sdk
+  ADB=$ANDROID_HOME/platform-tools/adb
+  ```
+
+### Boot, build, run (in this order)
+
+1. Free the CPU first: `xcrun simctl shutdown all` and quit Simulator. One emulator at a time.
+2. Start the emulator **in the background** (it never exits): `$ANDROID_HOME/emulator/emulator -avd Pixel_9 -no-boot-anim -no-snapshot-save`. Wait with `$ADB wait-for-device` then loop until `$ADB shell getprop sys.boot_completed` is `1`.
+3. Only after native changes (app.json, plugins, native packages): `CI=1 bunx expo prebuild --platform android --no-install`. JS-only changes skip steps 3–4.
+4. Build arm64 only (the emulator is arm64; all four ABIs is ~4× the C++ work):
+   `cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/gradle.log 2>&1` (run in the background if it may pass 2 min). Then read `grep -E "^BUILD" /tmp/gradle.log` and, on failure, `grep -A15 "What went wrong" /tmp/gradle.log` plus `grep "^e: " /tmp/gradle.log` for Kotlin errors.
+   - **Never pipe Gradle into `grep`/`head`**: it hides progress, makes a running build look hung, and `head` can stall it. Always log to a file and read the file.
+   - Expect: first cold build 10–15 min (Gradle 9 + ~2 GB of dependencies + C++ for RN/Reanimated/Screens; iOS gets these prebuilt). After that, 15 s for small changes, ~2 min after a prebuild.
+   - **Never kill a build halfway.** That leaves library jars without their Kotlin classes, which shows up later as `Unresolved reference 'ReanimatedModule'` (compile) or `ClassNotFoundException … ReanimatedPackage` (crash at launch). Fix: delete `build/intermediates/{compile,runtime}_library_classes_jar` under every `node_modules/.bun/*/node_modules/*/android/`, plus `android/app/build/intermediates/dex*`, then build again.
+5. Install: `$ADB install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+6. API and Metro (background): `bun run --cwd apps/api dev` and `bunx expo start --dev-client --port 8081` in `apps/mobile`. Then `$ADB reverse tcp:8081 tcp:8081 && $ADB reverse tcp:4300 tcp:4300` so the app's `localhost` reaches the Mac (redo after every emulator restart).
+7. Open the app on Metro: `$ADB shell am start -a android.intent.action.VIEW -d "financetracker://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081" lol.u4.ft`. The first time, the dev menu shows: tap Continue, then the ✕. To reload JS: `am force-stop lol.u4.ft` and the same `am start`.
+
+### Controlling the emulator
+
+- Look: `$ADB exec-out screencap -p > shot.png`, then read the PNG (1080×2424 px; tap coordinates are those pixels).
+- Find things: `$ADB exec-out uiautomator dump /dev/tty`, then grep `text="…"`, `hint="…"`, `focused="true"` and `bounds="[x1,y1][x2,y2]"`. **Tap the centre of the dumped bounds; never guess coordinates**: the keyboard and layout shift them, and a wrong tap can land on another tab (e.g. Create account instead of Sign in).
+- Type: tap the field, check it is `focused="true"`, then `$ADB shell input text '…'` (it types into whatever has focus). Clear a field with `input keyevent 123` (end) and then `input keyevent 67 67 …` (backspace, one per character). `input keyevent 111` hides the keyboard, `4` is Back, `3` is Home.
+- JS errors: `$ADB logcat -d | grep ReactNativeJS`; native crashes: `grep -A20 "FATAL EXCEPTION"`. A red "There was a problem loading the project" screen names the missing native view.
+- Wait for a state with a loop on `uiautomator dump` / `logcat`, not a bare `sleep`.
+- Dev sign-in: the seeded demo account in `apps/api/src/db/seed/index.ts` (local API only).
+- Pushes: the permission prompt shows after sign-in. Check `select provider, created_at from device_push_tokens` in `finance_tracker`, then `POST /api/push/test` with that session's Bearer token. `$ADB shell cmd statusbar expand-notifications` shows the shade.
+

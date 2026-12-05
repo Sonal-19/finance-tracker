@@ -1,5 +1,3 @@
-import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { Link } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useDeferredValue, useMemo, useState } from "react";
@@ -13,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
+import { Segmented } from "@/components/native/segmented";
 import { PullRefresh } from "@/components/pull-refresh";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
 import {
@@ -171,6 +170,11 @@ function ChatsScreenSigned() {
   const hasPeople = rooms.some((r) => r.kind !== "group");
   // "Unread" shows only while something is unread (or it's picked).
   const showUnread = unread > 0 || filter === "unread";
+  const unreadLabel = unread ? `Unread ${unread}` : "Unread";
+  const pickFilter = (v: Filter) => {
+    haptic("select");
+    setFilter(v);
+  };
 
   const shown = useMemo(() => {
     const words = fold(query.trim()).split(/\s+/).filter(Boolean);
@@ -205,41 +209,27 @@ function ChatsScreenSigned() {
             />
           </View>
           {hasGroups && hasPeople ? (
-            <Host style={styles.segment}>
-              <Picker
-                selection={filter}
-                onSelectionChange={(v) => {
-                  haptic("select");
-                  setFilter(v as Filter);
-                }}
-                modifiers={[pickerStyle("segmented")]}
-              >
-                <SText modifiers={[tag("all")]}>All</SText>
-                <SText modifiers={[tag("people")]}>People</SText>
-                <SText modifiers={[tag("groups")]}>Groups</SText>
-                {showUnread ? (
-                  <SText modifiers={[tag("unread")]}>
-                    {unread ? `Unread ${unread}` : "Unread"}
-                  </SText>
-                ) : null}
-              </Picker>
-            </Host>
+            <Segmented
+              style={styles.segment}
+              value={filter}
+              options={[
+                { value: "all", label: "All" },
+                { value: "people", label: "People" },
+                { value: "groups", label: "Groups" },
+                ...(showUnread ? [{ value: "unread" as const, label: unreadLabel }] : []),
+              ]}
+              onChange={pickFilter}
+            />
           ) : showUnread ? (
-            <Host style={styles.segment}>
-              <Picker
-                selection={filter === "unread" ? "unread" : "all"}
-                onSelectionChange={(v) => {
-                  haptic("select");
-                  setFilter(v as Filter);
-                }}
-                modifiers={[pickerStyle("segmented")]}
-              >
-                <SText modifiers={[tag("all")]}>All</SText>
-                <SText modifiers={[tag("unread")]}>
-                  {unread ? `Unread ${unread}` : "Unread"}
-                </SText>
-              </Picker>
-            </Host>
+            <Segmented
+              style={styles.segment}
+              value={filter === "unread" ? "unread" : "all"}
+              options={[
+                { value: "all", label: "All" },
+                { value: "unread", label: unreadLabel },
+              ]}
+              onChange={pickFilter}
+            />
           ) : null}
         </>
       ) : null}

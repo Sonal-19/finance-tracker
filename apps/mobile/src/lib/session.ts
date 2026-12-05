@@ -39,7 +39,10 @@ export const useSession = create<SessionState>((set) => ({
     const token = await SecureStore.getItemAsync(TOKEN_KEY, keychain).catch(
       () => null,
     );
-    const guest = !token && Storage.getItemSync(GUEST_KEY) === "1";
+    // Async on purpose: at launch the persisted stores are still opening
+    // the kv-store, and a sync read here opens it a second time and starts
+    // a transaction inside theirs (crashes on Android).
+    const guest = !token && (await Storage.getItemAsync(GUEST_KEY)) === "1";
     set({ token, guest });
   },
   signIn: async (token) => {

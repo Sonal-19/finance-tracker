@@ -1,17 +1,3 @@
-import {
-  Host,
-  Menu,
-  Picker,
-  Button as SButton,
-  Text as SText,
-} from "@expo/ui/swift-ui";
-import {
-  font,
-  frame,
-  pickerStyle,
-  tag,
-  tint,
-} from "@expo/ui/swift-ui/modifiers";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -31,6 +17,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFab } from "@/components/add-fab";
+import { PickMenu } from "@/components/native/pick-menu";
+import { Segmented } from "@/components/native/segmented";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
@@ -299,43 +287,40 @@ export default function TransactionsScreen() {
         {/* Fixed size: a self-sizing SwiftUI host can measure wrong here
             and push everything under it down. */}
         <View style={[styles.round, { backgroundColor: c.card }]}>
-          <Host style={styles.menuHost}>
-            <Menu
-              label=""
-              systemImage="line.3.horizontal.decrease"
-              modifiers={[
-                tint(c.foreground),
-                font({ size: 19, weight: "semibold" }),
-                frame({ width: 42, height: 42 }),
-              ]}
-            >
-              <Picker
-                label="Show"
-                selection={type ?? "all"}
-                onSelectionChange={(v) => {
-                  haptic("select");
-                  setType(v === "all" ? undefined : (v as "debit" | "credit"));
-                }}
-              >
-                <SText modifiers={[tag("all")]}>Everything</SText>
-                <SText modifiers={[tag("debit")]}>Expenses</SText>
-                <SText modifiers={[tag("credit")]}>Income</SText>
-              </Picker>
-              {filtered ? (
-                <SButton
-                  label="Clear filters"
-                  systemImage="xmark.circle"
-                  role="destructive"
-                  onPress={() => {
-                    setType(undefined);
-                    setCats([]);
-                    setTyped("");
-                    setSearching(false);
-                  }}
-                />
-              ) : null}
-            </Menu>
-          </Host>
+          <PickMenu
+            icon={{ ios: "line.3.horizontal.decrease", android: "filter_list" }}
+            label="Filter"
+            title="Show"
+            value={type ?? "all"}
+            options={[
+              { value: "all", label: "Everything" },
+              { value: "debit", label: "Expenses" },
+              { value: "credit", label: "Income" },
+            ]}
+            onChange={(v) => {
+              haptic("select");
+              setType(v === "all" ? undefined : v);
+            }}
+            actions={
+              filtered
+                ? [
+                    {
+                      label: "Clear filters",
+                      icon: { ios: "xmark.circle", android: "cancel" },
+                      destructive: true,
+                      onPress: () => {
+                        setType(undefined);
+                        setCats([]);
+                        setTyped("");
+                        setSearching(false);
+                      },
+                    },
+                  ]
+                : undefined
+            }
+            color={c.foreground}
+            size={42}
+          />
           {filtered ? (
             <View
               pointerEvents="none"
@@ -372,19 +357,12 @@ export default function TransactionsScreen() {
         <SyncBanner />
       </View>
 
-      <Host style={styles.segment}>
-        <Picker
-          selection={mode}
-          onSelectionChange={(v) => changeMode(v as Mode)}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {MODES.map((m) => (
-            <SText key={m.value} modifiers={[tag(m.value)]}>
-              {m.label}
-            </SText>
-          ))}
-        </Picker>
-      </Host>
+      <Segmented
+        style={styles.segment}
+        value={mode}
+        options={MODES}
+        onChange={changeMode}
+      />
 
       {/* Headline: the period's total, or the bar under the finger. */}
       <View style={styles.headline} accessibilityLiveRegion="polite">
@@ -774,7 +752,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  menuHost: { width: 42, height: 42 },
   dot: {
     position: "absolute",
     top: 6,

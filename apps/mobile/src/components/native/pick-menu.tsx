@@ -1,0 +1,72 @@
+import { Button, Host, Menu, Picker, Text } from "@expo/ui/swift-ui";
+import { font, frame, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import type { SFSymbol, SymbolViewProps } from "expo-symbols";
+import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+
+/** A Material Symbol name (what `SymbolView` draws on Android). */
+export type AndroidSymbol = NonNullable<
+  Extract<SymbolViewProps["name"], { android?: unknown }>["android"]
+>;
+
+/**
+ * An icon button that opens a menu with one pick-one list and optional
+ * extra actions. SwiftUI `Menu` on iOS, a Material dropdown on Android
+ * (`pick-menu.android.tsx`). Same props on both.
+ */
+export type PickMenuProps<T extends string> = {
+  icon: { ios: SFSymbol; android: AndroidSymbol };
+  /** Spoken label of the button. */
+  label: string;
+  /** Heading over the choices (iOS shows it as a submenu title). */
+  title: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+  actions?: readonly {
+    label: string;
+    icon?: { ios: SFSymbol; android: AndroidSymbol };
+    destructive?: boolean;
+    onPress: () => void;
+  }[];
+  color: ColorValue;
+  /** The button is a square of this size. */
+  size: number;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function PickMenu<T extends string>(p: PickMenuProps<T>) {
+  return (
+    <Host style={[{ width: p.size, height: p.size }, p.style]}>
+      <Menu
+        label=""
+        systemImage={p.icon.ios}
+        modifiers={[
+          tint(p.color),
+          font({ size: 19, weight: "semibold" }),
+          frame({ width: p.size, height: p.size }),
+        ]}
+      >
+        <Picker
+          label={p.title}
+          selection={p.value}
+          onSelectionChange={(v) => p.onChange(v as T)}
+        >
+          {p.options.map((o) => (
+            <Text key={o.value} modifiers={[tag(o.value)]}>
+              {o.label}
+            </Text>
+          ))}
+        </Picker>
+        {p.actions?.map((a) => (
+          <Button
+            key={a.label}
+            label={a.label}
+            systemImage={a.icon?.ios}
+            role={a.destructive ? "destructive" : undefined}
+            onPress={a.onPress}
+          />
+        ))}
+      </Menu>
+    </Host>
+  );
+}

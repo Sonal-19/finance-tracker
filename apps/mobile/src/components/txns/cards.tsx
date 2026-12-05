@@ -1,8 +1,8 @@
-import { Chart, Host } from "@expo/ui/swift-ui";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import { Donut } from "@/components/native/donut";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import {
@@ -115,19 +115,7 @@ export function CategoriesModule(props: {
   return (
     <Module title={props.title} icon="chart.pie.fill">
       <View style={styles.donutRow}>
-        <Host style={styles.donut}>
-          <Chart
-            type="pie"
-            data={slices}
-            animate
-            pieStyle={{
-              innerRadius: 0.62,
-              angularInset: 1.5,
-              cornerRadius: 4,
-              opacity: 1,
-            }}
-          />
-        </Host>
+        <Donut style={styles.donut} data={slices} />
         <View style={styles.donutText}>
           <Text style={[styles.donutBig, { color: c.foreground }]}>
             {props.categories.length}

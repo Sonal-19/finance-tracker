@@ -78,8 +78,10 @@ export async function enablePush() {
       name: "Reminders and updates",
       importance: Notifications.AndroidImportance.HIGH,
     });
-  let { status } = await Notifications.getPermissionsAsync();
-  if (status === "undetermined")
+  // Ask while the OS still lets us. Android reports a never-asked
+  // permission as "denied" + canAskAgain (iOS says "undetermined").
+  let { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (status !== "granted" && canAskAgain)
     ({ status } = await Notifications.requestPermissionsAsync());
   if (status !== "granted") return false;
   await register(await Notifications.getDevicePushTokenAsync());

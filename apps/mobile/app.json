@@ -193,7 +193,8 @@
           ]
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "./plugins/with-android.js"
     ],
     "experiments": {
       "typedRoutes": true,
