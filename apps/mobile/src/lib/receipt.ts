@@ -1,4 +1,5 @@
 import type { InfiniteData } from "@tanstack/react-query";
+import type { ReceiptScan } from "$/lib/services/receipt-service";
 import type { Quad } from "$/lib/utils/crop";
 import {
   type Box,
@@ -18,8 +19,13 @@ import {
   type OcrResult,
   type ReceiptImage,
 } from "../../modules/ft-native";
+import { removeAndroidPhoto, uploadAndroid } from "./android-photos";
+import { APP_HEADERS, api, call } from "./api";
 import { queryClient } from "./cache";
+import { API_URL } from "./config";
 import { useOutbox } from "./outbox";
+import { ANDROID } from "./platform";
+import { currentToken } from "./session";
 
 /**
  * Receipt reading on the phone, no server: VisionKit camera / photo picker
@@ -59,11 +65,27 @@ export type AiPatch = {
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-import { removeAndroidPhoto } from "./android-photos";
-
 export const canScan = () => !!FtNative;
 export const canUseCamera = () => FtNative?.canScanDocuments() ?? false;
-export const aiStatus = (): AiStatus => FtNative?.aiStatus() ?? "unsupported";
+
+/**
+ * Android has no on-device model: "AI" there is the API's reader
+ * (`POST /api/receipts/scan`, Google Document AI + the same parser), for
+ * signed-in users while the server offers it. Guests and offline scans still
+ * get the on-device reading (ML Kit + the shared parser).
+ */
+const SCAN_CONFIG = ["receipts", "config"] as const;
+const serverAi = () =>
+  !!currentToken() &&
+  queryClient.getQueryData<{ available: boolean }>(SCAN_CONFIG)?.available ===
+    true;
+
+export const aiStatus = (): AiStatus =>
+  ANDROID
+    ? serverAi()
+      ? "available"
+      : "unsupported"
+    : (FtNative?.aiStatus() ?? "unsupported");
 
 /** "Same as your last bill from X", from transactions already on the phone. */
 function lastFromShop(f: ReceiptFields, categories: Category[]): Guess | null {
@@ -98,7 +120,7 @@ export async function readOnDevice(
   categories: Category[],
   accounts: Account[],
 ): Promise<Scan> {
-  if (!FtNative) throw new Error("Scanning needs the iPhone app");
+  if (!FtNative) throw new Error("Scanning needs the phone app");
   const started = Date.now();
   const ocr = await FtNative.recognizeText(image.uri);
   const fields = readReceipt(
@@ -173,7 +195,10 @@ export async function refineWithAI(
   scan: Scan,
   categories: Category[],
   timeoutMs = 15_000,
+  /** the photo as it is now (after an auto-crop); Android sends it */
+  uri = scan.image.uri,
 ): Promise<AiPatch | null> {
+  if (ANDROID) return readOnServer(scan, uri, timeoutMs);
   if (!FtNative || aiStatus() !== "available" || scan.words.length < 3)
     return null;
   const own = categories.filter((c) => c.type === scan.fields.type);
@@ -275,6 +300,83 @@ export async function refineWithAI(
   return patch;
 }
 
+/**
+ * Android's "AI": the API reads the photo (Document AI, sharper than the
+ * phone's OCR on faded thermal paper) and its answers correct the phone's,
+ * keeping the user's own history ("Same as your last bill…") where the
+ * phone already found it. Null when offline, refused or slow.
+ */
+async function readOnServer(
+  scan: Scan,
+  uri: string,
+  timeoutMs: number,
+): Promise<AiPatch | null> {
+  const token = currentToken();
+  if (!token || !serverAi()) return null;
+  const ask = uploadAndroid(
+    `${API_URL}/api/receipts/scan`,
+    { ...APP_HEADERS, authorization: `Bearer ${token}` },
+    {},
+    uri,
+    "image/jpeg",
+  );
+  const timeout = new Promise<null>((r) =>
+    setTimeout(() => r(null), timeoutMs + 10_000),
+  );
+  let server: ReceiptScan;
+  try {
+    const res = await Promise.race([ask, timeout]);
+    if (!res || res.status < 200 || res.status >= 300) return null;
+    const body = JSON.parse(res.body) as { data: ReceiptScan | null };
+    if (!body.data?.words.length) return null;
+    server = body.data;
+  } catch {
+    return null;
+  }
+
+  const patch: AiPatch = {};
+  const f = scan.fields;
+  if (
+    server.amount &&
+    server.amount.value !== f.amount?.value &&
+    (server.confidence === "high" || f.confidence !== "high")
+  ) {
+    const hit = f.candidates.find((c) => c.amount === server.amount!.value);
+    patch.amount = { value: server.amount.value, words: hit?.words ?? [] };
+  }
+  const shop = server.merchant?.value.trim();
+  if (
+    shop &&
+    shop.length >= 3 &&
+    squash(shop) !== squash(f.merchant?.value ?? "")
+  )
+    patch.merchant = { value: shop, words: wordsFor(scan.words, shop) };
+  if (server.date && server.date.value !== f.date?.value)
+    patch.date = { value: server.date.value, words: f.date?.words ?? [] };
+  if (
+    server.category &&
+    server.category.id !== scan.category?.id &&
+    !scan.category?.reason.startsWith("Same as")
+  )
+    patch.category = server.category.reason.startsWith("Same as")
+      ? server.category
+      : { id: server.category.id, reason: "Suggested by AI" };
+  if (server.note && server.note !== scan.note) patch.note = server.note;
+  return patch;
+}
+
+/** Android: whether the API reads receipts for this user (cached). */
+async function loadScanConfig() {
+  if (!ANDROID || !currentToken()) return;
+  try {
+    await queryClient.fetchQuery({
+      queryKey: SCAN_CONFIG,
+      queryFn: () => call(api.receipts.config.get()),
+      staleTime: 10 * 60_000,
+    });
+  } catch {}
+}
+
 /** The paper's corners on a photo (Vision), or null. Never throws. */
 export async function detectPaper(uri: string): Promise<Quad | null> {
   try {
@@ -306,14 +408,15 @@ export async function cropReceipt(
   quad: Quad,
   turns: number,
 ): Promise<ReceiptImage> {
-  if (!FtNative) throw new Error("Cropping needs the iPhone app");
+  if (!FtNative) throw new Error("Cropping needs the phone app");
   return FtNative.cropImage(image.uri, quad.flat(), turns);
 }
 
 export const pickReceiptPhoto = () => FtNative?.pickPhoto() ?? null;
 export const scanWithCamera = () => FtNative?.scanDocument() ?? null;
 export const prewarmAI = () => {
-  if (aiStatus() === "available") FtNative?.aiPrewarm();
+  if (ANDROID) void loadScanConfig();
+  else if (aiStatus() === "available") FtNative?.aiPrewarm();
 };
 /** Removes photos left by scans that never finished (app closed mid-way);
  * the ones queued for upload stay. */

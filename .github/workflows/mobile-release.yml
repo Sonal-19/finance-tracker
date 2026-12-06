@@ -1,0 +1,325 @@
+# Builds the SpentOwl apps on GitHub.
+#
+#   Publish a GitHub release (tag v<version>, e.g. v1.0.6)
+#     → Android .aab (Play) + .apk (sideload) and iOS .ipa are built from
+#       apps/mobile/app.json and attached to that release.
+#   Push to main touching the mobile app
+#     → Android .aab/.apk as workflow artifacts (14 days), nothing uploaded.
+#   Actions → Mobile release → Run workflow
+#     → the same builds as workflow artifacts (14 days), for a test build.
+#
+# Versions come from app.json: bump them first with
+#   bun app:version android patch   /   bun app:version ios patch   /   bun app:version all patch
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   Android  ANDROID_KEYSTORE_B64        base64 of ~/.android-keys/spentowl-upload.jks
+#            ANDROID_KEYSTORE_PASSWORD   SPENTOWL_UPLOAD_STORE_PASSWORD
+#            ANDROID_KEY_ALIAS           spentowl-upload
+#            ANDROID_KEY_PASSWORD        SPENTOWL_UPLOAD_KEY_PASSWORD
+#   iOS      ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64   App Store Connect API key (Admin)
+#            IOS_DIST_CERT_P12_B64, IOS_DIST_CERT_PASSWORD  "Apple Distribution" cert + key
+# Optional store uploads (skipped when unset):
+#   vars.GCP_WIF_PROVIDER + vars.GCP_PLAY_SERVICE_ACCOUNT  → upload the .aab to Play
+#       (track vars.PLAY_TRACK, default internal; Workload Identity Federation, no JSON key)
+#   vars.IOS_UPLOAD = true  → also upload the .ipa to App Store Connect (TestFlight)
+
+name: Mobile release
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - apps/api/src/lib/utils/**
+      - bun.lock
+      - .github/workflows/mobile-release.yml
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which app
+        type: choice
+        options: [both, android, ios]
+        default: both
+      store_upload:
+        description: Also upload to Play (internal) / TestFlight when configured
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPO_PUBLIC_API_URL: https://spentowl.com
+  NODE_ENV: production
+  # Uploads to stores on a release, or on a manual run that asks for it.
+  STORE_UPLOAD: ${{ github.event_name == 'release' || inputs.store_upload }}
+
+jobs:
+  android:
+    if: github.event_name == 'release' || inputs.platform != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write # attach to the release
+      id-token: write # Workload Identity Federation → Google Play
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - uses: google-github-actions/auth@v3
+        id: google
+        if: vars.GCP_WIF_PROVIDER != ''
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      # max(next free code on Play, versionCode in app.json): a bump in the
+      # repo is used as is, a repo behind Play skips ahead instead of colliding.
+      # Pull a skipped-ahead code back with `bun app:version sync android`.
+      - name: Version
+        id: version
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          name=$(bun scripts/app-version.ts name android)
+          repo=$(bun scripts/app-version.ts build-number android)
+          code=$repo
+          if [[ -n "$PLAY_ACCESS_TOKEN" ]]; then
+            play=$(scripts/play.sh next-version-code)
+            code=$(( play > repo ? play : repo ))
+            if [[ $code != "$repo" ]]; then
+              bun scripts/app-version.ts set android "$name" "$code"
+            fi
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Android $name ($code)"
+            if [[ -n "${play:-}" ]]; then
+              echo "Play next free: $play · app.json: $repo"
+            fi
+            if [[ -n "${play:-}" && $code != "$repo" ]]; then
+              echo
+              echo "The repo is behind Play. Run \`bun app:version sync android\` and commit."
+            fi
+            if [[ -n "$TAG" && "${TAG#v}" != "$name" ]]; then
+              echo
+              echo "⚠️ Release tag \`$TAG\` does not match the Android version $name in app.json."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate the native project
+        run: CI=1 bunx expo prebuild --platform android --clean --no-install
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" ]]; then
+            echo "::error::ANDROID_KEYSTORE_B64 is not set; a release build would be debug-signed."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/spentowl-upload.jks"
+          echo "$KEYSTORE_B64" | base64 --decode > "$keystore"
+          # plugins/with-android.js signs release builds with these.
+          mkdir -p ~/.gradle
+          {
+            echo "SPENTOWL_UPLOAD_STORE_FILE=$keystore"
+            echo "SPENTOWL_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "SPENTOWL_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "SPENTOWL_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> ~/.gradle/gradle.properties
+
+      # Every CPU type (the default): this is the bundle Play ships.
+      - name: Build .aab and .apk
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:bundleRelease :app:assembleRelease --console=plain
+
+      - name: Collect
+        id: out
+        run: |
+          base="SpentOwl-android-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}"
+          mkdir -p dist
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/$base.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/$base.apk"
+          echo "aab=apps/mobile/dist/$base.aab" >> "$GITHUB_OUTPUT"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
+          path: apps/mobile/dist/*
+          retention-days: 14
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+
+      - name: Upload to Play (${{ vars.PLAY_TRACK || 'internal' }})
+        if: env.STORE_UPLOAD == 'true' && steps.google.outputs.access_token != ''
+        working-directory: .
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: apps/mobile/scripts/play.sh upload "${{ steps.out.outputs.aab }}" "${{ vars.PLAY_TRACK || 'internal' }}"
+
+  ios:
+    # Not on push: the iOS build is slow (macOS minutes) and needs signing.
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.platform != 'android')
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: write # attach to the release
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      LANG: en_US.UTF-8
+      ASC_KEY_PATH: ${{ github.workspace }}/.asc/AuthKey.p8
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - name: Version
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          name=$(bun scripts/app-version.ts name ios)
+          build=$(bun scripts/app-version.ts build-number ios)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          {
+            echo "### iOS $name ($build)"
+            if [[ -n "$TAG" && "${TAG#v}" != "$name" ]]; then
+              echo
+              echo "⚠️ Release tag \`$TAG\` does not match the iOS version $name in app.json."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Signing (API key + distribution certificate)
+        env:
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          CERT_B64: ${{ secrets.IOS_DIST_CERT_P12_B64 }}
+          CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          if [[ -z "$ASC_KEY_P8_B64" || -z "$CERT_B64" ]]; then
+            echo "::error::ASC_KEY_P8_B64 and IOS_DIST_CERT_P12_B64 must be set to sign the iOS build."
+            exit 1
+          fi
+          mkdir -p "$(dirname "$ASC_KEY_PATH")"
+          echo "$ASC_KEY_P8_B64" | base64 --decode > "$ASC_KEY_PATH"
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass=$(uuidgen)
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          echo "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$kc_pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dist.p12"
+
+      - name: Generate the native project
+        run: |
+          CI=1 bunx expo prebuild --platform ios --clean --no-install
+          (cd ios && pod install)
+
+      # Automatic signing fetches/creates the App Store profiles for the app
+      # and its extensions (widget, share) through the API key.
+      - name: Archive
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace FinanceTracker.xcworkspace -scheme FinanceTracker \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/SpentOwl.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
+            DEVELOPMENT_TEAM=8TS6Q6LYTG \
+            archive | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "^(\*\*|error|warning: .*sign)" || true
+          test -d "$RUNNER_TEMP/SpentOwl.xcarchive" || { tail -200 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+
+      - name: Export .ipa
+        id: out
+        run: |
+          export_ipa() { # $1 = export | upload
+            cat > "$RUNNER_TEMP/ExportOptions-$1.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>8TS6Q6LYTG</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>$1</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SpentOwl.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-$1.plist" \
+              -exportPath "$RUNNER_TEMP/export-$1" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$ASC_KEY_PATH" \
+              -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+              -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+          }
+          export_ipa export
+          mkdir -p dist
+          ipa=$(find "$RUNNER_TEMP/export-export" -name '*.ipa' | head -1)
+          cp "$ipa" "dist/SpentOwl-ios-${{ steps.version.outputs.name }}-${{ steps.version.outputs.build }}.ipa"
+          ls -la dist
+          if [[ "$STORE_UPLOAD" == "true" && "${{ vars.IOS_UPLOAD }}" == "true" ]]; then
+            export_ipa upload
+            echo "Uploaded to App Store Connect (TestFlight)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ steps.version.outputs.name }}-${{ steps.version.outputs.build }}
+          path: apps/mobile/dist/*
+          retention-days: 14
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber
+
+      - name: Clean up signing
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -rf "$(dirname "$ASC_KEY_PATH")"

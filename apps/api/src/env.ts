@@ -55,6 +55,25 @@ export const RP_ALLOWED_ORIGINS: string[] | null = process.env.RP_ORIGINS
     ? ["https://spentowl.com"]
     : null;
 
+/** SHA-256 signing-certificate fingerprints of the Android app (Play App
+ * Signing, upload key, the repo's debug key). Android's Credential Manager
+ * sends `android:apk-key-hash:<base64url cert hash>` as the passkey origin,
+ * so each is accepted next to the web origins. Must match
+ * `apps/web/public/.well-known/assetlinks.json`. */
+const ANDROID_CERT_SHA256 = (
+  process.env.ANDROID_CERT_SHA256 ||
+  [
+    "F3:20:D5:1C:21:01:77:3C:15:AB:EA:CA:43:81:42:EF:EB:40:27:70:00:D1:DE:47:F7:A5:4D:E6:6A:55:B1:B4",
+    "FC:C3:B3:BC:53:0B:60:4A:9A:26:BF:64:03:AA:37:EB:A7:56:DE:96:4D:ED:50:4A:7E:50:78:EA:A9:E6:FA:2C",
+    "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C",
+  ].join(",")
+).split(",");
+
+export const ANDROID_ORIGINS = ANDROID_CERT_SHA256.map(
+  (hex) =>
+    `android:apk-key-hash:${Buffer.from(hex.replaceAll(":", ""), "hex").toString("base64url")}`,
+);
+
 /** Object storage for attachments (Cloudflare R2 or any S3). With any of
  * these missing, files go to `LOCAL_STORAGE_DIR` on disk instead. */
 export const S3_ACCESS_KEY_ID = process.env.S3_ACCESS_KEY_ID || "";

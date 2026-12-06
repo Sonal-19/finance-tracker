@@ -6,7 +6,7 @@ import { server } from "@passwordless-id/webauthn";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { passkeysTable } from "$/db/schema";
-import { RP_ALLOWED_ORIGINS, RP_ID } from "$/env";
+import { ANDROID_ORIGINS, RP_ALLOWED_ORIGINS, RP_ID } from "$/env";
 import { systemConfigService } from "./system-config-service";
 
 type ChallengeEntry = {
@@ -24,9 +24,10 @@ const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 export class PasskeyError extends Error {}
 
 const checkOrigin = (origin: string) =>
-  RP_ALLOWED_ORIGINS
+  ANDROID_ORIGINS.includes(origin) ||
+  (RP_ALLOWED_ORIGINS
     ? RP_ALLOWED_ORIGINS.includes(origin)
-    : origin.startsWith("http://localhost");
+    : origin.startsWith("http://localhost"));
 
 /**
  * WebAuthn ceremonies. Challenges live a couple of minutes, so they sit in

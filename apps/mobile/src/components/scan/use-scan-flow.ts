@@ -218,7 +218,12 @@ export function useScanFlow(
       }
       if (aiStatus() === "available") {
         store.getState().set({ phase: "thinking" });
-        const patch = await refineWithAI(scan, cats.data ?? []);
+        const patch = await refineWithAI(
+          scan,
+          cats.data ?? [],
+          undefined,
+          store.getState().image?.uri,
+        );
         if (!live) return;
         if (patch) {
           store.getState().applyAi(patch);

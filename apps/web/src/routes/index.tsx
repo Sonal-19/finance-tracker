@@ -23,6 +23,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { homeFor } from "@/components/app/nav-items";
+import { AppInstallBanner } from "@/components/common/app-install-banner";
 import { Logo } from "@/components/common/logo";
 import { AnimatedHero } from "@/components/landing/animated-hero";
 import type { AuthMode } from "@/components/landing/auth-card";
@@ -51,7 +52,7 @@ const FAQS = [
   },
   {
     q: "Can I install SpentOwl on my phone?",
-    a: "Yes! SpentOwl is an installable Progressive Web App (PWA). Tap 'Add to Home Screen' in Safari on iOS or Chrome on Android. It launches fullscreen with native bottom navigation and swipe sheets.",
+    a: "Yes! The SpentOwl Android app is on Google Play, and the iPhone app is coming to the App Store soon. You can also install the website itself: tap 'Add to Home Screen' in Safari on iOS or Chrome on Android.",
   },
   {
     q: "How does split expense tracking work?",
@@ -1415,6 +1416,7 @@ function Landing() {
         onStartFree={() => scrollToAuth("register")}
         onExploreDemo={scrollToSimulator}
       />
+      <AppInstallBanner />
 
       {/* -------------------------------------------------------------------- */}
       {/*            1. INTERACTIVE LIVE PRODUCT SANDBOX SHOWCASE              */}

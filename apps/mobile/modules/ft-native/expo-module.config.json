@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["FtNativeModule"]
+  },
+  "android": {
+    "modules": ["lol.u4.ft.ftnative.FtNativeModule"]
   }
 }

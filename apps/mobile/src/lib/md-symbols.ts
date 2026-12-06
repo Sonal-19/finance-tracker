@@ -79,6 +79,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "ellipsis.circle": "more_vert",
   "exclamationmark.bubble": "report",
   "exclamationmark.triangle.fill": "warning",
+  eye: "visibility",
   "eye.slash": "visibility_off",
   "figure.and.child.holdinghands": "family_restroom",
   "film.fill": "movie",

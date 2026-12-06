@@ -1,8 +1,4 @@
-import { NativeSwitch } from "@/components/native/switch";
-import { Segmented } from "@/components/native/segmented";
-import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
@@ -20,7 +16,11 @@ import Animated, {
 import { openScan } from "@/components/account-needed";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { CategoryPicker } from "@/components/category-picker";
-import { MenuRow } from "@/components/ui";
+import { DateField } from "@/components/native/date-field";
+import { Segmented } from "@/components/native/segmented";
+import { NativeSwitch } from "@/components/native/switch";
+import { SymbolView } from "@/components/symbol";
+import { MenuRow, SheetHeader } from "@/components/ui";
 import {
   MAX_ATTACHMENTS,
   pickAttachment,
@@ -35,6 +35,7 @@ import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { queueAttachment } from "@/lib/outbox";
 import { canCrop, cropLocalPhoto, cropSavedPhoto } from "@/lib/photo-crop";
+import { ANDROID } from "@/lib/platform";
 import {
   useAccounts,
   useCategories,
@@ -242,15 +243,13 @@ export default function AddScreen() {
         automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
       >
-        <View style={styles.header}>
-          <Pressable hitSlop={12} onPress={() => router.back()}>
-            <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
-          </Pressable>
-          <View style={styles.titleRow}>
-            <Text style={[styles.headerTitle, { color: c.foreground }]}>
-              {editId ? "Edit transaction" : "New transaction"}
-            </Text>
-            {!sourceId && !photos.length && canScan() ? (
+        <SheetHeader
+          title={editId ? "Edit transaction" : "New transaction"}
+          // Android: Save is the big button below (and over the keyboard).
+          onSave={ANDROID ? undefined : submit}
+          canSave={canSave}
+          accessory={
+            !sourceId && !photos.length && canScan() ? (
               <Pressable
                 hitSlop={10}
                 onPress={() => {
@@ -266,20 +265,9 @@ export default function AddScreen() {
                   tintColor={c.primary}
                 />
               </Pressable>
-            ) : null}
-          </View>
-          <Pressable hitSlop={12} onPress={submit} disabled={!canSave}>
-            <Text
-              style={[
-                styles.headerBtn,
-                styles.bold,
-                { color: canSave ? c.primary : c.muted },
-              ]}
-            >
-              Save
-            </Text>
-          </Pressable>
-        </View>
+            ) : null
+          }
+        />
 
         <Segmented
           style={styles.segment}

@@ -1,8 +1,9 @@
-import { SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "@/components/symbol";
 import { formatAmount, toAmount } from "@/lib/format";
+import { PHONE } from "@/lib/platform";
 import { useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
 import { onColor } from "$/lib/utils/theme";
@@ -25,7 +26,7 @@ export function ScanHeader(props: {
       : phase === "cropping"
         ? "Cropping to the bill…"
         : phase === "reading"
-          ? "Reading on your iPhone…"
+          ? `Reading on your ${PHONE}…`
           : phase === "found"
             ? `Found ${words} words`
             : phase === "thinking"

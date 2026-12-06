@@ -1,6 +1,12 @@
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
-import { type ReactNode, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,9 +17,12 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SelectMenu } from "@/components/native/select-menu";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
+import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
 /** A category / account / book icon on its colour, like the web's. */
@@ -208,41 +217,117 @@ export function MenuRow(props: {
   );
 }
 
-/** Cancel · Title · Save, at the top of a form sheet. */
+/**
+ * The top of a form sheet. iOS: Cancel · Title · Save. Android: a Material
+ * full-screen dialog bar (✕, title, Save pill) clear of the status bar: the
+ * sheet opens at full height there and starts under it.
+ * Without `onSave` there is no Save (the form has its own button).
+ */
 export function SheetHeader(props: {
   title: string;
-  canSave: boolean;
-  saving: boolean;
-  onSave: () => void;
+  canSave?: boolean;
+  saving?: boolean;
+  onSave?: () => void;
+  /** Next to the title (e.g. a scan button). */
+  accessory?: ReactNode;
 }) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
+  // Android sheets open either below the status bar or (full height, with
+  // no keyboard) under it: pad only by what the bar actually covers. The
+  // view's own top doesn't move with its padding; measured when laid out and
+  // once the sheet has slid in, not on scroll.
+  const bar = useRef<ComponentRef<typeof View>>(null);
+  const [overlap, setOverlap] = useState(0);
+  const top = insets.top;
+  const measure = useCallback(
+    () =>
+      bar.current?.measureInWindow((_x, y) =>
+        setOverlap(Math.max(0, Math.round(top - y))),
+      ),
+    [top],
+  );
+  useEffect(() => {
+    if (!ANDROID) return;
+    const t = setTimeout(measure, 450);
+    return () => clearTimeout(t);
+  }, [measure]);
+  const canSave = props.canSave ?? true;
+  const save = props.onSave ? (
+    <Pressable
+      hitSlop={12}
+      onPress={props.onSave}
+      disabled={!canSave || props.saving}
+      accessibilityRole="button"
+      style={
+        ANDROID
+          ? [
+              styles.mSave,
+              {
+                backgroundColor: canSave ? c.primary : c.surface,
+              },
+            ]
+          : undefined
+      }
+    >
+      {props.saving ? (
+        <ActivityIndicator color={ANDROID ? c.onPrimary : undefined} />
+      ) : (
+        <Text
+          style={
+            ANDROID
+              ? [styles.mSaveText, { color: canSave ? c.onPrimary : c.muted }]
+              : [
+                  styles.headerBtn,
+                  styles.bold,
+                  { color: canSave ? c.primary : c.muted },
+                ]
+          }
+        >
+          Save
+        </Text>
+      )}
+    </Pressable>
+  ) : null;
+
+  if (ANDROID)
+    return (
+      <View
+        ref={bar}
+        onLayout={measure}
+        style={[styles.mHeader, { paddingTop: overlap }]}
+      >
+        {/* Material bottom-sheet drag handle; drag down, Back or the scrim
+            closes the sheet. */}
+        <View style={[styles.mHandle, { backgroundColor: c.muted }]} />
+        <View style={styles.mRow}>
+          <View style={styles.mTitleRow}>
+            <Text
+              style={[styles.mTitle, { color: c.foreground }]}
+              numberOfLines={1}
+              accessibilityRole="header"
+            >
+              {props.title}
+            </Text>
+            {props.accessory}
+          </View>
+          {save}
+        </View>
+      </View>
+    );
+
   return (
     <View style={styles.header}>
       <Pressable hitSlop={12} onPress={() => router.back()}>
         <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
       </Pressable>
-      <Text style={[styles.headerTitle, { color: c.foreground }]}>
-        {props.title}
-      </Text>
-      <Pressable
-        hitSlop={12}
-        onPress={props.onSave}
-        disabled={!props.canSave || props.saving}
-      >
-        {props.saving ? (
-          <ActivityIndicator />
-        ) : (
-          <Text
-            style={[
-              styles.headerBtn,
-              styles.bold,
-              { color: props.canSave ? c.primary : c.muted },
-            ]}
-          >
-            Save
-          </Text>
-        )}
-      </Pressable>
+      <View style={styles.titleRow}>
+        <Text style={[styles.headerTitle, { color: c.foreground }]}>
+          {props.title}
+        </Text>
+        {props.accessory}
+      </View>
+      {save ?? <View style={styles.headerSpacer} />}
     </View>
   );
 }
@@ -393,6 +478,39 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   headerTitle: { fontSize: 17, fontWeight: "600" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headerSpacer: { width: 52 },
+  mHeader: { marginTop: -14, marginBottom: 2 },
+  mHandle: {
+    alignSelf: "center",
+    width: 32,
+    height: 4,
+    borderRadius: 2,
+    opacity: 0.5,
+    marginBottom: 14,
+  },
+  mRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 44,
+  },
+  mTitleRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  mTitle: { fontSize: 22, fontWeight: "500", flexShrink: 1 },
+  mSave: {
+    minWidth: 76,
+    height: 40,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mSaveText: { fontSize: 15, fontWeight: "600", letterSpacing: 0.1 },
   headerBtn: { fontSize: 17 },
   bold: { fontWeight: "700" },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: 10 },

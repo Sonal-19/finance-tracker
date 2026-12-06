@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Quick Settings tiles (Android's Control Center buttons). -->
+    <service
+      android:name="lol.u4.ft.ftnative.AddExpenseTile"
+      android:exported="true"
+      android:icon="@drawable/ft_tile_add"
+      android:label="@string/ft_tile_add"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="lol.u4.ft.ftnative.ScanReceiptTile"
+      android:exported="true"
+      android:icon="@drawable/ft_tile_scan"
+      android:label="@string/ft_tile_scan"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

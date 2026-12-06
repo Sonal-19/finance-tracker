@@ -64,7 +64,8 @@
     "prebuild": "expo prebuild --clean",
     "typecheck": "bun check",
     "lint": "expo lint",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "app:version": "bun scripts/app-version.ts"
   },
   "private": true,
   "expo": {

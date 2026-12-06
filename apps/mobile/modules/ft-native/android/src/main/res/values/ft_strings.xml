@@ -1,0 +1,4 @@
+<resources>
+  <string name="ft_tile_add" translatable="false">Add expense</string>
+  <string name="ft_tile_scan" translatable="false">Scan receipt</string>
+</resources>

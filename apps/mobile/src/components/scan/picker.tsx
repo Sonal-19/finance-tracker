@@ -1,10 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { ANDROID } from "@/lib/platform";
 import { aiStatus, canUseCamera } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";
 import { GLOW } from "./geometry";
@@ -28,7 +29,11 @@ export function Picker(props: { onTake: Take }) {
       </View>
       <Text style={styles.pickTitle}>Scan a receipt</Text>
       <Text style={styles.pickText}>
-        Read on your iPhone, even offline. Nothing leaves it until you save.
+        {ANDROID
+          ? status === "available"
+            ? "Read on your phone, then checked by AI on SpentOwl's server."
+            : "Read on your phone, even offline. Nothing leaves it until you save."
+          : "Read on your iPhone, even offline. Nothing leaves it until you save."}
       </Text>
       {status === "available" ? (
         <View style={styles.aiNote}>

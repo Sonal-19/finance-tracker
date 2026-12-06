@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { StoreBadges } from "@/components/common/store-badges";
 import { FIRST_HERO, landingImage } from "./landing-image";
 
 interface AnimatedHeroProps {
@@ -152,6 +153,15 @@ export function AnimatedHero({
                 <Play className="size-4 fill-emerald-600 text-emerald-600" />
                 <span>Interactive Demo</span>
               </button>
+            </motion.div>
+
+            {/* Native apps */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.3 }}
+            >
+              <StoreBadges className="mt-6" />
             </motion.div>
 
             {/* Trust Proof Badges */}

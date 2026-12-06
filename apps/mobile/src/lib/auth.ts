@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { Passkey } from "react-native-passkey";
+import { PHONE } from "@/lib/platform";
 import { ApiError, api, call } from "./api";
 import { forgetCache, queryClient } from "./cache";
 import { haptic } from "./haptics";
 import { useSession } from "./session";
 import { hasLocalData, localEntryCount, moveLocalIntoAccount } from "./upgrade";
-import { PHONE } from "@/lib/platform";
 
 /** Passkeys are made on the website for this domain (the API's RP_ID). */
 const RP_ID = "spentowl.com";
@@ -75,9 +75,20 @@ export async function passkeyLogin() {
     });
   } catch (e) {
     const err = e as { error?: string; message?: string };
-    // Closing the sheet isn't an error worth showing.
-    if (err?.error === "UserCancelled" || err?.error === "RequestFailed")
+    // Closing the sheet isn't an error worth showing. iOS reports that as
+    // RequestFailed; on Android RequestFailed is a real failure.
+    if (
+      err?.error === "UserCancelled" ||
+      (err?.error === "RequestFailed" && Platform.OS === "ios")
+    )
       return null;
+    // Android: no passkey for spentowl.com in Google Password Manager (or
+    // the app/site link in assetlinks.json doesn't match this build).
+    if (err?.error === "NoCredentials")
+      throw new ApiError(
+        "No SpentOwl passkey on this phone. Add one at spentowl.com (Settings → Passkeys) with Google Password Manager, or sign in with your email.",
+        0,
+      );
     throw new ApiError(err?.message ?? "Couldn't use a passkey", 0);
   }
   return tokenOf(

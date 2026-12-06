@@ -1,4 +1,5 @@
 const {
+  withAndroidManifest,
   withAppBuildGradle,
   withGradleProperties,
   withStringsXml,
@@ -14,6 +15,8 @@ const {
  * - Release signing: the upload key named by SPENTOWL_UPLOAD_* in
  *   ~/.gradle/gradle.properties (kept off the repo; Play App Signing holds
  *   the real app key). Without them release builds fall back to debug.
+ * - Share sheet: MainActivity takes a shared photo (ACTION_SEND image/*);
+ *   `modules/ft-native` copies it in and `lib/share-in.ts` opens the scan.
  * - Gradle: the template's 2 GB heap makes the dex merge fail or crawl on
  *   this project; the build cache lets repeat builds skip unchanged modules.
  */
@@ -75,6 +78,50 @@ function withReleaseSigning(config) {
   });
 }
 
+function withShareTarget(config) {
+  return withAndroidManifest(config, (cfg) => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
+      cfg.modResults,
+    );
+    const filters = (activity["intent-filter"] ??= []);
+    const has = filters.some((f) =>
+      f.action?.some(
+        (a) => a.$["android:name"] === "android.intent.action.SEND",
+      ),
+    );
+    // ML Kit downloads the on-device text model with the app, not on the
+    // first scan. The debug dev launcher declares its own (barcode_ui), so
+    // the app's value lists both and replaces it.
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
+      cfg.modResults,
+    );
+    cfg.modResults.manifest.$["xmlns:tools"] ??=
+      "http://schemas.android.com/tools";
+    const meta = (app["meta-data"] ??= []);
+    if (
+      !meta.some(
+        (m) => m.$["android:name"] === "com.google.mlkit.vision.DEPENDENCIES",
+      )
+    )
+      meta.push({
+        $: {
+          "android:name": "com.google.mlkit.vision.DEPENDENCIES",
+          "android:value": "ocr,barcode_ui",
+          "tools:replace": "android:value",
+        },
+      });
+    if (!has)
+      filters.push({
+        action: [{ $: { "android:name": "android.intent.action.SEND" } }],
+        category: [
+          { $: { "android:name": "android.intent.category.DEFAULT" } },
+        ],
+        data: [{ $: { "android:mimeType": "image/*" } }],
+      });
+    return cfg;
+  });
+}
+
 module.exports = function withAndroid(config) {
-  return withReleaseSigning(withGradle(withLabel(config)));
+  return withShareTarget(withReleaseSigning(withGradle(withLabel(config))));
 };

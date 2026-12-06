@@ -48,7 +48,8 @@ type FtNativeModule = {
   updateActivity(state: ActivityState): Promise<boolean>;
   endActivity(): Promise<void>;
   appIcon(): Promise<string | null>;
-  setAppIcon(name: string | null): Promise<void>;
+  /** iPhone only (missing on Android). */
+  setAppIcon?(name: string | null): Promise<void>;
   canScanDocuments(): boolean;
   scanDocument(): Promise<ReceiptImage | null>;
   pickPhoto(): Promise<ReceiptImage | null>;
@@ -78,10 +79,32 @@ type FtNativeModule = {
   aiPrewarm(): void;
   /** JSON in ({ text, categories, today }), JSON out, null without the model. */
   aiReadReceipt(input: string): Promise<string | null>;
+  /** Android: the photo shared to SpentOwl (a file name under
+   * Documents/SharedReceipts), once; null when none is waiting. */
+  takeSharedImage?(): string | null;
+  /** Android: Google Play's view of a newer version; null when Play can't
+   * answer (not installed from Play, offline). */
+  appUpdateInfo?(): Promise<{
+    available: boolean;
+    immediateAllowed: boolean;
+    versionCode: number;
+  } | null>;
+  /** Android: Play's full-screen immediate update (restarts the app). */
+  startAppUpdate?(): Promise<"ok" | "cancelled" | "failed" | "unavailable">;
+  /** Android 13+: asks the system to add a Quick Settings tile. */
+  addQuickTile?(
+    which: "add" | "scan",
+  ): Promise<"added" | "already" | "declined" | "unsupported">;
 };
 
-/** null on Android and in builds made before the module existed. */
+/**
+ * iPhone (Swift) and Android (Kotlin, `android/`): same names. On Android
+ * the iPhone-only parts answer "not available" (Live Activities, Foundation
+ * Models: `aiStatus()` is "unsupported", the API reads receipts instead);
+ * `setAppIcon` and `uploadFile` are missing there. null on other platforms
+ * and in builds made before the module existed.
+ */
 export const FtNative =
-  Platform.OS === "ios"
+  Platform.OS === "ios" || Platform.OS === "android"
     ? requireOptionalNativeModule<FtNativeModule>("FtNative")
     : null;

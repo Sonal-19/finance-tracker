@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useRef, useState } from "react";
 import {
@@ -14,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PasswordInput } from "@/components/password-input";
+import { SymbolView } from "@/components/symbol";
 import {
   finishSignIn,
   passkeyLogin,
@@ -214,11 +215,10 @@ export default function LoginScreen() {
                 onChangeText={setLogin}
                 onSubmitEditing={() => passwordRef.current?.focus()}
               />
-              <TextInput
+              <PasswordInput
                 {...field}
                 ref={passwordRef}
                 placeholder="Password"
-                secureTextEntry
                 autoComplete="current-password"
                 textContentType="password"
                 returnKeyType="go"
@@ -282,10 +282,9 @@ export default function LoginScreen() {
                 value={email}
                 onChangeText={setEmail}
               />
-              <TextInput
+              <PasswordInput
                 {...field}
                 placeholder="Password (8+ characters)"
-                secureTextEntry
                 autoComplete="new-password"
                 textContentType="newPassword"
                 passwordRules="minlength: 8;"

@@ -3,16 +3,16 @@ import { File, Paths, UploadType } from "expo-file-system";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { Alert } from "react-native";
+import { showActionSheet } from "@/lib/action-sheet";
 import { FtNative, type ReceiptImage } from "../../modules/ft-native";
+import { pickAndroidPhoto, rotateAndroid } from "./android-photos";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
 import { useOutbox } from "./outbox";
-import { canScan } from "./receipt";
-import { pickAndroidPhoto, rotateAndroid } from "./android-photos";
 import { ANDROID } from "./platform";
+import { canScan } from "./receipt";
 import { currentToken, isGuest } from "./session";
-import { showActionSheet } from "@/lib/action-sheet";
 
 /**
  * Bills and receipts kept with a transaction (`/api/attachments`). Up to 5
@@ -146,7 +146,7 @@ export async function rotateLocal(uri: string): Promise<string> {
  * picked photo saved on the device, already upright; null when cancelled.
  */
 export function pickAttachment(): Promise<string | null> {
-  if (ANDROID) {
+  if (ANDROID && !FtNative) {
     haptic("tap");
     return pickAndroidPhoto();
   }
@@ -192,7 +192,7 @@ export function pickAttachment(): Promise<string | null> {
  * `cropImage` and `removeReceiptImage` work on it like on a picked photo).
  */
 export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
-  if (!FtNative) throw new Error("Cropping needs the iPhone app");
+  if (!FtNative) throw new Error("Cropping needs the phone app");
   const tmp = new File(Paths.cache, `att-${a.id}-${a.v}`);
   try {
     const file = await File.downloadFileAsync(

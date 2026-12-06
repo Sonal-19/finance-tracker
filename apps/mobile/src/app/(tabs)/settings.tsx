@@ -1,6 +1,5 @@
 import * as Application from "expo-application";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import {
@@ -16,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount } from "@/components/account-needed";
 import { AppIconPicker } from "@/components/app-icon-picker";
 import { NativeSwitch } from "@/components/native/switch";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ThemePicker } from "@/components/theme-picker";
 import { api, call } from "@/lib/api";
 import { moveDeviceData } from "@/lib/auth";
@@ -24,12 +24,13 @@ import { haptic } from "@/lib/haptics";
 import { UPI_ID } from "@/lib/links";
 import { useLocal, wipeLocal } from "@/lib/local";
 import { useDeleteMyAccount } from "@/lib/manage";
+import { PHONE } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import { useMe } from "@/lib/queries";
 import { useIsGuest, useSession } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
-import { PHONE } from "@/lib/platform";
+import { FtNative } from "../../../modules/ft-native";
 
 function Row(props: {
   symbol: SFSymbol;
@@ -70,6 +71,23 @@ function Row(props: {
 }
 
 const IOS = process.env.EXPO_OS === "ios";
+
+/** Asks Android to add one of the app's Quick Settings tiles. */
+async function addTile(which: "add" | "scan") {
+  haptic("tap");
+  const res = await FtNative?.addQuickTile?.(which).catch(() => "unsupported");
+  if (res === "added") haptic("success");
+  else if (res === "already")
+    Alert.alert(
+      "Already added",
+      "Find it in Quick Settings: swipe down twice.",
+    );
+  else if (res === "unsupported")
+    Alert.alert(
+      "Add it from Quick Settings",
+      "Swipe down twice, tap the pencil, and drag the SpentOwl tile in.",
+    );
+}
 
 export default function SettingsScreen() {
   const c = useColors();
@@ -435,6 +453,28 @@ export default function SettingsScreen() {
                 title="Open Shortcuts"
                 subtitle="Use these in automations or on the Action button"
                 onPress={() => void Linking.openURL("shortcuts://")}
+              />
+            </View>
+          </>
+        ) : null}
+
+        {/* Android's stand-in for Control Center: Quick Settings tiles. */}
+        {FtNative?.addQuickTile ? (
+          <>
+            <Text style={label}>QUICK SETTINGS</Text>
+            <View style={card}>
+              <Row
+                first
+                symbol="plus.circle.fill"
+                title="Add expense tile"
+                subtitle="Swipe down twice and tap to add an expense"
+                onPress={() => void addTile("add")}
+              />
+              <Row
+                symbol="doc.text.viewfinder"
+                title="Scan receipt tile"
+                subtitle="Opens the receipt camera from anywhere"
+                onPress={() => void addTile("scan")}
               />
             </View>
           </>

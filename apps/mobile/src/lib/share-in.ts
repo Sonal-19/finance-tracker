@@ -16,12 +16,37 @@ import { APP_GROUP } from "./shared";
  */
 const KEY = "sharedReceipt";
 const FOLDER = "SharedReceipts";
-const storage = Platform.OS === "ios" ? new ExtensionStorage(APP_GROUP) : null;
+const ANDROID = Platform.OS === "android";
+
+/**
+ * Android: MainActivity takes "Share → SpentOwl" (ACTION_SEND image/*) and
+ * `modules/ft-native` copies the photo into Documents/SharedReceipts; its
+ * name is held here (in memory) until it's opened, like the App Group key.
+ */
+let androidPending: string | null = null;
+const androidStorage = {
+  get: () => {
+    const fresh = FtNative?.takeSharedImage?.();
+    if (fresh) androidPending = fresh;
+    return androidPending;
+  },
+  remove: (_key: string) => {
+    androidPending = null;
+  },
+};
+
+const storage =
+  Platform.OS === "ios"
+    ? new ExtensionStorage(APP_GROUP)
+    : ANDROID
+      ? androidStorage
+      : null;
 
 export const SHARE_REASON =
   "Sign in to add the receipt you shared. SpentOwl reads it with AI and keeps the photo with the entry.";
 
 function folder(): Directory | null {
+  if (ANDROID) return new Directory(Paths.document, FOLDER);
   const group = Paths.appleSharedContainers?.[APP_GROUP];
   return group ? new Directory(group, FOLDER) : null;
 }

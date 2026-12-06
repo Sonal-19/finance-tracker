@@ -18,10 +18,12 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActionSheetHost } from "@/components/action-sheet-host";
+import { ForceUpdate } from "@/components/force-update";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
 import { formatAmount } from "@/lib/format";
 import { clearOutbox } from "@/lib/outbox";
+import { ANDROID } from "@/lib/platform";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -55,6 +57,26 @@ function InApp() {
   // dynamic "repeat the last one" (iOS shows at most four).
   useEffect(() => {
     const items: RouterAction[] = [];
+    // Android has no static list (app.json's are iOS-only): the same ones
+    // here, plus Scan receipt (the launcher shows four).
+    if (ANDROID)
+      items.push(
+        {
+          id: "expense",
+          title: "Add Expense",
+          params: { href: "/add?type=debit" },
+        },
+        {
+          id: "scan",
+          title: "Scan Receipt",
+          params: { href: "/scan?source=camera" },
+        },
+        {
+          id: "income",
+          title: "Add Income",
+          params: { href: "/add?type=credit" },
+        },
+      );
     if (last)
       items.push({
         id: "repeat",
@@ -68,15 +90,23 @@ function InApp() {
   return null;
 }
 
-/** Form sheets for the manage screens' add / edit forms. */
-const sheet: NativeStackNavigationOptions = {
-  presentation: "formSheet",
-  // Full height: these forms type, and a shorter sheet is pushed up by the
-  // keyboard until its header slides under the status bar.
-  sheetAllowedDetents: [1],
-  sheetGrabberVisible: true,
-  sheetCornerRadius: 28,
-};
+/** Form sheets for the add / edit forms. iOS: full-height card. Android: a
+ * Material bottom sheet as tall as the form (one-handed: everything sits
+ * near the thumb), drag handle drawn by `SheetHeader`. */
+const sheet: NativeStackNavigationOptions = ANDROID
+  ? {
+      presentation: "formSheet",
+      sheetAllowedDetents: "fitToContents",
+      sheetElevation: 24,
+    }
+  : {
+      presentation: "formSheet",
+      // Full height: these forms type, and a shorter sheet is pushed up by
+      // the keyboard until its header slides under the status bar.
+      sheetAllowedDetents: [1],
+      sheetGrabberVisible: true,
+      sheetCornerRadius: 28,
+    };
 
 /** A pushed list screen with an iOS large title. */
 const list = (title: string): NativeStackNavigationOptions => ({
@@ -219,10 +249,7 @@ export default function RootLayout() {
             <Stack.Protected guard={!!token}>
               <Stack.Screen name="events/index" options={list("Events")} />
               <Stack.Screen name="events/edit" options={sheet} />
-              <Stack.Screen
-                name="bill"
-                options={{ ...sheet, sheetAllowedDetents: [1] }}
-              />
+              <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
               <Stack.Screen
                 name="attachments"
@@ -279,6 +306,8 @@ export default function RootLayout() {
             </Stack.Protected>
           </Stack>
           <ActionSheetHost />
+          {/* Over everything, signed in or not: a store version is out. */}
+          <ForceUpdate />
         </ThemeProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>

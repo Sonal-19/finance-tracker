@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
-import { SymbolView } from "@/components/symbol";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 import { FtNative } from "../../modules/ft-native";
@@ -74,7 +74,7 @@ export function AppIconPicker() {
     setCurrent(id);
     haptic("select");
     try {
-      await FtNative?.setAppIcon(nativeName(id));
+      await FtNative?.setAppIcon?.(nativeName(id));
     } catch (e) {
       setCurrent(before);
       haptic("error");
