@@ -18,3 +18,7 @@ apps/mobile/store/*.mp4
 *.ipa
 *.xcarchive/
 *.dSYM/
+
+# A global "Icon?" rule (macOS Icon\r files) matches "icons" on a
+# case-insensitive file system; these folders are real assets.
+!icons/

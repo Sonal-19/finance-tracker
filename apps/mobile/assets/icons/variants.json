@@ -1,0 +1,34 @@
+[
+  {
+    "id": "classic",
+    "label": "Classic"
+  },
+  {
+    "id": "midnight",
+    "label": "Midnight"
+  },
+  {
+    "id": "daylight",
+    "label": "Daylight"
+  },
+  {
+    "id": "sunset",
+    "label": "Sunset"
+  },
+  {
+    "id": "gold",
+    "label": "Gold"
+  },
+  {
+    "id": "night",
+    "label": "Night owl"
+  },
+  {
+    "id": "liquid",
+    "label": "Liquid"
+  },
+  {
+    "id": "line",
+    "label": "Outline"
+  }
+]
