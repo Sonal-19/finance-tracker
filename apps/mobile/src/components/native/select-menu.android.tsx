@@ -21,17 +21,9 @@ export function SelectMenu(props: SelectMenuProps) {
     props.options.find((o) => o.value === props.value)?.label ?? "Choose";
   return (
     <View>
-      <Pressable
-        onPress={() => setOpen(true)}
-        android_ripple={{ color: c.border }}
-        accessibilityRole="button"
-        style={styles.button}
-      >
-        <RNText style={[styles.text, { color: c.primary }]} numberOfLines={1}>
-          {label}
-        </RNText>
-        <SymbolView name="chevron.down" size={18} tintColor={c.primary} />
-      </Pressable>
+      {/* Under the button: a native Compose view ignores pointerEvents
+          "none", so on top it swallowed the tap and the menu never opened.
+          It only anchors the popup to the button's frame. */}
       <ThemedHost pointerEvents="none" style={StyleSheet.absoluteFill}>
         <DropdownMenuPopup expanded={open} onDismissRequest={close}>
           <DropdownMenuGroup>
@@ -53,6 +45,17 @@ export function SelectMenu(props: SelectMenuProps) {
           </DropdownMenuGroup>
         </DropdownMenuPopup>
       </ThemedHost>
+      <Pressable
+        onPress={() => setOpen(true)}
+        android_ripple={{ color: c.border }}
+        accessibilityRole="button"
+        style={styles.button}
+      >
+        <RNText style={[styles.text, { color: c.primary }]} numberOfLines={1}>
+          {label}
+        </RNText>
+        <SymbolView name="chevron.down" size={18} tintColor={c.primary} />
+      </Pressable>
     </View>
   );
 }

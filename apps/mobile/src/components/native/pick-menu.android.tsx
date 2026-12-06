@@ -22,19 +22,7 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   const close = () => setOpen(false);
   return (
     <View style={[{ width: p.size, height: p.size }, p.style]}>
-      <Pressable
-        onPress={() => setOpen(true)}
-        android_ripple={{ borderless: true, radius: p.size / 2 }}
-        accessibilityRole="button"
-        accessibilityLabel={p.label}
-        style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-      >
-        <SymbolView
-          name={{ ios: p.icon.ios, android: p.icon.android }}
-          size={22}
-          tintColor={p.color}
-        />
-      </Pressable>
+      {/* Under the button: on top, the Compose view swallowed the tap. */}
       <ThemedHost
         pointerEvents="none"
         style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
@@ -74,6 +62,19 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
           </DropdownMenuGroup>
         </DropdownMenuPopup>
       </ThemedHost>
+      <Pressable
+        onPress={() => setOpen(true)}
+        android_ripple={{ borderless: true, radius: p.size / 2 }}
+        accessibilityRole="button"
+        accessibilityLabel={p.label}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+      >
+        <SymbolView
+          name={{ ios: p.icon.ios, android: p.icon.android }}
+          size={22}
+          tintColor={p.color}
+        />
+      </Pressable>
     </View>
   );
 }
