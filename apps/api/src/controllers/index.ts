@@ -11,6 +11,7 @@ import { eventsController } from "./events-controller";
 import { fxController } from "./fx-controller";
 import { goalsController } from "./goals-controller";
 import { passkeysController } from "./passkeys-controller";
+import { peopleController } from "./people-controller";
 import {
   personSharesController,
   publicPersonSharesController,
@@ -24,8 +25,10 @@ import {
   remindersController,
 } from "./reminders-controller";
 import { reportsController } from "./reports-controller";
+import { settlementsController } from "./settlements-controller";
 import { publicSharesController, sharesController } from "./shares-controller";
-import { splitControllers } from "./splits-controller";
+import { splitGroupsController } from "./split-groups-controller";
+import { splitsController } from "./splits-controller";
 import { systemConfigController } from "./system-config-controller";
 import { transactionsController } from "./transactions-controller";
 
@@ -44,7 +47,10 @@ const userControllers = new Elysia({ name: "user_controllers" })
   .use(pushController)
   .use(goalsController)
   .use(fxController)
-  .use(splitControllers)
+  .use(peopleController)
+  .use(splitGroupsController)
+  .use(splitsController)
+  .use(settlementsController)
   .use(chatController)
   .use(accountControllers)
   .use(eventsController)

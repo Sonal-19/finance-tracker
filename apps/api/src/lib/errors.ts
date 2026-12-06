@@ -24,6 +24,18 @@ export function isUniqueViolation(e: unknown) {
   );
 }
 
+/** A row still referenced elsewhere: foreign-key (23503) or RESTRICT (23001) violation. */
+export function isFkViolation(e: unknown) {
+  const err = e as {
+    code?: string;
+    errno?: string;
+    cause?: { code?: string; errno?: string };
+  };
+  return [err.code, err.errno, err.cause?.code, err.cause?.errno].some(
+    (c) => c === "23503" || c === "23001",
+  );
+}
+
 /** Runs `fn`, turning a unique violation into a 409 with `message`. */
 export async function unique<T>(fn: () => Promise<T>, message: string) {
   try {

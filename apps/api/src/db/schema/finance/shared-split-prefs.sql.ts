@@ -26,7 +26,7 @@ export const sharedSplitPrefsTable = snakeCase.table(
       .references(() => usersTable.id, { onDelete: "cascade" }),
     decision: sharedSplitDecisionEnum().notNull(),
     /** The tagged user's category for their copy, when they picked one;
-     * null = matched automatically (see `matchSharedCategory`). */
+     * null = matched automatically (see `splitTaggingService.matchCategory`). */
     categoryId: pg
       .integer()
       .references(() => categoriesTable.id, { onDelete: "set null" }),

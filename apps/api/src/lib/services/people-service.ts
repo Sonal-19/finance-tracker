@@ -1,0 +1,509 @@
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { db } from "$/db";
+import {
+  peopleTable as P,
+  settlementClaimsTable,
+  settlementsTable,
+  splitGroupsTable,
+  splitSharesTable,
+  splitsTable,
+  transactionsTable,
+  usersTable,
+} from "$/db/schema";
+import { AppError, isFkViolation, isUniqueViolation } from "$/lib/errors";
+import { amountOf } from "$/lib/utils/money";
+import type {
+  CreatePerson,
+  UpdatePerson,
+} from "$/lib/validations/people-validations";
+import { rateLimitService } from "./rate-limit-service";
+import { endSharesOf, sharesOfPerson } from "./recurring-share-service";
+import { splitBalanceService } from "./split-balance-service";
+import { notifyTagged } from "./split-notify-service";
+import { splitService } from "./split-service";
+import { splitTaggingService } from "./split-tagging-service";
+import { normalizeUsername, usernameService } from "./username-service";
+
+const p = (name: string) => sql.placeholder(name);
+const NOT_FOUND = "Person not found";
+type Owner = { id: number; name: string; username?: string | null };
+
+/** Splits this person has a share in (the ones a tagged user sees). */
+const splitIdsOf = (personId: number) =>
+  db
+    .select({ id: splitSharesTable.splitId })
+    .from(splitSharesTable)
+    .where(eq(splitSharesTable.personId, personId));
+
+const listQuery = db
+  .select({ person: P, username: usersTable.username })
+  .from(P)
+  .leftJoin(usersTable, eq(usersTable.id, P.linkedUserId))
+  .where(eq(P.userId, p("userId")))
+  .orderBy(P.name)
+  .prepare("people_list");
+
+// "I've paid" reports from their links, waiting for the user.
+const pendingClaimsQuery = db
+  .select({
+    personId: settlementClaimsTable.personId,
+    count: sql<number>`count(*)::int`,
+  })
+  .from(settlementClaimsTable)
+  .where(
+    and(
+      eq(settlementClaimsTable.userId, p("userId")),
+      eq(settlementClaimsTable.status, "pending"),
+    ),
+  )
+  .groupBy(settlementClaimsTable.personId)
+  .prepare("people_pending_claims");
+
+const settlementsQuery = db
+  .select()
+  .from(settlementsTable)
+  .where(
+    and(
+      eq(settlementsTable.userId, p("userId")),
+      eq(settlementsTable.personId, p("personId")),
+    ),
+  )
+  .orderBy(desc(settlementsTable.date), desc(settlementsTable.id))
+  .prepare("people_settlements");
+
+const usernameQuery = db.query.usersTable
+  .findFirst({
+    where: { id: p("id") },
+    columns: { name: true, username: true },
+  })
+  .prepare("people_username");
+
+const byLinkedUserQuery = db.query.peopleTable
+  .findFirst({
+    where: { userId: p("userId"), linkedUserId: p("linkedUserId") },
+  })
+  .prepare("people_by_linked_user");
+
+/** The person standing for `userId` in `otherId`'s books, with the owner's name. */
+const themQuery = db
+  .select({ id: P.id, ownerName: usersTable.name })
+  .from(P)
+  .innerJoin(usersTable, eq(usersTable.id, P.userId))
+  .where(and(eq(P.userId, p("otherId")), eq(P.linkedUserId, p("userId"))))
+  .limit(1)
+  .prepare("people_counterpart");
+
+class PeopleService {
+  owned(userId: number, ids: number[]) {
+    if (!ids.length) return Promise.resolve([]);
+    return db
+      .select()
+      .from(P)
+      .where(and(eq(P.userId, userId), inArray(P.id, ids)));
+  }
+
+  private async mustOwn(userId: number, id: number) {
+    const [person] = await this.owned(userId, [id]);
+    if (!person) throw new AppError(404, NOT_FOUND);
+    return person;
+  }
+
+  async list(userId: number) {
+    const [rows, balances, claims] = await Promise.all([
+      listQuery.execute({ userId }),
+      splitBalanceService.combined(userId),
+      pendingClaimsQuery.execute({ userId }),
+    ]);
+    return rows.map(({ person, username }) => ({
+      ...person,
+      username,
+      balance: splitBalanceService.toRupees(balances.get(person.id)),
+      pendingClaims: claims.find((c) => c.personId === person.id)?.count ?? 0,
+    }));
+  }
+
+  /** The person page: balance plus every bill and payment between them, both sides' books, newest first. */
+  async detail(userId: number, id: number) {
+    const person = await this.mustOwn(userId, id);
+    const [balances, splitRows, settlements, linked, theirs] =
+      await Promise.all([
+        splitBalanceService.combined(userId),
+        db
+          .select()
+          .from(splitsTable)
+          .where(
+            and(
+              eq(splitsTable.userId, userId),
+              or(
+                eq(splitsTable.paidByPersonId, person.id),
+                inArray(splitsTable.id, splitIdsOf(person.id)),
+              ),
+            ),
+          )
+          .orderBy(desc(splitsTable.date), desc(splitsTable.id)),
+        settlementsQuery.execute({ userId, personId: person.id }),
+        person.linkedUserId
+          ? usernameQuery.execute({ id: person.linkedUserId })
+          : undefined,
+        person.linkedUserId
+          ? this.counterpartActivity(userId, person.linkedUserId)
+          : [],
+      ]);
+    const splits = await splitService.hydrate(userId, splitRows);
+    const activity = [
+      ...splits.map((s) => {
+        const theirShare =
+          s.shares.find((x) => x.personId === person.id)?.amount ?? 0;
+        // A bill a third person paid doesn't move this balance.
+        const effect = !s.paidBy
+          ? theirShare
+          : s.paidBy.id === person.id
+            ? -s.myShare
+            : 0;
+        return {
+          kind: "split" as const,
+          key: `s${s.id}`,
+          date: s.date,
+          effect,
+          split: s,
+        };
+      }),
+      ...settlements.map((st) => ({
+        kind: "settlement" as const,
+        key: `p${st.id}`,
+        date: st.date,
+        effect:
+          st.direction === "received"
+            ? -amountOf(st.amount)
+            : amountOf(st.amount),
+        settlement: {
+          ...st,
+          amount: amountOf(st.amount),
+          recordedBy: "me" as "me" | "them",
+        },
+      })),
+      // What they recorded about the user in their own books: it counts in the balance, so it's listed (read-only).
+      ...theirs,
+    ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    return {
+      person: { ...person, username: linked?.username ?? null },
+      balance: splitBalanceService.toRupees(balances.get(person.id)),
+      activity,
+    };
+  }
+
+  /**
+   * Bills and payments a linked user recorded in their own books with the
+   * person there who stands for `userId`, as `userId`'s person page lists
+   * them: `effect` > 0 = they owe `userId`.
+   */
+  private async counterpartActivity(userId: number, otherId: number) {
+    const [them] = await themQuery.execute({ userId, otherId });
+    if (!them) return [];
+    const [splits, shares, settlements] = await Promise.all([
+      db
+        .select({
+          split: splitsTable,
+          group: { name: splitGroupsTable.name },
+          payerName: P.name,
+        })
+        .from(splitsTable)
+        .leftJoin(
+          splitGroupsTable,
+          eq(splitGroupsTable.id, splitsTable.groupId),
+        )
+        .leftJoin(P, eq(P.id, splitsTable.paidByPersonId))
+        .where(
+          and(
+            eq(splitsTable.userId, otherId),
+            or(
+              eq(splitsTable.paidByPersonId, them.id),
+              inArray(splitsTable.id, splitIdsOf(them.id)),
+            ),
+          ),
+        ),
+      db
+        .select({
+          splitId: splitSharesTable.splitId,
+          personId: splitSharesTable.personId,
+          amount: splitSharesTable.amount,
+        })
+        .from(splitSharesTable)
+        .innerJoin(splitsTable, eq(splitsTable.id, splitSharesTable.splitId))
+        .where(
+          and(
+            eq(splitsTable.userId, otherId),
+            or(
+              sql`${splitSharesTable.personId} is null`,
+              eq(splitSharesTable.personId, them.id),
+            ),
+          ),
+        ),
+      db
+        .select()
+        .from(settlementsTable)
+        .where(
+          and(
+            eq(settlementsTable.userId, otherId),
+            eq(settlementsTable.personId, them.id),
+          ),
+        ),
+    ]);
+    const shareOf = (splitId: number, personId: number | null) =>
+      shares.find((x) => x.splitId === splitId && x.personId === personId)
+        ?.amount ?? 0;
+    return [
+      ...splits.map(({ split: sp, group, payerName }) => {
+        const myShare = shareOf(sp.id, them.id);
+        const theirShare = shareOf(sp.id, null);
+        // They paid: I owe my share. I paid (their person for me): they owe their share. A third person: no effect.
+        const effect =
+          sp.paidByPersonId === null
+            ? -myShare
+            : sp.paidByPersonId === them.id
+              ? theirShare
+              : 0;
+        return {
+          kind: "theirSplit" as const,
+          key: `t${sp.id}`,
+          date: sp.date,
+          effect: amountOf(effect),
+          theirSplit: {
+            id: sp.id,
+            description: sp.description,
+            total: amountOf(sp.total),
+            myShare: amountOf(myShare),
+            group: group?.name ?? null,
+            paidBy:
+              sp.paidByPersonId === null
+                ? them.ownerName
+                : sp.paidByPersonId === them.id
+                  ? null
+                  : (payerName ?? "Someone"),
+          },
+        };
+      }),
+      ...settlements.map((st) => ({
+        kind: "settlement" as const,
+        key: `q${st.id}`,
+        date: st.date,
+        // Their "received" (from me) is my "paid", and the other way round.
+        effect:
+          st.direction === "received"
+            ? amountOf(st.amount)
+            : -amountOf(st.amount),
+        settlement: {
+          ...st,
+          direction: (st.direction === "received" ? "paid" : "received") as
+            | "paid"
+            | "received",
+          amount: amountOf(st.amount),
+          recordedBy: "them" as "me" | "them",
+        },
+      })),
+    ];
+  }
+
+  async create(userId: number, body: CreatePerson) {
+    const [row] = await db
+      .insert(P)
+      .values({
+        ...body,
+        name: body.name.trim(),
+        phone: body.phone?.trim() || null,
+        email: body.email?.trim() || null,
+        userId,
+      })
+      .returning();
+    return { ...row!, balance: splitBalanceService.toRupees(undefined) };
+  }
+
+  async update(userId: number, id: number, body: UpdatePerson) {
+    const [row] = await db
+      .update(P)
+      .set({
+        ...body,
+        ...(body.name && { name: body.name.trim() }),
+        ...(body.phone !== undefined && { phone: body.phone?.trim() || null }),
+        ...(body.email !== undefined && { email: body.email?.trim() || null }),
+      })
+      .where(and(eq(P.id, id), eq(P.userId, userId)))
+      .returning();
+    if (!row) throw new AppError(404, NOT_FOUND);
+    return row;
+  }
+
+  /** Refused while bills or payments still point at them. */
+  async remove(owner: Owner, id: number) {
+    try {
+      const recurring = await sharesOfPerson(owner.id, id);
+      const [row] = await db
+        .delete(P)
+        .where(and(eq(P.id, id), eq(P.userId, owner.id)))
+        .returning();
+      if (!row) throw new AppError(404, NOT_FOUND);
+      await endSharesOf(owner, recurring);
+      return row;
+    } catch (e) {
+      if (isFkViolation(e))
+        throw new AppError(
+          409,
+          "This person has shared expenses or payments. Delete those first.",
+        );
+      throw e;
+    }
+  }
+
+  /** The platform user behind an exact @username, if this user may tag them. */
+  private async findTaggable(userId: number, username: string) {
+    if (!rateLimitService.hit(`tag:${userId}`, 30, 60_000))
+      throw new AppError(429, "Too many lookups. Try again shortly.");
+    // Same message for unknown and blocked: don't reveal who blocked whom.
+    const notFound = new AppError(404, "No user found with that username");
+    const id = usernameService.findUserId(
+      normalizeUsername(username.trim().replace(/^@/, "")),
+    );
+    if (id === null) throw notFound;
+    if (id === userId) throw new AppError(400, "You can't tag yourself");
+    if ((await splitTaggingService.blockedBy(userId, [id])).length)
+      throw notFound;
+    const target = await usernameQuery.execute({ id });
+    if (!target) throw notFound;
+    return { id, target };
+  }
+
+  /** Tag a platform user by exact @username: creates (or returns) the person linked to them. */
+  async link(owner: Owner, username: string) {
+    const { id: targetId, target } = await this.findTaggable(
+      owner.id,
+      username,
+    );
+    const [created] = await db
+      .insert(P)
+      .values({
+        userId: owner.id,
+        linkedUserId: targetId,
+        name: target.name,
+        relation: "friend",
+      })
+      .onConflictDoNothing()
+      .returning({ id: P.id });
+    if (created) void notifyTagged(owner, targetId, 0);
+    const row = await byLinkedUserQuery.execute({
+      userId: owner.id,
+      linkedUserId: targetId,
+    });
+    return {
+      person: {
+        ...row!,
+        username: target.username,
+        balance: splitBalanceService.toRupees(undefined),
+      },
+      message: `@${target.username} added`,
+    };
+  }
+
+  /**
+   * Tag someone already in the user's people (added before they joined).
+   * Every split they're on so far is shared with them at once, as if they'd
+   * been tagged from the start.
+   */
+  async linkExisting(owner: Owner, id: number, username: string) {
+    const person = await this.mustOwn(owner.id, id);
+    const { id: targetId, target } = await this.findTaggable(
+      owner.id,
+      username,
+    );
+    if (person.linkedUserId === targetId)
+      return {
+        person: { ...person, username: target.username, shared: 0 },
+        message: `${person.name} is already @${target.username}`,
+      };
+    if (person.linkedUserId)
+      throw new AppError(
+        409,
+        `${person.name} is already tagged. Untag them first.`,
+      );
+    const other = await byLinkedUserQuery.execute({
+      userId: owner.id,
+      linkedUserId: targetId,
+    });
+    if (other)
+      throw new AppError(
+        409,
+        `@${target.username} is already in your people as ${other.name}`,
+      );
+    let shared = 0;
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(P)
+          .set({ linkedUserId: targetId })
+          .where(eq(P.id, person.id));
+        const splits = await tx
+          .select({
+            id: splitsTable.id,
+            userId: splitsTable.userId,
+            description: splitsTable.description,
+            date: splitsTable.date,
+            categoryId: splitsTable.categoryId,
+          })
+          .from(splitsTable)
+          .where(
+            and(
+              eq(splitsTable.userId, owner.id),
+              inArray(splitsTable.id, splitIdsOf(person.id)),
+            ),
+          );
+        for (const split of splits)
+          await splitTaggingService.syncCopies(tx, split, targetId);
+        shared = splits.length;
+      });
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new AppError(
+          409,
+          `@${target.username} is already in your people`,
+        );
+      throw e;
+    }
+    void notifyTagged(owner, targetId, shared);
+    return {
+      person: {
+        ...person,
+        linkedUserId: targetId,
+        username: target.username,
+        shared,
+      },
+      message: shared
+        ? `${person.name} tagged as @${target.username} · ${shared} past ${shared === 1 ? "split" : "splits"} shared`
+        : `${person.name} tagged as @${target.username}`,
+    };
+  }
+
+  /** Untag: they stop seeing this user's splits and lose their copies. */
+  async unlink(owner: Owner, id: number) {
+    const person = await this.mustOwn(owner.id, id);
+    const linked = person.linkedUserId;
+    if (!linked) return { person, message: `${person.name} isn't tagged` };
+    const recurring = await sharesOfPerson(owner.id, person.id);
+    await db.transaction(async (tx) => {
+      await tx.update(P).set({ linkedUserId: null }).where(eq(P.id, person.id));
+      await tx
+        .delete(transactionsTable)
+        .where(
+          and(
+            eq(transactionsTable.userId, linked),
+            inArray(transactionsTable.sharedSplitId, splitIdsOf(person.id)),
+          ),
+        );
+    });
+    await endSharesOf(owner, recurring);
+    return {
+      person: { ...person, linkedUserId: null },
+      message: `${person.name} untagged`,
+    };
+  }
+}
+
+export const peopleService = new PeopleService();

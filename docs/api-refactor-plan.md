@@ -16,6 +16,7 @@ No route, request or response shape changes. Same paths, same `{ success, messag
 - `jit: true` on `db` (compiled row mappers).
 - Batch 2: transactions. `ownedCategory` → `categoryService.ofType`, `ownedEventId` → `eventService.resolve`; one shared `isUniqueViolation` (`lib/errors.ts`); delete + "skipped" pref for a tagged copy run in one transaction. Summary `days` now ordered by date and categories tie-break on id (both were unordered before). 51-call scenario identical with day order normalised.
 - Batch 3: reports (`reportService`), recurring rule CRUD (`recurring-rule-service.ts`; `recurring-service.ts` stays the scheduler, `recurring-share-service.ts` imports it so CRUD can't live there), reminders CRUD + upcoming on `reminderService`, inbox on `notification-service.ts`. Calendar days ordered by date, summary categories tie-break on id. 73-call scenario identical.
+- Batch 4: splits. The 1.5k-line controller is now people / split-groups / splits / settlements controllers over `people-service`, `split-group-service`, `split-service` (CRUD, hydrate, `computeShares`, `syncOwnShare`), `split-balance-service` (balances), `split-tagging-service` (tagged copies, category matching, `/splits/shared`, decisions, blocking) and `settlement-service`. Callers in chat, person shares, shared recurring and the seed updated. Two-user 80-call scenario identical except one bug fix: deleting a person with payments now returns the intended 409 (a RESTRICT foreign key raises 23001, which `isFkViolation` didn't catch, so it was a 500).
 
 Verification for every batch: snapshot `finance_tracker`, restore into a scratch DB per run, run a scripted scenario of every route (reads, writes, error paths) before and after, and diff (timestamps masked). Batch 1: 86 calls, identical; all 39 parameterless GETs identical with `jit` on vs off.
 
@@ -28,7 +29,7 @@ Order: smallest and hottest first, so the pattern settles before the big ones.
 1. ~~books, accounts + transfers, budgets, goals, events~~
 2. ~~transactions~~ (filtered listing stays built per call: too many filter shapes to prepare; get / clientId lookups are prepared)
 3. ~~reports, recurring, reminders + notifications~~
-4. splits (split the 1.5k-line controller into people / groups / splits / settlements / tagging services), shared recurring
+4. ~~splits~~; shared recurring (`recurring-share-service.ts`, still plain functions)
 5. shares + person shares (public), chat, attachments, receipts
 6. auth, profile, passkeys, push, admin, system config
 

@@ -10,6 +10,7 @@ import {
 } from "$/db/schema";
 import { IS_PROD } from "$/env";
 import { isUniqueViolation } from "$/lib/errors";
+import { peopleService } from "$/lib/services/people-service";
 import {
   findPersonShare,
   MAX_PENDING_SETTLEMENT_CLAIMS,
@@ -30,7 +31,6 @@ import {
   shareCookieValue,
   UPI_ID_PATTERN,
 } from "$/lib/services/share-service";
-import { ownedPeople } from "$/lib/services/split-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
 import { csvEscape, fail, ok } from "$/lib/utils";
 import { formatAmount } from "$/lib/utils/money";
@@ -104,7 +104,7 @@ export const personSharesController = new Elysia({
     "/",
     async ({ user, body, status }) => {
       const { personId, ...rest } = body;
-      const [person] = await ownedPeople(user.id, [personId]);
+      const [person] = await peopleService.owned(user.id, [personId]);
       if (!person) return status(404, fail("Person not found"));
       const values = {
         secret: newShareSecret(),
@@ -186,7 +186,7 @@ export const personSharesController = new Elysia({
       if (!claim) return status(404, fail("Payment report not found"));
       if (claim.status !== "pending")
         return status(409, fail("You already answered this one"));
-      const [person] = await ownedPeople(user.id, [claim.personId]);
+      const [person] = await peopleService.owned(user.id, [claim.personId]);
       if (!person) return status(404, fail("Person not found"));
       const done = await db.transaction(async (tx) => {
         const [won] = await tx

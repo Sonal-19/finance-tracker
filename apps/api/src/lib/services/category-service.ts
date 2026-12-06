@@ -49,7 +49,16 @@ const usageQuery = db
 const owned = (userId: number, id: number) =>
   and(eq(categoriesTable.id, id), eq(categoriesTable.userId, userId));
 
+const ownedDebitQuery = db.query.categoriesTable
+  .findFirst({ where: { id: p("id"), userId: p("userId"), type: "debit" } })
+  .prepare("category_owned_debit");
+
 class CategoryService {
+  /** The user's expense category, if it is one. */
+  ownedDebit(userId: number, id: number) {
+    return ownedDebitQuery.execute({ id, userId });
+  }
+
   /** The user's category, and of the transaction's type. */
   async ofType(userId: number, id: number, type: TxnType) {
     const cat = await findQuery.execute({ id, userId });

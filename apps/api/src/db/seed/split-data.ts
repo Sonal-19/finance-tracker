@@ -10,7 +10,7 @@ import {
 import {
   computeShares,
   type Participant,
-  syncShareTransaction,
+  splitService,
 } from "$/lib/services/split-service";
 import { rupees } from "$/lib/utils/money";
 import { addDays } from "$/lib/utils/period";
@@ -137,7 +137,7 @@ export async function seedSplits(
       .insert(splitSharesTable)
       .values(result.shares.map((s) => ({ ...s, splitId: split!.id })));
     const mine = result.shares.find((s) => s.personId === null)?.amount ?? 0;
-    await syncShareTransaction(tx, split!, mine);
+    await splitService.syncOwnShare(tx, split!, mine);
   }
 
   await tx.insert(settlementsTable).values({

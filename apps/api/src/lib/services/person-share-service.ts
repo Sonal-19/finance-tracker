@@ -14,7 +14,7 @@ import {
 } from "$/db/schema";
 import { amountOf } from "$/lib/utils/money";
 import { isExpired } from "./share-service";
-import { balanceInRupees, personBalances } from "./split-service";
+import { splitBalanceService } from "./split-balance-service";
 
 const P = personSharesTable;
 
@@ -52,7 +52,7 @@ export async function findPersonShare(token: string) {
  * every bill they were on or paid, payments both ways, a running balance
  * and the balance now. `effect` / `net` > 0 = the person owes the owner.
  * Bills a third person paid are listed, but don't move this balance (the
- * same rule as `personBalances`).
+ * same rule as `splitBalanceService.ofPeople`).
  */
 export async function personShareEntries(
   share: SelectPersonShare,
@@ -65,7 +65,7 @@ export async function personShareEntries(
     .from(splitSharesTable)
     .where(eq(splitSharesTable.personId, personId));
   const [balances, splitRows, settlementRows] = await Promise.all([
-    personBalances(userId),
+    splitBalanceService.ofPeople(userId),
     db
       .select({
         split: splitsTable,
@@ -225,7 +225,7 @@ export async function personShareEntries(
     })
     .reverse();
 
-  const b = balanceInRupees(balances.get(personId));
+  const b = splitBalanceService.toRupees(balances.get(personId));
   return {
     activity,
     truncated:

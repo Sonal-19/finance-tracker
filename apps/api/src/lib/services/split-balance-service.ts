@@ -1,0 +1,201 @@
+import { and, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { db } from "$/db";
+import {
+  peopleTable as P,
+  splitsTable as S,
+  splitSharesTable as SS,
+  settlementsTable as ST,
+} from "$/db/schema";
+import { amountOf } from "$/lib/utils/money";
+
+const p = (name: string) => sql.placeholder(name);
+
+export type Balance = {
+  owedToMe: number;
+  iOwe: number;
+  received: number;
+  paid: number;
+  /** > 0: they owe the user. < 0: the user owes them. */
+  net: number;
+};
+
+const empty = (): Balance => ({
+  owedToMe: 0,
+  iOwe: 0,
+  received: 0,
+  paid: 0,
+  net: 0,
+});
+
+function tally() {
+  const map = new Map<number, Balance>();
+  const get = (id: number) => {
+    let b = map.get(id);
+    if (!b) {
+      b = empty();
+      map.set(id, b);
+    }
+    return b;
+  };
+  return { map, get };
+}
+
+const sum = sql<string>`sum(${SS.amount})`;
+
+// The counterpart's books: what linked users recorded about the person standing for this user.
+const theyPaidQuery = db
+  .select({ other: S.userId, total: sum })
+  .from(SS)
+  .innerJoin(S, eq(S.id, SS.splitId))
+  .innerJoin(P, eq(P.id, SS.personId))
+  .where(and(eq(P.linkedUserId, p("userId")), isNull(S.paidByPersonId)))
+  .groupBy(S.userId)
+  .prepare("balance_they_paid");
+
+const iPaidForThemQuery = db
+  .select({ other: S.userId, total: sum })
+  .from(SS)
+  .innerJoin(S, eq(S.id, SS.splitId))
+  .innerJoin(P, eq(P.id, S.paidByPersonId))
+  .where(and(eq(P.linkedUserId, p("userId")), isNull(SS.personId)))
+  .groupBy(S.userId)
+  .prepare("balance_i_paid_for_them");
+
+const theirSettlementsQuery = db
+  .select({
+    other: ST.userId,
+    direction: ST.direction,
+    total: sql<string>`sum(${ST.amount})`,
+  })
+  .from(ST)
+  .innerJoin(P, eq(P.id, ST.personId))
+  .where(eq(P.linkedUserId, p("userId")))
+  .groupBy(ST.userId, ST.direction)
+  .prepare("balance_their_settlements");
+
+const linkedPeopleQuery = db
+  .select({ id: P.id, linked: P.linkedUserId })
+  .from(P)
+  .where(and(eq(P.userId, p("userId")), isNotNull(P.linkedUserId)))
+  .prepare("balance_linked_people");
+
+class SplitBalanceService {
+  /** Per-person balances between the user and each person, optionally within one group. */
+  async ofPeople(userId: number, groupId?: number) {
+    const inGroup = (
+      col: typeof S.groupId | typeof ST.groupId,
+    ): SQL | undefined => (groupId ? eq(col, groupId) : undefined);
+    const [owed, owe, settled] = await Promise.all([
+      // User paid → each person's share is owed to the user.
+      db
+        .select({ personId: SS.personId, total: sum })
+        .from(SS)
+        .innerJoin(S, eq(S.id, SS.splitId))
+        .where(
+          and(
+            eq(S.userId, userId),
+            isNull(S.paidByPersonId),
+            isNotNull(SS.personId),
+            inGroup(S.groupId),
+          ),
+        )
+        .groupBy(SS.personId),
+      // A person paid → the user's own share is owed to them.
+      db
+        .select({ personId: S.paidByPersonId, total: sum })
+        .from(SS)
+        .innerJoin(S, eq(S.id, SS.splitId))
+        .where(
+          and(
+            eq(S.userId, userId),
+            isNotNull(S.paidByPersonId),
+            isNull(SS.personId),
+            inGroup(S.groupId),
+          ),
+        )
+        .groupBy(S.paidByPersonId),
+      db
+        .select({
+          personId: ST.personId,
+          direction: ST.direction,
+          total: sql<string>`sum(${ST.amount})`,
+        })
+        .from(ST)
+        .where(and(eq(ST.userId, userId), inGroup(ST.groupId)))
+        .groupBy(ST.personId, ST.direction),
+    ]);
+    const { map, get } = tally();
+    for (const r of owed)
+      if (r.personId) get(r.personId).owedToMe += Number(r.total);
+    for (const r of owe)
+      if (r.personId) get(r.personId).iOwe += Number(r.total);
+    for (const r of settled) {
+      const b = get(r.personId);
+      if (r.direction === "received") b.received += Number(r.total);
+      else b.paid += Number(r.total);
+    }
+    for (const b of map.values())
+      b.net = b.owedToMe - b.iOwe - b.received + b.paid;
+    return map;
+  }
+
+  /** What linked users recorded about this user, keyed by their id, from their side (net > 0 = this user owes them). */
+  private async counterpart(userId: number) {
+    const [owed, owe, settled] = await Promise.all([
+      theyPaidQuery.execute({ userId }),
+      iPaidForThemQuery.execute({ userId }),
+      theirSettlementsQuery.execute({ userId }),
+    ]);
+    const { map, get } = tally();
+    for (const r of owed) get(r.other).owedToMe += Number(r.total);
+    for (const r of owe) get(r.other).iOwe += Number(r.total);
+    for (const r of settled) {
+      const b = get(r.other);
+      if (r.direction === "received") b.received += Number(r.total);
+      else b.paid += Number(r.total);
+    }
+    return map;
+  }
+
+  /**
+   * The one balance between the user and each of their people. For a person
+   * linked to a platform user it counts both sides' books (mirrored: their
+   * "paid" is the user's "received" and so on), so every screen (people,
+   * person page, group page, chats) shows the same number.
+   */
+  async combined(userId: number) {
+    const [own, theirs, linked] = await Promise.all([
+      this.ofPeople(userId),
+      this.counterpart(userId),
+      linkedPeopleQuery.execute({ userId }),
+    ]);
+    for (const person of linked) {
+      const t = theirs.get(person.linked!);
+      if (!t) continue;
+      let b = own.get(person.id);
+      if (!b) {
+        b = empty();
+        own.set(person.id, b);
+      }
+      b.owedToMe += t.iOwe;
+      b.iOwe += t.owedToMe;
+      b.received += t.paid;
+      b.paid += t.received;
+      b.net = b.owedToMe - b.iOwe - b.received + b.paid;
+    }
+    return own;
+  }
+
+  toRupees(b: Balance | undefined) {
+    const x = b ?? empty();
+    return {
+      owedToMe: amountOf(x.owedToMe),
+      iOwe: amountOf(x.iOwe),
+      received: amountOf(x.received),
+      paid: amountOf(x.paid),
+      net: amountOf(x.net),
+    };
+  }
+}
+
+export const splitBalanceService = new SplitBalanceService();

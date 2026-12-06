@@ -34,7 +34,7 @@ import { amountOf, formatAmount } from "$/lib/utils/money";
 import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
 import { markDelivered, notHiddenFor, onlineSet } from "./chat-presence";
 import { pushService } from "./push-service";
-import { combinedBalances, personBalances } from "./split-service";
+import { splitBalanceService } from "./split-balance-service";
 
 /* ============================ room keys ============================ */
 
@@ -1007,7 +1007,7 @@ async function splitCards(viewerId: number, ids: number[]) {
     const payerIsViewer = isOwner
       ? sp.paidByPersonId === null
       : s.payerLinked === viewerId;
-    // Same rules as personBalances: only the owner ↔ viewer debt moves.
+    // Same rules as splitBalanceService.ofPeople: only the owner ↔ viewer debt moves.
     let effect = 0;
     if (isOwner)
       effect = sp.paidByPersonId === null ? sp.total - ownerShare : -ownerShare;
@@ -1055,7 +1055,7 @@ async function splitCards(viewerId: number, ids: number[]) {
 /* ============================ balances ============================ */
 
 /** Between two users: both users' books combined (the same number
- * `combinedBalances` gives each of them for the other). + `otherId` owes the
+ * `splitBalanceService.combined` gives each of them for the other). + `otherId` owes the
  * viewer, − the viewer owes them. */
 async function pairBalance(viewerId: number, otherId: number) {
   const persons = await db
@@ -1077,10 +1077,14 @@ async function pairBalance(viewerId: number, otherId: number) {
   const theirPerson = persons.find((p) => p.userId === otherId) ?? null;
   const [mine, theirs] = await Promise.all([
     myPerson
-      ? personBalances(viewerId).then((m) => m.get(myPerson.id)?.net ?? 0)
+      ? splitBalanceService
+          .ofPeople(viewerId)
+          .then((m) => m.get(myPerson.id)?.net ?? 0)
       : 0,
     theirPerson
-      ? personBalances(otherId).then((m) => m.get(theirPerson.id)?.net ?? 0)
+      ? splitBalanceService
+          .ofPeople(otherId)
+          .then((m) => m.get(theirPerson.id)?.net ?? 0)
       : 0,
   ]);
   return { mine, theirs, myPersonId: myPerson?.id ?? null };
@@ -1161,7 +1165,7 @@ export async function roomBalance(
       )
       .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
       .where(eq(splitGroupMembersTable.groupId, g.id)),
-    combinedBalances(g.userId),
+    splitBalanceService.combined(g.userId),
   ]);
   const members: Member[] = people.map((p) => ({
     personId: p.id,

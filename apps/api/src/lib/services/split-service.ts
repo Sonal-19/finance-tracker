@@ -1,32 +1,37 @@
-import {
-  and,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  notInArray,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, type TX } from "$/db";
 import {
+  attachmentsTable,
   categoriesTable,
   type OwnShareMode,
   peopleTable,
+  splitsTable as S,
+  type SelectSplit,
   type SplitMethod,
-  settlementsTable,
-  sharedCategoryRulesTable,
-  sharedSplitPrefsTable,
+  splitSharesTable as SS,
+  splitDisputesTable,
   splitGroupsTable,
-  splitSharesTable,
-  splitsTable,
-  transactionsTable,
-  userBlocksTable,
+  transactionsTable as T,
   usersTable,
 } from "$/db/schema";
+import { AppError, isUniqueViolation } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
+import { editVerdict, staleEdit } from "$/lib/utils/sync";
+import type {
+  CreateSplit,
+  ListSplitsQuery,
+  UpdateSplit,
+} from "$/lib/validations/split-validations";
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
+import { categoryService } from "./category-service";
+import { postSplitCard, splitRooms } from "./chat-service";
+import { eventService } from "./event-service";
+import { peopleService } from "./people-service";
+import { splitBalanceService } from "./split-balance-service";
+import { splitGroupService } from "./split-group-service";
+import { notifySplitChange, splitSnapshot } from "./split-notify-service";
+import { splitTaggingService } from "./split-tagging-service";
 
 /** `personId: null` = the user themself. `value` meaning depends on the method. */
 export type Participant = { personId: number | null; value?: number };
@@ -53,7 +58,7 @@ function spreadRemainder(amounts: number[], total: number) {
   return amounts;
 }
 
-/** Splits `total` between participants. Shares always add up exactly to the total. */
+/** Splits `total` between participants; shares always add up exactly. Must match the web's `previewShares`. */
 export function computeShares(
   total: number,
   method: SplitMethod,
@@ -62,10 +67,10 @@ export function computeShares(
   const n = participants.length;
   if (n === 0)
     return { ok: false, message: "Add at least one person to split with" };
-  const seen = new Set(participants.map((p) => p.personId ?? "me"));
+  const seen = new Set(participants.map((x) => x.personId ?? "me"));
   if (seen.size !== n) return { ok: false, message: "Someone is listed twice" };
 
-  const values = participants.map((p) => p.value ?? 0);
+  const values = participants.map((x) => x.value ?? 0);
   let amounts: number[];
   switch (method) {
     case "equal":
@@ -109,569 +114,482 @@ export function computeShares(
   }
   return {
     ok: true,
-    shares: participants.map((p, i) => ({
-      personId: p.personId,
+    shares: participants.map((x, i) => ({
+      personId: x.personId,
       amount: amounts[i] ?? 0,
       value: method === "equal" ? null : (values[i] ?? 0),
     })),
   };
 }
 
-/* ---------------- balances ---------------- */
+const p = (name: string) => sql.placeholder(name);
+const NOT_FOUND = "Split not found";
 
-export type Balance = {
-  owedToMe: number;
-  iOwe: number;
-  received: number;
-  paid: number;
-  /** > 0: they owe the user. < 0: the user owes them. */
-  net: number;
-};
+const getQuery = db.query.splitsTable
+  .findFirst({ where: { id: p("id"), userId: p("userId") } })
+  .prepare("split_get");
 
-const empty = (): Balance => ({
-  owedToMe: 0,
-  iOwe: 0,
-  received: 0,
-  paid: 0,
-  net: 0,
-});
+const byClientIdQuery = db.query.splitsTable
+  .findFirst({ where: { userId: p("userId"), clientId: p("clientId") } })
+  .prepare("split_by_client_id");
 
-/** Per-person balances between the user and each person, optionally within one group. */
-export async function personBalances(userId: number, groupId?: number) {
-  const S = splitsTable;
-  const SS = splitSharesTable;
-  const ST = settlementsTable;
-  const inGroup = (
-    col: typeof S.groupId | typeof ST.groupId,
-  ): SQL | undefined => (groupId ? eq(col, groupId) : undefined);
+const sourceTxnQuery = db.query.transactionsTable
+  .findFirst({ where: { id: p("id"), userId: p("userId") } })
+  .prepare("split_source_txn");
 
-  const [owed, owe, settled] = await Promise.all([
-    // User paid → each person's share is owed to the user.
-    db
-      .select({ personId: SS.personId, total: sql<string>`sum(${SS.amount})` })
-      .from(SS)
-      .innerJoin(S, eq(S.id, SS.splitId))
-      .where(
-        and(
-          eq(S.userId, userId),
-          isNull(S.paidByPersonId),
-          isNotNull(SS.personId),
-          inGroup(S.groupId),
-        ),
-      )
-      .groupBy(SS.personId),
-    // A person paid → the user's own share is owed to them.
-    db
-      .select({
-        personId: S.paidByPersonId,
-        total: sql<string>`sum(${SS.amount})`,
-      })
-      .from(SS)
-      .innerJoin(S, eq(S.id, SS.splitId))
-      .where(
-        and(
-          eq(S.userId, userId),
-          isNotNull(S.paidByPersonId),
-          isNull(SS.personId),
-          inGroup(S.groupId),
-        ),
-      )
-      .groupBy(S.paidByPersonId),
-    db
-      .select({
-        personId: ST.personId,
-        direction: ST.direction,
-        total: sql<string>`sum(${ST.amount})`,
-      })
-      .from(ST)
-      .where(and(eq(ST.userId, userId), inGroup(ST.groupId)))
-      .groupBy(ST.personId, ST.direction),
-  ]);
+const unique = <V>(xs: (V | null | undefined)[]) => [
+  ...new Set(xs.filter((x): x is V => x != null)),
+];
 
-  const map = new Map<number, Balance>();
-  const get = (id: number) => {
-    let b = map.get(id);
-    if (!b) {
-      b = empty();
-      map.set(id, b);
-    }
-    return b;
-  };
-  for (const r of owed)
-    if (r.personId) get(r.personId).owedToMe += Number(r.total);
-  for (const r of owe) if (r.personId) get(r.personId).iOwe += Number(r.total);
-  for (const r of settled) {
-    const b = get(r.personId);
-    if (r.direction === "received") b.received += Number(r.total);
-    else b.paid += Number(r.total);
-  }
-  for (const b of map.values())
-    b.net = b.owedToMe - b.iOwe - b.received + b.paid;
-  return map;
-}
-
-/**
- * What linked users recorded in THEIR books about the person standing for
- * `userId` there, keyed by that user's id, from their side (net > 0 =
- * `userId` owes them). Same rules as `personBalances`.
- */
-async function counterpartBalances(userId: number) {
-  const S = splitsTable;
-  const SS = splitSharesTable;
-  const ST = settlementsTable;
-  const P = peopleTable;
-  const [owed, owe, settled] = await Promise.all([
-    // They paid → my share (their person for me) is owed to them.
-    db
-      .select({ other: S.userId, total: sql<string>`sum(${SS.amount})` })
-      .from(SS)
-      .innerJoin(S, eq(S.id, SS.splitId))
-      .innerJoin(P, eq(P.id, SS.personId))
-      .where(and(eq(P.linkedUserId, userId), isNull(S.paidByPersonId)))
-      .groupBy(S.userId),
-    // I paid (as their person) → their own share is owed to me.
-    db
-      .select({ other: S.userId, total: sql<string>`sum(${SS.amount})` })
-      .from(SS)
-      .innerJoin(S, eq(S.id, SS.splitId))
-      .innerJoin(P, eq(P.id, S.paidByPersonId))
-      .where(and(eq(P.linkedUserId, userId), isNull(SS.personId)))
-      .groupBy(S.userId),
-    db
-      .select({
-        other: ST.userId,
-        direction: ST.direction,
-        total: sql<string>`sum(${ST.amount})`,
-      })
-      .from(ST)
-      .innerJoin(P, eq(P.id, ST.personId))
-      .where(eq(P.linkedUserId, userId))
-      .groupBy(ST.userId, ST.direction),
-  ]);
-  const map = new Map<number, Balance>();
-  const get = (id: number) => {
-    let b = map.get(id);
-    if (!b) {
-      b = empty();
-      map.set(id, b);
-    }
-    return b;
-  };
-  for (const r of owed) get(r.other).owedToMe += Number(r.total);
-  for (const r of owe) get(r.other).iOwe += Number(r.total);
-  for (const r of settled) {
-    const b = get(r.other);
-    if (r.direction === "received") b.received += Number(r.total);
-    else b.paid += Number(r.total);
-  }
-  return map;
-}
-
-/**
- * The one balance between the user and each of their people. For a person
- * linked to a platform user it counts both sides' books: bills and payments
- * the user recorded, plus what the other user recorded about them (mirrored:
- * their "paid" is the user's "received" and so on). So a payment either of
- * them records shows on both sides, and every screen (people, person page,
- * group page, chats) shows the same number. Unlinked people: the user's
- * books only.
- */
-export async function combinedBalances(userId: number) {
-  const [own, theirs, linked] = await Promise.all([
-    personBalances(userId),
-    counterpartBalances(userId),
-    db
-      .select({ id: peopleTable.id, linked: peopleTable.linkedUserId })
-      .from(peopleTable)
-      .where(
-        and(
-          eq(peopleTable.userId, userId),
-          isNotNull(peopleTable.linkedUserId),
-        ),
-      ),
-  ]);
-  for (const p of linked) {
-    const t = theirs.get(p.linked!);
-    if (!t) continue;
-    let b = own.get(p.id);
-    if (!b) {
-      b = empty();
-      own.set(p.id, b);
-    }
-    b.owedToMe += t.iOwe;
-    b.iOwe += t.owedToMe;
-    b.received += t.paid;
-    b.paid += t.received;
-    b.net = b.owedToMe - b.iOwe - b.received + b.paid;
-  }
-  return own;
-}
-
-export const balanceInRupees = (b: Balance | undefined) => {
-  const x = b ?? empty();
-  return {
-    owedToMe: amountOf(x.owedToMe),
-    iOwe: amountOf(x.iOwe),
-    received: amountOf(x.received),
-    paid: amountOf(x.paid),
-    net: amountOf(x.net),
-  };
-};
-
-/* ---------------- ownership checks ---------------- */
-
-export async function ownedPeople(userId: number, ids: number[]) {
-  if (!ids.length) return [];
-  return db
-    .select()
-    .from(peopleTable)
-    .where(and(eq(peopleTable.userId, userId), inArray(peopleTable.id, ids)));
-}
-
-export async function ownedGroup(userId: number, id: number) {
-  const [g] = await db
-    .select()
-    .from(splitGroupsTable)
-    .where(
-      and(eq(splitGroupsTable.id, id), eq(splitGroupsTable.userId, userId)),
-    )
-    .limit(1);
-  return g;
-}
-
-export async function ownedDebitCategory(userId: number, id: number) {
-  const [c] = await db
-    .select()
-    .from(categoriesTable)
-    .where(
-      and(
-        eq(categoriesTable.id, id),
-        eq(categoriesTable.userId, userId),
-        eq(categoriesTable.type, "debit"),
-      ),
-    )
-    .limit(1);
-  return c;
-}
-
-/* ---------------- the user's own share as a transaction ---------------- */
-
-/**
- * Keeps exactly one debit transaction per split for the user's own share
- * (so reports and budgets count only what the user actually consumed), or
- * none when the user isn't in the split / chose not to record it.
- */
-export async function syncShareTransaction(
-  tx: TX,
-  split: {
-    id: number;
-    userId: number;
-    description: string;
-    date: string;
-    categoryId: number | null;
-    ownShare: OwnShareMode;
-    accountId: number | null;
-    eventId: number | null;
-    bookId: number | null;
-  },
-  myShare: number,
-) {
-  const accountId =
-    split.accountId ?? (await accountService.defaultId(split.userId, tx));
-  const bookId =
-    split.bookId ?? (await bookService.defaultId(split.userId, tx));
-  const [existing] = await tx
-    .select()
-    .from(transactionsTable)
-    .where(eq(transactionsTable.splitId, split.id))
-    .limit(1);
-  const want =
-    split.ownShare === "recorded" && myShare > 0 && split.categoryId !== null;
-  if (!want) {
-    if (existing)
-      await tx
-        .delete(transactionsTable)
-        .where(eq(transactionsTable.id, existing.id));
-    return;
-  }
-  const values = {
-    amount: myShare,
-    categoryId: split.categoryId!,
-    date: split.date,
-    note: `Split: ${split.description}`,
-    accountId,
-    bookId,
-    eventId: split.eventId,
-  };
-  if (existing) {
-    await tx
-      .update(transactionsTable)
-      .set(values)
-      .where(eq(transactionsTable.id, existing.id));
-  } else {
-    await tx.insert(transactionsTable).values({
-      ...values,
-      userId: split.userId,
-      type: "debit",
-      splitId: split.id,
-    });
-  }
-}
-
-/* ---------------- tagged users' copies of a split ---------------- */
-
-export const SHARED_CATEGORY = {
-  name: "Shared expenses",
-  icon: "users",
-  color: "#0d9488",
-} as const;
-
-/** The tagged user's "Shared expenses" debit category, created on first use. */
-export async function sharedCategoryId(tx: TX, userId: number) {
-  const find = () =>
-    tx
-      .select({ id: categoriesTable.id })
-      .from(categoriesTable)
-      .where(
-        and(
-          eq(categoriesTable.userId, userId),
-          eq(categoriesTable.type, "debit"),
-          eq(categoriesTable.name, SHARED_CATEGORY.name),
-        ),
-      )
-      .limit(1);
-  const [existing] = await find();
-  if (existing) return existing.id;
-  await tx
-    .insert(categoriesTable)
-    .values({ ...SHARED_CATEGORY, userId, type: "debit" })
-    .onConflictDoNothing();
-  return (await find())[0]!.id;
-}
-
-/** How a tagged user's copy found its category: `picked` by them for that
- * split, a `remembered` rule, the `same_name` as the owner's, or
- * `unmatched` (it falls back to "Shared expenses" and the web asks). */
-export type SharedCategoryMatch =
-  | "picked"
-  | "remembered"
-  | "same_name"
-  | "unmatched";
-
-/**
- * The tagged user's category for a split whose owner filed it under
- * `sourceCategoryId`: a rule they saved for it, else their own expense
- * category of the same name (any case), else none.
- */
-export async function matchSharedCategory(
-  q: TX | typeof db,
-  userId: number,
-  sourceCategoryId: number | null,
-): Promise<{ categoryId: number; match: SharedCategoryMatch } | null> {
-  if (!sourceCategoryId) return null;
-  const [rule] = await q
-    .select({ categoryId: sharedCategoryRulesTable.categoryId })
-    .from(sharedCategoryRulesTable)
-    .where(
-      and(
-        eq(sharedCategoryRulesTable.userId, userId),
-        eq(sharedCategoryRulesTable.sourceCategoryId, sourceCategoryId),
-      ),
-    )
-    .limit(1);
-  if (rule) return { categoryId: rule.categoryId, match: "remembered" };
-  const source = sql`(select lower(trim(${categoriesTable.name})) from ${categoriesTable} where ${categoriesTable.id} = ${sourceCategoryId})`;
-  const [same] = await q
-    .select({ id: categoriesTable.id })
-    .from(categoriesTable)
-    .where(
-      and(
-        eq(categoriesTable.userId, userId),
-        eq(categoriesTable.type, "debit"),
-        sql`lower(trim(${categoriesTable.name})) = ${source}`,
-      ),
-    )
-    .orderBy(categoriesTable.id)
-    .limit(1);
-  return same ? { categoryId: same.id, match: "same_name" } : null;
-}
-
-/** Saves "their category X is my category Y" for the next splits. */
-export async function rememberSharedCategory(
-  q: TX | typeof db,
-  userId: number,
-  sourceCategoryId: number,
-  categoryId: number,
-) {
-  await q
-    .insert(sharedCategoryRulesTable)
-    .values({ userId, sourceCategoryId, categoryId })
-    .onConflictDoUpdate({
-      target: [
-        sharedCategoryRulesTable.userId,
-        sharedCategoryRulesTable.sourceCategoryId,
-      ],
-      set: { categoryId, createdAt: new Date() },
-    });
-}
-
-/**
- * After a rule is saved, moves the user's other copies from that owner
- * category that are still sitting in "Shared expenses" (and weren't picked
- * by hand) to the new category. Returns how many moved.
- */
-export async function refileFallbackCopies(
-  tx: TX,
-  userId: number,
-  sourceCategoryId: number,
-  categoryId: number,
-) {
-  const [fallback] = await tx
-    .select({ id: categoriesTable.id })
-    .from(categoriesTable)
-    .where(
-      and(
-        eq(categoriesTable.userId, userId),
-        eq(categoriesTable.type, "debit"),
-        eq(categoriesTable.name, SHARED_CATEGORY.name),
-      ),
-    )
-    .limit(1);
-  if (!fallback || fallback.id === categoryId) return 0;
-  const T = transactionsTable;
-  const rows = await tx
-    .update(T)
-    .set({ categoryId })
-    .where(
-      and(
-        eq(T.userId, userId),
-        eq(T.categoryId, fallback.id),
-        // Spelled out: columns inside sql`` lose their table in an update.
-        sql`"transactions"."shared_split_id" in (select s."id" from "splits" s where s."category_id" = ${sourceCategoryId})`,
-        sql`not exists (select 1 from "shared_split_prefs" p where p."split_id" = "transactions"."shared_split_id" and p."user_id" = ${userId} and p."category_id" is not null)`,
-      ),
-    )
-    .returning({ id: T.id });
-  return rows.length;
-}
-
-/** Which of `linkedIds` have blocked `ownerId` from tagging them. */
-export async function usersBlocking(ownerId: number, linkedIds: number[]) {
-  if (!linkedIds.length) return [];
-  const rows = await db
-    .select({ id: userBlocksTable.userId })
-    .from(userBlocksTable)
-    .where(
-      and(
-        eq(userBlocksTable.blockedUserId, ownerId),
-        inArray(userBlocksTable.userId, linkedIds),
-      ),
-    );
-  return rows.map((r) => r.id);
-}
-
-/**
- * Keeps each tagged user's own copy of the split in step: one debit
- * transaction (`shared_split_id`) for their share when they want it (their
- * per-split decision, else their `tagged_expenses` setting), none otherwise.
- * A new copy goes to the category `matchSharedCategory` finds, else
- * "Shared expenses". An existing copy only has amount/date/note refreshed,
- * so a category or account the tagged user changed sticks. Pass
- * `onlyUserId` to refresh one user, and `categoryId` (theirs) to move that
- * user's copy to a category they just picked.
- */
-export async function syncSharedTransactions(
-  tx: TX,
-  split: {
-    id: number;
-    userId: number;
-    description: string;
-    date: string;
-    categoryId: number | null;
-  },
-  onlyUserId?: number,
-  categoryId?: number,
-) {
-  const tagged = await tx
-    .select({
-      userId: usersTable.id,
-      mode: usersTable.taggedExpenses,
-      amount: splitSharesTable.amount,
-      decision: sharedSplitPrefsTable.decision,
-      picked: sharedSplitPrefsTable.categoryId,
-    })
-    .from(splitSharesTable)
-    .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-    .innerJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
-    .leftJoin(
-      sharedSplitPrefsTable,
-      and(
-        eq(sharedSplitPrefsTable.splitId, split.id),
-        eq(sharedSplitPrefsTable.userId, usersTable.id),
-      ),
-    )
-    .where(eq(splitSharesTable.splitId, split.id));
-
-  // People removed from the split lose their copy.
-  if (!onlyUserId) {
-    const ids = tagged.map((t) => t.userId);
-    await tx
-      .delete(transactionsTable)
-      .where(
-        and(
-          eq(transactionsTable.sharedSplitId, split.id),
-          ids.length ? notInArray(transactionsTable.userId, ids) : undefined,
-        ),
-      );
-  }
-
-  for (const t of tagged) {
-    if (onlyUserId && t.userId !== onlyUserId) continue;
+class SplitService {
+  /**
+   * Keeps exactly one debit transaction per split for the user's own share
+   * (so reports and budgets count only what the user consumed), or none
+   * when the user isn't in the split / chose not to record it.
+   */
+  async syncOwnShare(
+    tx: TX,
+    split: Pick<
+      SelectSplit,
+      | "id"
+      | "userId"
+      | "description"
+      | "date"
+      | "categoryId"
+      | "accountId"
+      | "eventId"
+      | "bookId"
+    > & { ownShare: OwnShareMode },
+    myShare: number,
+  ) {
+    const accountId =
+      split.accountId ?? (await accountService.defaultId(split.userId, tx));
+    const bookId =
+      split.bookId ?? (await bookService.defaultId(split.userId, tx));
     const [existing] = await tx
-      .select({ id: transactionsTable.id })
-      .from(transactionsTable)
-      .where(
-        and(
-          eq(transactionsTable.sharedSplitId, split.id),
-          eq(transactionsTable.userId, t.userId),
-        ),
-      )
+      .select()
+      .from(T)
+      .where(eq(T.splitId, split.id))
       .limit(1);
-    const add = t.decision ? t.decision === "added" : t.mode === "auto";
-    const want = add && t.amount > 0;
+    const want =
+      split.ownShare === "recorded" && myShare > 0 && split.categoryId !== null;
     if (!want) {
-      if (existing)
-        await tx
-          .delete(transactionsTable)
-          .where(eq(transactionsTable.id, existing.id));
-      continue;
+      if (existing) await tx.delete(T).where(eq(T.id, existing.id));
+      return;
     }
     const values = {
-      amount: t.amount,
+      amount: myShare,
+      categoryId: split.categoryId!,
       date: split.date,
       note: `Split: ${split.description}`,
-      ...(categoryId && onlyUserId === t.userId && { categoryId }),
+      accountId,
+      bookId,
+      eventId: split.eventId,
     };
-    if (existing) {
-      await tx
-        .update(transactionsTable)
-        .set(values)
-        .where(eq(transactionsTable.id, existing.id));
-    } else {
-      await tx.insert(transactionsTable).values({
+    if (existing) await tx.update(T).set(values).where(eq(T.id, existing.id));
+    else
+      await tx.insert(T).values({
         ...values,
-        userId: t.userId,
+        userId: split.userId,
         type: "debit",
-        categoryId:
-          values.categoryId ??
-          t.picked ??
-          (await matchSharedCategory(tx, t.userId, split.categoryId))
-            ?.categoryId ??
-          (await sharedCategoryId(tx, t.userId)),
-        accountId: await accountService.defaultId(t.userId, tx),
-        bookId: await bookService.defaultId(t.userId, tx),
-        sharedSplitId: split.id,
+        splitId: split.id,
       });
+  }
+
+  /** Splits with shares, names and the user's position in each. */
+  async hydrate(userId: number, rows: SelectSplit[]) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const groupIds = unique(rows.map((r) => r.groupId));
+    const catIds = unique(rows.map((r) => r.categoryId));
+    const [shares, payers, groups, cats, disputes] = await Promise.all([
+      db
+        .select({
+          splitId: SS.splitId,
+          personId: SS.personId,
+          amount: SS.amount,
+          value: SS.value,
+          name: peopleTable.name,
+        })
+        .from(SS)
+        .leftJoin(peopleTable, eq(peopleTable.id, SS.personId))
+        .where(inArray(SS.splitId, ids))
+        .orderBy(SS.id),
+      peopleService.owned(userId, unique(rows.map((r) => r.paidByPersonId))),
+      groupIds.length
+        ? db
+            .select()
+            .from(splitGroupsTable)
+            .where(inArray(splitGroupsTable.id, groupIds))
+        : [],
+      catIds.length
+        ? db
+            .select()
+            .from(categoriesTable)
+            .where(inArray(categoriesTable.id, catIds))
+        : [],
+      db
+        .select({
+          splitId: splitDisputesTable.splitId,
+          userId: splitDisputesTable.userId,
+          name: usersTable.name,
+          reason: splitDisputesTable.reason,
+        })
+        .from(splitDisputesTable)
+        .innerJoin(usersTable, eq(usersTable.id, splitDisputesTable.userId))
+        .where(
+          and(
+            inArray(splitDisputesTable.splitId, ids),
+            eq(splitDisputesTable.status, "open"),
+          ),
+        ),
+    ]);
+
+    return rows.map((r) => {
+      const mine = shares.filter((s) => s.splitId === r.id);
+      const myShare = mine.find((s) => s.personId === null)?.amount ?? 0;
+      const payer = payers.find((x) => x.id === r.paidByPersonId);
+      const group = groups.find((g) => g.id === r.groupId);
+      const cat = cats.find((c) => c.id === r.categoryId);
+      return {
+        id: r.id,
+        description: r.description,
+        date: r.date,
+        total: amountOf(r.total),
+        method: r.method,
+        note: r.note,
+        ownShare: r.ownShare,
+        accountId: r.accountId,
+        eventId: r.eventId,
+        bookId: r.bookId,
+        clientId: r.clientId,
+        updatedAt: r.updatedAt,
+        category: cat
+          ? { id: cat.id, name: cat.name, icon: cat.icon, color: cat.color }
+          : null,
+        group: group
+          ? {
+              id: group.id,
+              name: group.name,
+              icon: group.icon,
+              color: group.color,
+            }
+          : null,
+        paidBy: payer ? { id: payer.id, name: payer.name } : null,
+        /** Open disputes from tagged people (resolve them in the chat). */
+        disputes: disputes
+          .filter((d) => d.splitId === r.id)
+          .map(({ splitId: _s, ...d }) => d),
+        myShare: amountOf(myShare),
+        /** + others owe the user this much from this bill, − the user owes the payer. */
+        myEffect: payer ? -amountOf(myShare) : amountOf(r.total - myShare),
+        shares: mine.map((s) => ({
+          personId: s.personId,
+          name: s.personId === null ? "You" : (s.name ?? "?"),
+          amount: amountOf(s.amount),
+          value: s.value,
+        })),
+      };
+    });
+  }
+
+  private async hydrateOne(userId: number, row: SelectSplit | undefined) {
+    if (!row) return null;
+    const [split] = await this.hydrate(userId, [row]);
+    return split ?? null;
+  }
+
+  get(userId: number, id: number) {
+    return getQuery
+      .execute({ id, userId })
+      .then((row) => this.hydrateOne(userId, row));
+  }
+
+  async mustGet(userId: number, id: number) {
+    const split = await this.get(userId, id);
+    if (!split) throw new AppError(404, NOT_FOUND);
+    return split;
+  }
+
+  /** The saved split for a create the client already sent once, if any. */
+  private async byClientId(userId: number, clientId?: string) {
+    if (!clientId) return null;
+    return this.hydrateOne(
+      userId,
+      await byClientIdQuery.execute({ userId, clientId }),
+    );
+  }
+
+  async list(userId: number, { groupId, limit = 50 }: ListSplitsQuery) {
+    const rows = await db
+      .select()
+      .from(S)
+      .where(
+        and(eq(S.userId, userId), groupId ? eq(S.groupId, groupId) : undefined),
+      )
+      .orderBy(desc(S.date), desc(S.id))
+      .limit(limit);
+    return this.hydrate(userId, rows);
+  }
+
+  async summary(userId: number) {
+    let owedToYou = 0;
+    let youOwe = 0;
+    for (const b of (await splitBalanceService.combined(userId)).values()) {
+      if (b.net > 0) owedToYou += b.net;
+      else youOwe -= b.net;
     }
+    return {
+      owedToYou: amountOf(owedToYou),
+      youOwe: amountOf(youOwe),
+      net: amountOf(owedToYou - youOwe),
+    };
+  }
+
+  /** Ownership and share maths; the shares to write. */
+  private async prepare(
+    userId: number,
+    body: Omit<CreateSplit, "clientId" | "fromTransactionId">,
+  ) {
+    const ids = unique([
+      ...body.participants.map((x) => x.personId),
+      body.paidByPersonId,
+    ]);
+    const owned = await peopleService.owned(userId, ids);
+    if (owned.length !== ids.length)
+      throw new AppError(400, "Unknown person in this split");
+    const linked = unique(owned.map((x) => x.linkedUserId));
+    if ((await splitTaggingService.blockedBy(userId, linked)).length)
+      throw new AppError(
+        400,
+        "Someone in this split has blocked you from tagging them",
+      );
+    if (body.groupId && !(await splitGroupService.owned(userId, body.groupId)))
+      throw new AppError(400, "Group not found");
+    if (
+      body.categoryId &&
+      !(await categoryService.ownedDebit(userId, body.categoryId))
+    )
+      throw new AppError(400, "Pick an expense category");
+    for (const r of [
+      body.accountId
+        ? await accountService.resolve(userId, body.accountId)
+        : null,
+      body.bookId ? await bookService.resolve(userId, body.bookId) : null,
+      await eventService.resolve(userId, body.eventId),
+    ])
+      if (r && !r.ok) throw new AppError(400, r.message);
+
+    const meIn = body.participants.some((x) => x.personId === null);
+    if (body.paidByPersonId && !meIn)
+      throw new AppError(
+        400,
+        "You're not part of this expense, so there's nothing to track",
+      );
+    if (
+      !body.paidByPersonId &&
+      !body.participants.some((x) => x.personId !== null)
+    )
+      throw new AppError(400, "Add at least one person to split with");
+    const result = computeShares(body.total, body.method, body.participants);
+    if (!result.ok) throw new AppError(400, result.message);
+    return {
+      shares: result.shares,
+      myShare: result.shares.find((s) => s.personId === null)?.amount ?? 0,
+    };
+  }
+
+  private announce(
+    user: { id: number; name: string },
+    id: number,
+    before: Awaited<ReturnType<typeof splitSnapshot>>,
+  ) {
+    void splitSnapshot(user.id, id).then((after) =>
+      notifySplitChange(user, before, after),
+    );
+  }
+
+  private card(
+    userId: number,
+    id: number,
+    kind: "created" | "updated",
+    s: { description: string; total: number },
+  ) {
+    void postSplitCard(userId, id, kind, {
+      description: s.description,
+      total: s.total,
+    }).catch((e) => console.error("[Chat] split card", e));
+  }
+
+  /** Offline-safe (`clientId`). With `fromTransactionId`, that transaction becomes the user's share and its bills move along. */
+  async create(user: { id: number; name: string }, body: CreateSplit) {
+    const again = await this.byClientId(user.id, body.clientId);
+    if (again) return again;
+    const prep = await this.prepare(user.id, body);
+
+    let accountId = body.accountId ?? null;
+    let eventId = body.eventId ?? null;
+    let bookId = body.bookId ?? null;
+    if (body.fromTransactionId) {
+      const src = await sourceTxnQuery.execute({
+        id: body.fromTransactionId,
+        userId: user.id,
+      });
+      if (src?.type !== "debit" || src.splitId)
+        throw new AppError(400, "That transaction can't be split");
+      // Keep the original transaction's account, event and book unless changed.
+      if (body.accountId === undefined) accountId = src.accountId;
+      if (body.eventId === undefined) eventId = src.eventId;
+      if (body.bookId === undefined) bookId = src.bookId;
+    }
+
+    const id = await db
+      .transaction(async (tx) => {
+        const [split] = await tx
+          .insert(S)
+          .values({
+            userId: user.id,
+            groupId: body.groupId ?? null,
+            description: body.description.trim(),
+            total: body.total,
+            date: body.date,
+            paidByPersonId: body.paidByPersonId ?? null,
+            method: body.method,
+            categoryId: body.categoryId ?? null,
+            ownShare: body.ownShare ?? "recorded",
+            accountId,
+            eventId,
+            bookId,
+            note: body.note?.trim() || null,
+            clientId: body.clientId ?? null,
+          })
+          .returning();
+        await tx
+          .insert(SS)
+          .values(prep.shares.map((s) => ({ ...s, splitId: split!.id })));
+        const carried = body.fromTransactionId
+          ? await tx
+              .select({ id: attachmentsTable.id })
+              .from(attachmentsTable)
+              .where(
+                and(
+                  eq(attachmentsTable.transactionId, body.fromTransactionId),
+                  eq(attachmentsTable.userId, user.id),
+                ),
+              )
+          : [];
+        if (body.fromTransactionId)
+          await tx.delete(T).where(eq(T.id, body.fromTransactionId));
+        await this.syncOwnShare(tx, split!, prep.myShare);
+        if (carried.length) {
+          const [share] = await tx
+            .select({ id: T.id })
+            .from(T)
+            .where(and(eq(T.splitId, split!.id), eq(T.userId, user.id)))
+            .limit(1);
+          if (share)
+            await tx
+              .update(attachmentsTable)
+              .set({ transactionId: share.id })
+              .where(
+                inArray(
+                  attachmentsTable.id,
+                  carried.map((c) => c.id),
+                ),
+              );
+        }
+        await splitTaggingService.syncCopies(tx, split!);
+        return split!.id;
+      })
+      .catch(async (e) => {
+        // The same create raced in twice: answer with the one that won.
+        const won = isUniqueViolation(e)
+          ? await this.byClientId(user.id, body.clientId)
+          : null;
+        if (won) return won.id;
+        throw e;
+      });
+    this.announce(user, id, null);
+    const made = await this.get(user.id, id);
+    if (made) this.card(user.id, id, "created", made);
+    return made;
+  }
+
+  /** Latest edit wins (`editVerdict`); shares are rewritten whole. */
+  async update(
+    user: { id: number; name: string },
+    id: number,
+    body: UpdateSplit,
+  ) {
+    const existing = await this.mustGet(user.id, id);
+    const verdict = editVerdict(existing.updatedAt, body);
+    if (verdict === "stale") {
+      const { message, data } = staleEdit(existing);
+      throw new AppError(409, message, data);
+    }
+    const prep = await this.prepare(user.id, body);
+    const before = await splitSnapshot(user.id, id);
+    await db.transaction(async (tx) => {
+      const [split] = await tx
+        .update(S)
+        .set({
+          groupId: body.groupId ?? null,
+          description: body.description.trim(),
+          total: body.total,
+          date: body.date,
+          paidByPersonId: body.paidByPersonId ?? null,
+          method: body.method,
+          categoryId: body.categoryId ?? null,
+          ownShare: body.ownShare ?? "recorded",
+          accountId: body.accountId ?? null,
+          eventId: body.eventId ?? null,
+          bookId: body.bookId ?? null,
+          note: body.note?.trim() || null,
+        })
+        .where(eq(S.id, id))
+        .returning();
+      await tx.delete(SS).where(eq(SS.splitId, id));
+      await tx
+        .insert(SS)
+        .values(prep.shares.map((s) => ({ ...s, splitId: id })));
+      await this.syncOwnShare(tx, split!, prep.myShare);
+      await splitTaggingService.syncCopies(tx, split!);
+    });
+    this.announce(user, id, before);
+    const saved = (await this.get(user.id, id))!;
+    this.card(user.id, id, "updated", saved);
+    const overwrite = verdict === "overwrite";
+    return {
+      split: {
+        ...saved,
+        /** What this edit replaced when it won over a change made elsewhere. */
+        replaced: overwrite ? existing : null,
+      },
+      message: overwrite
+        ? "Split updated, replacing a change from another device"
+        : "Split updated",
+    };
+  }
+
+  /** Cascades to shares and to the user's share transaction. */
+  async remove(user: { id: number; name: string }, id: number) {
+    const before = await splitSnapshot(user.id, id);
+    // Where its card goes, worked out while the split still exists.
+    const rooms = before ? await splitRooms(user.id, id) : [];
+    const [row] = await db
+      .delete(S)
+      .where(and(eq(S.id, id), eq(S.userId, user.id)))
+      .returning();
+    if (!row) throw new AppError(404, NOT_FOUND);
+    void notifySplitChange(user, before, null);
+    void postSplitCard(
+      user.id,
+      id,
+      "deleted",
+      { description: row.description, total: row.total },
+      rooms,
+    ).catch((e) => console.error("[Chat] split card", e));
   }
 }
+
+export const splitService = new SplitService();

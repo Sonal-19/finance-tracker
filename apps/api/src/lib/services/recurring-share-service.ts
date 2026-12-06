@@ -13,11 +13,7 @@ import { amountOf, formatAmount } from "$/lib/utils/money";
 import { categoryService } from "./category-service";
 import { recurringService } from "./recurring-service";
 import { deliver } from "./reminder-service";
-import {
-  matchSharedCategory,
-  sharedCategoryId,
-  usersBlocking,
-} from "./split-service";
+import { splitTaggingService } from "./split-tagging-service";
 
 const R = recurringRulesTable;
 const S = recurringSharesTable;
@@ -178,7 +174,7 @@ export async function incomingShares(userId: number) {
   for (const r of rows) {
     const match =
       r.rule.type === "debit"
-        ? await matchSharedCategory(db, userId, r.rule.categoryId)
+        ? await splitTaggingService.matchCategory(db, userId, r.rule.categoryId)
         : null;
     out.push({
       id: r.share.id,
@@ -237,7 +233,7 @@ export async function setShares(
       };
   }
   const blocking = new Set(
-    await usersBlocking(
+    await splitTaggingService.blockedBy(
       owner.id,
       people.map((p) => p.linkedUserId!),
     ),
@@ -402,8 +398,11 @@ export async function acceptShare(
     if (!cat.ok) return { ok: false, code: 400, message: cat.message };
   } else if (rule.type === "debit") {
     categoryId =
-      (await matchSharedCategory(db, userId, rule.categoryId))?.categoryId ??
-      (await db.transaction((tx) => sharedCategoryId(tx, userId)));
+      (await splitTaggingService.matchCategory(db, userId, rule.categoryId))
+        ?.categoryId ??
+      (await db.transaction((tx) =>
+        splitTaggingService.sharedCategoryId(tx, userId),
+      ));
   } else return { ok: false, code: 400, message: "Pick a category" };
 
   const copyId = await db.transaction(async (tx: TX) => {
