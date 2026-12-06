@@ -1,13 +1,13 @@
 import { formatDistanceToNow } from "date-fns";
 import { Fingerprint, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { zPasskeyTitle } from "@/_definitions/profile.z";
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
-import { Field } from "@/components/common/field";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Spinner } from "@/components/common/states";
+import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   isPasskeySupported,
   type Passkey,
@@ -15,6 +15,7 @@ import {
   usePasskeys,
   useRemovePasskey,
 } from "@/hooks/use-passkeys";
+import { useSheetSession } from "@/hooks/use-sheet-session";
 
 const ago = (d: string | Date) =>
   formatDistanceToNow(new Date(d), { addSuffix: true });
@@ -115,8 +116,7 @@ function AddPasskeySheet({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const [title, setTitle] = useState("");
-  const add = useAddPasskey();
+  const { session } = useSheetSession(open);
   return (
     <ResponsiveSheet
       open={open}
@@ -124,36 +124,51 @@ function AddPasskeySheet({
       title="Add a passkey"
       description="Your device will ask for your fingerprint, face or screen lock."
     >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate(title, {
-            onSuccess: () => {
-              setTitle("");
-              onOpenChange(false);
-            },
-          });
-        }}
-      >
-        <Field
-          label="Name"
-          htmlFor="passkey-title"
-          hint="Optional. Helps you tell your passkeys apart."
-        >
-          <Input
-            id="passkey-title"
+      <AddPasskeyForm key={session} onDone={() => onOpenChange(false)} />
+    </ResponsiveSheet>
+  );
+}
+
+function AddPasskeyForm({ onDone }: { onDone: () => void }) {
+  const add = useAddPasskey();
+  const form = useAppForm({
+    defaultValues: { title: "" },
+    onSubmit: async ({ value }) => {
+      try {
+        await add.mutateAsync(value.title);
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      onDone();
+    },
+  });
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <form.AppField name="title" validators={{ onChange: zPasskeyTitle }}>
+        {(f) => (
+          <f.TextField
+            label="Name"
+            hint="Optional. Helps you tell your passkeys apart."
             maxLength={60}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. MacBook Touch ID"
           />
-        </Field>
-        <Button type="submit" className="w-full" disabled={add.isPending}>
-          <Fingerprint />{" "}
-          {add.isPending ? "Waiting for your device…" : "Continue"}
-        </Button>
-      </form>
-    </ResponsiveSheet>
+        )}
+      </form.AppField>
+      <form.AppForm>
+        <form.SubmitButton
+          className="w-full"
+          pending="Waiting for your device…"
+        >
+          <Fingerprint /> Continue
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
   );
 }

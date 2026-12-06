@@ -1,16 +1,11 @@
-import { AlertTriangle, Check, CircleX, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, Check, CircleX } from "lucide-react";
+import { useState } from "react";
 import { Segmented } from "@/components/common/segmented";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   contrast,
   MODE_LABEL,
-  normalizeHex,
-  type Palette,
   resolvePalette,
-  simulateCvd,
   THEME_MODES,
   THEME_PRESETS,
   THEME_TOKENS,
@@ -18,10 +13,10 @@ import {
   type ThemeMode,
   type ThemeProblem,
   type ThemeToken,
-  themeCss,
   themeProblems,
-  type Vision,
 } from "$/lib/utils/theme";
+import { ThemePreview } from "./theme-preview";
+import { TokenRow } from "./theme-token-row";
 
 const MODE_KEY = { light: "LIGHT", dark: "DARK", amoled: "AMOLED" } as const;
 
@@ -232,205 +227,5 @@ function PresetSwatch({
       </span>
       {label}
     </button>
-  );
-}
-
-/** The number shown beside a colour: its contrast where it's used. */
-function measure(token: ThemeToken, p: Palette) {
-  switch (token) {
-    case "background":
-    case "card":
-      return contrast(p.foreground, p[token]);
-    case "border":
-    case "chartIncome":
-    case "chartExpense":
-      return contrast(p[token], p.card);
-    default:
-      return Math.min(
-        contrast(p[token], p.card),
-        contrast(p[token], p.background),
-      );
-  }
-}
-
-function TokenRow({
-  token,
-  label,
-  hint,
-  color,
-  palette,
-  problems,
-  changed,
-  onChange,
-}: {
-  token: ThemeToken;
-  label: string;
-  hint: string;
-  color: string;
-  palette: Palette;
-  problems: ThemeProblem[];
-  changed: boolean;
-  onChange: (color: string | null) => void;
-}) {
-  const [text, setText] = useState(color);
-  useEffect(() => setText(color), [color]);
-  const level = problems.some((p) => p.level === "error")
-    ? "error"
-    : problems.length
-      ? "warn"
-      : "ok";
-  const ratio = measure(token, palette);
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-2.5 rounded-xl border p-2",
-        level === "error" && "border-destructive/50",
-      )}
-      title={problems.map((p) => p.message).join("\n") || undefined}
-    >
-      <label
-        className="relative size-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border"
-        style={{ backgroundColor: color }}
-      >
-        <span className="sr-only">Pick {label}</span>
-        <input
-          type="color"
-          value={color}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
-        />
-      </label>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{label}</p>
-        <p className="truncate text-xs text-muted-foreground">{hint}</p>
-      </div>
-      <Input
-        aria-label={`${label} hex`}
-        value={text}
-        maxLength={7}
-        spellCheck={false}
-        className="h-8 w-22 shrink-0 px-2 font-mono text-xs md:h-8"
-        aria-invalid={!normalizeHex(text)}
-        onChange={(e) => {
-          setText(e.target.value);
-          const hex = normalizeHex(e.target.value);
-          if (hex && e.target.value.replace("#", "").length === 6)
-            onChange(hex);
-        }}
-        onBlur={() => {
-          const hex = normalizeHex(text);
-          if (hex) onChange(hex);
-          else setText(color);
-        }}
-      />
-      <span
-        className={cn(
-          "tabular w-12 shrink-0 text-right text-xs font-semibold",
-          level === "ok" && "text-income",
-          level === "warn" && "text-warning",
-          level === "error" && "text-destructive",
-        )}
-      >
-        {ratio.toFixed(1)}:1
-      </span>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className={cn("size-7 shrink-0", !changed && "invisible")}
-        aria-label={`Reset ${label}`}
-        onClick={() => onChange(null)}
-      >
-        <RotateCcw className="size-3.5" />
-      </Button>
-    </div>
-  );
-}
-
-const VISIONS: { id: Vision | "normal"; label: string }[] = [
-  { id: "normal", label: "Normal" },
-  { id: "protanopia", label: "Protan" },
-  { id: "deuteranopia", label: "Deutan" },
-  { id: "tritanopia", label: "Tritan" },
-];
-
-/** A small piece of the app drawn in the colours being edited. */
-export function ThemePreview({
-  palette,
-  mode,
-}: {
-  palette: Palette;
-  mode: ThemeMode;
-}) {
-  const vars = themeCss(palette, mode) as React.CSSProperties;
-  return (
-    <div
-      style={vars}
-      className={cn(
-        "space-y-3 rounded-2xl border bg-background p-3 text-foreground",
-        mode !== "light" && "dark",
-      )}
-    >
-      <div className="rounded-xl bg-linear-to-br from-hero to-hero-end p-3 text-white">
-        <p className="text-xs text-white/80">Spent this month</p>
-        <p className="tabular text-xl font-bold">₹24,580.00</p>
-      </div>
-      <div className="space-y-3 rounded-xl border bg-card p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">Groceries</p>
-            <p className="truncate text-xs text-muted-foreground">
-              Today · UPI · <span className="text-primary">Edit</span>
-            </p>
-          </div>
-          <div className="text-right text-sm font-semibold">
-            <p className="tabular text-expense">−₹1,240.00</p>
-            <p className="tabular text-income">+₹52,000.00</p>
-          </div>
-        </div>
-        <p className="text-xs text-warning">Food budget: 86% used</p>
-        <div className="space-y-1.5">
-          {VISIONS.map((v) => {
-            const inc =
-              v.id === "normal"
-                ? palette.chartIncome
-                : simulateCvd(palette.chartIncome, v.id);
-            const exp =
-              v.id === "normal"
-                ? palette.chartExpense
-                : simulateCvd(palette.chartExpense, v.id);
-            return (
-              <div key={v.id} className="flex items-center gap-2">
-                <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
-                  {v.label}
-                </span>
-                <span
-                  className="h-2.5 w-[55%] rounded-full"
-                  style={{ backgroundColor: inc }}
-                />
-                <span
-                  className="h-2.5 w-[35%] rounded-full"
-                  style={{ backgroundColor: exp }}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
-            Save
-          </span>
-          <span className="rounded-md border bg-secondary px-3 py-1.5 text-xs font-medium">
-            Cancel
-          </span>
-          <span className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground">
-            Selected
-          </span>
-          <span className="rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground">
-            Delete
-          </span>
-        </div>
-      </div>
-    </div>
   );
 }
