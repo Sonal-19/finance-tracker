@@ -155,6 +155,9 @@
         {
           "ios": {
             "deploymentTarget": "18.0"
+          },
+          "android": {
+            "buildArchs": ["arm64-v8a"]
           }
         }
       ],

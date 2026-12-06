@@ -154,7 +154,8 @@ jobs:
             echo "SPENTOWL_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
           } >> ~/.gradle/gradle.properties
 
-      # Every CPU type (the default): this is the bundle Play ships.
+      # arm64-v8a only (app.json → expo-build-properties buildArchs): 32-bit
+      # and x86 builds cost ~4× the native compile time for almost no devices.
       - name: Build .aab and .apk
         working-directory: apps/mobile/android
         run: ./gradlew :app:bundleRelease :app:assembleRelease --console=plain
