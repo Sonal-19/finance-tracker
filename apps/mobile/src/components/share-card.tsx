@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import type { ComponentRef, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatAmount, formatDay } from "@/lib/format";

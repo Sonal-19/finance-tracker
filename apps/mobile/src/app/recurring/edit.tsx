@@ -1,5 +1,5 @@
-import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Segmented } from "@/components/native/segmented";
+import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -38,6 +38,7 @@ import {
   useSaveRule,
 } from "@/lib/recurring";
 import { useColors } from "@/lib/theme";
+import { PHONE } from "@/lib/platform";
 
 type Reminder = "default" | "custom" | "off";
 const DAYS = [0, 1, 2, 3, 5, 7, 10, 14, 30];
@@ -195,20 +196,20 @@ export default function RecurringEditSheet() {
         </Footnote>
       ) : null}
 
-      <Host style={styles.segment}>
-        <Picker
-          selection={type}
-          onSelectionChange={(v) => {
-            if (copy || rule?.shares.length) return;
-            haptic("select");
-            setType(v as "debit" | "credit");
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          <SText modifiers={[tag("debit")]}>Expense</SText>
-          <SText modifiers={[tag("credit")]}>Income</SText>
-        </Picker>
-      </Host>
+      <Segmented
+        style={styles.segment}
+        value={type}
+        options={
+          [
+            { value: "debit", label: "Expense" },
+            { value: "credit", label: "Income" },
+          ] as const
+        }
+        onChange={(v) => {
+          if (copy || rule?.shares.length) return;
+          setType(v as "debit" | "credit");
+        }}
+      />
 
       <View style={styles.amountRow}>
         <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
@@ -225,23 +226,15 @@ export default function RecurringEditSheet() {
         />
       </View>
 
-      <Host style={styles.segment}>
-        <Picker
-          selection={frequency}
-          onSelectionChange={(v) => {
-            if (copy) return;
-            haptic("select");
-            setFrequency(v as Frequency);
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {FREQUENCIES.map((f) => (
-            <SText key={f.value} modifiers={[tag(f.value)]}>
-              {f.label}
-            </SText>
-          ))}
-        </Picker>
-      </Host>
+      <Segmented
+        style={styles.segment}
+        value={frequency}
+        options={FREQUENCIES}
+        onChange={(v) => {
+          if (copy) return;
+          setFrequency(v);
+        }}
+      />
 
       <CategoryPicker
         categories={options}
@@ -258,17 +251,12 @@ export default function RecurringEditSheet() {
           {copy ? (
             <Text style={{ color: c.muted, fontSize: 16 }}>{startDate}</Text>
           ) : (
-            <Host matchContents>
-              <DatePicker
-                selection={fromYmd(startDate)}
-                displayedComponents={["date"]}
-                onDateChange={(d) => {
-                  haptic("select");
-                  setStart(toYmd(d));
-                }}
-                modifiers={[datePickerStyle("compact")]}
-              />
-            </Host>
+            <DateField
+              value={fromYmd(startDate)}
+              onChange={(d) => {
+                setStart(toYmd(d));
+              }}
+            />
           )}
         </View>
         {copy ? null : (
@@ -359,14 +347,11 @@ export default function RecurringEditSheet() {
               style={[styles.formRow, styles.sep, { borderTopColor: c.border }]}
             >
               <Text style={{ color: c.foreground, fontSize: 16 }}>At</Text>
-              <Host matchContents>
-                <DatePicker
-                  selection={atTime(time)}
-                  displayedComponents={["hourAndMinute"]}
-                  onDateChange={(d) => setTime(hhmm(d))}
-                  modifiers={[datePickerStyle("compact")]}
-                />
-              </Host>
+              <DateField
+                value={atTime(time)}
+                time
+                onChange={(d) => setTime(hhmm(d))}
+              />
             </View>
             {daysBefore > 0 ? (
               <View style={[styles.sep, { borderTopColor: c.border }]}>
@@ -385,7 +370,7 @@ export default function RecurringEditSheet() {
         ) : null}
       </Card>
       <Footnote>
-        A notification on this iPhone and in your inbox, at 09:00 unless you
+        A notification on this {PHONE} and in your inbox, at 09:00 unless you
         pick a time.
       </Footnote>
 

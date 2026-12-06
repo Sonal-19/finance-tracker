@@ -1,9 +1,5 @@
-import { DatePicker, Host, Toggle } from "@expo/ui/swift-ui";
-import {
-  datePickerStyle,
-  labelsHidden,
-  tint,
-} from "@expo/ui/swift-ui/modifiers";
+import { NativeSwitch } from "@/components/native/switch";
+import { DateField } from "@/components/native/date-field";
 import type { ReactNode } from "react";
 import {
   StyleSheet,
@@ -12,7 +8,6 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
-import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -42,29 +37,6 @@ function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
     >
       {props.children}
     </View>
-  );
-}
-
-/** The system switch (SwiftUI Toggle): React Native's Switch draws off
- * centre on current iOS, above the row's label. */
-export function NativeSwitch(props: {
-  value: boolean;
-  onChange: (on: boolean) => void;
-  disabled?: boolean;
-}) {
-  const c = useColors();
-  return (
-    <Host matchContents>
-      <Toggle
-        isOn={props.value}
-        onIsOnChange={(v) => {
-          if (props.disabled) return;
-          haptic("select");
-          props.onChange(v);
-        }}
-        modifiers={[labelsHidden(), tint(c.primary)]}
-      />
-    </Host>
   );
 }
 
@@ -166,21 +138,14 @@ export function OptionalDateRow(props: {
         {props.label}
       </Text>
       {on ? (
-        <Host matchContents>
-          <DatePicker
-            selection={fromYmd(props.value)}
-            range={{
-              ...(props.min ? { start: fromYmd(props.min) } : {}),
-              ...(props.max ? { end: fromYmd(props.max) } : {}),
-            }}
-            displayedComponents={["date"]}
-            onDateChange={(d) => {
-              haptic("select");
-              props.onChange(toYmd(d));
-            }}
-            modifiers={[datePickerStyle("compact")]}
-          />
-        </Host>
+        <DateField
+          value={fromYmd(props.value)}
+          min={props.min ? fromYmd(props.min) : undefined}
+          max={props.max ? fromYmd(props.max) : undefined}
+          onChange={(d) => {
+            props.onChange(toYmd(d));
+          }}
+        />
       ) : null}
       <NativeSwitch
         value={on}
@@ -226,3 +191,5 @@ const styles = StyleSheet.create({
   areaInput: { fontSize: 16, minHeight: 44, paddingVertical: 2 },
   footnote: { fontSize: 13, marginHorizontal: 16, marginTop: -4 },
 });
+
+export { NativeSwitch };

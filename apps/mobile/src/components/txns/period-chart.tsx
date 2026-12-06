@@ -16,7 +16,8 @@ import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
 const H = 168;
-const AXIS = 44;
+// Android's Roboto runs wider than SF: give the labels more room.
+const AXIS = process.env.EXPO_OS === "android" ? 54 : 44;
 
 /** A round top for the axis: 1, 2, 2.5, 5 × 10ⁿ above `max`. */
 function niceMax(max: number) {
@@ -130,7 +131,11 @@ export function PeriodChart(props: {
                   { width: plot, backgroundColor: c.border },
                 ]}
               />
-              <Text style={[styles.axis, { color: c.muted }]}>
+              <Text
+                style={[styles.axis, { color: c.muted }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {v ? formatAmountShort(v) : "0"}
               </Text>
             </View>

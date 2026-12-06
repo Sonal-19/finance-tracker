@@ -1,14 +1,15 @@
 import {
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuPopup,
-  Host,
   SelectableDropdownMenuItem,
   Text,
 } from "@expo/ui/jetpack-compose";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useColors } from "@/lib/theme";
+import { ThemedHost } from "@/components/native/themed-host";
 import type { PickMenuProps } from "./pick-menu";
 
 /**
@@ -34,43 +35,45 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
           tintColor={p.color}
         />
       </Pressable>
-      <Host
+      <ThemedHost
         pointerEvents="none"
         style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
       >
         <DropdownMenuPopup expanded={open} onDismissRequest={close}>
-          {p.options.map((o) => (
-            <SelectableDropdownMenuItem
-              key={o.value}
-              selected={o.value === p.value}
-              onClick={() => {
-                close();
-                p.onChange(o.value);
-              }}
-            >
-              <SelectableDropdownMenuItem.Text>
-                <Text>{o.label}</Text>
-              </SelectableDropdownMenuItem.Text>
-            </SelectableDropdownMenuItem>
-          ))}
-          {p.actions?.map((a) => (
-            <DropdownMenuItem
-              key={a.label}
-              elementColors={
-                a.destructive ? { textColor: c.destructive } : undefined
-              }
-              onClick={() => {
-                close();
-                a.onPress();
-              }}
-            >
-              <DropdownMenuItem.Text>
-                <Text>{a.label}</Text>
-              </DropdownMenuItem.Text>
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuGroup>
+            {p.options.map((o) => (
+              <SelectableDropdownMenuItem
+                key={o.value}
+                selected={o.value === p.value}
+                onClick={() => {
+                  close();
+                  p.onChange(o.value);
+                }}
+              >
+                <SelectableDropdownMenuItem.Text>
+                  <Text>{o.label}</Text>
+                </SelectableDropdownMenuItem.Text>
+              </SelectableDropdownMenuItem>
+            ))}
+            {p.actions?.map((a) => (
+              <DropdownMenuItem
+                key={a.label}
+                elementColors={
+                  a.destructive ? { textColor: c.destructive } : undefined
+                }
+                onClick={() => {
+                  close();
+                  a.onPress();
+                }}
+              >
+                <DropdownMenuItem.Text>
+                  <Text>{a.label}</Text>
+                </DropdownMenuItem.Text>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
         </DropdownMenuPopup>
-      </Host>
+      </ThemedHost>
     </View>
   );
 }

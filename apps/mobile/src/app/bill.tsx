@@ -1,5 +1,5 @@
-import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Segmented } from "@/components/native/segmented";
+import { DateField } from "@/components/native/date-field";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -306,15 +306,11 @@ export default function BillScreen() {
         <View style={[styles.line, { backgroundColor: c.border }]} />
         <View style={styles.dateRow}>
           <Text style={{ color: c.foreground, fontSize: 16 }}>Date</Text>
-          <Host matchContents>
-            <DatePicker
-              selection={fromYmd(date)}
-              range={{ end: new Date() }}
-              displayedComponents={["date"]}
-              onDateChange={(d) => setDate(toYmd(d))}
-              modifiers={[datePickerStyle("compact")]}
-            />
-          </Host>
+          <DateField
+            value={fromYmd(date)}
+            max={new Date()}
+            onChange={(d) => setDate(toYmd(d))}
+          />
         </View>
       </Card>
 
@@ -362,23 +358,15 @@ export default function BillScreen() {
       </View>
 
       <SectionLabel>HOW</SectionLabel>
-      <Host style={{ width: "100%", height: 36 }}>
-        <Picker
-          selection={method}
-          onSelectionChange={(v) => {
-            haptic("select");
-            setMethod(v as SplitMethod);
-            setValues({});
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {METHODS.map((m) => (
-            <SText key={m.value} modifiers={[tag(m.value)]}>
-              {m.label}
-            </SText>
-          ))}
-        </Picker>
-      </Host>
+      <Segmented
+        style={{ width: "100%", height: 36 }}
+        value={method}
+        options={METHODS}
+        onChange={(v) => {
+          setMethod(v);
+          setValues({});
+        }}
+      />
 
       <Card>
         {who.map((k, i) => (

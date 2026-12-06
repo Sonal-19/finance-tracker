@@ -1,5 +1,5 @@
 import { router, Stack } from "expo-router";
-import { ActionSheetIOS, Alert, ScrollView, Text } from "react-native";
+import { Alert, ScrollView, Text } from "react-native";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -13,6 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { type Category, useDeleteCategory } from "@/lib/manage";
 import { useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 export default function CategoriesScreen() {
   const c = useColors();
@@ -36,7 +37,7 @@ export default function CategoriesScreen() {
     // Used: its entries move to another category of the same type first.
     const targets = all.filter((x) => x.type === cat.type && x.id !== cat.id);
     const options = [...targets.map((t) => t.name), "Cancel"];
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: `Delete ${cat.name}`,
         message: `Move its ${cat.txnCount} ${cat.txnCount === 1 ? "entry" : "entries"} to:`,
@@ -51,7 +52,7 @@ export default function CategoriesScreen() {
   };
 
   const menu = (cat: Category) =>
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: cat.name,
         options: ["Edit", "Delete", "Cancel"],

@@ -6,10 +6,9 @@ import {
   useIsPreview,
   useLocalSearchParams,
 } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActionSheetIOS,
   Alert,
   FlatList,
   Keyboard,
@@ -24,7 +23,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PaymentCard, SplitCard } from "@/components/chat/cards";
+import { PaymentCard, SplitCard, DisputeNotice } from "@/components/chat/cards";
 import { SwipeReply } from "@/components/chat/swipe-reply";
 import { queryClient } from "@/lib/cache";
 import {
@@ -46,7 +45,9 @@ import { discardOp, queueChat, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
 import { confirmBlock, reportChat } from "@/lib/safety";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 import { withAlpha } from "$/lib/utils/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 const clock = (at: unknown) =>
   new Date(String(at)).toLocaleTimeString("en-IN", {
@@ -79,6 +80,11 @@ function Signed({ value }: { value: number }) {
 /** A chat room: messages, bill and payment cards, the balance between you. */
 export default function ChatRoomScreen() {
   const c = useColors();
+  const tb_arrowshape_turn_up_left = useToolbarIcon("arrowshape.turn.up.left");
+  const tb_doc_on_doc = useToolbarIcon("doc.on.doc");
+  const tb_trash = useToolbarIcon("trash");
+  const tb_exclamationmark_bubble = useToolbarIcon("exclamationmark.bubble");
+  const tb_ellipsis_circle = useToolbarIcon("ellipsis.circle");
   const insets = useSafeAreaInsets();
   const { key } = useLocalSearchParams<{ key: string }>();
   const q = useChatRoom(key);
@@ -150,7 +156,7 @@ export default function ChatRoomScreen() {
   const unsent = (m: ShownMessage) => {
     const op = ops.find((o) => o.kind === "chat.send" && o.tempId === m.id);
     if (!op) return;
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: m._error ?? "Waiting to send",
         options: ["Try again", "Delete", "Cancel"],
@@ -271,6 +277,7 @@ export default function ChatRoomScreen() {
           <PaymentCard m={m} />
         </View>
       );
+    if (m.kind === "dispute") return <DisputeNotice m={m} />;
     if (m.kind !== "text")
       return <Text style={[styles.system, { color: c.muted }]}>{m.body}</Text>;
     const mine = m.mine;
@@ -384,7 +391,7 @@ export default function ChatRoomScreen() {
         <Stack.Toolbar placement="right">
           {picked.length === 1 ? (
             <Stack.Toolbar.Button
-              icon="arrowshape.turn.up.left"
+              icon={tb_arrowshape_turn_up_left}
               accessibilityLabel="Reply"
               onPress={() => {
                 if (chosen[0]) startReply(chosen[0]);
@@ -394,7 +401,7 @@ export default function ChatRoomScreen() {
           ) : null}
           {canCopy ? (
             <Stack.Toolbar.Button
-              icon="doc.on.doc"
+              icon={tb_doc_on_doc}
               accessibilityLabel="Copy"
               onPress={() => {
                 void Clipboard.setStringAsync(
@@ -405,7 +412,7 @@ export default function ChatRoomScreen() {
               }}
             />
           ) : null}
-          <Stack.Toolbar.Menu icon="trash" accessibilityLabel="Delete">
+          <Stack.Toolbar.Menu icon={tb_trash} accessibilityLabel="Delete">
             <Stack.Toolbar.MenuAction
               icon="eye.slash"
               destructive
@@ -425,7 +432,7 @@ export default function ChatRoomScreen() {
           </Stack.Toolbar.Menu>
           {chosen.some((m) => !m.mine) ? (
             <Stack.Toolbar.Button
-              icon="exclamationmark.bubble"
+              icon={tb_exclamationmark_bubble}
               accessibilityLabel="Report"
               onPress={() => {
                 void reportChat(
@@ -445,7 +452,10 @@ export default function ChatRoomScreen() {
         </Stack.Toolbar>
       ) : d ? (
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="More">
+          <Stack.Toolbar.Menu
+            icon={tb_ellipsis_circle}
+            accessibilityLabel="More"
+          >
             <Stack.Toolbar.MenuAction
               icon="exclamationmark.bubble"
               onPress={() =>

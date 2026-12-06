@@ -1,7 +1,5 @@
-import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { type ReactNode, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,6 +11,7 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
+import { SelectMenu } from "@/components/native/select-menu";
 import { haptic } from "@/lib/haptics";
 import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { useColors } from "@/lib/theme";
@@ -200,22 +199,11 @@ export function MenuRow(props: {
   return (
     <View style={styles.menuRow}>
       <Text style={{ color: c.foreground, fontSize: 16 }}>{props.label}</Text>
-      <Host matchContents>
-        <Picker
-          selection={props.value}
-          onSelectionChange={(v) => {
-            haptic("select");
-            props.onChange(String(v));
-          }}
-          modifiers={[pickerStyle("menu"), tint(c.primary)]}
-        >
-          {props.options.map((o) => (
-            <SText key={o.value} modifiers={[tag(o.value)]}>
-              {o.label}
-            </SText>
-          ))}
-        </Picker>
-      </Host>
+      <SelectMenu
+        value={props.value}
+        options={props.options}
+        onChange={props.onChange}
+      />
     </View>
   );
 }

@@ -1,8 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Pressable,
   ScrollView,
@@ -19,6 +18,7 @@ import {
 } from "@/lib/attachments";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 const SIZE = 84;
 
@@ -74,7 +74,7 @@ export function AttachmentStrip(props: {
                   const remove = props.onLongPressSaved;
                   if (!crop) return remove?.(a);
                   if (!remove) return crop(a);
-                  ActionSheetIOS.showActionSheetWithOptions(
+                  showActionSheet(
                     {
                       options: ["Crop", "Remove", "Cancel"],
                       destructiveButtonIndex: 1,

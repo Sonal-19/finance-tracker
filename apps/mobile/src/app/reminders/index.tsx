@@ -1,5 +1,6 @@
-import { Link, router, Stack } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { router, Stack } from "expo-router";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
 import { Footnote } from "@/components/form-rows";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/reminders";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
   const c = useColors();
@@ -117,6 +119,7 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
  */
 function RemindersSigned() {
   const c = useColors();
+  const tb_plus = useToolbarIcon("plus");
   const q = useReminders();
   const upcoming = useUpcomingReminders();
   const home = useComingUpDays();
@@ -129,7 +132,7 @@ function RemindersSigned() {
     <>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon="plus"
+          icon={tb_plus}
           accessibilityLabel="New reminder"
           onPress={() => router.push("/reminders/edit")}
         />

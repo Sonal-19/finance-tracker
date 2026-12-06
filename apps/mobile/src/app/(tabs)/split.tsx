@@ -1,5 +1,6 @@
-import { Link, router } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { router } from "expo-router";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";

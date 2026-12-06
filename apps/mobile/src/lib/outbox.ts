@@ -6,6 +6,8 @@ import { AppState } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { FtNative } from "../../modules/ft-native";
+import { removeAndroidPhoto, uploadAndroid } from "./android-photos";
+import { ANDROID } from "./platform";
 import { APP_HEADERS, ApiError, api, call } from "./api";
 import { queryClient } from "./cache";
 import { API_URL } from "./config";
@@ -383,7 +385,8 @@ async function send(op: Op): Promise<number | null> {
       const id = realId(op.txnId);
       if (!id) throw new Waiting();
       await upload(id, op);
-      FtNative?.removeReceiptImage(op.uri);
+      if (ANDROID) removeAndroidPhoto(op.uri);
+      else FtNative?.removeReceiptImage(op.uri);
       return null;
     }
     case "chat.send": {
@@ -404,15 +407,26 @@ async function send(op: Op): Promise<number | null> {
 
 /** Multipart upload, done natively from the file on disk (React Native's
  * fetch here can't send `{ uri }` file parts). */
+/** Same arguments as FtNative.uploadFile (name is unused: the server names it). */
+const uploadAndroidFile = (
+  url: string,
+  headers: Record<string, string>,
+  fields: Record<string, string>,
+  uri: string,
+  _name: string,
+  type: string,
+) => uploadAndroid(url, headers, fields, uri, type);
+
 async function upload(
   transactionId: number,
   op: { uri: string; name: string; type: string },
 ) {
-  if (!FtNative) throw new ApiError("Attachments need the iPhone app", 400);
+  if (!FtNative && !ANDROID)
+    throw new ApiError("Attachments need the phone app", 400);
   const token = currentToken();
   let res: { status: number; body: string };
   try {
-    res = await FtNative.uploadFile(
+    res = await (ANDROID ? uploadAndroidFile : FtNative!.uploadFile)(
       `${API_URL}/api/attachments`,
       {
         ...APP_HEADERS,
@@ -429,7 +443,8 @@ async function upload(
   if (res.status >= 200 && res.status < 300) return;
   // The transaction is gone: nothing to attach to, drop the photo.
   if (res.status === 404) {
-    FtNative.removeReceiptImage(op.uri);
+    if (ANDROID) removeAndroidPhoto(op.uri);
+    else FtNative?.removeReceiptImage(op.uri);
     return;
   }
   let message = `Upload failed (${res.status})`;

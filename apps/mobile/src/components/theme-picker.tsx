@@ -1,4 +1,4 @@
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useIsGuest } from "@/lib/session";
 import {
@@ -9,6 +9,9 @@ import {
   useThemeStore,
 } from "@/lib/theme";
 import { saveTheme } from "@/lib/theme-sync";
+import { materialYouAvailable } from "@/lib/material-you";
+
+const PHONE = process.env.EXPO_OS === "android" ? "phone" : "iPhone";
 import {
   MODE_LABEL,
   THEME_PRESETS,
@@ -51,6 +54,8 @@ export function ThemePicker() {
   const admin = useThemeStore((s) => s.admin);
   const user = useThemeStore((s) => s.user);
   const preset = usePresetId();
+  const wallpaper = useThemeStore((s) => s.materialYou) && materialYouAvailable;
+  const setStore = useThemeStore((s) => s.set);
   const custom = [user.LIGHT, user.DARK, user.AMOLED].some(
     (m) => Object.keys(m ?? {}).length > 0,
   );
@@ -108,7 +113,7 @@ export function ThemePicker() {
       {mode === "system" ? (
         <View style={[styles.line, { borderTopColor: c.border }]}>
           <Text style={[styles.lineLabel, { color: c.foreground }]}>
-            When iPhone is dark
+            When {PHONE} is dark
           </Text>
           <View style={[styles.segment, { backgroundColor: c.surface }]}>
             {(["dark", "amoled"] as const).map((d) => {
@@ -142,15 +147,44 @@ export function ThemePicker() {
       <View style={[styles.accentBox, { borderTopColor: c.border }]}>
         <Text style={[styles.lineLabel, { color: c.foreground }]}>Accent</Text>
         <View style={styles.swatches}>
+          {materialYouAvailable ? (
+            <Pressable
+              onPress={() => !wallpaper && setStore({ materialYou: true })}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: wallpaper }}
+              accessibilityLabel="Wallpaper colours (Material You)"
+              hitSlop={4}
+              style={[
+                styles.ring,
+                { borderColor: wallpaper ? c.primary : "transparent" },
+              ]}
+            >
+              <View
+                style={[
+                  styles.swatch,
+                  { backgroundColor: wallpaper ? c.primary : c.surface },
+                ]}
+              >
+                <SymbolView
+                  name={{ ios: "wand.and.stars", android: "wallpaper" }}
+                  size={16}
+                  tintColor={wallpaper ? c.onPrimary : c.foreground}
+                />
+              </View>
+            </Pressable>
+          ) : null}
           {THEME_PRESETS.map((p) => {
-            const on = preset === p.id;
+            const on = !wallpaper && preset === p.id;
             const color = c.dark ? p.dark : p.light;
             return (
               <Pressable
                 key={p.id}
-                onPress={() =>
-                  !on && void saveTheme({ colors: { PRESET: p.id } })
-                }
+                onPress={() => {
+                  if (on) return;
+                  setStore({ materialYou: false });
+                  if (preset !== p.id)
+                    void saveTheme({ colors: { PRESET: p.id } });
+                }}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={`${p.label} accent`}
@@ -179,6 +213,11 @@ export function ThemePicker() {
             );
           })}
         </View>
+        {wallpaper ? (
+          <Text style={[styles.note, { color: c.muted }]}>
+            Colours follow your wallpaper (Material You) on this phone.
+          </Text>
+        ) : null}
         {custom ? (
           <View style={styles.customRow}>
             <Text style={[styles.note, { color: c.muted, flex: 1 }]}>
@@ -196,7 +235,7 @@ export function ThemePicker() {
         ) : null}
         <Text style={[styles.note, { color: c.muted }]}>
           {guest
-            ? "Saved on this iPhone."
+            ? `Saved on this ${PHONE}.`
             : "Synced with your account, so the web app matches."}
         </Text>
       </View>

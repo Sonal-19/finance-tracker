@@ -1,5 +1,5 @@
 import { router, Stack } from "expo-router";
-import { ActionSheetIOS, Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -15,6 +15,7 @@ import { accountTypeLabel } from "@/lib/icons";
 import { type Account, useAccountAction } from "@/lib/manage";
 import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 /** Payment methods (accounts): balances, default, archive. */
 export default function AccountsScreen() {
@@ -33,7 +34,7 @@ export default function AccountsScreen() {
           ? ["Edit", "Cancel"]
           : ["Edit", "Make default", "Archive", "Delete", "Cancel"];
     haptic("medium");
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: a.name,
         options,

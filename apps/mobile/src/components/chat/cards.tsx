@@ -1,8 +1,9 @@
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { StyleSheet, Text, View } from "react-native";
 import type { ShownMessage } from "@/lib/chat";
 import { formatAmount, formatDay } from "@/lib/format";
 import { useColors } from "@/lib/theme";
+import { withAlpha } from "$/lib/utils/theme";
 
 /** A bill card: what it was, who paid, and what it means for you. */
 export function SplitCard({ m }: { m: ShownMessage }) {
@@ -122,7 +123,61 @@ export function PaymentCard({ m }: { m: ShownMessage }) {
   );
 }
 
+/** A dispute step on a bill, centred like a system notice (web's DisputeNotice). */
+export function DisputeNotice({ m }: { m: ShownMessage }) {
+  const c = useColors();
+  const who = m.mine ? "You" : (m.sender?.name ?? "Someone");
+  const {
+    step,
+    description = "",
+    reason,
+  } = (m.meta ?? {}) as {
+    step?: string;
+    description?: string;
+    reason?: string;
+  };
+  const opened = step === "opened";
+  return (
+    <View
+      style={[
+        styles.notice,
+        { backgroundColor: opened ? withAlpha(c.warning, 0.12) : c.card },
+      ]}
+    >
+      <SymbolView
+        name={
+          opened ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        }
+        size={14}
+        tintColor={opened ? c.warning : c.income}
+      />
+      <Text
+        style={[styles.noticeText, { color: opened ? c.foreground : c.muted }]}
+      >
+        <Text style={styles.bold}>{who}</Text>
+        {opened
+          ? ` disputed “${description}”${reason ? `: ${reason}` : ""}`
+          : step === "resolved"
+            ? ` resolved the dispute on “${description}”`
+            : ` withdrew the dispute on “${description}”`}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  notice: {
+    alignSelf: "center",
+    maxWidth: 340,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  noticeText: { fontSize: 13, flexShrink: 1 },
+  bold: { fontWeight: "600" },
   system: { textAlign: "center", fontSize: 13, paddingVertical: 6 },
   card: {
     width: "88%",

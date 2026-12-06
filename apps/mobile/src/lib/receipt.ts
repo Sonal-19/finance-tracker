@@ -59,6 +59,8 @@ export type AiPatch = {
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+import { removeAndroidPhoto } from "./android-photos";
+
 export const canScan = () => !!FtNative;
 export const canUseCamera = () => FtNative?.canScanDocuments() ?? false;
 export const aiStatus = (): AiStatus => FtNative?.aiStatus() ?? "unsupported";
@@ -324,4 +326,4 @@ export function sweepReceiptImages() {
 
 /** Drops a photo that wasn't kept (cancelled scan, or uploaded). */
 export const forgetReceiptImage = (uri: string) =>
-  FtNative?.removeReceiptImage(uri);
+  FtNative ? FtNative.removeReceiptImage(uri) : removeAndroidPhoto(uri);

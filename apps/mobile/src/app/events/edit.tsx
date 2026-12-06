@@ -1,5 +1,5 @@
-import { DatePicker, Host } from "@expo/ui/swift-ui";
-import { datePickerStyle } from "@expo/ui/swift-ui/modifiers";
+import { NativeSwitch } from "@/components/native/switch";
+import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
@@ -135,24 +134,19 @@ export default function EditEvent() {
       <Card>
         <View style={styles.row}>
           <Text style={{ color: c.foreground, fontSize: 16 }}>Starts</Text>
-          <Host matchContents>
-            <DatePicker
-              selection={fromYmd(start)}
-              displayedComponents={["date"]}
-              onDateChange={(d) => {
-                haptic("select");
-                setStart(toYmd(d));
-              }}
-              modifiers={[datePickerStyle("compact")]}
-            />
-          </Host>
+          <DateField
+            value={fromYmd(start)}
+            onChange={(d) => {
+              setStart(toYmd(d));
+            }}
+          />
         </View>
         <View style={[styles.line, { backgroundColor: c.border }]} />
         <View style={styles.row}>
           <Text style={{ color: c.foreground, fontSize: 16 }}>Has an end</Text>
-          <Switch
+          <NativeSwitch
             value={end !== null}
-            onValueChange={(v) => {
+            onChange={(v) => {
               haptic("select");
               setEnd(v ? start : null);
             }}
@@ -170,17 +164,12 @@ export default function EditEvent() {
               >
                 Ends
               </Text>
-              <Host matchContents>
-                <DatePicker
-                  selection={fromYmd(end)}
-                  displayedComponents={["date"]}
-                  onDateChange={(d) => {
-                    haptic("select");
-                    setEnd(toYmd(d));
-                  }}
-                  modifiers={[datePickerStyle("compact")]}
-                />
-              </Host>
+              <DateField
+                value={fromYmd(end)}
+                onChange={(d) => {
+                  setEnd(toYmd(d));
+                }}
+              />
             </View>
           </>
         ) : null}
@@ -197,9 +186,9 @@ export default function EditEvent() {
               Only one event runs at a time.
             </Text>
           </View>
-          <Switch
+          <NativeSwitch
             value={active}
-            onValueChange={(v) => {
+            onChange={(v) => {
               haptic("select");
               setActive(v);
             }}

@@ -2,14 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths, UploadType } from "expo-file-system";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
-import { ActionSheetIOS, Alert } from "react-native";
+import { Alert } from "react-native";
 import { FtNative, type ReceiptImage } from "../../modules/ft-native";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
 import { useOutbox } from "./outbox";
 import { canScan } from "./receipt";
+import { pickAndroidPhoto, rotateAndroid } from "./android-photos";
+import { ANDROID } from "./platform";
 import { currentToken, isGuest } from "./session";
+import { showActionSheet } from "@/lib/action-sheet";
 
 /**
  * Bills and receipts kept with a transaction (`/api/attachments`). Up to 5
@@ -131,6 +134,7 @@ export async function autoUpright(uri: string): Promise<string> {
 
 /** A quarter turn clockwise, by hand. */
 export async function rotateLocal(uri: string): Promise<string> {
+  if (ANDROID) return rotateAndroid(uri);
   if (!FtNative) return uri;
   const turned = await FtNative.cropImage(uri, WHOLE, 1);
   FtNative.removeReceiptImage(uri);
@@ -142,6 +146,10 @@ export async function rotateLocal(uri: string): Promise<string> {
  * picked photo saved on the device, already upright; null when cancelled.
  */
 export function pickAttachment(): Promise<string | null> {
+  if (ANDROID) {
+    haptic("tap");
+    return pickAndroidPhoto();
+  }
   if (!FtNative) {
     Alert.alert("Attachments need the iPhone app");
     return Promise.resolve(null);
@@ -153,7 +161,7 @@ export function pickAttachment(): Promise<string | null> {
   ];
   return new Promise((resolve) => {
     haptic("tap");
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: "Attach a bill or receipt",
         options,

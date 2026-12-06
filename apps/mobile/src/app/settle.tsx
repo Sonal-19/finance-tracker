@@ -1,5 +1,4 @@
-import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Segmented } from "@/components/native/segmented";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -80,19 +79,19 @@ export default function SettleScreen() {
         </Text>
         <Text style={{ color: c.muted, fontSize: 15 }}>{balanceText(net)}</Text>
       </View>
-      <Host style={{ width: "100%", height: 36 }}>
-        <Picker
-          selection={direction}
-          onSelectionChange={(v) => {
-            haptic("select");
-            setDirection(v as "received" | "paid");
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          <SText modifiers={[tag("received")]}>They paid me</SText>
-          <SText modifiers={[tag("paid")]}>I paid them</SText>
-        </Picker>
-      </Host>
+      <Segmented
+        style={{ width: "100%", height: 36 }}
+        value={direction}
+        options={
+          [
+            { value: "received", label: "They paid me" },
+            { value: "paid", label: "I paid them" },
+          ] as const
+        }
+        onChange={(v) => {
+          setDirection(v as "received" | "paid");
+        }}
+      />
       <Card>
         <Field
           label={`AMOUNT (${CURRENCY_SYMBOL})`}

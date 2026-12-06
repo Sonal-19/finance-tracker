@@ -1,10 +1,11 @@
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { haptic } from "@/lib/haptics";
 import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { PHONE } from "@/lib/platform";
 
 /** Opens sign-in / sign-up as a sheet, saying why it's needed. */
 export function askForAccount(
@@ -90,7 +91,7 @@ export function AccountNeeded(props: {
           </Text>
         </Pressable>
         <Text style={[styles.foot, { color: c.muted }]}>
-          What you've added on this iPhone comes along.
+          What you've added on this {PHONE} comes along.
         </Text>
       </View>
     </SafeAreaView>

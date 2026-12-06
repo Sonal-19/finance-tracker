@@ -1,5 +1,4 @@
-import { DatePicker, Host } from "@expo/ui/swift-ui";
-import { datePickerStyle } from "@expo/ui/swift-ui/modifiers";
+import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -22,6 +21,7 @@ import {
   whenLabel,
 } from "@/lib/reminders";
 import { useColors } from "@/lib/theme";
+import { PHONE } from "@/lib/platform";
 
 const hhmm = (d: Date) =>
   `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -123,28 +123,16 @@ export default function ReminderEditSheet() {
       <Card>
         <View style={styles.row}>
           <Text style={{ color: c.foreground, fontSize: 16 }}>Date</Text>
-          <Host matchContents>
-            <DatePicker
-              selection={fromYmd(date)}
-              displayedComponents={["date"]}
-              onDateChange={(d) => {
-                haptic("select");
-                setDate(toYmd(d));
-              }}
-              modifiers={[datePickerStyle("compact")]}
-            />
-          </Host>
+          <DateField
+            value={fromYmd(date)}
+            onChange={(d) => {
+              setDate(toYmd(d));
+            }}
+          />
         </View>
         <View style={[styles.row, styles.sep, { borderTopColor: c.border }]}>
           <Text style={{ color: c.foreground, fontSize: 16 }}>Time</Text>
-          <Host matchContents>
-            <DatePicker
-              selection={when}
-              displayedComponents={["hourAndMinute"]}
-              onDateChange={(d) => setTime(hhmm(d))}
-              modifiers={[datePickerStyle("compact")]}
-            />
-          </Host>
+          <DateField value={when} time onChange={(d) => setTime(hhmm(d))} />
         </View>
         <View style={[styles.sep, { borderTopColor: c.border }]}>
           <MenuRow
@@ -158,7 +146,7 @@ export default function ReminderEditSheet() {
       <Footnote error={past}>
         {past
           ? "That time has passed. Pick a later one or make it repeat."
-          : `Goes off ${whenLabel(when)} as a notification on this iPhone and in your inbox.`}
+          : `Goes off ${whenLabel(when)} as a notification on this ${PHONE} and in your inbox.`}
       </Footnote>
 
       {existing ? (

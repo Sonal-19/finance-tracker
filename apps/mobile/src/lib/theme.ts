@@ -1,7 +1,9 @@
 import Storage from "expo-sqlite/kv-store";
-import { useColorScheme } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, useColorScheme } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { materialYouAvailable, materialYouColors } from "@/lib/material-you";
 import {
   type DarkStyle,
   DEFAULT_PRESET,
@@ -28,6 +30,9 @@ export type ThemePrefs = {
   user: ThemeColors;
   /** The admin's theme from `/api/auth/config`, cached. */
   admin: Partial<ThemeColors> | null;
+  /** Android 12+: take the accent and surfaces from the wallpaper (Material
+   * You) instead of the preset. Device-only, never synced. */
+  materialYou: boolean;
 };
 
 const EMPTY: ThemeColors = { PRESET: "", LIGHT: {}, DARK: {}, AMOLED: {} };
@@ -45,6 +50,7 @@ export const useThemeStore = create<ThemeStore>()(
       systemDark: "dark",
       user: EMPTY,
       admin: null,
+      materialYou: true,
       set: (patch) => set(patch),
       reset: () => set({ mode: "system", systemDark: "dark", user: EMPTY }),
     }),
@@ -84,6 +90,10 @@ export type Palette = {
   /** Filled hero card behind white text. */
   hero: string;
   heroEnd: string;
+  /** Bottom navigation bar / top app bar fill (Android). */
+  navBar: string;
+  /** True when the colours come from the wallpaper (Material You). */
+  wallpaper: boolean;
 };
 
 const cache = new Map<string, Palette>();
@@ -121,6 +131,8 @@ export function paletteFor(
     onDestructive: css["--destructive-foreground"]!,
     hero: css["--hero"]!,
     heroEnd: css["--hero-end"]!,
+    navBar: p.card,
+    wallpaper: false,
   };
   if (cache.size > 32) cache.clear();
   cache.set(key, out);
@@ -148,7 +160,53 @@ export function useColors(): Palette {
   const mode = useThemeMode();
   const admin = useThemeStore((s) => s.admin);
   const user = useThemeStore((s) => s.user);
-  return paletteFor(mode, admin, user);
+  const wallpaper = useThemeStore((s) => s.materialYou) && materialYouAvailable;
+  // Re-read the wallpaper palette when the app comes back (it may have changed).
+  useAppActiveTick(wallpaper);
+  if (!wallpaper) return paletteFor(mode, admin, user);
+  return materialPalette(mode, admin, user);
+}
+
+/** The palette with Material You's accent and surfaces on top. */
+function materialPalette(
+  mode: ThemeMode,
+  admin: Partial<ThemeColors> | null,
+  user: Partial<ThemeColors> | null,
+): Palette {
+  const m = materialYouColors(mode === "light" ? "light" : "dark");
+  if (!m) return paletteFor(mode, admin, user);
+  const key = mode === "light" ? "LIGHT" : mode === "dark" ? "DARK" : "AMOLED";
+  const tokens =
+    mode === "amoled"
+      ? { ...m.tokens, background: "#000000", card: "#0a0a0a" }
+      : m.tokens;
+  const base = paletteFor(mode, admin, {
+    PRESET: "",
+    LIGHT: {},
+    DARK: {},
+    AMOLED: {},
+    [key]: tokens,
+  });
+  return {
+    ...base,
+    surface: mode === "amoled" ? base.surface : m.surface,
+    accent: m.accent,
+    accentText: m.accentText,
+    navBar: mode === "amoled" ? "#000000" : m.navBar,
+    wallpaper: true,
+  };
+}
+
+/** Bumps on every return to the foreground, so wallpaper colours refresh. */
+function useAppActiveTick(on: boolean) {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") bump((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, [on]);
 }
 
 /** The preset that's showing: the user's, else the admin's, else teal. */

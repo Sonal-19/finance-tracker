@@ -1,5 +1,5 @@
-import { Link } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
@@ -216,7 +216,9 @@ function ChatsScreenSigned() {
                 { value: "all", label: "All" },
                 { value: "people", label: "People" },
                 { value: "groups", label: "Groups" },
-                ...(showUnread ? [{ value: "unread" as const, label: unreadLabel }] : []),
+                ...(showUnread
+                  ? [{ value: "unread" as const, label: unreadLabel }]
+                  : []),
               ]}
               onChange={pickFilter}
             />

@@ -14,11 +14,13 @@ import {
 import { useBooks } from "@/lib/manage";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 import { onColor } from "$/lib/utils/theme";
 
 /** One book: its totals, public links and the payments people report. */
 export default function BookScreen() {
   const c = useColors();
+  const tb_pencil = useToolbarIcon("pencil");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const guest = useIsGuest();
   const books = useBooks();
@@ -37,7 +39,7 @@ export default function BookScreen() {
       <Stack.Screen options={{ title: book?.name ?? "" }} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon="pencil"
+          icon={tb_pencil}
           accessibilityLabel="Edit book"
           onPress={() => router.push(`/books/edit?id=${id}`)}
         />

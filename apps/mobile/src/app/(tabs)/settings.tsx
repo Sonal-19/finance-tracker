@@ -1,6 +1,6 @@
 import * as Application from "expo-application";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import {
@@ -9,13 +9,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount } from "@/components/account-needed";
 import { AppIconPicker } from "@/components/app-icon-picker";
+import { NativeSwitch } from "@/components/native/switch";
 import { ThemePicker } from "@/components/theme-picker";
 import { api, call } from "@/lib/api";
 import { moveDeviceData } from "@/lib/auth";
@@ -29,6 +29,7 @@ import { useMe } from "@/lib/queries";
 import { useIsGuest, useSession } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
+import { PHONE } from "@/lib/platform";
 
 function Row(props: {
   symbol: SFSymbol;
@@ -68,6 +69,8 @@ function Row(props: {
   );
 }
 
+const IOS = process.env.EXPO_OS === "ios";
+
 export default function SettingsScreen() {
   const c = useColors();
   const me = useMe();
@@ -82,7 +85,7 @@ export default function SettingsScreen() {
   const eraseDevice = () => {
     haptic("warning");
     Alert.alert(
-      "Erase everything on this iPhone?",
+      `Erase everything on this ${PHONE}?`,
       "Every entry, budget and category you added without an account is deleted. This can't be undone.",
       [
         { text: "Cancel", style: "cancel" },
@@ -215,7 +218,7 @@ export default function SettingsScreen() {
               No account
             </Text>
             <Text style={{ color: c.muted, lineHeight: 20 }}>
-              Everything is kept only on this iPhone. A free account backs it
+              Everything is kept only on this {PHONE}. A free account backs it
               up, syncs it to your other devices and unlocks split & share, chat
               and receipt scanning.
             </Text>
@@ -235,7 +238,7 @@ export default function SettingsScreen() {
               <Pressable
                 onPress={() =>
                   askForAccount(
-                    "Your entries on this iPhone can move into it.",
+                    `Your entries on this ${PHONE} can move into it.`,
                     "signin",
                   )
                 }
@@ -270,7 +273,7 @@ export default function SettingsScreen() {
             <Row
               first
               symbol="square.and.arrow.up.on.square.fill"
-              title={`Move ${onDevice} ${onDevice === 1 ? "entry" : "entries"} from this iPhone`}
+              title={`Move ${onDevice} ${onDevice === 1 ? "entry" : "entries"} from this ${PHONE}`}
               subtitle="Added before you signed in; they're only on this phone"
               onPress={() => void moveDeviceData()}
             />
@@ -347,10 +350,14 @@ export default function SettingsScreen() {
           <ThemePicker />
         </View>
 
-        <Text style={label}>APP ICON</Text>
-        <View style={card}>
-          <AppIconPicker />
-        </View>
+        {IOS ? (
+          <>
+            <Text style={label}>APP ICON</Text>
+            <View style={card}>
+              <AppIconPicker />
+            </View>
+          </>
+        ) : null}
 
         <Text style={label}>TOUCH & GESTURES</Text>
         <View style={card}>
@@ -360,7 +367,10 @@ export default function SettingsScreen() {
             title="Haptics"
             subtitle="A tick on taps, swipes and saves"
             right={
-              <Switch value={prefs.haptics} onValueChange={toggle("haptics")} />
+              <NativeSwitch
+                value={prefs.haptics}
+                onChange={toggle("haptics")}
+              />
             }
           />
           <Row
@@ -368,62 +378,67 @@ export default function SettingsScreen() {
             title="Swipe actions"
             subtitle="Swipe rows for Edit, Copy and Delete"
             right={
-              <Switch value={prefs.swipe} onValueChange={toggle("swipe")} />
+              <NativeSwitch value={prefs.swipe} onChange={toggle("swipe")} />
             }
           />
         </View>
 
-        <Text style={label}>LOCK SCREEN & WIDGETS</Text>
-        <View style={card}>
-          <Row
-            first
-            symbol="bolt.badge.clock"
-            title="Live Activity"
-            subtitle={
-              liveActivitiesAvailable()
-                ? "Today's spending on the Lock Screen and Dynamic Island"
-                : "Turn on Live Activities for SpentOwl in iOS Settings"
-            }
-            right={
-              <Switch
-                value={prefs.liveActivity}
-                onValueChange={toggle("liveActivity")}
-                disabled={!liveActivitiesAvailable()}
+        {/* Live Activities, widgets, Control Center and Siri are iPhone-only. */}
+        {IOS ? (
+          <>
+            <Text style={label}>LOCK SCREEN & WIDGETS</Text>
+            <View style={card}>
+              <Row
+                first
+                symbol="bolt.badge.clock"
+                title="Live Activity"
+                subtitle={
+                  liveActivitiesAvailable()
+                    ? "Today's spending on the Lock Screen and Dynamic Island"
+                    : "Turn on Live Activities for SpentOwl in iOS Settings"
+                }
+                right={
+                  <NativeSwitch
+                    value={prefs.liveActivity}
+                    onChange={toggle("liveActivity")}
+                    disabled={!liveActivitiesAvailable()}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            symbol="square.grid.2x2"
-            title="Widgets"
-            subtitle="Spending, Quick Add and Recent: press and hold the Home Screen, tap Edit → Add Widget"
-          />
-          <Row
-            symbol="switch.2"
-            title="Control Center"
-            subtitle="Add Expense / Add Income buttons: open Control Center and tap +"
-          />
-        </View>
+              <Row
+                symbol="square.grid.2x2"
+                title="Widgets"
+                subtitle="Spending, Quick Add and Recent: press and hold the Home Screen, tap Edit → Add Widget"
+              />
+              <Row
+                symbol="switch.2"
+                title="Control Center"
+                subtitle="Add Expense / Add Income buttons: open Control Center and tap +"
+              />
+            </View>
 
-        <Text style={label}>SIRI & SHORTCUTS</Text>
-        <View style={card}>
-          <Row
-            first
-            symbol="mic.fill"
-            title={'"Log an expense in SpentOwl"'}
-            subtitle="Logs it without opening the app"
-          />
-          <Row
-            symbol="chart.bar.fill"
-            title={'"How much did I spend in SpentOwl"'}
-            subtitle="This month, today and what's left of the budget"
-          />
-          <Row
-            symbol="square.stack.3d.up.fill"
-            title="Open Shortcuts"
-            subtitle="Use these in automations or on the Action button"
-            onPress={() => void Linking.openURL("shortcuts://")}
-          />
-        </View>
+            <Text style={label}>SIRI & SHORTCUTS</Text>
+            <View style={card}>
+              <Row
+                first
+                symbol="mic.fill"
+                title={'"Log an expense in SpentOwl"'}
+                subtitle="Logs it without opening the app"
+              />
+              <Row
+                symbol="chart.bar.fill"
+                title={'"How much did I spend in SpentOwl"'}
+                subtitle="This month, today and what's left of the budget"
+              />
+              <Row
+                symbol="square.stack.3d.up.fill"
+                title="Open Shortcuts"
+                subtitle="Use these in automations or on the Action button"
+                onPress={() => void Linking.openURL("shortcuts://")}
+              />
+            </View>
+          </>
+        ) : null}
 
         <Text style={label}>ABOUT</Text>
         <View style={card}>
@@ -445,7 +460,7 @@ export default function SettingsScreen() {
             <Row
               first
               symbol="trash.fill"
-              title="Erase data on this iPhone"
+              title={`Erase data on this ${PHONE}`}
               onPress={eraseDevice}
             />
           </View>

@@ -1,4 +1,4 @@
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useState } from "react";
 import {
   type LayoutRectangle,

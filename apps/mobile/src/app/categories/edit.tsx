@@ -1,5 +1,4 @@
-import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Segmented } from "@/components/native/segmented";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -13,7 +12,6 @@ import {
   SheetHeader,
   ui,
 } from "@/components/ui";
-import { haptic } from "@/lib/haptics";
 import { useSaveCategory } from "@/lib/manage";
 import { useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
@@ -71,19 +69,19 @@ export default function EditCategory() {
         <EntityIcon icon={icon} color={color} size={64} />
       </View>
       {!id ? (
-        <Host style={{ width: "100%", height: 36 }}>
-          <Picker
-            selection={type}
-            onSelectionChange={(v) => {
-              haptic("select");
-              setType(v as "debit" | "credit");
-            }}
-            modifiers={[pickerStyle("segmented")]}
-          >
-            <SText modifiers={[tag("debit")]}>Expense</SText>
-            <SText modifiers={[tag("credit")]}>Income</SText>
-          </Picker>
-        </Host>
+        <Segmented
+          style={{ width: "100%", height: 36 }}
+          value={type}
+          options={
+            [
+              { value: "debit", label: "Expense" },
+              { value: "credit", label: "Income" },
+            ] as const
+          }
+          onChange={(v) => {
+            setType(v as "debit" | "credit");
+          }}
+        />
       ) : null}
       <Card>
         <Field

@@ -1,5 +1,5 @@
 import { router, Stack } from "expo-router";
-import { ActionSheetIOS, Alert, ScrollView, Text } from "react-native";
+import { Alert, ScrollView, Text } from "react-native";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -13,6 +13,7 @@ import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { type Book, useBookAction, useBooks } from "@/lib/manage";
 import { useColors } from "@/lib/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 /**
  * Books: who an entry was for. `separate` books (paid on someone's behalf)
@@ -34,7 +35,7 @@ export default function BooksScreen() {
           ? ["Edit", "Cancel"]
           : ["Edit", "Make default", "Archive", "Delete", "Cancel"];
     haptic("medium");
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: b.name,
         options,

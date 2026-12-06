@@ -1,16 +1,11 @@
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useState } from "react";
-import {
-  ActionSheetIOS,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
+import { showActionSheet } from "@/lib/action-sheet";
 
 /**
  * What's waiting to sync: hidden when nothing is. Offline / waiting is
@@ -40,7 +35,7 @@ export function SyncBanner() {
   const act = (opId: string, label: string, conflict: boolean) => {
     haptic("medium");
     const options = [conflict ? "Use mine" : "Try again", "Discard", "Cancel"];
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: label,
         options,

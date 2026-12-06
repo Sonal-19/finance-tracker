@@ -1,0 +1,94 @@
+import {
+  Column,
+  ListItem,
+  ModalBottomSheet,
+  type ModalBottomSheetRef,
+  Text,
+} from "@expo/ui/jetpack-compose";
+import {
+  clickable,
+  fillMaxWidth,
+  padding,
+} from "@expo/ui/jetpack-compose/modifiers";
+import { useRef } from "react";
+import { StyleSheet } from "react-native";
+import { ThemedHost } from "@/components/native/themed-host";
+import { useActionSheet } from "@/lib/action-sheet";
+import { haptic } from "@/lib/haptics";
+import { useColors } from "@/lib/theme";
+
+/** The Android side of `showActionSheet`: a Material 3 bottom sheet with
+ * one row per option (Cancel is the scrim / back / swipe down). */
+export function ActionSheetHost() {
+  const c = useColors();
+  const req = useActionSheet((s) => s.open);
+  const sheet = useRef<ModalBottomSheetRef>(null);
+  if (!req) return null;
+
+  const destructive = new Set(
+    Array.isArray(req.destructiveButtonIndex)
+      ? req.destructiveButtonIndex
+      : req.destructiveButtonIndex != null
+        ? [req.destructiveButtonIndex]
+        : [],
+  );
+  const finish = (i: number) => {
+    useActionSheet.setState({ open: null });
+    req.onPick(i);
+  };
+  const cancel = () => finish(req.cancelButtonIndex ?? -1);
+
+  return (
+    <ThemedHost style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <ModalBottomSheet ref={sheet} onDismissRequest={cancel}>
+        <Column modifiers={[fillMaxWidth(), padding(0, 0, 0, 24)]}>
+          {req.title ? (
+            <Text
+              color={c.foreground}
+              style={{ typography: "titleMedium" }}
+              modifiers={[padding(16, 4, 16, req.message ? 4 : 12)]}
+            >
+              {req.title}
+            </Text>
+          ) : null}
+          {req.message ? (
+            <Text
+              color={c.muted}
+              style={{ typography: "bodyMedium" }}
+              modifiers={[padding(16, 0, 16, 12)]}
+            >
+              {req.message}
+            </Text>
+          ) : null}
+          {req.options.map((label, i) =>
+            i === req.cancelButtonIndex ? null : (
+              <ListItem
+                key={`${i}${label}`}
+                colors={{
+                  containerColor: c.card,
+                  contentColor: destructive.has(i)
+                    ? c.destructive
+                    : c.foreground,
+                }}
+                modifiers={[
+                  clickable(() => {
+                    haptic("tap");
+                    void sheet.current?.hide().then(() => finish(i));
+                  }),
+                ]}
+              >
+                <ListItem.HeadlineContent>
+                  <Text
+                    color={destructive.has(i) ? c.destructive : c.foreground}
+                  >
+                    {label}
+                  </Text>
+                </ListItem.HeadlineContent>
+              </ListItem>
+            ),
+          )}
+        </Column>
+      </ModalBottomSheet>
+    </ThemedHost>
+  );
+}

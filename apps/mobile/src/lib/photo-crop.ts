@@ -26,6 +26,9 @@ type Request =
 const requests = new Map<string, Request>();
 let seq = 0;
 
+/** The crop editor runs on the iPhone module (Vision + Core Image). */
+export const canCrop = process.env.EXPO_OS === "ios";
+
 export const cropRequest = (key: string) => requests.get(key);
 
 /** Settles a request once (the screen calls it on save, cancel or close). */

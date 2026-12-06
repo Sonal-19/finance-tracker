@@ -1,5 +1,6 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { haptic } from "@/lib/haptics";
 import type { StyleProp, ViewStyle } from "react-native";
 
 /**
@@ -23,7 +24,10 @@ export function Segmented<T extends string>({
     <Host style={style}>
       <Picker
         selection={value}
-        onSelectionChange={(v) => onChange(v as T)}
+        onSelectionChange={(v) => {
+          haptic("select");
+          onChange(v as T);
+        }}
         modifiers={[pickerStyle("segmented")]}
       >
         {options.map((o) => (

@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
   Alert,
   Pressable,
@@ -38,6 +38,7 @@ import {
   usePerson,
 } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function Action(props: {
   symbol: SFSymbol;
@@ -67,6 +68,7 @@ function Action(props: {
 /** One person: the balance, every bill and payment between you, actions. */
 export default function PersonScreen() {
   const c = useColors();
+  const tb_ellipsis = useToolbarIcon("ellipsis");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = usePerson(id);
   // The list's balance already counts payments still waiting to sync.
@@ -180,7 +182,7 @@ export default function PersonScreen() {
       <Stack.Screen options={{ title: person?.name ?? "" }} />
       {/* The native pull-down menu, no action sheet. */}
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+        <Stack.Toolbar.Menu icon={tb_ellipsis} accessibilityLabel="More">
           <Stack.Toolbar.MenuAction
             icon="pencil"
             onPress={() => router.push(`/person/new?id=${id}`)}

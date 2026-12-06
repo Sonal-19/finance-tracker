@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useState } from "react";
 import {
   FlatList,
@@ -21,7 +21,7 @@ import {
 } from "@/lib/attachments";
 import { formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { cropSavedPhoto } from "@/lib/photo-crop";
+import { canCrop, cropSavedPhoto } from "@/lib/photo-crop";
 
 const kb = (n: number) =>
   n > 1024 * 1024
@@ -102,17 +102,19 @@ export default function AttachmentsViewer() {
           </Text>
           {current ? (
             <View style={styles.actions}>
-              <Pressable
-                hitSlop={12}
-                onPress={() => {
-                  haptic("tap");
-                  void cropSavedPhoto(txnId, current);
-                }}
-                style={styles.round}
-                accessibilityLabel="Crop this photo"
-              >
-                <SymbolView name="crop" size={16} tintColor="#fff" />
-              </Pressable>
+              {canCrop ? (
+                <Pressable
+                  hitSlop={12}
+                  onPress={() => {
+                    haptic("tap");
+                    void cropSavedPhoto(txnId, current);
+                  }}
+                  style={styles.round}
+                  accessibilityLabel="Crop this photo"
+                >
+                  <SymbolView name="crop" size={16} tintColor="#fff" />
+                </Pressable>
+              ) : null}
               <Pressable
                 hitSlop={12}
                 onPress={() =>

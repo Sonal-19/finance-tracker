@@ -1,6 +1,7 @@
 import * as Clipboard from "expo-clipboard";
-import { Link, router } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { router } from "expo-router";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Swipeable, {

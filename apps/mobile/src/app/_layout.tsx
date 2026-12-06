@@ -17,6 +17,7 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ActionSheetHost } from "@/components/action-sheet-host";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
 import { formatAmount } from "@/lib/format";
@@ -160,7 +161,14 @@ export default function RootLayout() {
         <ThemeProvider value={navTheme}>
           {inApp ? <InApp /> : null}
           {token ? <ChatSocket /> : null}
-          <Stack screenOptions={{ headerShown: false }}>
+          {/* Every screen sets its bar style: one screen's "light" (welcome,
+              scan) otherwise stays after it on Android. */}
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              statusBarStyle: c.dark ? "light" : "dark",
+            }}
+          >
             <Stack.Protected guard={inApp}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
@@ -270,6 +278,7 @@ export default function RootLayout() {
               />
             </Stack.Protected>
           </Stack>
+          <ActionSheetHost />
         </ThemeProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>

@@ -1,11 +1,12 @@
 import {
-  Host,
   SegmentedButton,
   SingleChoiceSegmentedButtonRow,
   Text,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+import { ThemedHost } from "@/components/native/themed-host";
 import type { SegmentedProps } from "./segmented";
 
 /** Material 3 single-choice segmented buttons, in the app's colours. */
@@ -17,13 +18,19 @@ export function Segmented<T extends string>({
 }: SegmentedProps<T>) {
   const c = useColors();
   return (
-    <Host style={[{ minHeight: 40 }, style]} matchContents={{ vertical: true }}>
+    <ThemedHost
+      style={[{ minHeight: 40 }, style]}
+      matchContents={{ vertical: true }}
+    >
       <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>
         {options.map((o) => (
           <SegmentedButton
             key={o.value}
             selected={o.value === value}
-            onClick={() => onChange(o.value)}
+            onClick={() => {
+              if (o.value !== value) haptic("select");
+              onChange(o.value);
+            }}
             colors={{
               activeContainerColor: c.primary,
               activeContentColor: c.onPrimary,
@@ -39,6 +46,6 @@ export function Segmented<T extends string>({
           </SegmentedButton>
         ))}
       </SingleChoiceSegmentedButtonRow>
-    </Host>
+    </ThemedHost>
   );
 }

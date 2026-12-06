@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { type ComponentRef, useRef, useState } from "react";
 import {
   Pressable,
@@ -25,6 +25,8 @@ import { seedLocal } from "@/lib/local";
 import { useSession } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
+import { ANDROID, PHONE } from "@/lib/platform";
+
 const OWL = require("@/assets/images/splash-icon.png");
 
 type Page = {
@@ -41,7 +43,7 @@ const PAGES: Page[] = [
   },
   {
     symbol: "lock.iphone",
-    title: "Yours, on your iPhone",
+    title: `Yours, on your ${PHONE}`,
     body: "No account needed. Everything works offline and stays on this phone until you decide to sync it.",
     chips: [
       { symbol: "wifi.slash", label: "Works offline" },
@@ -52,23 +54,38 @@ const PAGES: Page[] = [
   {
     symbol: "person.2.fill",
     title: "Split with your people",
-    body: "Share bills, settle up and chat about them. Scan receipts and sync across devices. These need a free account, whenever you're ready.",
+    body: ANDROID
+      ? "Share bills, settle up and chat about them, synced across devices. These need a free account, whenever you're ready."
+      : "Share bills, settle up and chat about them. Scan receipts and sync across devices. These need a free account, whenever you're ready.",
     chips: [
       { symbol: "arrow.left.arrow.right", label: "Split & settle" },
-      { symbol: "doc.text.viewfinder", label: "Scan receipts" },
+      ANDROID
+        ? { symbol: "bubble.left.fill", label: "Chat" }
+        : { symbol: "doc.text.viewfinder", label: "Scan receipts" },
       { symbol: "arrow.triangle.2.circlepath", label: "Sync" },
     ],
   },
-  {
-    symbol: "square.grid.2x2.fill",
-    title: "Built for iPhone",
-    body: "Widgets, Siri, Control Center and a Live Activity for today's spending. Quick Add right from your Home Screen.",
-    chips: [
-      { symbol: "mic.fill", label: "Siri" },
-      { symbol: "switch.2", label: "Control Center" },
-      { symbol: "bolt.badge.clock", label: "Live Activity" },
-    ],
-  },
+  ANDROID
+    ? {
+        symbol: "wand.and.stars",
+        title: "Made for Android",
+        body: "Material You takes its colours from your wallpaper. Reminders and split updates arrive as notifications, and every row has a long-press menu.",
+        chips: [
+          { symbol: "wand.and.stars", label: "Material You" },
+          { symbol: "bell.fill", label: "Notifications" },
+          { symbol: "hand.draw", label: "Gestures" },
+        ],
+      }
+    : {
+        symbol: "square.grid.2x2.fill",
+        title: "Built for iPhone",
+        body: "Widgets, Siri, Control Center and a Live Activity for today's spending. Quick Add right from your Home Screen.",
+        chips: [
+          { symbol: "mic.fill", label: "Siri" },
+          { symbol: "switch.2", label: "Control Center" },
+          { symbol: "bolt.badge.clock", label: "Live Activity" },
+        ],
+      },
 ];
 
 /** First launch: what SpentOwl is, then use it right away or sign in. */

@@ -1,7 +1,6 @@
 import { type Href, router, Stack } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
-  ActionSheetIOS,
   Alert,
   FlatList,
   Pressable,
@@ -15,6 +14,8 @@ import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
 import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
+import { showActionSheet } from "@/lib/action-sheet";
 
 const ICON: Record<string, SFSymbol> = {
   recurring: "arrow.triangle.2.circlepath",
@@ -47,6 +48,7 @@ function ago(at: unknown) {
  */
 export default function NotificationsScreen() {
   const c = useColors();
+  const tb_ellipsis = useToolbarIcon("ellipsis");
   const q = useInbox();
   const change = useInboxChange();
   const items = q.data?.items ?? [];
@@ -66,7 +68,7 @@ export default function NotificationsScreen() {
       "Remove",
       "Cancel",
     ];
-    ActionSheetIOS.showActionSheetWithOptions(
+    showActionSheet(
       {
         title: n.title,
         options,
@@ -88,7 +90,7 @@ export default function NotificationsScreen() {
   return (
     <>
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+        <Stack.Toolbar.Menu icon={tb_ellipsis} accessibilityLabel="More">
           <Stack.Toolbar.MenuAction
             icon="checkmark.circle"
             disabled={!unread}

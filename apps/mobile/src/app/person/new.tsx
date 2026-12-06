@@ -1,5 +1,4 @@
-import { Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Segmented } from "@/components/native/segmented";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -79,19 +78,19 @@ export default function NewPerson() {
         onSave={submit}
       />
       {!id ? (
-        <Host style={{ width: "100%", height: 36 }}>
-          <Picker
-            selection={mode}
-            onSelectionChange={(v) => {
-              haptic("select");
-              setMode(v as "username" | "name");
-            }}
-            modifiers={[pickerStyle("segmented")]}
-          >
-            <SText modifiers={[tag("username")]}>On SpentOwl</SText>
-            <SText modifiers={[tag("name")]}>By name</SText>
-          </Picker>
-        </Host>
+        <Segmented
+          style={{ width: "100%", height: 36 }}
+          value={mode}
+          options={
+            [
+              { value: "username", label: "On SpentOwl" },
+              { value: "name", label: "By name" },
+            ] as const
+          }
+          onChange={(v) => {
+            setMode(v as "username" | "name");
+          }}
+        />
       ) : null}
 
       {mode === "username" ? (

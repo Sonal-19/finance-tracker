@@ -1,5 +1,5 @@
-import { Link } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card, Empty, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";

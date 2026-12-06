@@ -1,6 +1,5 @@
-import { DatePicker, Host } from "@expo/ui/swift-ui";
-import { datePickerStyle } from "@expo/ui/swift-ui/modifiers";
-import { SymbolView } from "expo-symbols";
+import { DateField } from "@/components/native/date-field";
+import { SymbolView } from "@/components/symbol";
 import type { ComponentRef, RefObject } from "react";
 import {
   Pressable,
@@ -168,18 +167,13 @@ export function ReviewCard(props: {
           <Text style={[styles.label, { color: c.foreground }]}>Date</Text>
           <View ref={target("date")} collapsable={false}>
             <Landing on={!!s.landed.date} reduce={reduce}>
-              <Host matchContents>
-                <DatePicker
-                  selection={fromYmd(s.date)}
-                  range={{ end: new Date() }}
-                  displayedComponents={["date"]}
-                  onDateChange={(d) => {
-                    haptic("select");
-                    s.set({ date: toYmd(d) });
-                  }}
-                  modifiers={[datePickerStyle("compact")]}
-                />
-              </Host>
+              <DateField
+                value={fromYmd(s.date)}
+                max={new Date()}
+                onChange={(d) => {
+                  s.set({ date: toYmd(d) });
+                }}
+              />
             </Landing>
           </View>
         </View>

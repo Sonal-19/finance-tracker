@@ -1,14 +1,14 @@
-import { DatePicker, Host, Picker, Text as SText } from "@expo/ui/swift-ui";
-import { datePickerStyle, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { NativeSwitch } from "@/components/native/switch";
+import { Segmented } from "@/components/native/segmented";
+import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -34,7 +34,7 @@ import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { queueAttachment } from "@/lib/outbox";
-import { cropLocalPhoto, cropSavedPhoto } from "@/lib/photo-crop";
+import { canCrop, cropLocalPhoto, cropSavedPhoto } from "@/lib/photo-crop";
 import {
   useAccounts,
   useCategories,
@@ -281,19 +281,19 @@ export default function AddScreen() {
           </Pressable>
         </View>
 
-        <Host style={styles.segment}>
-          <Picker
-            selection={type}
-            onSelectionChange={(v) => {
-              haptic("select");
-              setType(v as "debit" | "credit");
-            }}
-            modifiers={[pickerStyle("segmented")]}
-          >
-            <SText modifiers={[tag("debit")]}>Expense</SText>
-            <SText modifiers={[tag("credit")]}>Income</SText>
-          </Picker>
-        </Host>
+        <Segmented
+          style={styles.segment}
+          value={type}
+          options={
+            [
+              { value: "debit", label: "Expense" },
+              { value: "credit", label: "Income" },
+            ] as const
+          }
+          onChange={(v) => {
+            setType(v as "debit" | "credit");
+          }}
+        />
 
         <View style={styles.amountRow}>
           <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
@@ -353,9 +353,9 @@ export default function AddScreen() {
                 >
                   {eventShown.name}
                 </Text>
-                <Switch
+                <NativeSwitch
                   value={eventOn}
-                  onValueChange={(v) => {
+                  onChange={(v) => {
                     haptic("select");
                     setEventId(v ? eventShown.id : null);
                   }}
@@ -369,18 +369,13 @@ export default function AddScreen() {
             <Text style={[styles.cardLabel, { color: c.foreground }]}>
               Date
             </Text>
-            <Host matchContents>
-              <DatePicker
-                selection={fromYmd(date)}
-                range={{ end: new Date() }}
-                displayedComponents={["date"]}
-                onDateChange={(d) => {
-                  haptic("select");
-                  setDate(toYmd(d));
-                }}
-                modifiers={[datePickerStyle("compact")]}
-              />
-            </Host>
+            <DateField
+              value={fromYmd(date)}
+              max={new Date()}
+              onChange={(d) => {
+                setDate(toYmd(d));
+              }}
+            />
           </View>
         </View>
 
@@ -410,16 +405,24 @@ export default function AddScreen() {
                 setPhotos((list) => list.map((u) => (u === key ? turned : u)));
               } catch {}
             }}
-            onCropLocal={async (key) => {
-              if (!photos.includes(key)) return;
-              Keyboard.dismiss();
-              const cropped = await cropLocalPhoto(key);
-              if (!cropped) return;
-              forgetReceiptImage(key);
-              setPhotos((list) => list.map((u) => (u === key ? cropped : u)));
-            }}
+            onCropLocal={
+              !canCrop
+                ? undefined
+                : async (key) => {
+                    if (!photos.includes(key)) return;
+                    Keyboard.dismiss();
+                    const cropped = await cropLocalPhoto(key);
+                    if (!cropped) return;
+                    forgetReceiptImage(key);
+                    setPhotos((list) =>
+                      list.map((u) => (u === key ? cropped : u)),
+                    );
+                  }
+            }
             onCropSaved={
-              editId ? (a) => void cropSavedPhoto(editId, a) : undefined
+              editId && canCrop
+                ? (a) => void cropSavedPhoto(editId, a)
+                : undefined
             }
             onLongPressSaved={editId ? (a) => removeSaved(a.id) : undefined}
           />

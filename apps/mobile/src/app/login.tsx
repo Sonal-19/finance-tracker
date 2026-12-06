@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useRef, useState } from "react";
 import {

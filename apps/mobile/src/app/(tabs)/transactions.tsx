@@ -1,4 +1,4 @@
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,

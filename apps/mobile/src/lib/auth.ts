@@ -6,6 +6,7 @@ import { forgetCache, queryClient } from "./cache";
 import { haptic } from "./haptics";
 import { useSession } from "./session";
 import { hasLocalData, localEntryCount, moveLocalIntoAccount } from "./upgrade";
+import { PHONE } from "@/lib/platform";
 
 /** Passkeys are made on the website for this domain (the API's RP_ID). */
 const RP_ID = "spentowl.com";
@@ -104,15 +105,15 @@ export async function finishSignIn(token: string) {
   Alert.alert(
     "Bring your entries along?",
     n
-      ? `${n} ${n === 1 ? "entry" : "entries"} you added on this iPhone can move into your account, so they're backed up and on every device.`
-      : "Your budgets and categories from this iPhone can move into your account.",
+      ? `${n} ${n === 1 ? "entry" : "entries"} you added on this ${PHONE} can move into your account, so they're backed up and on every device.`
+      : `Your budgets and categories from this ${PHONE} can move into your account.`,
     [
       {
         text: "Not now",
         style: "cancel",
         onPress: () =>
           Alert.alert(
-            "Kept on this iPhone",
+            `Kept on this ${PHONE}`,
             "They stay here. Sign out and choose “Use without an account” to see them again.",
           ),
       },

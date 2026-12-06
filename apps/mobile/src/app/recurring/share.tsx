@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView } from "@/components/symbol";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,

@@ -1,6 +1,7 @@
+import { NativeSwitch } from "@/components/native/switch";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Card,
   ColorPicker,
@@ -102,9 +103,9 @@ export default function EditBook() {
               spent − received back = due.
             </Text>
           </View>
-          <Switch
+          <NativeSwitch
             value={separate}
-            onValueChange={(v) => {
+            onChange={(v) => {
               haptic("select");
               setSeparate(v);
             }}

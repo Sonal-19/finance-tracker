@@ -1,15 +1,9 @@
+import { NativeSwitch } from "@/components/native/switch";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "expo-symbols";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount, openScan } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
@@ -34,6 +28,7 @@ import { canScan } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
+import { PHONE } from "@/lib/platform";
 
 /** The inbox, with a count of unread ones. */
 function Bell() {
@@ -177,7 +172,7 @@ export default function HomeScreen() {
               <SymbolView name="iphone" size={20} tintColor={c.primary} />
               <View style={styles.flex}>
                 <Text style={[styles.nudgeTitle, { color: c.foreground }]}>
-                  Saved on this iPhone only
+                  Saved on this {PHONE} only
                 </Text>
                 <Text style={[styles.nudgeText, { color: c.muted }]}>
                   Create a free account to back up and sync
@@ -288,9 +283,9 @@ export default function HomeScreen() {
                   Live Activity with today's spending and the Dynamic Island
                 </Text>
               </View>
-              <Switch
+              <NativeSwitch
                 value={liveActivity}
-                onValueChange={(v) => {
+                onChange={(v) => {
                   haptic(v ? "success" : "light");
                   setPrefs({ liveActivity: v });
                 }}
