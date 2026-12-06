@@ -14,6 +14,7 @@ No route, request or response shape changes. Same paths, same `{ success, messag
 - Pilot: categories (validations, service with prepared queries, thin controller).
 - Batch 1: books, accounts + transfers, budgets, goals, events. Old function exports (`resolveAccountId`, `countedBookCond`, …) are now `accountService.*` / `bookService.*`.
 - `jit: true` on `db` (compiled row mappers).
+- Batch 2: transactions. `ownedCategory` → `categoryService.ofType`, `ownedEventId` → `eventService.resolve`; one shared `isUniqueViolation` (`lib/errors.ts`); delete + "skipped" pref for a tagged copy run in one transaction. Summary `days` now ordered by date and categories tie-break on id (both were unordered before). 51-call scenario identical with day order normalised.
 
 Verification for every batch: snapshot `finance_tracker`, restore into a scratch DB per run, run a scripted scenario of every route (reads, writes, error paths) before and after, and diff (timestamps masked). Batch 1: 86 calls, identical; all 39 parameterless GETs identical with `jit` on vs off.
 
@@ -24,7 +25,7 @@ Rules settled so far: `db.query` for one table or nested results; a prepared `se
 Order: smallest and hottest first, so the pattern settles before the big ones.
 
 1. ~~books, accounts + transfers, budgets, goals, events~~
-2. transactions (outbox create/edit, listing): prepared listing per filter shape
+2. ~~transactions~~ (filtered listing stays built per call: too many filter shapes to prepare; get / clientId lookups are prepared)
 3. reports, recurring, reminders + notifications
 4. splits (split the 1.5k-line controller into people / groups / splits / settlements / tagging services), shared recurring
 5. shares + person shares (public), chat, attachments, receipts

@@ -3,6 +3,7 @@ import { db } from "$/db";
 import {
   categoriesTable,
   recurringRulesTable,
+  type TxnType,
   transactionsTable,
 } from "$/db/schema";
 import { AppError, unique } from "$/lib/errors";
@@ -49,6 +50,18 @@ const owned = (userId: number, id: number) =>
   and(eq(categoriesTable.id, id), eq(categoriesTable.userId, userId));
 
 class CategoryService {
+  /** The user's category, and of the transaction's type. */
+  async ofType(userId: number, id: number, type: TxnType) {
+    const cat = await findQuery.execute({ id, userId });
+    if (!cat) return { ok: false as const, message: "Category not found" };
+    if (cat.type !== type)
+      return {
+        ok: false as const,
+        message: `"${cat.name}" is an ${cat.type === "credit" ? "income" : "expense"} category`,
+      };
+    return { ok: true as const, category: cat };
+  }
+
   list(userId: number) {
     return listQuery.execute({ userId });
   }

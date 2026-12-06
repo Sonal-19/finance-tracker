@@ -11,6 +11,7 @@ import {
   transactionsTable,
 } from "$/db/schema";
 import { IS_PROD } from "$/env";
+import { isUniqueViolation } from "$/lib/errors";
 import { accountService } from "$/lib/services/account-service";
 import { bookService } from "$/lib/services/book-service";
 import { clientIp, rateLimitService } from "$/lib/services/rate-limit-service";
@@ -34,7 +35,6 @@ import {
 } from "$/lib/services/share-service";
 import { storageService } from "$/lib/services/storage-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
-import { isUniqueViolation } from "$/lib/services/username-service";
 import { csvEscape, fail, ok } from "$/lib/utils";
 import { formatAmount } from "$/lib/utils/money";
 import { today } from "$/lib/utils/period";

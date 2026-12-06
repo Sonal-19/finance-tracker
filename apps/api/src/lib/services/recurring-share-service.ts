@@ -10,6 +10,7 @@ import {
   usersTable,
 } from "$/db/schema";
 import { amountOf, formatAmount } from "$/lib/utils/money";
+import { categoryService } from "./category-service";
 import { recurringService } from "./recurring-service";
 import { deliver } from "./reminder-service";
 import {
@@ -17,7 +18,6 @@ import {
   sharedCategoryId,
   usersBlocking,
 } from "./split-service";
-import { ownedCategory } from "./transaction-service";
 
 const R = recurringRulesTable;
 const S = recurringSharesTable;
@@ -398,7 +398,7 @@ export async function acceptShare(
 
   let categoryId = pick.categoryId;
   if (categoryId) {
-    const cat = await ownedCategory(userId, categoryId, rule.type);
+    const cat = await categoryService.ofType(userId, categoryId, rule.type);
     if (!cat.ok) return { ok: false, code: 400, message: cat.message };
   } else if (rule.type === "debit") {
     categoryId =

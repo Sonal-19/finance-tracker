@@ -9,6 +9,7 @@ import {
   sharePayButtonModes,
 } from "$/db/schema";
 import { IS_PROD } from "$/env";
+import { isUniqueViolation } from "$/lib/errors";
 import {
   findPersonShare,
   MAX_PENDING_SETTLEMENT_CLAIMS,
@@ -31,7 +32,6 @@ import {
 } from "$/lib/services/share-service";
 import { ownedPeople } from "$/lib/services/split-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
-import { isUniqueViolation } from "$/lib/services/username-service";
 import { csvEscape, fail, ok } from "$/lib/utils";
 import { formatAmount } from "$/lib/utils/money";
 import { today } from "$/lib/utils/period";

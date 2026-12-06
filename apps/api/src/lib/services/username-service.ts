@@ -103,9 +103,3 @@ class UsernameService {
 }
 
 export const usernameService = new UsernameService();
-
-/** Postgres unique-violation (23505), however the driver wraps it. */
-export function isUniqueViolation(e: unknown) {
-  const err = e as { code?: string; errno?: string; cause?: { code?: string } };
-  return [err.code, err.errno, err.cause?.code].includes("23505");
-}

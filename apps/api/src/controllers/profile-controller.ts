@@ -10,6 +10,7 @@ import {
   userBlocksTable,
   usersTable,
 } from "$/db/schema";
+import { isUniqueViolation } from "$/lib/errors";
 import { coreAuthService } from "$/lib/services/core-auth-service";
 import { publicUser } from "$/lib/services/session-service";
 import { systemConfigService } from "$/lib/services/system-config-service";
@@ -20,7 +21,6 @@ import {
 } from "$/lib/services/user-config-service";
 import { deleteUser } from "$/lib/services/user-service";
 import {
-  isUniqueViolation,
   normalizeUsername,
   USERNAME_COOLDOWN_DAYS,
   USERNAME_PATTERN,

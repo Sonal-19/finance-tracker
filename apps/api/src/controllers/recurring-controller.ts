@@ -11,6 +11,7 @@ import {
 } from "$/db/schema";
 import { accountService } from "$/lib/services/account-service";
 import { bookService } from "$/lib/services/book-service";
+import { categoryService } from "$/lib/services/category-service";
 import { recurringService } from "$/lib/services/recurring-service";
 import {
   acceptShare,
@@ -26,7 +27,6 @@ import {
   sourcesOfCopies,
   syncOwnerEdit,
 } from "$/lib/services/recurring-share-service";
-import { ownedCategory } from "$/lib/services/transaction-service";
 import { fail, ok } from "$/lib/utils";
 import { amountOf } from "$/lib/utils/money";
 import { MAX_DAYS_BEFORE, TIME_PATTERN } from "$/lib/utils/reminders";
@@ -215,7 +215,11 @@ export const recurringController = new Elysia({
   .post(
     "/",
     async ({ user, body, status }) => {
-      const cat = await ownedCategory(user.id, body.categoryId, body.type);
+      const cat = await categoryService.ofType(
+        user.id,
+        body.categoryId,
+        body.type,
+      );
       if (!cat.ok) return status(400, fail(cat.message));
       if (body.endDate && body.endDate < body.startDate)
         return status(400, fail("End date must be after start date"));
@@ -283,7 +287,7 @@ export const recurringController = new Elysia({
         );
       const type = body.type ?? rule.type;
       const categoryId = body.categoryId ?? rule.categoryId;
-      const cat = await ownedCategory(user.id, categoryId, type);
+      const cat = await categoryService.ofType(user.id, categoryId, type);
       if (!cat.ok) return status(400, fail(cat.message));
       let accountId: number | undefined;
       if (body.accountId !== undefined) {

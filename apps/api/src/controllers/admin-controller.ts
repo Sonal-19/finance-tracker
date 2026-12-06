@@ -33,6 +33,7 @@ import {
   usersTable,
 } from "$/db/schema";
 import { APP_TZ } from "$/env";
+import { isUniqueViolation } from "$/lib/errors";
 import {
   adminPermissionsOf,
   isMaster,
@@ -43,7 +44,6 @@ import { coreAuthService } from "$/lib/services/core-auth-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
 import { createUser, deleteUser } from "$/lib/services/user-service";
 import {
-  isUniqueViolation,
   normalizeUsername,
   USERNAME_PATTERN,
   usernameService,

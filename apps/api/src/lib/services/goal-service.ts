@@ -87,14 +87,12 @@ class GoalService {
   ) {
     await this.assertOwned(userId, goalId);
     if (amount === 0) throw new AppError(400, "Amount can't be zero");
-    await db
-      .insert(GC)
-      .values({
-        goalId,
-        amount,
-        date: date ?? today(),
-        note: note?.trim() || null,
-      });
+    await db.insert(GC).values({
+      goalId,
+      amount,
+      date: date ?? today(),
+      note: note?.trim() || null,
+    });
     return amount > 0 ? "Money added to goal" : "Withdrawal recorded";
   }
 

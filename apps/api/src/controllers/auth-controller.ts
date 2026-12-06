@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import Elysia, { t } from "elysia";
 import { db } from "$/db";
 import { usersTable } from "$/db/schema";
+import { isUniqueViolation } from "$/lib/errors";
 import { coreAuthService } from "$/lib/services/core-auth-service";
 import { otpService } from "$/lib/services/otp-service";
 import { PasskeyError, passkeyService } from "$/lib/services/passkey-service";
@@ -15,7 +16,6 @@ import { systemConfigService } from "$/lib/services/system-config-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
 import { createUser } from "$/lib/services/user-service";
 import {
-  isUniqueViolation,
   normalizeUsername,
   USERNAME_PATTERN,
   usernameService,

@@ -45,6 +45,13 @@ const ownedQuery = db.query.eventsTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
   .prepare("event_owned");
 
+const idQuery = db.query.eventsTable
+  .findFirst({
+    where: { id: p("id"), userId: p("userId") },
+    columns: { id: true },
+  })
+  .prepare("event_id");
+
 const totalsQuery = db
   .select({ spent, received, count })
   .from(T)
@@ -98,6 +105,15 @@ const datesInOrder = (start?: string | null, end?: string | null) => {
 };
 
 class EventService {
+  /** The user's event, or no event for null / undefined. */
+  async resolve(userId: number, eventId?: number | null) {
+    if (!eventId) return { ok: true as const, id: null };
+    const e = await idQuery.execute({ id: eventId, userId });
+    return e
+      ? { ok: true as const, id: e.id }
+      : { ok: false as const, message: NOT_FOUND };
+  }
+
   private deactivate(userId: number) {
     return db
       .update(E)

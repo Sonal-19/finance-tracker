@@ -22,6 +22,7 @@ import {
   transactionsTable,
   usersTable,
 } from "$/db/schema";
+import { isUniqueViolation } from "$/lib/errors";
 import { accountService } from "$/lib/services/account-service";
 import { bookService } from "$/lib/services/book-service";
 import {
@@ -31,6 +32,7 @@ import {
   sharesGroup,
   splitRooms,
 } from "$/lib/services/chat-service";
+import { eventService } from "$/lib/services/event-service";
 import { rateLimitService } from "$/lib/services/rate-limit-service";
 import {
   endSharesOf,
@@ -56,9 +58,7 @@ import {
   syncShareTransaction,
   usersBlocking,
 } from "$/lib/services/split-service";
-import { ownedEventId } from "$/lib/services/transaction-service";
 import {
-  isUniqueViolation,
   normalizeUsername,
   usernameService,
 } from "$/lib/services/username-service";
@@ -933,7 +933,7 @@ async function prepareSplit(userId: number, body: SplitBody) {
     const book = await bookService.resolve(userId, body.bookId);
     if (!book.ok) return { error: book.message };
   }
-  const event = await ownedEventId(userId, body.eventId);
+  const event = await eventService.resolve(userId, body.eventId);
   if (!event.ok) return { error: event.message };
 
   const meIn = body.participants.some((p) => p.personId === null);
