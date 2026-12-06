@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { categoriesTable, transactionsTable } from "$/db/schema";
+import { AppError } from "$/lib/errors";
 import { bookService } from "$/lib/services/book-service";
 import { amountOf } from "$/lib/utils/money";
 import {
@@ -10,23 +11,24 @@ import {
   type Period,
   previousRange,
   type Range,
+  rangeFor,
   today,
 } from "$/lib/utils/period";
+import type {
+  CalendarQuery,
+  ReportSummaryQuery,
+} from "$/lib/validations/report-validations";
 
 const T = transactionsTable;
 const income = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`;
 const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;
 
 /**
- * Optional narrowing of every report to one account, event and/or book.
- * With no scope at all, only books that count in the user's totals are
- * read; an account or event report shows everything in it.
+ * Optional narrowing to one account, event and/or book. With no scope only
+ * books that count in the user's totals are read; an account or event report
+ * shows everything in it.
  */
-export type ReportScope = {
-  accountId?: number;
-  eventId?: number;
-  bookId?: number;
-};
+type ReportScope = { accountId?: number; eventId?: number; bookId?: number };
 
 const inRange = (userId: number, r: Range, scope: ReportScope = {}) =>
   and(
@@ -66,11 +68,11 @@ function bucketKeys(r: Range, unit: "day" | "month") {
   return keys;
 }
 
-export async function summary(
+async function summary(
   userId: number,
   period: Period,
   r: Range,
-  scope: ReportScope = {},
+  scope: ReportScope,
 ) {
   const prev = previousRange(period, r);
   const unit = bucketUnit(r);
@@ -101,7 +103,7 @@ export async function summary(
       .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
       .where(inRange(userId, r, scope))
       .groupBy(categoriesTable.id, T.type)
-      .orderBy(desc(sql`sum(${T.amount})`)),
+      .orderBy(desc(sql`sum(${T.amount})`), categoriesTable.id),
   ]);
 
   const byKey = new Map(bucketRows.map((b) => [b.key, b]));
@@ -148,19 +150,15 @@ export async function summary(
   };
 }
 
-/** Per-day totals for a calendar month ("yyyy-MM"). */
-export async function calendar(
-  userId: number,
-  month: string,
-  scope: ReportScope = {},
-) {
+async function calendar(userId: number, month: string, scope: ReportScope) {
   const from = `${month}-01`;
   const to = addDays(addMonths(from, 1, 1), -1);
   const rows = await db
     .select({ date: T.date, income, expense })
     .from(T)
     .where(inRange(userId, { from, to }, scope))
-    .groupBy(T.date);
+    .groupBy(T.date)
+    .orderBy(T.date);
   return {
     from,
     to,
@@ -171,3 +169,26 @@ export async function calendar(
     })),
   };
 }
+
+class ReportService {
+  summary(
+    userId: number,
+    { period = "month", date, from, to, ...scope }: ReportSummaryQuery,
+  ) {
+    if (period !== "custom")
+      return summary(userId, period, rangeFor(period, date ?? today()), scope);
+    if (!from || !to || from > to)
+      throw new AppError(400, "Pick a valid from/to date range");
+    return summary(userId, period, { from, to }, scope);
+  }
+
+  /** Per-day totals for a calendar month ("yyyy-MM"). */
+  calendar(
+    userId: number,
+    { month = today().slice(0, 7), ...scope }: CalendarQuery,
+  ) {
+    return calendar(userId, month, scope);
+  }
+}
+
+export const reportService = new ReportService();

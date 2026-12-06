@@ -1,4 +1,4 @@
-import { and, eq, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { db } from "$/db";
 import {
   accountsTable,
@@ -11,7 +11,8 @@ import {
   usersTable,
 } from "$/db/schema";
 import { APP_TZ } from "$/env";
-import { formatAmount } from "$/lib/utils/money";
+import { AppError } from "$/lib/errors";
+import { amountOf, formatAmount } from "$/lib/utils/money";
 import {
   addDaysTo,
   daysLeftText,
@@ -21,9 +22,42 @@ import {
   recurringSlots,
   zonedInstant,
 } from "$/lib/utils/reminders";
+import type {
+  CreateReminder,
+  UpdateReminder,
+} from "$/lib/validations/reminder-validations";
 import { pushService } from "./push-service";
 
 const CHECK_EVERY_MS = 60_000;
+const p = (name: string) => sql.placeholder(name);
+const M = remindersTable;
+const R = recurringRulesTable;
+
+const listQuery = db
+  .select()
+  .from(M)
+  .where(eq(M.userId, p("userId")))
+  // Active first, then by when they next go off.
+  .orderBy(asc(ne(M.status, "active")), asc(M.nextAt))
+  .prepare("reminder_list");
+
+const ownedQuery = db.query.remindersTable
+  .findFirst({ where: { id: p("id"), userId: p("userId") } })
+  .prepare("reminder_owned");
+
+const remindingRulesQuery = db
+  .select({ rule: R, category: categoriesTable.name })
+  .from(R)
+  .innerJoin(categoriesTable, eq(categoriesTable.id, R.categoryId))
+  .where(
+    and(
+      eq(R.userId, p("userId")),
+      eq(R.status, "active"),
+      ne(R.reminder, "off"),
+    ),
+  )
+  .orderBy(asc(R.nextRunDate))
+  .prepare("reminder_rules");
 /** Inbox entries older than this are cleared. */
 const KEEP_DAYS = 90;
 
@@ -90,6 +124,15 @@ export function followingAt(r: SelectReminder, at: Date, now: Date) {
   return next;
 }
 
+/** First time a reminder goes off at or after now: its own date/time, or
+ * for a repeating one already in the past, the next occurrence. */
+function firstAt(r: Pick<SelectReminder, "date" | "time" | "repeat">) {
+  const now = new Date();
+  const at = zonedInstant(r.date, r.time, APP_TZ);
+  if (at > now || r.repeat === "once") return at;
+  return followingAt(r as SelectReminder, at, now) ?? at;
+}
+
 /**
  * Sends reminders every minute, for everyone, whether or not their app is
  * open: recurring rules before they post (`recurringSlots`), and the
@@ -99,6 +142,105 @@ export function followingAt(r: SelectReminder, at: Date, now: Date) {
 class ReminderService {
   #running = false;
   #lastCleanup = 0;
+
+  list(userId: number) {
+    return listQuery.execute({ userId });
+  }
+
+  async create(userId: number, body: CreateReminder) {
+    const nextAt = firstAt(body);
+    if (body.repeat === "once" && nextAt <= new Date())
+      throw new AppError(400, "Pick a time in the future");
+    const [row] = await db
+      .insert(M)
+      .values({
+        ...body,
+        title: body.title.trim(),
+        note: body.note?.trim() || null,
+        userId,
+        nextAt,
+      })
+      .returning();
+    return row!;
+  }
+
+  /** A new time, or turning it back on, reschedules from now. */
+  async update(userId: number, id: number, body: UpdateReminder) {
+    const r = await ownedQuery.execute({ id, userId });
+    if (!r) throw new AppError(404, "Reminder not found");
+    const merged = {
+      date: body.date ?? r.date,
+      time: body.time ?? r.time,
+      repeat: body.repeat ?? r.repeat,
+    };
+    const timing =
+      merged.date !== r.date ||
+      merged.time !== r.time ||
+      merged.repeat !== r.repeat;
+    const resume = body.status === "active" && r.status !== "active";
+    const nextAt = timing || resume ? firstAt(merged) : r.nextAt;
+    if ((timing || resume) && merged.repeat === "once" && nextAt <= new Date())
+      throw new AppError(400, "Pick a time in the future");
+    const [row] = await db
+      .update(M)
+      .set({
+        ...merged,
+        ...(body.title !== undefined && { title: body.title.trim() }),
+        ...(body.note !== undefined && { note: body.note?.trim() || null }),
+        nextAt,
+        ...(body.status === "paused" &&
+          r.status !== "paused" && { status: "paused", pausedAt: new Date() }),
+        ...((resume || (timing && r.status === "done")) && {
+          status: "active",
+          pausedAt: null,
+          doneAt: null,
+        }),
+      })
+      .where(and(eq(M.id, r.id), eq(M.userId, userId)))
+      .returning();
+    return {
+      reminder: row!,
+      message:
+        body.status === "paused"
+          ? "Reminder paused"
+          : resume
+            ? "Reminder on again"
+            : "Reminder saved",
+    };
+  }
+
+  async remove(userId: number, id: number) {
+    const [row] = await db
+      .delete(M)
+      .where(and(eq(M.id, id), eq(M.userId, userId)))
+      .returning({ id: M.id });
+    if (!row) throw new AppError(404, "Reminder not found");
+  }
+
+  /** Reminders coming up from recurring rules (next MAX_DAYS_BEFORE days). */
+  async upcoming(userId: number) {
+    const now = new Date();
+    const horizon = addDaysTo(localDate(now), MAX_DAYS_BEFORE + 1);
+    const rules = await remindingRulesQuery.execute({ userId });
+    return rules
+      .filter(
+        ({ rule }) =>
+          rule.nextRunDate <= horizon &&
+          (!rule.endDate || rule.nextRunDate <= rule.endDate),
+      )
+      .map(({ rule, category }) => ({
+        recurringId: rule.id,
+        title: rule.note?.trim() || category,
+        type: rule.type,
+        amount: amountOf(rule.amount),
+        runDate: rule.nextRunDate,
+        reminder: rule.reminder,
+        slots: recurringSlots(rule, rule.nextRunDate, APP_TZ)
+          .filter((s) => s.at > now)
+          .map((s) => ({ at: s.at, daysLeft: s.daysLeft })),
+      }))
+      .filter((r) => r.slots.length);
+  }
 
   start() {
     const timer = setInterval(() => void this.runOnce(), CHECK_EVERY_MS);
