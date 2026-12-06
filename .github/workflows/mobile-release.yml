@@ -21,6 +21,7 @@
 # Optional store uploads (skipped when unset):
 #   vars.GCP_WIF_PROVIDER + vars.GCP_PLAY_SERVICE_ACCOUNT  → upload the .aab to Play
 #       (track vars.PLAY_TRACK, default internal; Workload Identity Federation, no JSON key)
+#       Set both with `bun play:setup` (apps/mobile/scripts/setup-play-ci.sh).
 #   vars.IOS_UPLOAD = true  → also upload the .ipa to App Store Connect (TestFlight)
 
 name: Mobile release
@@ -170,7 +171,7 @@ jobs:
           echo "aab=apps/mobile/dist/$base.aab" >> "$GITHUB_OUTPUT"
           ls -la dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
           path: apps/mobile/dist/*
@@ -307,7 +308,7 @@ jobs:
             echo "Uploaded to App Store Connect (TestFlight)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios-${{ steps.version.outputs.name }}-${{ steps.version.outputs.build }}
           path: apps/mobile/dist/*
