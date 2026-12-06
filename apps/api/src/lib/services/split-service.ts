@@ -25,8 +25,8 @@ import {
   usersTable,
 } from "$/db/schema";
 import { amountOf, formatAmount } from "$/lib/utils/money";
-import { defaultAccountId } from "./account-service";
-import { defaultBookId } from "./book-service";
+import { accountService } from "./account-service";
+import { bookService } from "./book-service";
 
 /** `personId: null` = the user themself. `value` meaning depends on the method. */
 export type Participant = { personId: number | null; value?: number };
@@ -377,8 +377,9 @@ export async function syncShareTransaction(
   myShare: number,
 ) {
   const accountId =
-    split.accountId ?? (await defaultAccountId(split.userId, tx));
-  const bookId = split.bookId ?? (await defaultBookId(split.userId, tx));
+    split.accountId ?? (await accountService.defaultId(split.userId, tx));
+  const bookId =
+    split.bookId ?? (await bookService.defaultId(split.userId, tx));
   const [existing] = await tx
     .select()
     .from(transactionsTable)
@@ -667,8 +668,8 @@ export async function syncSharedTransactions(
           (await matchSharedCategory(tx, t.userId, split.categoryId))
             ?.categoryId ??
           (await sharedCategoryId(tx, t.userId)),
-        accountId: await defaultAccountId(t.userId, tx),
-        bookId: await defaultBookId(t.userId, tx),
+        accountId: await accountService.defaultId(t.userId, tx),
+        bookId: await bookService.defaultId(t.userId, tx),
         sharedSplitId: split.id,
       });
     }

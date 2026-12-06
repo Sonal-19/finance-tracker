@@ -2,8 +2,16 @@
 
 The root `CLAUDE.md` rules apply. Feature map; details live in the named files' comments.
 
+## Module shape (reference: `categories`; rollout in `docs/api-refactor-plan.md`)
+
+- **Schema**: one table per file `db/schema/<area>/<table>.sql.ts`, `snakeCase.table(...)`, no column-name strings (only index/constraint/enum names). Relations in `db/relations.ts` (`defineRelations`, v2). Any schema edit: `drizzle-kit generate` into a scratch dir and diff, since deploy runs `db:push --force`.
+- **Validation**: `lib/validations/<module>-validations.ts` (TypeBox schemas + `.static` types), shared bits in `_common.ts`. This is the contract; the web's zod files copy it.
+- **Service**: `lib/services/<module>-service.ts`, a class singleton. Reads use `db.query` with `where` objects; fixed-shape queries are module-level `sql.placeholder` + `.prepare("<module>_<op>")`, run with `.execute()`. Multi-step writes take `tx: TX` (or `Executor`). Expected failures `throw new AppError(status, message)`; unique violations via `unique(fn, message)`.
+- **Controller**: `controllers/<module>-controller.ts`, one line per route: validate, call the service, `ok(data, message)`. No try/catch, no db: `errorHandler` (`lib/errors.ts`) maps `AppError` to `fail()` and logs everything else as a 500.
+- Comments only for the why that the code can't say.
+
 - **Auth**: Bearer token (iPhone) or cookie (web). Login takes email or username (`@` ⇒ email); passkeys (`passkey-service.ts`, `@passwordless-id/webauthn`) call the same `startSession`. `RP_ID` is `spentowl.com` in prod, `localhost` in dev. Sign-up email code only while `SYSTEM_CONFIG.AUTH.REGISTRATION_OTP_REQUIRED` (needs SMTP in prod). Sign-up and admin creation share `createUser` (`user-service.ts`), which seeds categories/accounts/books. App requests send `x-app-platform/version/build` (`readAppInfo`), stored in `auths.details.app`. Session expiry extends at most hourly.
-- **Balances**: one query of correlated subqueries answered by `transactions_account_idx` / `transfers_*_account_idx` (index-only); keep new per-account sums on that pattern. In a single-table drizzle select, columns inside `sql\`` lose their table prefix, so spell out `"accounts"."id"`. Balance = opening + credits − debits − transfers out + transfers in (`accountBalances`).
+- **Balances**: one query of correlated subqueries answered by `transactions_account_idx` / `transfers_*_account_idx` (index-only); keep new per-account sums on that pattern. In a single-table drizzle select, columns inside `sql\`` lose their table prefix, so spell out `"accounts"."id"`. Balance = opening + credits − debits − transfers out + transfers in (`accountService.balances`).
 - **Books** (`book-service.ts`): `totals` is `included` or `separate` (paid on someone's behalf: spent − received back = outstanding). `splits.book_id` null = default book; a report scoped to an account or event counts every book.
 - **Events**: optional `event_id`; one active per user (`active_since`), auto-deactivates after its end date.
 - **Split & share** (`split-service.ts`): people (no accounts), optional groups, per-person shares (`person_id` null = the user), settlements. For a person linked to a user, every screen uses `combinedBalances` (the user's books + the other side's, mirrored); the other side's entries are read-only (`counterpartActivity`). `syncShareTransaction` keeps the user's own share in sync.

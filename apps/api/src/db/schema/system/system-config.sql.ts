@@ -1,4 +1,4 @@
-import { pgTable } from "drizzle-orm/pg-core";
+import { snakeCase } from "drizzle-orm/pg-core";
 import { FX_FALLBACK_USD_INR } from "$/env";
 import { DEFAULT_SHORTCUTS } from "$/lib/utils/shortcuts";
 import { DEFAULT_PRESET, type ThemeColors } from "$/lib/utils/theme";
@@ -70,11 +70,11 @@ export const SYSTEM_CONFIG = {
 export type SystemConfig = typeof SYSTEM_CONFIG;
 
 /** Singleton: only the row with id = 1 is ever read or written. */
-export const systemConfigTable = pgTable("system_config", (pg) => ({
-  id: pg.integer("id").primaryKey(),
-  config: pg.jsonb("config").$type<SystemConfig>().notNull(),
+export const systemConfigTable = snakeCase.table("system_config", (pg) => ({
+  id: pg.integer().primaryKey(),
+  config: pg.jsonb().$type<SystemConfig>().notNull(),
   updatedAt: pg
-    .timestamp("updated_at", { withTimezone: true })
+    .timestamp({ withTimezone: true })
     .defaultNow()
     .notNull()
     .$onUpdate(() => new Date()),

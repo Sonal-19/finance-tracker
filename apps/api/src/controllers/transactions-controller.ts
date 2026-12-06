@@ -7,9 +7,9 @@ import {
   transactionsTable,
   txnTypes,
 } from "$/db/schema";
-import { resolveAccountId } from "$/lib/services/account-service";
+import { accountService } from "$/lib/services/account-service";
 import { sweepOrphanAttachments } from "$/lib/services/attachment-service";
-import { resolveBookId } from "$/lib/services/book-service";
+import { bookService } from "$/lib/services/book-service";
 import { foreignCurrencies, fxService } from "$/lib/services/fx-service";
 import {
   getTransaction,
@@ -239,8 +239,8 @@ export const transactionsController = new Elysia({
       // Independent lookups: one round of queries instead of five in a row.
       const [cat, account, book, event, money] = await Promise.all([
         ownedCategory(user.id, body.categoryId, body.type),
-        resolveAccountId(user.id, body.accountId),
-        resolveBookId(user.id, body.bookId),
+        accountService.resolve(user.id, body.accountId),
+        bookService.resolve(user.id, body.bookId),
         ownedEventId(user.id, body.eventId),
         convert(body.amount, currency, body.date, fxRate),
       ]);
@@ -292,13 +292,13 @@ export const transactionsController = new Elysia({
         body.accountId !== undefined &&
         body.accountId !== existing.account.id
       ) {
-        const account = await resolveAccountId(user.id, body.accountId);
+        const account = await accountService.resolve(user.id, body.accountId);
         if (!account.ok) return status(400, fail(account.message));
         accountId = account.id;
       }
       let bookId: number | undefined;
       if (body.bookId !== undefined && body.bookId !== existing.book.id) {
-        const book = await resolveBookId(user.id, body.bookId);
+        const book = await bookService.resolve(user.id, body.bookId);
         if (!book.ok) return status(400, fail(book.message));
         bookId = book.id;
       }

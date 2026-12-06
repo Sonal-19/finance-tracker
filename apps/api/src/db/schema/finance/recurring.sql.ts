@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "../users/users.sql";
 import { accountsTable } from "./accounts.sql";
 import { booksTable } from "./books.sql";
@@ -30,51 +30,46 @@ export type ReminderCadence = (typeof reminderCadences)[number];
 export const reminderCadenceEnum = pgEnum("reminder_cadence", reminderCadences);
 
 /** A rule that auto-posts a transaction every period (rent, salary, EMI…). */
-export const recurringRulesTable = pgTable(
+export const recurringRulesTable = snakeCase.table(
   "recurring_rules",
   (pg) => ({
     id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    type: txnTypeEnum("type").notNull(),
+    type: txnTypeEnum().notNull(),
     amount: pg.bigint({ mode: "number" }).notNull(),
     categoryId: pg
-      .integer("category_id")
+      .integer()
       .notNull()
       .references(() => categoriesTable.id),
     accountId: pg
-      .integer("account_id")
+      .integer()
       .notNull()
       .references(() => accountsTable.id),
     bookId: pg
-      .integer("book_id")
+      .integer()
       .notNull()
       .references(() => booksTable.id),
     note: pg.text(),
-    frequency: frequencyEnum("frequency").notNull(),
-    startDate: pg.date("start_date", { mode: "string" }).notNull(),
-    endDate: pg.date("end_date", { mode: "string" }),
-    nextRunDate: pg.date("next_run_date", { mode: "string" }).notNull(),
-    status: recurringStatusEnum("status").notNull().default("active"),
-    reminder: recurringReminderModeEnum("reminder")
-      .notNull()
-      .default("default"),
+    frequency: frequencyEnum().notNull(),
+    startDate: pg.date({ mode: "string" }).notNull(),
+    endDate: pg.date({ mode: "string" }),
+    nextRunDate: pg.date({ mode: "string" }).notNull(),
+    status: recurringStatusEnum().notNull().default("active"),
+    reminder: recurringReminderModeEnum().notNull().default("default"),
     /** `custom` only: how many days before the run date (0 = on the day). */
-    reminderDaysBefore: pg.integer("reminder_days_before"),
+    reminderDaysBefore: pg.integer(),
     /** `custom` only: time of day, `HH:mm` in APP_TZ. */
-    reminderTime: pg.text("reminder_time"),
+    reminderTime: pg.text(),
     /** `custom` only: every day until the run date, or just once. */
-    reminderCadence: reminderCadenceEnum("reminder_cadence"),
-    pausedAt: pg.timestamp("paused_at", { withTimezone: true }),
-    completedAt: pg.timestamp("completed_at", { withTimezone: true }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    reminderCadence: reminderCadenceEnum(),
+    pausedAt: pg.timestamp({ withTimezone: true }),
+    completedAt: pg.timestamp({ withTimezone: true }),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: pg
-      .timestamp("updated_at", { withTimezone: true })
+      .timestamp({ withTimezone: true })
       .defaultNow()
       .notNull()
       .$onUpdate(() => new Date()),

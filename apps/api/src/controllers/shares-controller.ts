@@ -11,8 +11,8 @@ import {
   transactionsTable,
 } from "$/db/schema";
 import { IS_PROD } from "$/env";
-import { resolveAccountId } from "$/lib/services/account-service";
-import { ownedBook } from "$/lib/services/book-service";
+import { accountService } from "$/lib/services/account-service";
+import { bookService } from "$/lib/services/book-service";
 import { clientIp, rateLimitService } from "$/lib/services/rate-limit-service";
 import { deliver } from "$/lib/services/reminder-service";
 import {
@@ -120,7 +120,7 @@ export const sharesController = new Elysia({
   .post(
     "/",
     async ({ user, body, status }) => {
-      const book = await ownedBook(user.id, body.bookId);
+      const book = await bookService.owned(user.id, body.bookId);
       if (!book) return status(404, fail("Book not found"));
       if (backwardsPeriod(body)) return status(400, fail(BACKWARDS));
       const { bookId, ...rest } = body;
@@ -209,8 +209,8 @@ export const sharesController = new Elysia({
       if (claim.status !== "pending")
         return status(409, fail("You already answered this one"));
       const [book, account, [category]] = await Promise.all([
-        ownedBook(user.id, claim.bookId),
-        resolveAccountId(user.id, body.accountId),
+        bookService.owned(user.id, claim.bookId),
+        accountService.resolve(user.id, body.accountId),
         // "Refund" when the user still has it, else their first income category.
         db
           .select({ id: categoriesTable.id })

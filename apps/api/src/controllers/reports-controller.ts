@@ -1,5 +1,5 @@
 import Elysia, { t } from "elysia";
-import { totalBalance } from "$/lib/services/account-service";
+import { accountService } from "$/lib/services/account-service";
 import { calendar, summary } from "$/lib/services/report-service";
 import { fail, ok } from "$/lib/utils";
 import { periods, rangeFor, today } from "$/lib/utils/period";
@@ -70,5 +70,5 @@ export const reportsController = new Elysia({
   )
   /** Sum of all active accounts' balances. */
   .get("/balance", async ({ user }) =>
-    ok({ balance: await totalBalance(user.id) }),
+    ok({ balance: await accountService.totalBalance(user.id) }),
   );

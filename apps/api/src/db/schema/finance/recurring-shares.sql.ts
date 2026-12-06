@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "../users/users.sql";
+import { peopleTable } from "./people.sql";
 import { recurringRulesTable } from "./recurring.sql";
-import { peopleTable } from "./splits.sql";
 
 /** `pending` = waiting for the tagged user, `accepted` = their own copy of
  * the rule runs (`copy_rule_id`), `declined` = they said no or left. */
@@ -23,41 +23,38 @@ export const recurringShareStatusEnum = pgEnum(
  * account for `amount` (their share) that follows the owner's schedule;
  * the owner's edits are copied over and notified (`recurring-share-service`).
  */
-export const recurringSharesTable = pgTable(
+export const recurringSharesTable = snakeCase.table(
   "recurring_shares",
   (pg) => ({
     id: pg.serial().primaryKey(),
     ruleId: pg
-      .integer("rule_id")
+      .integer()
       .notNull()
       .references(() => recurringRulesTable.id, { onDelete: "cascade" }),
     ownerId: pg
-      .integer("owner_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     personId: pg
-      .integer("person_id")
+      .integer()
       .notNull()
       .references(() => peopleTable.id, { onDelete: "cascade" }),
     /** The tagged person's account (people.linked_user_id when shared). */
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     /** Their share per occurrence, smallest INR unit. */
     amount: pg.bigint({ mode: "number" }).notNull(),
-    status: recurringShareStatusEnum("status").notNull().default("pending"),
+    status: recurringShareStatusEnum().notNull().default("pending"),
     /** Their own rule, once accepted. */
     copyRuleId: pg
-      .integer("copy_rule_id")
+      .integer()
       .references(() => recurringRulesTable.id, { onDelete: "set null" }),
-    decidedAt: pg.timestamp("decided_at", { withTimezone: true }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    decidedAt: pg.timestamp({ withTimezone: true }),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: pg
-      .timestamp("updated_at", { withTimezone: true })
+      .timestamp({ withTimezone: true })
       .defaultNow()
       .notNull()
       .$onUpdate(() => new Date()),

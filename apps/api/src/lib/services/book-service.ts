@@ -1,98 +1,42 @@
-import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { type DB, db, type TX } from "$/db";
 import {
-  booksTable,
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  type Placeholder,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { db, type Executor } from "$/db";
+import {
+  booksTable as B,
+  categoriesTable,
   paymentClaimsTable,
-  recurringRulesTable,
-  splitsTable,
-  transactionsTable,
+  recurringRulesTable as R,
+  splitsTable as S,
+  transactionsTable as T,
 } from "$/db/schema";
+import { AppError, unique } from "$/lib/errors";
 import { DEFAULT_BOOK } from "$/lib/utils/defaults";
 import { amountOf } from "$/lib/utils/money";
+import type {
+  CreateBook,
+  UpdateBook,
+} from "$/lib/validations/book-validations";
 
-export { DEFAULT_BOOK };
+const p = (name: string) => sql.placeholder(name);
+const DUPLICATE = "You already have a book with this name";
+const NOT_FOUND = "Book not found";
 
-/** Every new user starts with one book that counts in their totals. */
-export async function seedDefaultBooks(tx: DB | TX, userId: number) {
-  return tx
-    .insert(booksTable)
-    .values({ ...DEFAULT_BOOK, userId, defaultSince: new Date() })
-    .returning();
-}
-
-/** The user's default book, else their oldest active one. */
-export async function defaultBookId(userId: number, tx: DB | TX = db) {
-  const [row] = await tx
-    .select({ id: booksTable.id })
-    .from(booksTable)
-    .where(and(eq(booksTable.userId, userId), eq(booksTable.status, "active")))
-    .orderBy(sql`${booksTable.defaultSince} nulls last`, booksTable.id)
-    .limit(1);
-  if (row) return row.id;
-  // Safety net: a user with no books gets the default one.
-  const created = await seedDefaultBooks(tx, userId);
-  return created[0]!.id;
-}
-
-const ownedBookQuery = db
-  .select()
-  .from(booksTable)
-  .where(
-    and(
-      eq(booksTable.id, sql.placeholder("id")),
-      eq(booksTable.userId, sql.placeholder("userId")),
-    ),
-  )
-  .limit(1)
-  .prepare("owned_book");
-
-export async function ownedBook(userId: number, id: number) {
-  const [b] = await ownedBookQuery.execute({ id, userId });
-  return b;
-}
-
-/** Resolves a requested book (must be the user's and not archived) or the default one. */
-export async function resolveBookId(userId: number, requested?: number | null) {
-  if (!requested) return { ok: true as const, id: await defaultBookId(userId) };
-  const b = await ownedBook(userId, requested);
-  if (!b) return { ok: false as const, message: "Book not found" };
-  if (b.status === "archived")
-    return { ok: false as const, message: `"${b.name}" is archived` };
-  return { ok: true as const, id: b.id };
-}
-
-/**
- * Which transactions count in the user's own income/expense numbers: one
- * book when asked for, otherwise every book whose totals are `included`
- * (so money paid on someone's behalf stays out of reports and budgets).
- */
-export function countedBookCond(userId: number, bookId?: number): SQL {
-  const T = transactionsTable;
-  if (bookId) return eq(T.bookId, bookId);
-  return inArray(
-    T.bookId,
-    db
-      .select({ id: booksTable.id })
-      .from(booksTable)
-      .where(
-        and(eq(booksTable.userId, userId), eq(booksTable.totals, "included")),
-      ),
-  );
-}
-
-const B = booksTable;
-const T = transactionsTable;
-const R = recurringRulesTable;
-const S = splitsTable;
-
-// Correlated subqueries on `transactions_book_idx` (book id, type, amount),
-// so the list is one round trip answered from indexes. The table name is
-// spelled out because drizzle drops it from columns in a single-table select.
+// Correlated subqueries on `transactions_book_idx` (book id, type, amount):
+// one round trip answered from indexes. drizzle drops the table prefix in a
+// single-table select, so the outer column is spelled out.
 const ofBook = (column: string) => sql.raw(`${column} = "books"."id"`);
 const txnSum = (type: "credit" | "debit") =>
   sql<string>`(select coalesce(sum(t.amount), 0) from ${T} t where ${ofBook("t.book_id")} and t.type = ${sql.raw(`'${type}'`)})`;
-
 const summaryColumns = {
+  book: B,
   spent: txnSum("debit"),
   received: txnSum("credit"),
   count: sql<number>`(select count(*) from ${T} t where ${ofBook("t.book_id")})::int`,
@@ -103,28 +47,219 @@ const summaryColumns = {
     + (select count(*) from ${S} s where ${ofBook("s.book_id")})
   )::int`,
 };
+const byDefaultFirst = [sql`${B.defaultSince} nulls last`, B.id] as const;
 
-/** Books with what was spent and received in each (rupees). */
-export async function bookSummaries(userId: number, bookId?: number) {
-  const rows = await db
-    .select({ book: B, ...summaryColumns })
-    .from(B)
-    .where(and(eq(B.userId, userId), bookId ? eq(B.id, bookId) : undefined))
-    .orderBy(sql`${B.defaultSince} nulls last`, B.id);
-  return rows.map(({ book, ...r }) => {
-    const spent = amountOf(r.spent);
-    const received = amountOf(r.received);
+const summariesQuery = db
+  .select(summaryColumns)
+  .from(B)
+  .where(eq(B.userId, p("userId")))
+  .orderBy(...byDefaultFirst)
+  .prepare("book_summaries");
+
+const summaryQuery = db
+  .select(summaryColumns)
+  .from(B)
+  .where(and(eq(B.userId, p("userId")), eq(B.id, p("id"))))
+  .prepare("book_summary");
+
+const ownedQuery = db.query.booksTable
+  .findFirst({ where: { id: p("id"), userId: p("userId") } })
+  .prepare("book_owned");
+
+const spendByCategoryQuery = db
+  .select({
+    id: categoriesTable.id,
+    name: categoriesTable.name,
+    icon: categoriesTable.icon,
+    color: categoriesTable.color,
+    total: sql<string>`sum(${T.amount})`,
+    count: sql<number>`count(*)::int`,
+  })
+  .from(T)
+  .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
+  .where(
+    and(
+      eq(T.userId, p("userId")),
+      eq(T.bookId, p("bookId")),
+      eq(T.type, "debit"),
+    ),
+  )
+  .groupBy(categoriesTable.id)
+  .orderBy(desc(sql`sum(${T.amount})`))
+  .prepare("book_spend_by_category");
+
+type SummaryRow = Awaited<ReturnType<typeof summariesQuery.execute>>[number];
+const toSummary = ({ book, ...r }: SummaryRow) => {
+  const spent = amountOf(r.spent);
+  const received = amountOf(r.received);
+  return {
+    ...book,
+    spent,
+    received,
+    /** Spent on someone's behalf and not yet received back. */
+    outstanding: spent - received,
+    count: r.count,
+    /** "I've paid" reports from share links waiting for a decision. */
+    pendingClaims: r.pendingClaims,
+    /** Transactions, recurring rules and splits referencing this book. */
+    usage: r.usage,
+  };
+};
+
+class BookService {
+  /** Every new user starts with one book that counts in their totals. */
+  seedDefaults(ex: Executor, userId: number) {
+    return ex
+      .insert(B)
+      .values({ ...DEFAULT_BOOK, userId, defaultSince: new Date() })
+      .returning();
+  }
+
+  /** The user's default book, else their oldest active one (created if none). */
+  async defaultId(userId: number, ex: Executor = db) {
+    const [row] = await ex
+      .select({ id: B.id })
+      .from(B)
+      .where(and(eq(B.userId, userId), eq(B.status, "active")))
+      .orderBy(...byDefaultFirst)
+      .limit(1);
+    return row?.id ?? (await this.seedDefaults(ex, userId))[0]!.id;
+  }
+
+  owned(userId: number, id: number) {
+    return ownedQuery.execute({ id, userId });
+  }
+
+  /** A requested book (the user's, not archived) or the default one. */
+  async resolve(userId: number, requested?: number | null) {
+    if (!requested)
+      return { ok: true as const, id: await this.defaultId(userId) };
+    const b = await this.owned(userId, requested);
+    if (!b) return { ok: false as const, message: NOT_FOUND };
+    if (b.status === "archived")
+      return { ok: false as const, message: `"${b.name}" is archived` };
+    return { ok: true as const, id: b.id };
+  }
+
+  /**
+   * Which transactions count in the user's own income/expense numbers: one
+   * book when asked for, else every `included` book (money paid on someone's
+   * behalf stays out of reports and budgets).
+   */
+  countedCond(
+    userId: number | Placeholder,
+    bookId?: number | Placeholder,
+  ): SQL {
+    if (bookId) return eq(T.bookId, bookId);
+    return inArray(
+      T.bookId,
+      db
+        .select({ id: B.id })
+        .from(B)
+        .where(and(eq(B.userId, userId), eq(B.totals, "included"))),
+    );
+  }
+
+  async list(userId: number) {
+    return (await summariesQuery.execute({ userId })).map(toSummary);
+  }
+
+  async summary(userId: number, id: number) {
+    const [row] = await summaryQuery.execute({ userId, id });
+    if (!row) throw new AppError(404, NOT_FOUND);
+    return toSummary(row);
+  }
+
+  async detail(userId: number, id: number) {
+    const [book, byCategory] = await Promise.all([
+      this.summary(userId, id),
+      spendByCategoryQuery.execute({ userId, bookId: id }),
+    ]);
     return {
-      ...book,
-      spent,
-      received,
-      /** Spent on someone's behalf and not yet received back. */
-      outstanding: spent - received,
-      count: r.count,
-      /** "I've paid" reports from share links waiting for a decision. */
-      pendingClaims: r.pendingClaims,
-      /** Transactions, recurring rules and splits referencing this book. */
-      usage: r.usage,
+      book,
+      byCategory: byCategory.map((c) => ({ ...c, total: amountOf(c.total) })),
     };
-  });
+  }
+
+  async create(userId: number, body: CreateBook) {
+    const [row] = await unique(
+      () =>
+        db
+          .insert(B)
+          .values({
+            ...body,
+            name: body.name.trim(),
+            note: body.note?.trim() || null,
+            userId,
+          })
+          .returning(),
+      DUPLICATE,
+    );
+    return row!;
+  }
+
+  /** Returns the message for what changed (archived / restored / updated). */
+  async update(userId: number, id: number, body: UpdateBook) {
+    const book = await this.owned(userId, id);
+    if (!book) throw new AppError(404, NOT_FOUND);
+    if (body.status === "archived" && book.defaultSince)
+      throw new AppError(
+        400,
+        "Make another book the default before archiving this one",
+      );
+    const statusChanged = body.status && body.status !== book.status;
+    await unique(
+      () =>
+        db
+          .update(B)
+          .set({
+            ...body,
+            ...(body.name && { name: body.name.trim() }),
+            ...(body.note !== undefined && { note: body.note?.trim() || null }),
+            ...(statusChanged && {
+              archivedAt: body.status === "archived" ? new Date() : null,
+            }),
+          })
+          .where(and(eq(B.id, id), eq(B.userId, userId))),
+      DUPLICATE,
+    );
+    if (body.status === "archived") return `${book.name} archived`;
+    if (body.status === "active" && book.status === "archived")
+      return `${book.name} restored`;
+    return "Book updated";
+  }
+
+  async makeDefault(userId: number, id: number) {
+    const book = await this.owned(userId, id);
+    if (!book) throw new AppError(404, NOT_FOUND);
+    if (book.status === "archived")
+      throw new AppError(400, "Restore the book first");
+    await db.transaction(async (tx) => {
+      await tx
+        .update(B)
+        .set({ defaultSince: null })
+        .where(and(eq(B.userId, userId), isNotNull(B.defaultSince)));
+      await tx
+        .update(B)
+        .set({ defaultSince: new Date() })
+        .where(and(eq(B.id, id), eq(B.userId, userId)));
+    });
+    return book;
+  }
+
+  /** Only an unused, non-default book can go; others are archived instead. */
+  async remove(userId: number, id: number) {
+    const book = await this.summary(userId, id);
+    if (book.defaultSince)
+      throw new AppError(400, "You can't delete your default book");
+    if (book.usage > 0)
+      throw new AppError(
+        409,
+        `${book.name} has ${book.usage} ${book.usage === 1 ? "record" : "records"}. Archive it instead to keep your history.`,
+      );
+    await db.delete(B).where(and(eq(B.id, id), eq(B.userId, userId)));
+    return book;
+  }
 }
+
+export const bookService = new BookService();

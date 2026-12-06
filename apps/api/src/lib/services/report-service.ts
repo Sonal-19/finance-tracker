@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { categoriesTable, transactionsTable } from "$/db/schema";
-import { countedBookCond } from "$/lib/services/book-service";
+import { bookService } from "$/lib/services/book-service";
 import { amountOf } from "$/lib/utils/money";
 import {
   addDays,
@@ -36,7 +36,7 @@ const inRange = (userId: number, r: Range, scope: ReportScope = {}) =>
     scope.accountId ? eq(T.accountId, scope.accountId) : undefined,
     scope.eventId ? eq(T.eventId, scope.eventId) : undefined,
     scope.bookId || !(scope.accountId || scope.eventId)
-      ? countedBookCond(userId, scope.bookId)
+      ? bookService.countedCond(userId, scope.bookId)
       : undefined,
   );
 

@@ -1,0 +1,49 @@
+import Elysia from "elysia";
+import { fail } from "$/lib/utils";
+
+/** Expected failure: becomes `status(code, fail(message, data))`. */
+export class AppError extends Error {
+  constructor(
+    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 423 | 429,
+    message: string,
+    readonly data: unknown = null,
+  ) {
+    super(message);
+  }
+}
+
+/** Postgres unique-violation (23505), however the driver wraps it. */
+export function isUniqueViolation(e: unknown) {
+  const err = e as {
+    code?: string;
+    errno?: string;
+    cause?: { code?: string; errno?: string };
+  };
+  return [err.code, err.errno, err.cause?.code, err.cause?.errno].includes(
+    "23505",
+  );
+}
+
+/** Runs `fn`, turning a unique violation into a 409 with `message`. */
+export async function unique<T>(fn: () => Promise<T>, message: string) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new AppError(409, message);
+    throw e;
+  }
+}
+
+/** One error path for every route: services throw, controllers stay thin.
+ * Elysia's own validation / not-found responses pass through untouched. */
+export const errorHandler = new Elysia({ name: "error_handler" }).onError(
+  { as: "global" },
+  ({ error, code, path, request, status }) => {
+    if (error instanceof AppError)
+      return status(error.status, { ...fail(error.message), data: error.data });
+    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE")
+      return;
+    console.error(`${request.method} ${path}`, error);
+    return status(500, fail("Something went wrong. Please try again."));
+  },
+);

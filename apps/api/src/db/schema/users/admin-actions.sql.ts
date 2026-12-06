@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "./users.sql";
 
 /** What an admin did to an account, shown on the admin Activity page. */
@@ -21,27 +21,24 @@ export const adminActionTypeEnum = pgEnum(
   adminActionTypes,
 );
 
-export const adminActionsTable = pgTable(
+export const adminActionsTable = snakeCase.table(
   "admin_actions",
   (pg) => ({
-    id: pg.serial("id").primaryKey(),
+    id: pg.serial().primaryKey(),
     /** null once that admin deletes their account */
-    adminId: pg.integer("admin_id").references(() => usersTable.id, {
+    adminId: pg.integer().references(() => usersTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
     }),
     /** null once the target deletes their account */
-    targetUserId: pg.integer("target_user_id").references(() => usersTable.id, {
+    targetUserId: pg.integer().references(() => usersTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
     }),
-    action: adminActionTypeEnum("action").notNull(),
+    action: adminActionTypeEnum().notNull(),
     /** Small context, e.g. `{ device }` or `{ from, to }`; never amounts. */
-    details: pg.jsonb("details").$type<Record<string, string | number>>(),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    details: pg.jsonb().$type<Record<string, string | number>>(),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     index("admin_actions_admin_idx").on(t.adminId),

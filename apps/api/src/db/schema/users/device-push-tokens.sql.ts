@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "./users.sql";
 
 /** `apns` = iOS app (token sent straight to Apple), `fcm` = Android app. */
@@ -18,29 +18,26 @@ export const apnsEnvironmentEnum = pgEnum("apns_environment", apnsEnvironments);
  * ending that session removes it (`dropPush`), and the provider saying the
  * token is gone (uninstalled, expired) deletes it.
  */
-export const devicePushTokensTable = pgTable(
+export const devicePushTokensTable = snakeCase.table(
   "device_push_tokens",
   (pg) => ({
     id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     /** The session token it was registered with (dropped on logout). */
-    sessionToken: pg.text("session_token").notNull(),
-    provider: pushProviderEnum("provider").notNull(),
+    sessionToken: pg.text().notNull(),
+    provider: pushProviderEnum().notNull(),
     /** APNs device token (hex) or FCM registration token. One device, one row. */
     token: pg.text().notNull().unique(),
     /** APNs only; null for FCM. */
-    environment: apnsEnvironmentEnum("environment"),
-    appVersion: pg.text("app_version"),
-    appBuild: pg.integer("app_build"),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    environment: apnsEnvironmentEnum(),
+    appVersion: pg.text(),
+    appBuild: pg.integer(),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     /** Last push the provider accepted for it. */
-    lastSuccessAt: pg.timestamp("last_success_at", { withTimezone: true }),
+    lastSuccessAt: pg.timestamp({ withTimezone: true }),
   }),
   (t) => [
     index("device_push_tokens_user_idx").on(t.userId),

@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, primaryKey } from "drizzle-orm/pg-core";
+import { index, pgEnum, primaryKey, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "./users.sql";
 
 /** What a non-master admin may do, granted one by one by the master admin.
@@ -19,22 +19,19 @@ export const adminPermissions = [
 export type AdminPermission = (typeof adminPermissions)[number];
 export const adminPermissionEnum = pgEnum("admin_permission", adminPermissions);
 
-export const adminGrantsTable = pgTable(
+export const adminGrantsTable = snakeCase.table(
   "admin_grants",
   (pg) => ({
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    permission: adminPermissionEnum("permission").notNull(),
+    permission: adminPermissionEnum().notNull(),
     /** null once the master who granted it deletes their account */
     grantedBy: pg
-      .integer("granted_by")
+      .integer()
       .references(() => usersTable.id, { onDelete: "set null" }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     primaryKey({ columns: [t.userId, t.permission] }),

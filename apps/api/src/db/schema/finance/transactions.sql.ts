@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgTable, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "../users/users.sql";
 import { accountsTable } from "./accounts.sql";
 import { booksTable } from "./books.sql";
@@ -9,63 +9,60 @@ import { eventsTable } from "./events.sql";
 import { recurringRulesTable } from "./recurring.sql";
 import { splitsTable } from "./splits.sql";
 
-export const transactionsTable = pgTable(
+export const transactionsTable = snakeCase.table(
   "transactions",
   (pg) => ({
     id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    type: txnTypeEnum("type").notNull(),
+    type: txnTypeEnum().notNull(),
     /** Always positive. `type` carries the sign. */
     amount: pg.bigint({ mode: "number" }).notNull(),
     categoryId: pg
-      .integer("category_id")
+      .integer()
       .notNull()
       .references(() => categoriesTable.id),
     date: pg.date({ mode: "string" }).notNull(),
     /** Which account (payment method) the money moved in or out of. */
     accountId: pg
-      .integer("account_id")
+      .integer()
       .notNull()
       .references(() => accountsTable.id),
     /** Who it was for: Personal, Family, Office… */
     bookId: pg
-      .integer("book_id")
+      .integer()
       .notNull()
       .references(() => booksTable.id),
     /** Optional occasion this belongs to (festival, trip, wedding…). */
     eventId: pg
-      .integer("event_id")
+      .integer()
       .references(() => eventsTable.id, { onDelete: "set null" }),
     note: pg.text(),
     /** Set when entered in a foreign currency: the amount as typed (cents), its
      * currency, and the rate used. `amount` always holds the INR value. */
-    originalAmount: pg.bigint("original_amount", { mode: "number" }),
-    originalCurrency: pg.text("original_currency"),
-    fxRate: pg.doublePrecision("fx_rate"),
+    originalAmount: pg.bigint({ mode: "number" }),
+    originalCurrency: pg.text(),
+    fxRate: pg.doublePrecision(),
     /** Set when this row is the user's own share of a split (managed by the split). */
     splitId: pg
-      .integer("split_id")
+      .integer()
       .references(() => splitsTable.id, { onDelete: "cascade" }),
     /** Set when this row is the tagged user's copy of someone else's split. */
     sharedSplitId: pg
-      .integer("shared_split_id")
+      .integer()
       .references(() => splitsTable.id, { onDelete: "cascade" }),
     recurringId: pg
-      .integer("recurring_id")
+      .integer()
       .references(() => recurringRulesTable.id, { onDelete: "set null" }),
     /** Id the browser gave this entry when it was made (possibly offline).
      * A retried create with the same id returns the saved row instead of
      * adding a duplicate. */
-    clientId: pg.uuid("client_id"),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    clientId: pg.uuid(),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: pg
-      .timestamp("updated_at", { withTimezone: true })
+      .timestamp({ withTimezone: true })
       .defaultNow()
       .notNull()
       .$onUpdate(() => new Date()),

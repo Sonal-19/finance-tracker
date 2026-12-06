@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable } from "drizzle-orm/pg-core";
+import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
 import type { AppInfo } from "$/lib/utils/device";
 import { usersTable } from "./users.sql";
 
@@ -12,31 +12,28 @@ export const authStates = ["active", "revoked", "expired"] as const;
 export type AuthState = (typeof authStates)[number];
 export const authStateEnum = pgEnum("auth_state", authStates);
 
-export const authsTable = pgTable(
+export const authsTable = snakeCase.table(
   "auths",
   (pg) => ({
-    id: pg.serial("id").primaryKey(),
+    id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, {
         onDelete: "cascade",
         onUpdate: "cascade",
       }),
-    token: pg.text("token").unique().notNull(),
-    state: authStateEnum("state").notNull().default("active"),
-    device: pg.text("device").notNull().default("unknown"),
-    ip: pg.text("ip"),
+    token: pg.text().unique().notNull(),
+    state: authStateEnum().notNull().default("active"),
+    device: pg.text().notNull().default("unknown"),
+    ip: pg.text(),
     /** `app`: the native app's platform/version/build at sign-in. */
-    details: pg.jsonb("details").$type<{ userAgent?: string; app?: AppInfo }>(),
-    expiresAt: pg.timestamp("expires_at", { withTimezone: true }).notNull(),
+    details: pg.jsonb().$type<{ userAgent?: string; app?: AppInfo }>(),
+    expiresAt: pg.timestamp({ withTimezone: true }).notNull(),
     /** Last request seen, moved with the rolling expiry (so at most hourly);
      * null = not used since sign-in. */
-    lastSeenAt: pg.timestamp("last_seen_at", { withTimezone: true }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    lastSeenAt: pg.timestamp({ withTimezone: true }),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     index("auths_user_idx").on(t.userId),

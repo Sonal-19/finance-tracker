@@ -1,4 +1,4 @@
-import { pgTable } from "drizzle-orm/pg-core";
+import { snakeCase } from "drizzle-orm/pg-core";
 import type { ShortcutMap } from "$/lib/utils/shortcuts";
 import type {
   DarkStyle,
@@ -74,14 +74,14 @@ export const USER_CONFIG = {
 
 export type UserConfig = typeof USER_CONFIG;
 
-export const userConfigTable = pgTable("user_config", (pg) => ({
+export const userConfigTable = snakeCase.table("user_config", (pg) => ({
   userId: pg
-    .integer("user_id")
+    .integer()
     .primaryKey()
     .references(() => usersTable.id, { onDelete: "cascade" }),
-  config: pg.jsonb("config").$type<UserConfig>().notNull(),
+  config: pg.jsonb().$type<UserConfig>().notNull(),
   updatedAt: pg
-    .timestamp("updated_at", { withTimezone: true })
+    .timestamp({ withTimezone: true })
     .defaultNow()
     .notNull()
     .$onUpdate(() => new Date()),

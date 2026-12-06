@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgEnum, pgTable, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgEnum, snakeCase, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "../users/users.sql";
 
 /**
@@ -17,28 +17,25 @@ export type BookStatus = (typeof bookStatuses)[number];
 export const bookStatusEnum = pgEnum("book_status", bookStatuses);
 
 /** A ledger that groups entries by who they were for. Every transaction is in one. */
-export const booksTable = pgTable(
+export const booksTable = snakeCase.table(
   "books",
   (pg) => ({
     id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     name: pg.text().notNull(),
     icon: pg.text().notNull().default("book-open"),
     color: pg.text().notNull().default("#7c3aed"),
     note: pg.text(),
-    totals: bookTotalsEnum("totals").notNull().default("included"),
-    status: bookStatusEnum("status").notNull().default("active"),
+    totals: bookTotalsEnum().notNull().default("included"),
+    status: bookStatusEnum().notNull().default("active"),
     /** When `status` became `archived`; null while active. */
-    archivedAt: pg.timestamp("archived_at", { withTimezone: true }),
+    archivedAt: pg.timestamp({ withTimezone: true }),
     /** Set on the user's one default book (when it was chosen), else null. */
-    defaultSince: pg.timestamp("default_since", { withTimezone: true }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    defaultSince: pg.timestamp({ withTimezone: true }),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     unique("books_user_name").on(t.userId, t.name),

@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { type DB, db, type TX } from "$/db";
 import { type UserRole, usersTable } from "$/db/schema";
-import { seedDefaultAccounts } from "./account-service";
+import { accountService } from "./account-service";
 import { attachmentKeysOf, deleteStoredObjects } from "./attachment-service";
-import { seedDefaultBooks } from "./book-service";
+import { bookService } from "./book-service";
 import { coreAuthService } from "./core-auth-service";
 import { seedDefaultCategories } from "./default-categories";
 import { userCacheService } from "./user-cache-service";
@@ -40,8 +40,8 @@ export async function createUser(
       .returning();
     if (!u) throw new Error("user insert failed");
     await seedDefaultCategories(t, u.id);
-    await seedDefaultAccounts(t, u.id);
-    await seedDefaultBooks(t, u.id);
+    await accountService.seedDefaults(t, u.id);
+    await bookService.seedDefaults(t, u.id);
     return u;
   };
   const user = tx ? await run(tx) : await db.transaction(run);

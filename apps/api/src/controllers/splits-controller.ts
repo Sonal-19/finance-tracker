@@ -7,7 +7,7 @@ import {
   categoriesTable,
   ownShareModes,
   peopleTable,
-  relations,
+  personRelations,
   settlementClaimsTable,
   settlementDirections,
   settlementsTable,
@@ -22,8 +22,8 @@ import {
   transactionsTable,
   usersTable,
 } from "$/db/schema";
-import { resolveAccountId } from "$/lib/services/account-service";
-import { resolveBookId } from "$/lib/services/book-service";
+import { accountService } from "$/lib/services/account-service";
+import { bookService } from "$/lib/services/book-service";
 import {
   markSettlementCardsRemoved,
   postSettlementCard,
@@ -363,7 +363,7 @@ const personBody = t.Object({
   name: t.String({ minLength: 1, maxLength: 60 }),
   phone: t.Optional(t.Nullable(t.String({ maxLength: 20 }))),
   email: t.Optional(t.Nullable(t.String({ maxLength: 254 }))),
-  relation: tEnum(relations),
+  relation: tEnum(personRelations),
 });
 
 const peopleController = new Elysia({
@@ -926,11 +926,11 @@ async function prepareSplit(userId: number, body: SplitBody) {
   if (body.categoryId && !(await ownedDebitCategory(userId, body.categoryId)))
     return { error: "Pick an expense category" };
   if (body.accountId) {
-    const account = await resolveAccountId(userId, body.accountId);
+    const account = await accountService.resolve(userId, body.accountId);
     if (!account.ok) return { error: account.message };
   }
   if (body.bookId) {
-    const book = await resolveBookId(userId, body.bookId);
+    const book = await bookService.resolve(userId, body.bookId);
     if (!book.ok) return { error: book.message };
   }
   const event = await ownedEventId(userId, body.eventId);

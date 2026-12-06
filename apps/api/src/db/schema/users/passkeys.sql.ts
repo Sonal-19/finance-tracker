@@ -1,4 +1,4 @@
-import { index, pgTable } from "drizzle-orm/pg-core";
+import { index, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "./users.sql";
 
 /**
@@ -7,30 +7,27 @@ import { usersTable } from "./users.sql";
  * unique because passkey login looks the row up by it alone, before the
  * owning user is known.
  */
-export const passkeysTable = pgTable(
+export const passkeysTable = snakeCase.table(
   "passkeys",
   (pg) => ({
-    id: pg.serial("id").primaryKey(),
+    id: pg.serial().primaryKey(),
     userId: pg
-      .integer("user_id")
+      .integer()
       .notNull()
       .references(() => usersTable.id, {
         onDelete: "cascade",
         onUpdate: "cascade",
       }),
-    credentialId: pg.text("credential_id").unique().notNull(),
-    publicKey: pg.text("public_key").notNull(),
-    algorithm: pg.text("algorithm").notNull(),
-    transports: pg.jsonb("transports").$type<string[]>().notNull().default([]),
+    credentialId: pg.text().unique().notNull(),
+    publicKey: pg.text().notNull(),
+    algorithm: pg.text().notNull(),
+    transports: pg.jsonb().$type<string[]>().notNull().default([]),
     /** Signature counter (clone detection); stays 0 for synced passkeys. */
-    counter: pg.integer("counter").notNull().default(0),
+    counter: pg.integer().notNull().default(0),
     /** User-chosen label, e.g. "MacBook Touch ID". */
-    title: pg.text("title").notNull(),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-    lastUsedAt: pg.timestamp("last_used_at", { withTimezone: true }),
+    title: pg.text().notNull(),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: pg.timestamp({ withTimezone: true }),
   }),
   (t) => [index("passkeys_user_idx").on(t.userId)],
 );

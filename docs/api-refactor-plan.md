@@ -1,0 +1,50 @@
+# API + web refactor plan
+
+Goal: every module has the same shape (see "Module shape" in `apps/api/CLAUDE.md`), every hot read is a prepared statement, and the code explains itself.
+
+## Rule while the iOS build is in review
+
+No route, request or response shape changes. Same paths, same `{ success, message, data }` bodies, same status codes. Verify each module with curl against the old behaviour before moving on.
+
+## Done
+
+- Schema: `snakeCase.table`, column-name strings removed, one table per file (generated DDL identical before/after).
+- `db/relations.ts` (relations v2, from the real foreign keys), `db` built with `relations`, typed `TX` / `Executor`.
+- `AppError` + global `errorHandler`, `unique()` for 23505.
+- Pilot: categories (validations, service with prepared queries, thin controller).
+- Batch 1: books, accounts + transfers, budgets, goals, events. Old function exports (`resolveAccountId`, `countedBookCond`, …) are now `accountService.*` / `bookService.*`.
+- `jit: true` on `db` (compiled row mappers).
+
+Verification for every batch: snapshot `finance_tracker`, restore into a scratch DB per run, run a scripted scenario of every route (reads, writes, error paths) before and after, and diff (timestamps masked). Batch 1: 86 calls, identical; all 39 parameterless GETs identical with `jit` on vs off.
+
+Rules settled so far: `db.query` for one table or nested results; a prepared `select … innerJoin` for flat 1:1 lists on hot paths (cheaper than RQB's lateral JSON joins); per-row sums stay correlated subqueries; a query with an optional filter gets one prepared variant per shape.
+
+## Phase 1: API modules (no contract changes)
+
+Order: smallest and hottest first, so the pattern settles before the big ones.
+
+1. ~~books, accounts + transfers, budgets, goals, events~~
+2. transactions (outbox create/edit, listing): prepared listing per filter shape
+3. reports, recurring, reminders + notifications
+4. splits (split the 1.5k-line controller into people / groups / splits / settlements / tagging services), shared recurring
+5. shares + person shares (public), chat, attachments, receipts
+6. auth, profile, passkeys, push, admin, system config
+
+Per module: move every db call out of the controller, drop the local `isUniqueViolation` copies, replace `db.select().from().leftJoin()` reads with `db.query` + `with` where the result is nested, keep correlated-subquery sums (balances) as `sql` extras, `EXPLAIN ANALYZE` the hot reads and add an index only when a plan shows a seq scan.
+
+Caching: keep the in-process pattern (`userCacheService`). Candidates: categories / accounts / books lists per user (small, read on every screen), invalidated on write in the same service.
+
+Schema follow-ups (index only, safe under `db:push`): `budgets.category_id` has no index of its own (rule: every FK has one).
+
+## Phase 2: after the iOS build is approved (contract can change)
+
+- Return only the columns a screen uses (e.g. category create/patch drop `userId`, `createdAt`).
+- Split heavy endpoints into smaller routes where a screen needs only part (dashboard, split detail).
+- Unify error bodies for validation (Elysia's long body → `fail()`), once both clients read only `message`.
+- Bump the iOS/Android clients in the same release.
+
+## Phase 3: web
+
+- `src/_definitions/<module>.z.ts`: zod copies of `lib/validations/<module>-validations.ts`, same names and limits; forms and `validateSearch` use them.
+- Per-module query hooks (one file per module: keys, queries, mutations) instead of inline `useQuery` calls.
+- Revisit route code-splitting, preloading and bundle size once the API contract is final.

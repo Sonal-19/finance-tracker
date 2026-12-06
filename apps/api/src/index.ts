@@ -3,6 +3,7 @@ import Elysia from "elysia";
 import { mainController } from "./controllers";
 import { connectionTest } from "./db/connect";
 import { ALLOWED_ORIGIN_HOSTS, IS_PROD, PORT } from "./env";
+import { errorHandler } from "./lib/errors";
 import { startAttachmentSweep } from "./lib/services/attachment-service";
 import { coreAuthService } from "./lib/services/core-auth-service";
 import { recurringService } from "./lib/services/recurring-service";
@@ -22,6 +23,7 @@ const app = new Elysia({ name: "main_app" })
     set.headers["X-Frame-Options"] = "DENY";
     set.headers["Referrer-Policy"] = "same-origin";
   })
+  .use(errorHandler)
   .use(mainController)
   .get("/health", () => ({
     status: "ok",

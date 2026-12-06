@@ -1,11 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  index,
-  pgEnum,
-  pgTable,
-  primaryKey,
-  uniqueIndex,
-} from "drizzle-orm/pg-core";
+import { pgEnum, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** `admin` unlocks the system-config page (see `protectedAdmin`). Promote
  * a user with `bun run --cwd apps/api db:make-admin <email>`. */
@@ -28,7 +22,7 @@ export const userStatuses = ["active", "suspended"] as const;
 export type UserStatus = (typeof userStatuses)[number];
 export const userStatusEnum = pgEnum("user_status", userStatuses);
 
-export const usersTable = pgTable(
+export const usersTable = snakeCase.table(
   "users",
   (pg) => ({
     id: pg.serial().primaryKey(),
@@ -37,30 +31,25 @@ export const usersTable = pgTable(
     /** Lowercase `[a-z0-9_]{3,20}`; the handle others tag on splits. Kept in
      * memory by `usernameService` for fast availability checks. */
     username: pg.text().notNull().unique(),
-    usernameChangedAt: pg.timestamp("username_changed_at", {
+    usernameChangedAt: pg.timestamp({
       withTimezone: true,
     }),
-    taggedExpenses: taggedExpenseModeEnum("tagged_expenses")
-      .notNull()
-      .default("manual"),
-    passwordHash: pg.text("password_hash").notNull(),
-    role: userRoleEnum("role").notNull().default("user"),
+    taggedExpenses: taggedExpenseModeEnum().notNull().default("manual"),
+    passwordHash: pg.text().notNull(),
+    role: userRoleEnum().notNull().default("user"),
     /** Set on the one master admin (an admin who alone changes roles and
      * grants admin permissions); null for everyone else. */
-    masterSince: pg.timestamp("master_since", { withTimezone: true }),
-    status: userStatusEnum("status").notNull().default("active"),
-    suspendedAt: pg.timestamp("suspended_at", { withTimezone: true }),
+    masterSince: pg.timestamp({ withTimezone: true }),
+    status: userStatusEnum().notNull().default("active"),
+    suspendedAt: pg.timestamp({ withTimezone: true }),
     /** The user's UPI ID (e.g. name@okbank), shown to people they split
      * with so they can be paid straight from a UPI app; null = not set. */
-    upiId: pg.text("upi_id"),
+    upiId: pg.text(),
     /** Overall monthly spending budget; null = not set. */
-    monthlyBudget: pg.bigint("monthly_budget", { mode: "number" }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
+    monthlyBudget: pg.bigint({ mode: "number" }),
+    createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: pg
-      .timestamp("updated_at", { withTimezone: true })
+      .timestamp({ withTimezone: true })
       .defaultNow()
       .notNull()
       .$onUpdate(() => new Date()),
@@ -75,26 +64,3 @@ export const usersTable = pgTable(
 
 export type InsertUser = typeof usersTable.$inferInsert;
 export type SelectUser = typeof usersTable.$inferSelect;
-
-/** `userId` won't let `blockedUserId` tag them on splits. */
-export const userBlocksTable = pgTable(
-  "user_blocks",
-  (pg) => ({
-    userId: pg
-      .integer("user_id")
-      .notNull()
-      .references(() => usersTable.id, { onDelete: "cascade" }),
-    blockedUserId: pg
-      .integer("blocked_user_id")
-      .notNull()
-      .references(() => usersTable.id, { onDelete: "cascade" }),
-    createdAt: pg
-      .timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  }),
-  (t) => [
-    primaryKey({ columns: [t.userId, t.blockedUserId] }),
-    index("user_blocks_blocked_idx").on(t.blockedUserId),
-  ],
-);

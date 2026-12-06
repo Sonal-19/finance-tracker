@@ -9,8 +9,8 @@ import {
   reminderCadences,
   txnTypes,
 } from "$/db/schema";
-import { resolveAccountId } from "$/lib/services/account-service";
-import { resolveBookId } from "$/lib/services/book-service";
+import { accountService } from "$/lib/services/account-service";
+import { bookService } from "$/lib/services/book-service";
 import { recurringService } from "$/lib/services/recurring-service";
 import {
   acceptShare,
@@ -139,9 +139,9 @@ export const recurringController = new Elysia({
   .post(
     "/shared/:id/accept",
     async ({ user, params, body, status }) => {
-      const account = await resolveAccountId(user.id, body.accountId);
+      const account = await accountService.resolve(user.id, body.accountId);
       if (!account.ok) return status(400, fail(account.message));
-      const book = await resolveBookId(user.id, body.bookId);
+      const book = await bookService.resolve(user.id, body.bookId);
       if (!book.ok) return status(400, fail(book.message));
       const res = await acceptShare(user.id, params.id, {
         categoryId: body.categoryId,
@@ -219,9 +219,9 @@ export const recurringController = new Elysia({
       if (!cat.ok) return status(400, fail(cat.message));
       if (body.endDate && body.endDate < body.startDate)
         return status(400, fail("End date must be after start date"));
-      const account = await resolveAccountId(user.id, body.accountId);
+      const account = await accountService.resolve(user.id, body.accountId);
       if (!account.ok) return status(400, fail(account.message));
-      const book = await resolveBookId(user.id, body.bookId);
+      const book = await bookService.resolve(user.id, body.bookId);
       if (!book.ok) return status(400, fail(book.message));
       const {
         reminder: _r,
@@ -287,13 +287,13 @@ export const recurringController = new Elysia({
       if (!cat.ok) return status(400, fail(cat.message));
       let accountId: number | undefined;
       if (body.accountId !== undefined) {
-        const account = await resolveAccountId(user.id, body.accountId);
+        const account = await accountService.resolve(user.id, body.accountId);
         if (!account.ok) return status(400, fail(account.message));
         accountId = account.id;
       }
       let bookId: number | undefined;
       if (body.bookId !== undefined) {
-        const book = await resolveBookId(user.id, body.bookId);
+        const book = await bookService.resolve(user.id, body.bookId);
         if (!book.ok) return status(400, fail(book.message));
         bookId = book.id;
       }
