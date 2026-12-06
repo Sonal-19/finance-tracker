@@ -31,7 +31,7 @@ Home, Transactions, add/edit/detail, Payment methods, Categories, Books, Budgets
 ### How to ship a build
 
 ```bash
-cd apps/mobile && CI=1 bunx expo prebuild --clean --platform ios && (cd ios && LANG=en_US.UTF-8 pod install)
+cd apps/mobile && bun ios:prepare   # clean prebuild (required by apple-targets) keeping Pods/, then pod install; see apps/mobile/CLAUDE.md
 cd ios && xcodebuild -workspace FinanceTracker.xcworkspace -scheme FinanceTracker -configuration Release -destination 'generic/platform=iOS' -archivePath build/SpentOwl.xcarchive -allowProvisioningUpdates archive
 xcodebuild -exportArchive -archivePath build/SpentOwl.xcarchive -exportOptionsPlist <ExportOptions: method app-store-connect, destination upload, manageAppVersionAndBuildNumber> -allowProvisioningUpdates
 ```

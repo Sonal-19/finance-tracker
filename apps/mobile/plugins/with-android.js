@@ -15,7 +15,8 @@ const {
  * - Release signing: the upload key named by SPENTOWL_UPLOAD_* in
  *   ~/.gradle/gradle.properties (kept off the repo; Play App Signing holds
  *   the real app key). Without them release builds fall back to debug.
- * - Share sheet: MainActivity takes a shared photo (ACTION_SEND image/*);
+ * - Share sheet: MainActivity takes a shared photo or PDF (ACTION_SEND
+ *   image/*, application/pdf, or text/plain with a photo; SEND_MULTIPLE);
  *   `modules/ft-native` copies it in and `lib/share-in.ts` opens the scan.
  * - Gradle: the template's 2 GB heap makes the dex merge fail or crawl on
  *   this project; the build cache lets repeat builds skip unchanged modules.
@@ -112,14 +113,22 @@ function withShareTarget(config) {
           "tools:replace": "android:value",
         },
       });
+    // A photo or a PDF bill, a photo sent with a line of text (payment apps'
+    // "share receipt" often types that text/plain), or several files at once (any
+    // type, as the list's type is often */*). The module keeps only the
+    // first image, else the first PDF, and says so when there is neither
+    // (FtNativeModule.takeShare).
+    // Not SEND */*: that would list SpentOwl for every file of any kind.
+    const share = (action, mimeTypes) => ({
+      action: [{ $: { "android:name": `android.intent.action.${action}` } }],
+      category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
+      data: mimeTypes.map((m) => ({ $: { "android:mimeType": m } })),
+    });
     if (!has)
-      filters.push({
-        action: [{ $: { "android:name": "android.intent.action.SEND" } }],
-        category: [
-          { $: { "android:name": "android.intent.category.DEFAULT" } },
-        ],
-        data: [{ $: { "android:mimeType": "image/*" } }],
-      });
+      filters.push(
+        share("SEND", ["image/*", "application/pdf", "text/plain"]),
+        share("SEND_MULTIPLE", ["image/*", "*/*"]),
+      );
     return cfg;
   });
 }

@@ -23,6 +23,7 @@ import { removeAndroidPhoto, uploadAndroid } from "./android-photos";
 import { APP_HEADERS, api, call } from "./api";
 import { queryClient } from "./cache";
 import { API_URL } from "./config";
+import { useDraftStore } from "./drafts";
 import { useOutbox } from "./outbox";
 import { ANDROID } from "./platform";
 import { currentToken } from "./session";
@@ -424,6 +425,9 @@ export function sweepReceiptImages() {
   const keep = useOutbox
     .getState()
     .ops.flatMap((o) => (o.kind === "attach.add" ? [o.uri] : []));
+  // Files a half-filled form still holds (`lib/drafts.ts`).
+  for (const d of Object.values(useDraftStore.getState().drafts))
+    keep.push(...((d.value as { photos?: string[] }).photos ?? []));
   FtNative?.sweepReceiptImages(keep);
 }
 

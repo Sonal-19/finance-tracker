@@ -13,6 +13,8 @@ import {
   type Attachment,
   imageSource,
   isImage,
+  isLocalPdf,
+  localPdfName,
   MAX_ATTACHMENTS,
   openFile,
 } from "@/lib/attachments";
@@ -22,7 +24,7 @@ import { showActionSheet } from "@/lib/action-sheet";
 
 const SIZE = 84;
 
-/** A local photo not saved yet (add sheet) or still uploading. */
+/** A local photo (or shared PDF) not saved yet (add sheet) or still uploading. */
 export type LocalPhoto = { key: string; uri: string; status?: string };
 
 /**
@@ -123,59 +125,83 @@ export function AttachmentStrip(props: {
           ) : null}
         </Pressable>
       ))}
-      {props.local.map((p) => (
-        <View key={p.key} style={[styles.tile, { backgroundColor: c.card }]}>
-          <Image
-            source={{ uri: p.uri }}
-            style={styles.fill}
-            contentFit="cover"
-          />
-          {p.status ? (
-            <View style={styles.badge}>
-              {p.status === "failed" ? (
+      {props.local.map((p) => {
+        // A PDF shared in: its name, no rotate or crop.
+        const pdf = isLocalPdf(p.uri);
+        return (
+          <View key={p.key} style={[styles.tile, { backgroundColor: c.card }]}>
+            {pdf ? (
+              <View style={styles.pdf}>
                 <SymbolView
-                  name="exclamationmark.triangle.fill"
-                  size={14}
-                  tintColor="#fbbf24"
+                  name="doc.richtext.fill"
+                  size={28}
+                  tintColor={c.expense}
                 />
-              ) : (
-                <ActivityIndicator size="small" color="#fff" />
-              )}
-            </View>
-          ) : null}
-          {props.onRotateLocal && !p.status ? (
-            <Pressable
-              hitSlop={8}
-              onPress={() => props.onRotateLocal?.(p.key)}
-              style={[styles.corner, styles.left]}
-              accessibilityLabel="Rotate"
-            >
-              <SymbolView name="rotate.right.fill" size={14} tintColor="#fff" />
-            </Pressable>
-          ) : null}
-          {props.onCropLocal && !p.status ? (
-            <CropButton onPress={() => props.onCropLocal?.(p.key)} />
-          ) : null}
-          {props.onRemoveLocal && !p.status ? (
-            <Pressable
-              hitSlop={8}
-              onPress={() => {
-                haptic("tap");
-                props.onRemoveLocal?.(p.key);
-              }}
-              style={[styles.corner, styles.right]}
-              accessibilityLabel="Remove"
-            >
-              <SymbolView
-                name="xmark"
-                size={12}
-                tintColor="#fff"
-                weight="bold"
+                <Text
+                  style={[styles.pdfName, { color: c.muted }]}
+                  numberOfLines={2}
+                >
+                  {localPdfName(p.uri)}
+                </Text>
+              </View>
+            ) : (
+              <Image
+                source={{ uri: p.uri }}
+                style={styles.fill}
+                contentFit="cover"
               />
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
+            )}
+            {p.status ? (
+              <View style={styles.badge}>
+                {p.status === "failed" ? (
+                  <SymbolView
+                    name="exclamationmark.triangle.fill"
+                    size={14}
+                    tintColor="#fbbf24"
+                  />
+                ) : (
+                  <ActivityIndicator size="small" color="#fff" />
+                )}
+              </View>
+            ) : null}
+            {props.onRotateLocal && !p.status && !pdf ? (
+              <Pressable
+                hitSlop={8}
+                onPress={() => props.onRotateLocal?.(p.key)}
+                style={[styles.corner, styles.left]}
+                accessibilityLabel="Rotate"
+              >
+                <SymbolView
+                  name="rotate.right.fill"
+                  size={14}
+                  tintColor="#fff"
+                />
+              </Pressable>
+            ) : null}
+            {props.onCropLocal && !p.status && !pdf ? (
+              <CropButton onPress={() => props.onCropLocal?.(p.key)} />
+            ) : null}
+            {props.onRemoveLocal && !p.status ? (
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  haptic("tap");
+                  props.onRemoveLocal?.(p.key);
+                }}
+                style={[styles.corner, styles.right]}
+                accessibilityLabel="Remove"
+              >
+                <SymbolView
+                  name="xmark"
+                  size={12}
+                  tintColor="#fff"
+                  weight="bold"
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        );
+      })}
       {props.loading && !count ? (
         <View style={[styles.tile, styles.center, { backgroundColor: c.card }]}>
           <ActivityIndicator />

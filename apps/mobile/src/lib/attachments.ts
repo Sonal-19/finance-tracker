@@ -21,6 +21,11 @@ import { currentToken, isGuest } from "./session";
  */
 
 export const MAX_ATTACHMENTS = 5;
+/** The API's per-file limit (attachment-service.ts `MAX_ATTACHMENT_BYTES`);
+ * photos are shrunk before upload, so it only ever stops a PDF. */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+export { isLocalPdf, localPdfName } from "./local-files";
 
 const fetchList = (transactionId: number) =>
   call(api.attachments.get({ query: { transactionId } }));

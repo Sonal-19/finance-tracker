@@ -110,9 +110,10 @@ export function useScanFlow(
           return;
         }
         store.getState().fill(s);
+        const pick = pickQuad(paper, s.words, img.width, img.height);
         store.getState().set({
-          autoQuad:
-            pickQuad(paper, s.words, img.width, img.height)?.quad ?? null,
+          autoQuad: pick?.quad ?? null,
+          autoPaper: pick?.from === "paper",
         });
       } catch (e) {
         store.getState().set({
@@ -202,11 +203,15 @@ export function useScanFlow(
     void (async () => {
       await wait(reduce ? 300 : 1100);
       if (!live) return;
-      // Trim the photo to the bill when that's clearly smaller than the
-      // photo. Not after the document camera, which already did.
-      const { autoQuad, source: from } = store.getState();
+      // Trim the photo to the bill when its paper was found and is clearly
+      // smaller than the photo. Not after the document camera (it already
+      // did), and never to the text alone: on a screenshot (a payment app's
+      // receipt) that box is off-centre or tilted by stray words, and the
+      // photo is better left whole. "Adjust" still offers it.
+      const { autoQuad, autoPaper, source: from } = store.getState();
       if (
         autoQuad &&
+        autoPaper &&
         from !== "camera" &&
         coverage(autoQuad) < AUTO_CROP_BELOW
       ) {

@@ -103,9 +103,17 @@ function hull(points: Pt[]): Pt[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
+/** A tilt beyond this is never a slanted bill (quarter turns are fixed by
+ * the upright step, and the paper's own corners cover a photo at an angle). */
+const MAX_TILT = (8 * Math.PI) / 180;
+/** A tilted box is used only when it is this much tighter than an upright one. */
+const TILT_GAIN = 0.85;
+
 /**
- * The smallest rectangle (at any angle, found along the hull's edges) around
- * every word, padded by `pad` of the shorter image side. Null without words.
+ * The rectangle around every word, padded by `pad` of the shorter image
+ * side. Null without words. Upright unless the text is clearly slanted a
+ * little: the smallest box at any angle tilts a centred layout (a narrow
+ * logo, wide amount, narrow footer: a diamond-shaped outline) for nothing.
  */
 export function textQuad(
   words: CropWord[],
@@ -127,14 +135,7 @@ export function textQuad(
   const h = hull(pts);
   if (h.length < 3) return null;
 
-  let best: { a: number; ux: number; uy: number; box: number[] } | null = null;
-  for (let i = 0; i < h.length; i++) {
-    const [x1, y1] = h[i]!;
-    const [x2, y2] = h[(i + 1) % h.length]!;
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    if (!len) continue;
-    const ux = (x2 - x1) / len;
-    const uy = (y2 - y1) / len;
+  const fit = (ux: number, uy: number) => {
     let minU = Number.POSITIVE_INFINITY;
     let maxU = Number.NEGATIVE_INFINITY;
     let minV = Number.POSITIVE_INFINITY;
@@ -147,11 +148,29 @@ export function textQuad(
       minV = Math.min(minV, v);
       maxV = Math.max(maxV, v);
     }
-    const a = (maxU - minU) * (maxV - minV);
-    if (!best || a < best.a)
-      best = { a, ux, uy, box: [minU, maxU, minV, maxV] };
+    return {
+      a: (maxU - minU) * (maxV - minV),
+      ux,
+      uy,
+      box: [minU, maxU, minV, maxV],
+    };
+  };
+  const upright = fit(1, 0);
+  let best = upright;
+  for (let i = 0; i < h.length; i++) {
+    const [x1, y1] = h[i]!;
+    const [x2, y2] = h[(i + 1) % h.length]!;
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (!len) continue;
+    const ux = (x2 - x1) / len;
+    const uy = (y2 - y1) / len;
+    // How far the edge is from the nearest horizontal or vertical.
+    const turn = Math.abs(Math.atan2(uy, ux)) % (Math.PI / 2);
+    if (Math.min(turn, Math.PI / 2 - turn) > MAX_TILT) continue;
+    const f = fit(ux, uy);
+    if (f.a < best.a) best = f;
   }
-  if (!best) return null;
+  if (best.a > upright.a * TILT_GAIN) best = upright;
   const p = Math.min(width, height) * pad;
   const [minU, maxU, minV, maxV] = best.box as [number, number, number, number];
   const { ux, uy } = best;

@@ -62,6 +62,8 @@
     "ios": "expo run:ios",
     "android": "expo run:android",
     "prebuild": "expo prebuild --clean",
+    "ios:prepare": "bash scripts/ios.sh prepare",
+    "ios:sim": "bash scripts/ios.sh sim",
     "typecheck": "bun check",
     "lint": "expo lint",
     "doctor": "expo-doctor",

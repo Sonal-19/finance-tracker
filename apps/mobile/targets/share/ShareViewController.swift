@@ -2,10 +2,11 @@ import UIKit
 import UniformTypeIdentifiers
 
 /**
- The share sheet's "SpentOwl": copies the shared photo into the App Group
- (`SharedReceipts/`), leaves its name under `sharedReceipt` for the app
- (`src/lib/share-in.ts`), then opens the app, which reads it like a scanned
- receipt, or asks to sign in first. Nothing is sent from here.
+ The share sheet's "SpentOwl": copies the shared photo (or, with no photo, a
+ PDF bill) into the App Group (`SharedReceipts/`), leaves its name under
+ `sharedReceipt` for the app (`src/lib/share-in.ts`), then opens the app,
+ which reads a photo like a scanned receipt and attaches a PDF to a new
+ entry, or asks to sign in first. Nothing is sent from here.
  */
 class ShareViewController: UIViewController {
   private let appGroup = "group.lol.u4.ft"
@@ -13,6 +14,8 @@ class ShareViewController: UIViewController {
   private let folder = "SharedReceipts"
   /** Wakes the app; `+native-intent.tsx` keeps it on the screen it was on. */
   private let openURL = URL(string: "financetracker://shared-receipt")!
+  /** The API's per-file limit (attachment-service.ts MAX_ATTACHMENT_BYTES). */
+  private let maxPdfBytes = 10 * 1024 * 1024
 
   private let label = UILabel()
   private let spinner = UIActivityIndicatorView(style: .medium)
@@ -48,11 +51,20 @@ class ShareViewController: UIViewController {
 
   @MainActor
   private func handle() async {
-    guard let provider = imageProvider() else {
-      return fail("That isn't a photo SpentOwl can read.")
-    }
-    guard let name = await save(provider) else {
-      return fail("Couldn't read that photo.")
+    let name: String
+    if let provider = provider(for: .image) {
+      guard let saved = await save(provider) else {
+        return fail("Couldn't read that photo.")
+      }
+      name = saved
+    } else if let provider = provider(for: .pdf) {
+      switch await savePdf(provider) {
+      case .saved(let saved): name = saved
+      case .tooBig: return fail("That PDF is over 10 MB, the most an entry can attach.")
+      case .failed: return fail("Couldn't read that PDF.")
+      }
+    } else {
+      return fail("Share a photo or PDF of the receipt to add it.")
     }
     UserDefaults(suiteName: appGroup)?.set(name, forKey: pendingKey)
     if open(openURL) {
@@ -66,21 +78,52 @@ class ShareViewController: UIViewController {
     }
   }
 
-  private func imageProvider() -> NSItemProvider? {
+  private func provider(for type: UTType) -> NSItemProvider? {
     let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
     return items.flatMap { $0.attachments ?? [] }
-      .first { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
+      .first { $0.hasItemConformingToTypeIdentifier(type.identifier) }
   }
 
-  /** The photo as a file in the App Group; its file name, or nil. */
-  private func save(_ provider: NSItemProvider) async -> String? {
+  /** A fresh, empty `SharedReceipts/` (one pending file at a time). */
+  private func sharedFolder() -> URL? {
     guard
       let dir = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
         .appendingPathComponent(folder, isDirectory: true)
     else { return nil }
-    try? FileManager.default.removeItem(at: dir)  // one pending receipt at a time
+    try? FileManager.default.removeItem(at: dir)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }
+
+  private enum PdfResult { case saved(String), tooBig, failed }
+
+  /** The PDF as `<uuid>--<its name>.pdf` (the app shows the name). */
+  private func savePdf(_ provider: NSItemProvider) async -> PdfResult {
+    guard let dir = sharedFolder() else { return .failed }
+    let suggested = provider.suggestedName
+    return await withCheckedContinuation { cont in
+      _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { url, _ in
+        // `url` is deleted when this returns, so copy it now.
+        guard let url else { return cont.resume(returning: .failed) }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if size > self.maxPdfBytes { return cont.resume(returning: .tooBig) }
+        var base = (suggested ?? url.deletingPathExtension().lastPathComponent)
+        if base.lowercased().hasSuffix(".pdf") { base = String(base.dropLast(4)) }
+        base = base.replacingOccurrences(
+          of: "[^A-Za-z0-9_-]+", with: "_", options: .regularExpression)
+        base = String(base.trimmingCharacters(in: CharacterSet(charactersIn: "_")).prefix(60))
+        if base.isEmpty { base = "Receipt" }
+        let name = "\(UUID().uuidString)--\(base).pdf"
+        let ok = (try? FileManager.default.copyItem(at: url, to: dir.appendingPathComponent(name))) != nil
+        cont.resume(returning: ok ? .saved(name) : .failed)
+      }
+    }
+  }
+
+  /** The photo as a file in the App Group; its file name, or nil. */
+  private func save(_ provider: NSItemProvider) async -> String? {
+    guard let dir = sharedFolder() else { return nil }
 
     // The file as shared (HEIC/JPEG/PNG), without decoding it here: a large
     // photo decoded would go past a share extension's memory limit.

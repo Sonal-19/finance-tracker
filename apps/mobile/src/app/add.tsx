@@ -7,12 +7,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openScan } from "@/components/account-needed";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { CategoryPicker } from "@/components/category-picker";
@@ -22,6 +24,8 @@ import { NativeSwitch } from "@/components/native/switch";
 import { SymbolView } from "@/components/symbol";
 import { MenuRow, SheetHeader } from "@/components/ui";
 import {
+  isLocalPdf,
+  localPdfName,
   MAX_ATTACHMENTS,
   pickAttachment,
   rotateLocal,
@@ -29,6 +33,7 @@ import {
   useDeleteAttachment,
   usePendingAttachments,
 } from "@/lib/attachments";
+import { getDraft, useDraft, useDraftStore } from "@/lib/drafts";
 import { useActiveEvent } from "@/lib/events";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -57,13 +62,32 @@ type Params = {
   accountId?: string;
   /** Book to put it in (e.g. "Mark as paid" on a book). */
   bookId?: string;
-  /** A scanned receipt photo to attach (Documents/receipts/…). */
+  /** A scanned receipt photo, or a PDF shared in, to attach
+   * (Documents/receipts/…). */
   receipt?: string;
   /** Edit this transaction. */
   id?: string;
   /** Start from a copy of this one (dated today). */
   copy?: string;
 };
+
+/** The form as kept in the draft store. */
+type Form = {
+  type: "debit" | "credit";
+  amount: string;
+  categoryId: number | null;
+  accountId: number | null;
+  bookId: number | null;
+  date: string;
+  note: string;
+  /** Unset = untouched (new entries follow the running event). */
+  eventId?: number | null;
+  /** Local JPEGs to attach on save (Documents/receipts/…). */
+  photos: string[];
+};
+
+const isDirty = (f: Form) =>
+  !!f.amount || !!f.note.trim() || f.photos.length > 0 || f.categoryId !== null;
 
 const toYmd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -88,34 +112,74 @@ export default function AddScreen() {
   const books = useBooks();
   const save = useSaveTransaction();
 
-  const [type, setType] = useState<"debit" | "credit">(
-    p.type === "credit" ? "credit" : "debit",
+  // The whole form lives in the draft store (`lib/drafts.ts`), like the
+  // web's: swiping the sheet away, the app being killed or a restart keeps
+  // everything typed and picked. "Start over" (shown when a draft came back)
+  // resets it; saving clears it.
+  const draftKey = editId ? `txn:${editId}` : "txn:new";
+  // Opened with something to fill in (scan, deep link, duplicate): start
+  // from that, not from an old draft. `type` alone (the + buttons) resumes.
+  const prefill = !!(
+    p.amount ||
+    p.note ||
+    p.receipt ||
+    p.categoryId ||
+    p.date ||
+    p.accountId ||
+    p.bookId ||
+    p.copy
   );
-  const [amount, setAmount] = useState(p.amount ?? "");
-  const [categoryId, setCategoryId] = useState<number | null>(
-    Number(p.categoryId) || null,
-  );
-  const [accountId, setAccountId] = useState<number | null>(
-    Number(p.accountId) || null,
-  );
-  const [bookId, setBookId] = useState<number | null>(Number(p.bookId) || null);
-  const [date, setDate] = useState(
-    p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : toYmd(new Date()),
-  );
-  // Photos to attach when saved: the scanned receipt plus any picked here
-  // (local JPEGs, already upright).
-  const [photos, setPhotos] = useState<string[]>(p.receipt ? [p.receipt] : []);
-  const photosRef = useRef(photos);
-  photosRef.current = photos;
-  const attached = useRef(false);
-  // Photos that weren't saved with an entry are dropped.
-  useEffect(
-    () => () => {
-      if (!attached.current)
-        for (const u of photosRef.current) forgetReceiptImage(u);
-    },
-    [],
-  );
+  const fresh = (): Form => ({
+    type: p.type === "credit" ? "credit" : "debit",
+    amount: p.amount ?? "",
+    categoryId: Number(p.categoryId) || null,
+    accountId: Number(p.accountId) || null,
+    bookId: Number(p.bookId) || null,
+    date:
+      p.date && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : toYmd(new Date()),
+    note: p.note ?? "",
+    // The scanned receipt plus any picked here (local JPEGs, upright).
+    photos: p.receipt ? [p.receipt] : [],
+  });
+  const putDraft = useDraftStore((s) => s.put);
+  const clearDraft = useDraftStore((s) => s.clear);
+  /** Replace the draft, deleting photos only the old one had. */
+  const startOver = (value: Form, base?: string) => {
+    const old = getDraft<Form>(draftKey)?.value;
+    for (const u of old?.photos ?? [])
+      if (!value.photos.includes(u)) forgetReceiptImage(u);
+    putDraft(draftKey, { value, base });
+  };
+  /** The sheet reopened with unsaved input from before. */
+  const [restored, setRestored] = useState(() => {
+    if (editId) return false; // decided once the row is loaded
+    const d = getDraft<Form>(draftKey);
+    if (d && !prefill && isDirty(d.value)) return true;
+    // Runs before `useDraft` below reads the store, so no flash of the old
+    // draft. (Copies are filled in once their source row is loaded.)
+    startOver(fresh());
+    return false;
+  });
+  const { value: form, setValue: setForm } = useDraft<Form>(draftKey, fresh());
+  const set =
+    <K extends keyof Form>(k: K) =>
+    (v: Form[K] | ((prev: Form[K]) => Form[K])) =>
+      setForm((f) => ({
+        ...f,
+        [k]: typeof v === "function" ? (v as (x: Form[K]) => Form[K])(f[k]) : v,
+      }));
+  const { type, amount, categoryId, accountId, bookId, date, note, photos } =
+    form;
+  const setType = set("type");
+  const setAmount = set("amount");
+  const setCategoryId = set("categoryId");
+  const setAccountId = set("accountId");
+  const setBookId = set("bookId");
+  const setDate = set("date");
+  const setNote = set("note");
+  const setPhotos = set("photos");
+  const eventId = form.eventId;
+  const setEventId = set("eventId");
   const guest = useIsGuest();
   const saved = useAttachments(guest ? 0 : editId);
   const uploading = usePendingAttachments(editId || -1);
@@ -131,32 +195,74 @@ export default function AddScreen() {
       setPhotos((list) => [...list, uri]);
     }
   };
-  const [note, setNote] = useState(p.note ?? "");
   const prefilled = useRef(false);
 
   // Events show here only while one is running (or on an entry that is
   // already tagged): never a "no event" choice. A new entry starts tagged
   // to the running event, like the web.
   const running = useActiveEvent();
-  const [eventId, setEventId] = useState<number | null | undefined>(undefined);
   const tagged = source.data?.event ?? null;
   const eventShown = editId ? (tagged ?? running) : running;
   const eventOn =
     eventId !== undefined ? eventId !== null : editId ? !!tagged : !!running;
 
-  // Edit / duplicate: fill the form once from the saved row.
+  // Edit / duplicate: fill the form once from the saved row. An unsaved
+  // edit is resumed only if the row hasn't changed since.
+  const formOf = (t: NonNullable<typeof source.data>): Form => ({
+    type: t.type,
+    amount: fromAmount(t.amount),
+    categoryId: t.category.id,
+    accountId: t.account.id,
+    bookId: t.book?.id ?? null,
+    date: editId ? t.date : toYmd(new Date()),
+    note: t.note ?? "",
+    photos: [],
+  });
   useEffect(() => {
     const t = source.data;
     if (!t || prefilled.current) return;
     prefilled.current = true;
-    setType(t.type);
-    setAmount(fromAmount(t.amount));
-    setCategoryId(t.category.id);
-    setAccountId(t.account.id);
-    if (t.book) setBookId(t.book.id);
-    setNote(t.note ?? "");
-    if (editId) setDate(t.date);
+    if (editId) {
+      const base = String(t.updatedAt);
+      const d = getDraft<Form>(draftKey);
+      if (d && d.base === base) {
+        setRestored(JSON.stringify(d.value) !== JSON.stringify(formOf(t)));
+        return;
+      }
+      startOver(formOf(t), base);
+    } else startOver(formOf(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.data, editId]);
+
+  const resetForm = () => {
+    haptic("tap");
+    if (editId && source.data)
+      startOver(formOf(source.data), String(source.data.updatedAt));
+    else if (sourceId && source.data) startOver(formOf(source.data));
+    else startOver({ ...fresh(), photos: [] });
+    setRestored(false);
+  };
+
+  // An edit opened and left untouched needs no draft.
+  const formRef = useRef(form);
+  formRef.current = form;
+  const sourceRef = useRef(source.data);
+  sourceRef.current = source.data;
+  useEffect(
+    () => () => {
+      const t = sourceRef.current;
+      const d = getDraft<Form>(draftKey);
+      if (
+        editId &&
+        t &&
+        d &&
+        JSON.stringify(d.value) === JSON.stringify(formOf(t))
+      )
+        clearDraft(draftKey);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const options = useMemo(
     () =>
@@ -207,13 +313,20 @@ export default function AddScreen() {
       date,
       note: note.trim() || null,
     });
+    // Saved: drop the draft. Its photos now belong to the outbox (guests
+    // can't attach, so theirs go).
+    if (id === null) for (const u of photos) forgetReceiptImage(u);
+    clearDraft(draftKey);
     if (id !== null && photos.length) {
-      attached.current = true;
       photos.forEach((uri, i) => {
         queueAttachment(
           id,
           uri,
-          i === 0 && p.receipt ? "Receipt photo" : "Photo",
+          isLocalPdf(uri)
+            ? localPdfName(uri)
+            : i === 0 && p.receipt
+              ? "Receipt photo"
+              : "Photo",
         );
       });
     }
@@ -224,19 +337,61 @@ export default function AddScreen() {
 
   const tint = type === "credit" ? c.income : c.expense;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // iOS: the Done / Save bar rides on the keyboard (Reanimated, frame by
+  // frame) and `automaticallyAdjustKeyboardInsets` keeps fields in view.
   const keyboard = useAnimatedKeyboard();
-  const barStyle = useAnimatedStyle(() => ({
-    opacity: keyboard.height.value > 0 ? 1 : 0,
-    transform: [{ translateY: -keyboard.height.value }],
-  }));
+  const barStyle = useAnimatedStyle(() =>
+    ANDROID
+      ? {}
+      : {
+          opacity: keyboard.height.value > 0 ? 1 : 0,
+          transform: [{ translateY: -keyboard.height.value }],
+        },
+  );
+  // Android: the sheet fits its content and react-native-screens slides it
+  // up by the keyboard's height less the nav bar, so its foot stays under
+  // the keyboard (`hidden`) and a form taller than the space left can't
+  // scroll (Reanimated also reads 0 inside the sheet). While the keyboard
+  // is up the form is capped to the space above it (it scrolls) and the
+  // Done / Save bar and the last field are lifted clear of the keyboard.
+  const win = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [androidKb, setAndroidKb] = useState({ height: 0, top: 0 });
+  const noteFocused = useRef(false);
+  useEffect(() => {
+    if (!ANDROID) return;
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      setAndroidKb({
+        height: e.endCoordinates.height,
+        top: e.endCoordinates.screenY,
+      });
+      if (noteFocused.current)
+        setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setAndroidKb({ height: 0, top: 0 }),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const kbUp = ANDROID && androidKb.height > 0;
+  const sheetBottom = win.height - androidKb.height + insets.bottom;
+  const hidden = kbUp ? Math.max(0, sheetBottom - androidKb.top) : 0;
+  // The sheet keeps a strip under the status bar.
+  const androidCap = kbUp ? { maxHeight: sheetBottom - insets.top - 24 } : null;
 
   return (
     <>
       {/* The ScrollView must be the sheet's first view for formSheet sizing. */}
       <ScrollView
         ref={scroll}
-        style={{ backgroundColor: c.background }}
-        contentContainerStyle={styles.body}
+        style={[{ backgroundColor: c.background }, androidCap]}
+        contentContainerStyle={[
+          styles.body,
+          hidden ? { paddingBottom: 90 + hidden } : null,
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         // Keeps the focused field above the keyboard and its toolbar.
@@ -268,6 +423,31 @@ export default function AddScreen() {
             ) : null
           }
         />
+
+        {restored ? (
+          <View style={[styles.restored, { backgroundColor: c.card }]}>
+            <SymbolView
+              name="arrow.counterclockwise"
+              size={16}
+              tintColor={c.primary}
+            />
+            <Text
+              style={[styles.restoredText, { color: c.muted }]}
+              numberOfLines={1}
+            >
+              Picked up where you left off.
+            </Text>
+            <Pressable
+              hitSlop={10}
+              onPress={resetForm}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.restoredBtn, { color: c.primary }]}>
+                Start over
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <Segmented
           style={styles.segment}
@@ -386,7 +566,7 @@ export default function AddScreen() {
               setPhotos((list) => list.filter((u) => u !== key));
             }}
             onRotateLocal={async (key) => {
-              if (!photos.includes(key)) return;
+              if (!photos.includes(key) || isLocalPdf(key)) return;
               haptic("tap");
               try {
                 const turned = await rotateLocal(key);
@@ -397,7 +577,7 @@ export default function AddScreen() {
               !canCrop
                 ? undefined
                 : async (key) => {
-                    if (!photos.includes(key)) return;
+                    if (!photos.includes(key) || isLocalPdf(key)) return;
                     Keyboard.dismiss();
                     const cropped = await cropLocalPhoto(key);
                     if (!cropped) return;
@@ -425,12 +605,16 @@ export default function AddScreen() {
           returnKeyType="done"
           onSubmitEditing={submit}
           // Last field: show it and Save above the keyboard's toolbar.
-          onFocus={() =>
+          onFocus={() => {
+            noteFocused.current = true;
             setTimeout(
               () => scroll.current?.scrollToEnd({ animated: true }),
               300,
-            )
-          }
+            );
+          }}
+          onBlur={() => {
+            noteFocused.current = false;
+          }}
           style={[
             styles.note,
             { backgroundColor: c.card, color: c.foreground },
@@ -459,10 +643,12 @@ export default function AddScreen() {
       </ScrollView>
       {/* Rides on top of the keyboard, so Save is always in reach. */}
       <Animated.View
+        pointerEvents={ANDROID && !kbUp ? "none" : "auto"}
         style={[
           styles.accessory,
           { backgroundColor: c.card, borderTopColor: c.border },
           barStyle,
+          ANDROID ? (kbUp ? { bottom: hidden } : { opacity: 0 }) : null,
         ]}
       >
         <Pressable hitSlop={10} onPress={() => Keyboard.dismiss()}>
@@ -533,6 +719,16 @@ const styles = StyleSheet.create({
   line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
   cardLabel: { fontSize: 16 },
   note: { borderRadius: 14, padding: 16, fontSize: 16 },
+  restored: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  restoredText: { flex: 1, fontSize: 14 },
+  restoredBtn: { fontSize: 14, fontWeight: "600" },
   save: {
     marginTop: 8,
     borderRadius: 16,

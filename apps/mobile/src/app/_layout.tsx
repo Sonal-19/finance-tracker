@@ -28,6 +28,8 @@ import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
+import { clearDrafts } from "@/lib/drafts";
+import { forgetReceiptImage } from "@/lib/receipt";
 import { shareSession, usePendingOpen, useWidgetSync } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useThemeSync } from "@/lib/theme-sync";
@@ -170,6 +172,13 @@ export default function RootLayout() {
     if (token === null) {
       void forgetCache();
       clearOutbox();
+      // Half-typed forms (and the photos they kept) are that user's. Not on
+      // every guest launch (no token there either).
+      if (hadToken.current)
+        clearDrafts((v) => {
+          for (const u of (v as { photos?: string[] }).photos ?? [])
+            forgetReceiptImage(u);
+        });
       void QuickActions.setItems([]).catch(() => {});
       // A photo shared while signed in goes with that user; one shared
       // before signing in waits for the sign-in.

@@ -2,6 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { uuid } from "expo";
 import * as Network from "expo-network";
 import Storage from "expo-sqlite/kv-store";
+import { Directory, File, Paths } from "expo-file-system";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -12,6 +13,7 @@ import { APP_HEADERS, ApiError, api, call } from "./api";
 import { queryClient } from "./cache";
 import { API_URL } from "./config";
 import { formatAmount } from "./format";
+import { isLocalPdf, localPdfName } from "./local-files";
 import { currentToken } from "./session";
 
 /**
@@ -264,21 +266,29 @@ export const queueSettlement = (body: SettlementBody, name: string) =>
       : `${formatAmount(body.amount)} paid to ${name}`,
   );
 
-/** A photo for a transaction (a local JPEG under Documents/receipts),
- * uploaded after the transaction is saved. */
+/** A file for a transaction (a local JPEG, or a shared PDF, under
+ * Documents/receipts), uploaded after the transaction is saved. */
 export const queueAttachment = (
   txnId: number,
   uri: string,
   label = "Receipt photo",
 ) =>
   push(
-    {
-      kind: "attach.add",
-      txnId,
-      uri,
-      name: "receipt.jpg",
-      type: "image/jpeg",
-    },
+    isLocalPdf(uri)
+      ? {
+          kind: "attach.add",
+          txnId,
+          uri,
+          name: localPdfName(uri),
+          type: "application/pdf",
+        }
+      : {
+          kind: "attach.add",
+          txnId,
+          uri,
+          name: "receipt.jpg",
+          type: "image/jpeg",
+        },
     label,
   );
 
@@ -407,15 +417,31 @@ async function send(op: Op): Promise<number | null> {
 
 /** Multipart upload, done natively from the file on disk (React Native's
  * fetch here can't send `{ uri }` file parts). */
-/** Same arguments as FtNative.uploadFile (name is unused: the server names it). */
-const uploadAndroidFile = (
+/** Same arguments as FtNative.uploadFile. The server keeps the file part's
+ * own name, which here is the file's on disk: a PDF (stored as
+ * `<uuid>--<name>.pdf`) goes up from a copy under its real name. */
+const uploadAndroidFile = async (
   url: string,
   headers: Record<string, string>,
   fields: Record<string, string>,
   uri: string,
-  _name: string,
+  name: string,
   type: string,
-) => uploadAndroid(url, headers, fields, uri, type);
+) => {
+  if (type !== "application/pdf")
+    return uploadAndroid(url, headers, fields, uri, type);
+  const dir = new Directory(Paths.cache, `upload-${Date.now()}`);
+  dir.create({ intermediates: true });
+  try {
+    const named = new File(dir, name);
+    new File(uri).copy(named);
+    return await uploadAndroid(url, headers, fields, named.uri, type);
+  } finally {
+    try {
+      dir.delete();
+    } catch {}
+  }
+};
 
 async function upload(
   transactionId: number,

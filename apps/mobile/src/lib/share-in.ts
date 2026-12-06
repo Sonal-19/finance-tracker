@@ -2,25 +2,28 @@ import { ExtensionStorage } from "@bacons/apple-targets";
 import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
-import { AppState, Platform } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 import { FtNative, type ReceiptImage } from "../../modules/ft-native";
+import { MAX_ATTACHMENT_BYTES } from "./attachments";
+import { haptic } from "./haptics";
 import { useSession } from "./session";
 import { APP_GROUP } from "./shared";
 
 /**
- * A photo shared to "SpentOwl" from the share sheet (targets/share): the
- * extension copies it into the App Group's `SharedReceipts/`, leaves its
- * file name under `sharedReceipt` and opens the app. Signed in, it opens
- * the scan screen on it (`/scan?shared=<name>`); otherwise sign-in (or
- * sign-up for a guest) comes first and the photo waits until then.
+ * A photo or PDF shared to "SpentOwl" from the share sheet (targets/share):
+ * the extension copies it into the App Group's `SharedReceipts/`, leaves its
+ * file name under `sharedReceipt` and opens the app. Signed in, a photo opens
+ * the scan screen (`/scan?shared=<name>`) and a PDF a new entry with it
+ * attached (`/add?receipt=<uri>`); otherwise sign-in (or sign-up for a guest)
+ * comes first and the file waits until then.
  */
 const KEY = "sharedReceipt";
 const FOLDER = "SharedReceipts";
 const ANDROID = Platform.OS === "android";
 
 /**
- * Android: MainActivity takes "Share → SpentOwl" (ACTION_SEND image/*) and
- * `modules/ft-native` copies the photo into Documents/SharedReceipts; its
+ * Android: MainActivity takes "Share → SpentOwl" (a photo or PDF) and
+ * `modules/ft-native` copies it into Documents/SharedReceipts; its
  * name is held here (in memory) until it's opened, like the App Group key.
  */
 let androidPending: string | null = null;
@@ -43,7 +46,7 @@ const storage =
       : null;
 
 export const SHARE_REASON =
-  "Sign in to add the receipt you shared. SpentOwl reads it with AI and keeps the photo with the entry.";
+  "Sign in to add the receipt you shared. SpentOwl reads photos with AI and keeps the file with the entry.";
 
 function folder(): Directory | null {
   if (ANDROID) return new Directory(Paths.document, FOLDER);
@@ -86,6 +89,44 @@ export async function takeSharedReceipt(
   }
 }
 
+/** A PDF bill (`<uuid>--<its name>.pdf`, written by the share extension /
+ * FtNativeModule.takeShare): attached to a new entry, not read. */
+export const isSharedPdf = (name: string) =>
+  name.toLowerCase().endsWith(".pdf");
+
+/**
+ * Moves a shared PDF next to the receipt photos (Documents/receipts, where
+ * drafts and the outbox keep their files) and opens a new entry with it
+ * attached; the rest is filled in there. Over the API's per-file limit it
+ * says so instead (the extensions check too).
+ */
+async function attachSharedPdf(name: string) {
+  const file = sharedFile(name);
+  if (!file) return forgetSharedReceipt();
+  if ((file.size ?? 0) > MAX_ATTACHMENT_BYTES) {
+    forgetSharedReceipt();
+    Alert.alert(
+      "PDF too large",
+      `That PDF is over ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB, the most an entry can attach.`,
+    );
+    return;
+  }
+  try {
+    const dir = new Directory(Paths.document, "receipts");
+    if (!dir.exists) dir.create({ intermediates: true });
+    const kept = new File(dir, name);
+    // Finished before the shared folder is cleared (it can run async).
+    await file.copy(kept);
+    if (!kept.exists) throw new Error("not copied");
+    forgetSharedReceipt();
+    haptic("success");
+    router.push({ pathname: "/add", params: { receipt: kept.uri } });
+  } catch {
+    forgetSharedReceipt();
+    Alert.alert("Couldn't open that PDF", "Share it again.");
+  }
+}
+
 /** Mounted once at the root, signed in or not. */
 export function useSharedReceipt() {
   const token = useSession((s) => s.token);
@@ -102,6 +143,7 @@ export function useSharedReceipt() {
       if (token) {
         storage.remove(KEY);
         asked.current = null;
+        if (isSharedPdf(name)) return void attachSharedPdf(name);
         router.push({ pathname: "/scan", params: { shared: name } });
         return;
       }

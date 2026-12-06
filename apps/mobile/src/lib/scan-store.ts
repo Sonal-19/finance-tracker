@@ -64,6 +64,9 @@ type ScanState = {
   original: ReceiptImage | null;
   /** the best guess at where the bill is on `original` (paper or text) */
   autoQuad: Quad | null;
+  /** `autoQuad` is the paper's own edges (the only guess applied without
+   * asking; a box around the text can cut a screenshot short) */
+  autoPaper: boolean;
   crop: Crop | null;
   /** the scan's words moved onto the cropped photo (null: `scan.words`) */
   cropWords: Word[] | null;
@@ -106,6 +109,7 @@ const blank = () => ({
   landed: {},
   original: null,
   autoQuad: null,
+  autoPaper: false,
   crop: null,
   cropWords: null,
   editing: false,
