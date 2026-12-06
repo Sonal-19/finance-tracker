@@ -13,8 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   AccountSheet,
   type EditableAccount,
-  TransferSheet,
-} from "@/components/accounts/account-sheets";
+} from "@/components/accounts/account-sheet";
+import { TransferSheet } from "@/components/accounts/transfer-sheet";
 import { ActionRow } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";

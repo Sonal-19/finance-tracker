@@ -4,8 +4,8 @@ import { useState } from "react";
 import {
   AccountSheet,
   type EditableAccount,
-  TransferSheet,
-} from "@/components/accounts/account-sheets";
+} from "@/components/accounts/account-sheet";
+import { TransferSheet } from "@/components/accounts/transfer-sheet";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLoader } from "@/components/common/states";

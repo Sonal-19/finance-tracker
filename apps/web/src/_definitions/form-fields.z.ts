@@ -44,3 +44,33 @@ export const matches =
     value && value !== fieldApi.form.getFieldValue(field as never)
       ? message
       : undefined;
+
+/** Paise cap, same as the API's `tAmount` (₹1,000 crore). */
+export const AMOUNT_MAX = 100_000_000_000;
+
+/** Rupees as typed ("1250.5") → paise; 0 when empty or not a number. */
+export const inputToAmount = (raw: string) => {
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+
+/** A positive amount as typed, within the API's `tAmount` limits. */
+export const zAmountInput = (empty = "Enter an amount") =>
+  z.string().superRefine((raw, ctx) => {
+    const paise = inputToAmount(raw);
+    if (!(paise > 0)) ctx.addIssue({ code: "custom", message: empty });
+    else if (paise > AMOUNT_MAX)
+      ctx.addIssue({ code: "custom", message: "That amount is too large" });
+  });
+
+/** A date-only `yyyy-MM-dd` value, as the API's `tDate`. */
+export const zDateInput = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+
+/** An optional note, as the API's `tNote(max)`. */
+export const zNoteInput = (max: number) =>
+  z.string().max(max, `At most ${max} characters`);
+
+/** A trimmed note as the API takes it: empty → null. */
+export const toNote = (raw: string) => raw.trim() || null;

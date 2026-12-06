@@ -54,6 +54,9 @@ export function DateInput({
   className,
   disabled,
   "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
+  onBlur,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -63,6 +66,9 @@ export function DateInput({
   className?: string;
   disabled?: boolean;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+  onBlur?: () => void;
 }) {
   const [text, setText] = useState(value ? formatDate(value) : "");
   const [open, setOpen] = useState(false);
@@ -99,12 +105,17 @@ export function DateInput({
         autoComplete="off"
         placeholder="dd/mm/yyyy"
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         disabled={disabled}
         value={text}
         maxLength={10}
         className="pr-10"
         onChange={(e) => type(e.target.value)}
-        onBlur={() => setText(value ? formatDate(value) : "")}
+        onBlur={() => {
+          setText(value ? formatDate(value) : "");
+          onBlur?.();
+        }}
       />
       <Popover
         open={open}

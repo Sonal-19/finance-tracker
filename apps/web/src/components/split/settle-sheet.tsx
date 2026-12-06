@@ -1,12 +1,18 @@
+import { useSelector } from "@tanstack/react-form";
 import { useState } from "react";
-import { DateInput } from "@/components/common/date-input";
-import { Field } from "@/components/common/field";
+import {
+  isSettleReady,
+  type SettleFormValues,
+  toSettlementPayload,
+  zSettleAmount,
+  zSettleDate,
+  zSettleNote,
+} from "@/_definitions/settlement.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { Segmented } from "@/components/common/segmented";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useAppForm } from "@/components/forms/app-form";
 import { useAddSettlement } from "@/hooks/use-splits";
-import { formatAmount, fromAmount, toAmount, todayStr } from "@/lib/format";
+import { formatAmount, fromAmount, todayStr } from "@/lib/format";
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 export type SettleTarget = {
   personId: number;
@@ -24,24 +30,15 @@ export function SettleSheet({
   value: SettleTarget | null;
   onClose: () => void;
 }) {
-  const add = useAddSettlement();
-  const [direction, setDirection] = useState<"received" | "paid">("received");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(todayStr());
-  const [note, setNote] = useState("");
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    if (value) {
-      setDirection(value.net < 0 ? "paid" : "received");
-      setAmount(
-        Math.abs(value.net) > 0 ? String(fromAmount(Math.abs(value.net))) : "",
-      );
-      setDate(todayStr());
-      setNote("");
-    }
+  // The last target stays on screen while the sheet animates closed; each
+  // new target gets a fresh form.
+  const [shown, setShown] = useState(value);
+  const [session, setSession] = useState(0);
+  if (value && value !== shown) {
+    setShown(value);
+    setSession((s) => s + 1);
   }
-  const first = value?.name.split(" ")[0] ?? "";
+  const first = shown?.name.split(" ")[0] ?? "";
 
   return (
     <ResponsiveSheet
@@ -49,78 +46,115 @@ export function SettleSheet({
       onOpenChange={(o) => !o && onClose()}
       title={`Settle up with ${first}`}
       description={
-        value && Math.abs(value.net) > 0.005
-          ? value.net > 0
-            ? `${first} owes you ${formatAmount(value.net)}`
-            : `You owe ${first} ${formatAmount(-value.net)}`
+        shown && Math.abs(shown.net) > 0.005
+          ? shown.net > 0
+            ? `${first} owes you ${formatAmount(shown.net)}`
+            : `You owe ${first} ${formatAmount(-shown.net)}`
           : "You're all settled up"
       }
     >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!value || !(Number(amount) > 0)) return;
-          add.mutate(
-            {
-              personId: value.personId,
-              groupId: value.groupId ?? null,
-              direction,
-              amount: toAmount(Number(amount)),
-              date,
-              note: note.trim() || null,
-            },
-            { onSuccess: onClose },
-          );
-        }}
-      >
-        <Segmented
-          className="w-full"
-          value={direction}
-          onChange={setDirection}
-          options={[
-            { value: "received", label: `${first} paid me` },
-            { value: "paid", label: `I paid ${first}` },
-          ]}
+      {shown && (
+        <SettleForm
+          key={session}
+          target={shown}
+          first={first}
+          onClose={onClose}
         />
-        <Field
-          label="Amount (₹)"
-          htmlFor="settle-amount"
-          hint="Partial payments are fine."
-        >
-          <Input
-            id="settle-amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-            className="text-lg font-semibold"
+      )}
+    </ResponsiveSheet>
+  );
+}
+
+function SettleForm({
+  target,
+  first,
+  onClose,
+}: {
+  target: SettleTarget;
+  first: string;
+  onClose: () => void;
+}) {
+  const add = useAddSettlement();
+  const form = useAppForm({
+    defaultValues: {
+      direction: target.net < 0 ? "paid" : "received",
+      amount:
+        Math.abs(target.net) > 0
+          ? String(fromAmount(Math.abs(target.net)))
+          : "",
+      date: todayStr(),
+      note: "",
+    } as SettleFormValues,
+    onSubmit: async ({ value }) => {
+      try {
+        await add.mutateAsync(toSettlementPayload(value, target));
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      onClose();
+    },
+  });
+  const ready = useSelector(form.store, (s) => isSettleReady(s.values));
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <form.AppField name="direction">
+        {(f) => (
+          <f.SegmentedField
+            legend="Direction"
+            options={
+              [
+                { value: "received", label: `${first} paid me` },
+                { value: "paid", label: `I paid ${first}` },
+              ] as const
+            }
           />
-        </Field>
-        <Field label="Date" htmlFor="settle-date">
-          <DateInput
-            id="settle-date"
-            value={date}
-            onChange={(v) => setDate(v)}
+        )}
+      </form.AppField>
+      <form.AppField
+        name="amount"
+        validators={{ onChange: zSettleAmount, onBlur: zSettleAmount }}
+      >
+        {(f) => (
+          <f.AmountField
+            label={`Amount (${CURRENCY_SYMBOL})`}
+            hint="Partial payments are fine."
+            inputClassName="text-lg font-semibold"
           />
-        </Field>
-        <Field label="Note (optional)" htmlFor="settle-note">
-          <Input
-            id="settle-note"
+        )}
+      </form.AppField>
+      <form.AppField
+        name="date"
+        validators={{ onChange: zSettleDate, onBlur: zSettleDate }}
+      >
+        {(f) => <f.DateField label="Date" />}
+      </form.AppField>
+      <form.AppField name="note" validators={{ onChange: zSettleNote }}>
+        {(f) => (
+          <f.TextField
+            label="Note (optional)"
             maxLength={200}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
             placeholder="e.g. GPay"
           />
-        </Field>
-        <Button
-          type="submit"
+        )}
+      </form.AppField>
+      <form.AppForm>
+        <form.SubmitButton
           size="lg"
           className="w-full"
-          disabled={!(Number(amount) > 0) || add.isPending}
+          disabled={!ready}
+          pending="Recording…"
         >
           Record payment
-        </Button>
-      </form>
-    </ResponsiveSheet>
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
   );
 }

@@ -1,4 +1,12 @@
 import { createFormHook } from "@tanstack/react-form";
+import { AmountField, BigAmountField } from "./amount-field";
+import {
+  AccountField,
+  BookField,
+  DateField,
+  EventField,
+  SegmentedField,
+} from "./choice-fields";
 import { fieldContext, formContext } from "./form-context";
 import { FormError, SubmitButton } from "./form-parts";
 import { OtpField } from "./otp-field";
@@ -28,6 +36,13 @@ export const { useAppForm, withForm, withFieldGroup } = createFormHook({
     TextareaField,
     OtpField,
     UsernameField,
+    AmountField,
+    BigAmountField,
+    DateField,
+    SegmentedField,
+    AccountField,
+    BookField,
+    EventField,
   },
   formComponents: { SubmitButton, FormError },
 });
