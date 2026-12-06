@@ -33,7 +33,7 @@ import type {
   UpdateTxn,
 } from "$/lib/validations/transaction-validations";
 import { accountService } from "./account-service";
-import { sweepOrphanAttachments } from "./attachment-service";
+import { attachmentService } from "./attachment-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
 import { eventService } from "./event-service";
@@ -489,7 +489,7 @@ class TransactionService {
       return deleted;
     });
     // Its files lost their transaction: remove them from storage, off the request.
-    sweepOrphanAttachments().catch(console.error);
+    attachmentService.sweepOrphans().catch(console.error);
     return {
       ...row,
       amount: amountOf(row.amount),

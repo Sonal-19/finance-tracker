@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { type DB, db, type TX } from "$/db";
 import { type UserRole, usersTable } from "$/db/schema";
 import { accountService } from "./account-service";
-import { attachmentKeysOf, deleteStoredObjects } from "./attachment-service";
+import { attachmentService } from "./attachment-service";
 import { bookService } from "./book-service";
 import { coreAuthService } from "./core-auth-service";
 import { seedDefaultCategories } from "./default-categories";
@@ -56,10 +56,10 @@ export async function createUser(
 export async function deleteUser(user: { id: number; username: string }) {
   await coreAuthService.revokeAllForUser(user.id);
   // The attachment rows cascade away with the user, so note their files first.
-  const storedKeys = await attachmentKeysOf(user.id);
+  const storedKeys = await attachmentService.keysOf(user.id);
   await db.delete(usersTable).where(eq(usersTable.id, user.id));
   userCacheService.invalidate(user.id);
   userConfigService.invalidate(user.id);
   usernameService.remove(user.username);
-  deleteStoredObjects(storedKeys).catch(console.error);
+  attachmentService.deleteStoredObjects(storedKeys).catch(console.error);
 }

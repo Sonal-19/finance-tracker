@@ -1,14 +1,14 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { attachmentsTable, type SelectAttachment } from "$/db/schema";
+import { attachmentsTable as A, type SelectAttachment } from "$/db/schema";
+import { AppError } from "$/lib/errors";
+import type { UploadAttachment } from "$/lib/validations/attachment-validations";
 import { storageService } from "./storage-service";
 
-const A = attachmentsTable;
-
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
+const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
 /** Everything one user may keep in storage. */
-export const USER_STORAGE_QUOTA_BYTES = 500 * 1024 * 1024;
+const USER_STORAGE_QUOTA_BYTES = 500 * 1024 * 1024;
 
 const TYPES = {
   "image/jpeg": "jpg",
@@ -16,7 +16,7 @@ const TYPES = {
   "image/webp": "webp",
   "application/pdf": "pdf",
 } as const;
-export type AttachmentType = keyof typeof TYPES;
+type AttachmentType = keyof typeof TYPES;
 
 const startsWith = (b: Uint8Array, sig: number[], at = 0) =>
   sig.every((v, i) => b[at + i] === v);
@@ -50,7 +50,7 @@ export const isImageType = (type: AttachmentType) => type.startsWith("image/");
  * format it arrived in. Throws a `Bun.Image` error (`error.code`) when the
  * bytes aren't a readable image.
  */
-export function compressImage(data: Uint8Array) {
+function compressImage(data: Uint8Array) {
   return new Bun.Image(data, { maxPixels: MAX_IMAGE_PIXELS })
     .resize(MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, {
       fit: "inside",
@@ -61,7 +61,7 @@ export function compressImage(data: Uint8Array) {
 }
 
 /** A display name that is safe in a header and ends in the real extension. */
-export function cleanFileName(name: string, type: AttachmentType) {
+function cleanFileName(name: string, type: AttachmentType) {
   const base =
     name
       .replace(/\.[a-z0-9]{1,5}$/i, "")
@@ -72,7 +72,7 @@ export function cleanFileName(name: string, type: AttachmentType) {
   return `${base}.${TYPES[type]}`;
 }
 
-export const newAttachmentKey = (
+const newAttachmentKey = (
   userId: number,
   transactionId: number,
   type: AttachmentType,
@@ -80,7 +80,7 @@ export const newAttachmentKey = (
   `attachments/${userId}/${transactionId}/${crypto.randomUUID()}.${TYPES[type]}`;
 
 /** What the web needs to list a file; the storage key never leaves the API. */
-export const serializeAttachment = (a: SelectAttachment) => ({
+const serialize = (a: SelectAttachment) => ({
   id: a.id,
   fileName: a.fileName,
   contentType: a.contentType,
@@ -89,31 +89,62 @@ export const serializeAttachment = (a: SelectAttachment) => ({
   /** Changes when the file is replaced (a crop), so the web reloads it. */
   v: Bun.hash(a.key).toString(36).slice(0, 8),
 });
-export type AttachmentInfo = ReturnType<typeof serializeAttachment>;
+export type AttachmentInfo = ReturnType<typeof serialize>;
 
-/** Attachments of the given transactions, grouped by transaction id. */
-export async function attachmentsByTransaction(transactionIds: number[]) {
-  const out = new Map<number, AttachmentInfo[]>();
-  if (!transactionIds.length) return out;
-  const rows = await db
-    .select()
-    .from(A)
-    .where(inArray(A.transactionId, transactionIds))
-    .orderBy(A.id);
-  for (const r of rows) {
-    const list = out.get(r.transactionId!) ?? [];
-    list.push(serializeAttachment(r));
-    out.set(r.transactionId!, list);
+const p = (name: string) => sql.placeholder(name);
+
+const ownedQuery = db.query.attachmentsTable
+  .findFirst({ where: { id: p("id"), userId: p("userId") } })
+  .prepare("attachment_owned");
+
+const listQuery = db.query.attachmentsTable
+  .findMany({
+    where: { userId: p("userId"), transactionId: p("transactionId") },
+    orderBy: { id: "asc" },
+  })
+  .prepare("attachment_list");
+
+const ownedTransactionQuery = db.query.transactionsTable
+  .findFirst({
+    where: { id: p("id"), userId: p("userId") },
+    columns: { id: true },
+  })
+  .prepare("attachment_owned_transaction");
+
+const countQuery = db
+  .select({ n: sql<number>`count(*)::int` })
+  .from(A)
+  .where(eq(A.transactionId, p("transactionId")))
+  .prepare("attachment_count");
+
+const usedQuery = db
+  .select({ bytes: sql<string>`coalesce(sum(${A.size}), 0)` })
+  .from(A)
+  .where(eq(A.userId, p("userId")))
+  .prepare("attachment_storage_used");
+
+const STORAGE_FULL = "Your storage is full. Remove some older files first.";
+
+/** The upload's bytes as they will be stored: the type sniffed from the
+ * bytes, images re-encoded to WebP, PDFs untouched. */
+async function readUpload(file: File) {
+  if (file.size > MAX_ATTACHMENT_BYTES)
+    throw new AppError(413, "Files can be up to 10 MB");
+  const data = new Uint8Array(await file.arrayBuffer());
+  const type = sniffType(data);
+  if (!type)
+    throw new AppError(
+      415,
+      "Only JPG, PNG, WebP images and PDFs can be attached",
+    );
+  if (!isImageType(type)) return { data, type };
+  try {
+    return { data: await compressImage(data), type: "image/webp" as const };
+  } catch (e) {
+    if ((e as { code?: string }).code === "ERR_IMAGE_TOO_MANY_PIXELS")
+      throw new AppError(413, "That image is too large to process");
+    throw new AppError(415, "That image couldn't be read. Try another photo.");
   }
-  return out;
-}
-
-export async function storageUsed(userId: number) {
-  const [row] = await db
-    .select({ bytes: sql<string>`coalesce(sum(${A.size}), 0)` })
-    .from(A)
-    .where(eq(A.userId, userId));
-  return Number(row?.bytes ?? 0);
 }
 
 async function removeRows(rows: { id: number; key: string }[]) {
@@ -131,53 +162,196 @@ async function removeRows(rows: { id: number; key: string }[]) {
   return gone.length;
 }
 
-export async function deleteAttachment(userId: number, id: number) {
-  const rows = await db
-    .select({ id: A.id, key: A.key })
-    .from(A)
-    .where(and(eq(A.id, id), eq(A.userId, userId)));
-  if (!rows.length) return false;
-  return (await removeRows(rows)) > 0;
-}
+/** Bills and receipts kept with a transaction (images and PDFs). */
+class AttachmentService {
+  #sweepTimer: ReturnType<typeof setInterval> | undefined;
 
-/** Keys of everything a user stored, read before the account is deleted
- * (the rows cascade away with the user). */
-export async function attachmentKeysOf(userId: number) {
-  const rows = await db
-    .select({ key: A.key })
-    .from(A)
-    .where(eq(A.userId, userId));
-  return rows.map((r) => r.key);
-}
+  async list(userId: number, transactionId: number) {
+    const rows = await listQuery.execute({ userId, transactionId });
+    return rows.map(serialize);
+  }
 
-export async function deleteStoredObjects(keys: string[]) {
-  for (const key of keys)
-    await storageService.delete(key).catch((error) => {
-      console.error(`storage delete failed: ${key}`, error);
+  async upload(userId: number, body: UploadAttachment) {
+    const txn = await ownedTransactionQuery.execute({
+      id: body.transactionId,
+      userId,
     });
+    if (!txn) throw new AppError(404, "Transaction not found");
+    const { file } = body;
+    const { data, type } = await readUpload(file);
+    const [[count], used] = await Promise.all([
+      countQuery.execute({ transactionId: txn.id }),
+      this.storageUsed(userId),
+    ]);
+    if ((count?.n ?? 0) >= MAX_ATTACHMENTS_PER_TRANSACTION)
+      throw new AppError(
+        400,
+        `A transaction can have up to ${MAX_ATTACHMENTS_PER_TRANSACTION} files`,
+      );
+    if (used + data.length > USER_STORAGE_QUOTA_BYTES)
+      throw new AppError(413, STORAGE_FULL);
+
+    const key = newAttachmentKey(userId, txn.id, type);
+    const fileName = cleanFileName(file.name, type);
+    await storageService.put(key, data, { contentType: type, fileName });
+    try {
+      const [row] = await db
+        .insert(A)
+        .values({
+          userId,
+          transactionId: txn.id,
+          key,
+          fileName,
+          contentType: type,
+          size: data.length,
+        })
+        .returning();
+      return serialize(row!);
+    } catch (e) {
+      // e.g. the transaction was deleted meanwhile: don't leave the file behind.
+      await storageService.delete(key).catch(() => {});
+      throw e;
+    }
+  }
+
+  async #owned(userId: number, id: number, notFound = "File not found") {
+    const row = await ownedQuery.execute({ id, userId });
+    if (!row) throw new AppError(404, notFound);
+    return row;
+  }
+
+  async #ownedImage(userId: number, id: number) {
+    const row = await ownedQuery.execute({ id, userId });
+    if (!row?.transactionId || !row.contentType.startsWith("image/"))
+      throw new AppError(404, "Image not found");
+    return row as typeof row & { transactionId: number };
+  }
+
+  /** The file itself (a redirect to a short-lived signed URL on R2). */
+  async file(userId: number, id: number) {
+    const row = await this.#owned(userId, id);
+    return storageService.serve(row.key, row);
+  }
+
+  /** A short-lived signed link; null when files are kept on local disk. */
+  async url(userId: number, id: number) {
+    const row = await this.#owned(userId, id);
+    return storageService.signedUrl(row.key);
+  }
+
+  /** An image's bytes from this origin, so a device can crop it on a canvas. */
+  async bytes(userId: number, id: number) {
+    const row = await ownedQuery.execute({ id, userId });
+    if (!row?.contentType.startsWith("image/"))
+      throw new AppError(404, "Image not found");
+    return new Response(await storageService.read(row.key), {
+      headers: {
+        "Content-Type": row.contentType,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  /** Replaces an image with an edited copy (a crop); same row, new object. */
+  async replace(userId: number, id: number, file: File) {
+    const row = await this.#ownedImage(userId, id);
+    const { data, type } = await readUpload(file);
+    if (!isImageType(type))
+      throw new AppError(415, "Only an image can replace an image");
+    const used = await this.storageUsed(userId);
+    if (used - row.size + data.length > USER_STORAGE_QUOTA_BYTES)
+      throw new AppError(413, STORAGE_FULL);
+
+    const key = newAttachmentKey(userId, row.transactionId, type);
+    const fileName = cleanFileName(row.fileName, type);
+    await storageService.put(key, data, { contentType: type, fileName });
+    const [updated] = await db
+      .update(A)
+      .set({ key, fileName, contentType: type, size: data.length })
+      .where(and(eq(A.id, row.id), eq(A.key, row.key)))
+      .returning();
+    if (!updated) {
+      // Removed or replaced meanwhile: keep what is there.
+      await storageService.delete(key).catch(() => {});
+      throw new AppError(409, "That file changed meanwhile. Try again.");
+    }
+    await storageService.delete(row.key).catch((error) => {
+      console.error(`attachment ${row.id}: old file delete failed`, error);
+    });
+    return serialize(updated);
+  }
+
+  async remove(userId: number, id: number) {
+    const rows = await db
+      .select({ id: A.id, key: A.key })
+      .from(A)
+      .where(and(eq(A.id, id), eq(A.userId, userId)));
+    if (!rows.length || !(await removeRows(rows)))
+      throw new AppError(404, "File not found");
+  }
+
+  /** Attachments of the given transactions, grouped by transaction id. */
+  async byTransaction(transactionIds: number[]) {
+    const out = new Map<number, AttachmentInfo[]>();
+    if (!transactionIds.length) return out;
+    const rows = await db
+      .select()
+      .from(A)
+      .where(inArray(A.transactionId, transactionIds))
+      .orderBy(A.id);
+    for (const r of rows) {
+      const list = out.get(r.transactionId!) ?? [];
+      list.push(serialize(r));
+      out.set(r.transactionId!, list);
+    }
+    return out;
+  }
+
+  async storageUsed(userId: number) {
+    const [row] = await usedQuery.execute({ userId });
+    return Number(row?.bytes ?? 0);
+  }
+
+  /** Keys of everything a user stored, read before the account is deleted
+   * (the rows cascade away with the user). */
+  async keysOf(userId: number) {
+    const rows = await db
+      .select({ key: A.key })
+      .from(A)
+      .where(eq(A.userId, userId));
+    return rows.map((r) => r.key);
+  }
+
+  async deleteStoredObjects(keys: string[]) {
+    for (const key of keys)
+      await storageService.delete(key).catch((error) => {
+        console.error(`storage delete failed: ${key}`, error);
+      });
+  }
+
+  /**
+   * Removes files whose transaction was deleted. Transactions are deleted from
+   * many places (directly, with a split, with a recurring cleanup), so instead
+   * of hooking each one the foreign key nulls `transaction_id` and this
+   * collects what is left.
+   */
+  async sweepOrphans() {
+    const rows = await db
+      .select({ id: A.id, key: A.key })
+      .from(A)
+      .where(isNull(A.transactionId))
+      .limit(500);
+    return rows.length ? removeRows(rows) : 0;
+  }
+
+  startSweep() {
+    if (this.#sweepTimer) return;
+    const run = () => this.sweepOrphans().catch(console.error);
+    run();
+    this.#sweepTimer = setInterval(run, 60 * 60 * 1000);
+    (this.#sweepTimer as { unref?: () => void }).unref?.();
+  }
 }
 
-/**
- * Removes files whose transaction was deleted. Transactions are deleted from
- * many places (directly, with a split, with a recurring cleanup), so instead
- * of hooking each one the foreign key nulls `transaction_id` and this
- * collects what is left.
- */
-export async function sweepOrphanAttachments() {
-  const rows = await db
-    .select({ id: A.id, key: A.key })
-    .from(A)
-    .where(isNull(A.transactionId))
-    .limit(500);
-  return rows.length ? removeRows(rows) : 0;
-}
-
-let timer: ReturnType<typeof setInterval> | undefined;
-
-export function startAttachmentSweep() {
-  if (timer) return;
-  const run = () => sweepOrphanAttachments().catch(console.error);
-  run();
-  timer = setInterval(run, 60 * 60 * 1000);
-  (timer as { unref?: () => void }).unref?.();
-}
+export const attachmentService = new AttachmentService();

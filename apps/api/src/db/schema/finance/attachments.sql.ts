@@ -16,7 +16,7 @@ export const attachmentsTable = snakeCase.table(
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     /** Null once the transaction is gone: the row then only waits for
-     * `sweepOrphanAttachments` to remove its file from storage. */
+     * `attachmentService.sweepOrphans` to remove its file from storage. */
     transactionId: pg
       .integer()
       .references(() => transactionsTable.id, { onDelete: "set null" }),

@@ -4,7 +4,7 @@ import { mainController } from "./controllers";
 import { connectionTest } from "./db/connect";
 import { ALLOWED_ORIGIN_HOSTS, IS_PROD, PORT } from "./env";
 import { errorHandler } from "./lib/errors";
-import { startAttachmentSweep } from "./lib/services/attachment-service";
+import { attachmentService } from "./lib/services/attachment-service";
 import { coreAuthService } from "./lib/services/core-auth-service";
 import { recurringService } from "./lib/services/recurring-service";
 import { reminderService } from "./lib/services/reminder-service";
@@ -39,7 +39,7 @@ connectionTest().then(async (res) => {
     await usernameService.initialize();
     recurringService.startSchedule();
     reminderService.start();
-    startAttachmentSweep();
+    attachmentService.startSweep();
     app.listen(PORT);
     console.info(`ENV is ${process.env.NODE_ENV}`);
     console.info(

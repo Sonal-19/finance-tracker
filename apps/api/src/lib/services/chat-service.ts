@@ -14,6 +14,7 @@ import {
   type ChatMessageKind,
   type ChatMeta,
   categoriesTable,
+  chatMessageHidesTable,
   chatMessagesTable,
   chatReadsTable,
   chatRoomsTable,
@@ -30,10 +31,25 @@ import {
   userBlocksTable,
   usersTable,
 } from "$/db/schema";
+import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
+import type {
+  MessagesQuery,
+  SendMessage,
+} from "$/lib/validations/chat-validations";
 import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
-import { markDelivered, notHiddenFor, onlineSet } from "./chat-presence";
+import {
+  announceOnline,
+  markDelivered,
+  notHiddenFor,
+  onlineSet,
+  presenceOf,
+  receipts,
+  touchPresence,
+  unreadSummary,
+} from "./chat-presence";
 import { pushService } from "./push-service";
+import { rateLimitService } from "./rate-limit-service";
 import { splitBalanceService } from "./split-balance-service";
 
 /* ============================ room keys ============================ */
@@ -1225,3 +1241,251 @@ export async function disputeRooms(
   }
   return [await ensureDirect(split.userId, userId)];
 }
+
+/* ============================ the chat screens ============================ */
+
+const p = (name: string) => sql.placeholder(name);
+const NOT_FOUND = "Chat not found";
+const MESSAGE_NOT_FOUND = "Message not found";
+
+const messageRoomQuery = db
+  .select({ room: chatRoomsTable })
+  .from(chatMessagesTable)
+  .innerJoin(chatRoomsTable, eq(chatRoomsTable.id, chatMessagesTable.roomId))
+  .where(eq(chatMessagesTable.id, p("id")))
+  .limit(1)
+  .prepare("chat_message_room");
+
+const inRoomQuery = db.query.chatMessagesTable
+  .findFirst({
+    where: { id: p("id"), roomId: p("roomId") },
+    columns: { id: true },
+  })
+  .prepare("chat_message_in_room");
+
+const linkedPersonQuery = db.query.peopleTable
+  .findFirst({
+    where: { userId: p("userId"), linkedUserId: p("linkedUserId") },
+    columns: { id: true },
+  })
+  .prepare("chat_linked_person");
+
+/** Tells every member's open chat (and this user's other devices) to reload. */
+function refreshRoom(room: SelectChatRoom, memberIds: number[]) {
+  for (const m of memberIds)
+    chatHub.send(m, { t: "refresh", key: keyFor(room, m) });
+}
+
+/** What the chat controller serves; the functions above stay the building
+ * blocks splits, settlements and disputes post cards with. */
+class ChatService {
+  async #open(userId: number, key: string) {
+    const opened = await openRoom(userId, key);
+    if (!opened) throw new AppError(404, NOT_FOUND);
+    return opened;
+  }
+
+  /** The room of message `id`, when `userId` is (still) one of its members. */
+  async #memberRoomOf(userId: number, id: number) {
+    const [row] = await messageRoomQuery.execute({ id });
+    if (!row || !(await roomMembers(row.room)).includes(userId))
+      throw new AppError(404, MESSAGE_NOT_FOUND);
+    return row.room;
+  }
+
+  rooms(userId: number) {
+    return roomsFor(userId);
+  }
+
+  /** The app shell's minute poll: unread chats for the floating button. It
+   * doubles as the "I'm here" check-in and marks new messages delivered. */
+  async unread(userId: number) {
+    const wasHere = chatHub.present(userId);
+    touchPresence(userId);
+    void announceOnline(userId, wasHere).catch(() => {});
+    const rooms = await unreadSummary(userId);
+    if (rooms.length) {
+      const moved = await markDelivered(
+        userId,
+        rooms.map((r) => ({ roomId: r.room.id, id: r.maxId })),
+      );
+      // Senders' grey double ticks.
+      for (const r of rooms)
+        if (moved.includes(r.room.id))
+          for (const m of await roomMembers(r.room))
+            if (m !== userId)
+              chatHub.send(m, { t: "refresh", key: keyFor(r.room, m) });
+    }
+    return {
+      total: rooms.reduce((a, r) => a + r.n, 0),
+      rooms: rooms.length,
+      /** The chat with the newest unread message. */
+      key: rooms[0] ? keyFor(rooms[0].room, userId) : null,
+    };
+  }
+
+  async presence(userId: number, key: string) {
+    const { memberIds } = await this.#open(userId, key);
+    return presenceOf(userId, memberIds);
+  }
+
+  /** The room header, its balance and the newest page of messages. */
+  async room(userId: number, key: string) {
+    const { room, memberIds, group } = await this.#open(userId, key);
+    const [rows, balance, members, ticks] = await Promise.all([
+      roomMessages(room.id, userId, {}),
+      roomBalance(userId, room, group),
+      memberProfiles(memberIds),
+      receipts(room.id, userId, memberIds),
+    ]);
+    const hasMore = rows.length > PAGE;
+    const page = hasMore ? rows.slice(1) : rows;
+    const other =
+      room.kind === "direct" ? members.find((m) => m.id !== userId) : undefined;
+    return {
+      room: {
+        key: keyFor(room, userId),
+        kind: room.kind,
+        title: group?.name ?? other?.name ?? "Chat",
+        subtitle: group
+          ? `${members.length} members`
+          : other
+            ? `@${other.username}`
+            : "",
+        icon: group?.icon ?? null,
+        color: group?.color ?? null,
+        groupId: group?.id ?? null,
+        /** Group splits live in the owner's books, so only they add them. */
+        isOwner: group ? group.userId === userId : true,
+        members,
+      },
+      balance,
+      messages: await hydrateMessages(userId, page),
+      hasMore,
+      ...ticks,
+    };
+  }
+
+  async messages(userId: number, key: string, query: MessagesQuery) {
+    const { room, memberIds } = await this.#open(userId, key);
+    const rows = await roomMessages(room.id, userId, query);
+    const hasMore = query.after === undefined && rows.length > PAGE;
+    return {
+      messages: await hydrateMessages(userId, hasMore ? rows.slice(1) : rows),
+      hasMore,
+      ...(await receipts(room.id, userId, memberIds)),
+    };
+  }
+
+  async send(userId: number, key: string, body: SendMessage) {
+    if (!rateLimitService.hit(`chat:${userId}`, 60, 60_000))
+      throw new AppError(429, "You're sending messages too fast");
+    const { room } = await this.#open(userId, key);
+    const text = body.body.trim();
+    if (!text) throw new AppError(400, "Type a message");
+    // A reply must point at a message in this same room; anything else
+    // (gone, another room) just sends it without the quote.
+    const replyToId = body.replyToId
+      ? ((await inRoomQuery.execute({ id: body.replyToId, roomId: room.id }))
+          ?.id ?? null)
+      : null;
+    const row = await postMessage(room, {
+      senderId: userId,
+      kind: "text",
+      body: text,
+      replyToId,
+      clientId: body.clientId ?? null,
+    });
+    const [view] = await hydrateMessages(userId, [row]);
+    return view!;
+  }
+
+  async markRead(userId: number, key: string, id: number) {
+    const { room, memberIds } = await this.#open(userId, key);
+    await markRead(room.id, userId, id);
+    // Other members' ticks (with read receipts off only the grey
+    // "delivered" can move, which reading implies).
+    refreshRoom(
+      room,
+      memberIds.filter((m) => m !== userId),
+    );
+    chatHub.send(userId, { t: "rooms" });
+  }
+
+  /** My person for the other user of a direct chat, made (and tagged) when
+   * missing, so a split can be added straight from the chat. */
+  async personFor(userId: number, key: string) {
+    const opened = await openRoom(userId, key);
+    if (opened?.room.kind !== "direct") throw new AppError(404, NOT_FOUND);
+    const otherId = opened.memberIds.find((m) => m !== userId)!;
+    const found = await linkedPersonQuery.execute({
+      userId,
+      linkedUserId: otherId,
+    });
+    if (found) return found.id;
+    const other = await db.query.usersTable.findFirst({
+      where: { id: otherId },
+      columns: { name: true },
+    });
+    const [made] = await db
+      .insert(peopleTable)
+      .values({ userId, name: other?.name ?? "Friend", linkedUserId: otherId })
+      .onConflictDoNothing()
+      .returning({ id: peopleTable.id });
+    return made!.id;
+  }
+
+  /** Delete for everyone: the sender's own text messages only. */
+  async deleteMessage(userId: number, id: number) {
+    const [row] = await db
+      .update(chatMessagesTable)
+      .set({ deletedAt: new Date(), body: "" })
+      .where(
+        and(
+          eq(chatMessagesTable.id, id),
+          eq(chatMessagesTable.senderId, userId),
+          eq(chatMessagesTable.kind, "text"),
+        ),
+      )
+      .returning({ roomId: chatMessagesTable.roomId });
+    if (!row) throw new AppError(404, MESSAGE_NOT_FOUND);
+    const room = await db.query.chatRoomsTable.findFirst({
+      where: { id: row.roomId },
+    });
+    if (room) refreshRoom(room, await roomMembers(room));
+  }
+
+  /** "Delete for me": hides any message (text, card or a deleted
+   * placeholder) from this user's view only. Cards keep counting in
+   * balances; hiding never touches money. */
+  async hide(userId: number, id: number) {
+    const room = await this.#memberRoomOf(userId, id);
+    await db
+      .insert(chatMessageHidesTable)
+      .values({ messageId: id, userId })
+      .onConflictDoNothing();
+    this.#refreshOwn(userId, room);
+  }
+
+  /** Undo of "delete for me". */
+  async unhide(userId: number, id: number) {
+    const room = await this.#memberRoomOf(userId, id);
+    await db
+      .delete(chatMessageHidesTable)
+      .where(
+        and(
+          eq(chatMessageHidesTable.messageId, id),
+          eq(chatMessageHidesTable.userId, userId),
+        ),
+      );
+    this.#refreshOwn(userId, room);
+  }
+
+  /** This user's other tabs and devices. */
+  #refreshOwn(userId: number, room: SelectChatRoom) {
+    chatHub.send(userId, { t: "refresh", key: keyFor(room, userId) });
+    chatHub.send(userId, { t: "rooms" });
+  }
+}
+
+export const chatService = new ChatService();
