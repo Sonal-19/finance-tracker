@@ -1,15 +1,18 @@
 import {
-  DropdownMenuItem,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuPopup,
   SelectableDropdownMenuItem,
   Text,
 } from "@expo/ui/jetpack-compose";
-import { SymbolView } from "@/components/symbol";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import {
+  selectedItemColors,
+  ThemedHost,
+} from "@/components/native/themed-host";
+import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
-import { ThemedHost } from "@/components/native/themed-host";
 import type { PickMenuProps } from "./pick-menu";
 
 /**
@@ -19,6 +22,7 @@ import type { PickMenuProps } from "./pick-menu";
 export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   const c = useColors();
   const [open, setOpen] = useState(false);
+  const selected = selectedItemColors(c);
   const close = () => setOpen(false);
   return (
     <View style={[{ width: p.size, height: p.size }, p.style]}>
@@ -31,6 +35,7 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
           <DropdownMenuGroup>
             {p.options.map((o) => (
               <SelectableDropdownMenuItem
+                colors={selected}
                 key={o.value}
                 selected={o.value === p.value}
                 onClick={() => {

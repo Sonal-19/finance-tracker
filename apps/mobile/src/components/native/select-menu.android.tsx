@@ -5,17 +5,21 @@ import {
   Text,
 } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text as RNText, View } from "react-native";
+import { Pressable, Text as RNText, StyleSheet, View } from "react-native";
+import {
+  selectedItemColors,
+  ThemedHost,
+} from "@/components/native/themed-host";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { ThemedHost } from "@/components/native/themed-host";
 import type { SelectMenuProps } from "./select-menu";
 
 /** The choice with a ▾, opening a Material 3 dropdown anchored to it. */
 export function SelectMenu(props: SelectMenuProps) {
   const c = useColors();
   const [open, setOpen] = useState(false);
+  const selected = selectedItemColors(c);
   const close = () => setOpen(false);
   const label =
     props.options.find((o) => o.value === props.value)?.label ?? "Choose";
@@ -29,6 +33,7 @@ export function SelectMenu(props: SelectMenuProps) {
           <DropdownMenuGroup>
             {props.options.map((o) => (
               <SelectableDropdownMenuItem
+                colors={selected}
                 key={o.value}
                 selected={o.value === props.value}
                 onClick={() => {
