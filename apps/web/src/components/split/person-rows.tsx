@@ -1,0 +1,134 @@
+import { HandCoins, Receipt, Trash2 } from "lucide-react";
+import { ActionRow } from "@/components/common/action-row";
+import { Button } from "@/components/ui/button";
+import { formatAmount, shortDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+// Rows of the person page that aren't plain splits.
+
+/** A payment either way. Only who recorded it can remove it: swipe (or
+ * long press) on touch, the bin on desktop. */
+export function SettlementRow({
+  first,
+  date,
+  settlement: st,
+  onDelete,
+}: {
+  first: string;
+  date: string;
+  settlement: {
+    direction: "received" | "paid";
+    amount: number;
+    note: string | null;
+    recordedBy: "me" | "them";
+  };
+  onDelete: () => void;
+}) {
+  const title =
+    st.direction === "received" ? `${first} paid you` : `You paid ${first}`;
+  const mine = st.recordedBy === "me";
+  return (
+    <ActionRow
+      title={title}
+      description={`${formatAmount(st.amount)} · ${shortDate(date)}`}
+      actions={
+        mine
+          ? [
+              {
+                label: "Delete",
+                icon: Trash2,
+                tone: "destructive",
+                swipe: true,
+                onSelect: onDelete,
+              },
+            ]
+          : []
+      }
+    >
+      <div className="flex items-center gap-3 bg-card px-4 py-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+          <HandCoins className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{title}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {[shortDate(date), st.note, !mine && `recorded by ${first}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <span className="tabular font-semibold">{formatAmount(st.amount)}</span>
+        {mine && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="swipe-inline"
+            aria-label="Delete payment"
+            onClick={onDelete}
+          >
+            <Trash2 />
+          </Button>
+        )}
+      </div>
+    </ActionRow>
+  );
+}
+
+/** A bill the other user added in their own books with you on it. It
+ * counts in the balance, so it's listed; it's theirs to edit. */
+export function TheirSplitRow({
+  first,
+  date,
+  effect,
+  split,
+}: {
+  first: string;
+  date: string;
+  effect: number;
+  split: {
+    description: string;
+    total: number;
+    group: string | null;
+    paidBy: string | null;
+  };
+}) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+        <Receipt className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{split.description}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {[
+            shortDate(date),
+            split.group,
+            `${split.paidBy ? split.paidBy.split(" ")[0] : "You"} paid ${formatAmount(split.total)}`,
+            `added by ${first}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-[11px] text-muted-foreground">
+          {effect === 0
+            ? "not involved"
+            : effect > 0
+              ? "you lent"
+              : "you borrowed"}
+        </p>
+        {effect !== 0 && (
+          <p
+            className={cn(
+              "tabular text-sm font-semibold",
+              effect > 0 ? "text-income" : "text-expense",
+            )}
+          >
+            {formatAmount(Math.abs(effect))}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

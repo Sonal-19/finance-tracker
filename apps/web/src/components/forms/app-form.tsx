@@ -14,7 +14,11 @@ import { FormError, SubmitButton } from "./form-parts";
 import { CategoryField, ColorField, IconField } from "./look-fields";
 import { OtpField } from "./otp-field";
 import { PasswordField, TextareaField, TextField } from "./text-fields";
-import { OptionCardsField, SwitchField } from "./toggle-fields";
+import {
+  ChoiceGridField,
+  OptionCardsField,
+  SwitchField,
+} from "./toggle-fields";
 import { UsernameField } from "./username-field";
 
 /*
@@ -54,6 +58,7 @@ export const { useAppForm, withForm, withFieldGroup } = createFormHook({
     CategoryField,
     SwitchField,
     OptionCardsField,
+    ChoiceGridField,
   },
   formComponents: { SubmitButton, FormError },
 });

@@ -1,9 +1,10 @@
+import { useSelector } from "@tanstack/react-form";
 import { AtSign, UserCheck } from "lucide-react";
-import { useState } from "react";
+import { toTagUsername, zTagUsername } from "@/_definitions/people.z";
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
+import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useTagPerson, useUntagPerson } from "@/hooks/use-splits";
 
 /**
@@ -19,10 +20,8 @@ export function PersonTag({
   name: string;
   username: string | null;
 }) {
-  const tag = useTagPerson();
   const untag = useUntagPerson();
-  const [value, setValue] = useState("");
-  const first = name.split(" ")[0];
+  const first = name.split(" ")[0] ?? name;
 
   if (username)
     return (
@@ -61,42 +60,63 @@ export function PersonTag({
 
   return (
     <SectionCard title={`Is ${first} on the app now?`}>
-      <form
-        className="space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          tag.mutate(
-            {
-              id: personId,
-              username: value.trim().replace(/^@/, "").toLowerCase(),
-            },
-            { onSuccess: () => setValue("") },
-          );
-        }}
-      >
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <AtSign className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-            <Input
-              aria-label={`${first}'s username`}
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={20}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder="username"
-              className="pl-9"
-            />
-          </div>
-          <Button type="submit" disabled={!value.trim() || tag.isPending}>
-            Tag
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Every split you've already added with {first} is shared with them too,
-          so there's no need to remove and re-add them.
-        </p>
-      </form>
+      <TagForm personId={personId} first={first} />
     </SectionCard>
+  );
+}
+
+function TagForm({ personId, first }: { personId: number; first: string }) {
+  const tag = useTagPerson();
+  const form = useAppForm({
+    defaultValues: { username: "" },
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        await tag.mutateAsync({
+          id: personId,
+          username: toTagUsername(value.username),
+        });
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      formApi.reset();
+    },
+  });
+  const empty = useSelector(form.store, (s) => !s.values.username.trim());
+
+  return (
+    <form
+      noValidate
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <div className="flex items-start gap-2">
+        <form.AppField name="username" validators={{ onBlur: zTagUsername }}>
+          {(f) => (
+            <f.TextField
+              label={`${first}'s username`}
+              className="flex-1 [&>label]:sr-only"
+              icon={<AtSign />}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={21}
+              placeholder="username"
+            />
+          )}
+        </form.AppField>
+        <form.AppForm>
+          <form.SubmitButton className="h-11" disabled={empty} pending="Tag">
+            Tag
+          </form.SubmitButton>
+        </form.AppForm>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Every split you've already added with {first} is shared with them too,
+        so there's no need to remove and re-add them.
+      </p>
+    </form>
   );
 }

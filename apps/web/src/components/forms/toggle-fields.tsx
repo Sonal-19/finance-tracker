@@ -77,3 +77,39 @@ export function OptionCardsField<T extends string>({
     </fieldset>
   );
 }
+
+/** A grid of filled toggle buttons (two per row) for an enum field. */
+export function ChoiceGridField<T extends string>({
+  legend,
+  options,
+}: {
+  legend: string;
+  options: readonly { value: T; label: string }[];
+}) {
+  const field = useFieldContext<T>();
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm leading-none font-medium">
+        {legend}
+      </legend>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={field.state.value === o.value}
+            onClick={() => field.handleChange(o.value)}
+            className={cn(
+              "rounded-xl border px-3 py-2.5 text-sm transition-colors",
+              field.state.value === o.value
+                ? "border-primary bg-primary text-primary-foreground"
+                : "hover:bg-muted",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

@@ -1,181 +1,197 @@
-import { useState } from "react";
-import { Field } from "@/components/common/field";
+import { useSelector } from "@tanstack/react-form";
+import { AtSign } from "lucide-react";
+import {
+  isPersonReady,
+  type PersonFormValues,
+  toTagUsername,
+  zPersonEmail,
+  zPersonName,
+  zPersonPhone,
+  zTagUsername,
+} from "@/_definitions/people.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useAppForm } from "@/components/forms/app-form";
 import {
   type PersonInput,
   useLinkPerson,
   useSavePerson,
 } from "@/hooks/use-splits";
+import { useSheetSession } from "@/hooks/use-sheet-session";
 import { RELATIONS } from "@/lib/split";
-import { cn } from "@/lib/utils";
 
 export type EditablePerson = PersonInput & { id?: number };
+
+type Props = {
+  onClose: () => void;
+  onSaved?: (person: { id: number; name: string }) => void;
+};
 
 /** Add / edit someone you split money with (friend, office, family, anyone). */
 export function PersonSheet({
   value,
-  onClose,
-  onSaved,
-}: {
-  value: EditablePerson | null;
-  onClose: () => void;
-  onSaved?: (person: { id: number; name: string }) => void;
-}) {
-  const save = useSavePerson();
-  const link = useLinkPerson();
-  const [tag, setTag] = useState("");
-  const [form, setForm] = useState<PersonInput>({
-    name: "",
-    phone: "",
-    email: "",
-    relation: "friend",
-  });
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    if (value)
-      setForm({
-        name: value.name,
-        phone: value.phone ?? "",
-        email: value.email ?? "",
-        relation: value.relation,
-      });
-  }
-
+  ...props
+}: Props & { value: EditablePerson | null }) {
+  const { open, shown, session } = useSheetSession(value);
   return (
     <ResponsiveSheet
-      open={!!value}
-      onOpenChange={(o) => !o && onClose()}
-      title={value?.id ? "Edit person" : "Add person"}
+      open={open}
+      onOpenChange={(o) => !o && props.onClose()}
+      title={shown?.id ? "Edit person" : "Add person"}
       description="Friends, office colleagues, cousins and relatives — anyone you share costs with."
     >
-      {!value?.id && (
-        <form
-          className="mb-5 space-y-2 rounded-xl border bg-muted/40 p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            link.mutate(tag.trim().replace(/^@/, "").toLowerCase(), {
-              onSuccess: ({ data }) => {
-                if (data) onSaved?.({ id: data.id, name: data.name });
-                setTag("");
-                onClose();
-              },
-            });
-          }}
-        >
-          <Label htmlFor="person-tag">
-            Already on the app? Tag by username
-          </Label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute top-2 left-3 text-muted-foreground">
-                @
-              </span>
-              <Input
-                id="person-tag"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={20}
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
-                placeholder="username"
-                className="pl-8"
-              />
-            </div>
-            <Button type="submit" disabled={!tag.trim() || link.isPending}>
-              Tag
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            They'll see the split under “Shared with me”. Or add someone without
-            an account below.
-          </p>
-        </form>
+      {shown && (
+        <>
+          {!shown.id && <TagForm key={`tag${session}`} {...props} />}
+          <PersonForm key={session} value={shown} {...props} />
+        </>
       )}
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(
-            { id: value?.id, ...form },
-            {
-              onSuccess: ({ data }) => {
-                if (data) onSaved?.({ id: data.id, name: data.name });
-                onClose();
-              },
-            },
-          );
-        }}
+    </ResponsiveSheet>
+  );
+}
+
+/** Someone already on the app: add them by @username. */
+function TagForm({ onClose, onSaved }: Props) {
+  const link = useLinkPerson();
+  const form = useAppForm({
+    defaultValues: { username: "" },
+    onSubmit: async ({ value }) => {
+      let saved: Awaited<ReturnType<typeof link.mutateAsync>>;
+      try {
+        saved = await link.mutateAsync(toTagUsername(value.username));
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      if (saved.data)
+        onSaved?.({ id: saved.data.id, name: saved.data.name });
+      onClose();
+    },
+  });
+  const empty = useSelector(form.store, (s) => !s.values.username.trim());
+
+  return (
+    <form
+      noValidate
+      className="mb-5 space-y-2 rounded-xl border bg-muted/40 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <div className="flex items-start gap-2">
+        <form.AppField name="username" validators={{ onBlur: zTagUsername }}>
+          {(f) => (
+            <f.TextField
+              label="Already on the app? Tag by username"
+              className="flex-1"
+              icon={<AtSign />}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={21}
+              placeholder="username"
+            />
+          )}
+        </form.AppField>
+        <form.AppForm>
+          <form.SubmitButton
+            className="mt-[1.375rem] h-11"
+            disabled={empty}
+            pending="Tag"
+          >
+            Tag
+          </form.SubmitButton>
+        </form.AppForm>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        They'll see the split under “Shared with me”. Or add someone without an
+        account below.
+      </p>
+    </form>
+  );
+}
+
+function PersonForm({
+  value,
+  onClose,
+  onSaved,
+}: Props & { value: EditablePerson }) {
+  const save = useSavePerson();
+  const form = useAppForm({
+    defaultValues: {
+      name: value.name,
+      phone: value.phone ?? "",
+      email: value.email ?? "",
+      relation: value.relation,
+    } as PersonFormValues,
+    onSubmit: async ({ value: v }) => {
+      if (!isPersonReady(v)) return;
+      let saved: Awaited<ReturnType<typeof save.mutateAsync>>;
+      try {
+        // Same body as before: phone and email go as typed ("" = none).
+        saved = await save.mutateAsync({ id: value.id, ...v });
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      if (saved.data) onSaved?.({ id: saved.data.id, name: saved.data.name });
+      onClose();
+    },
+  });
+  const ready = useSelector(form.store, (s) => isPersonReady(s.values));
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <form.AppField
+        name="name"
+        validators={{ onChange: zPersonName, onBlur: zPersonName }}
       >
-        <Field label="Name" htmlFor="person-name">
-          <Input
-            id="person-name"
-            required
+        {(f) => (
+          <f.TextField
+            label="Name"
             maxLength={60}
             autoFocus
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="e.g. Rahul Sharma"
           />
-        </Field>
-        <div className="space-y-2">
-          <Label>Who is this?</Label>
-          <div className="grid grid-cols-2 gap-2">
-            {RELATIONS.map((r) => (
-              <button
-                key={r.value}
-                type="button"
-                onClick={() => setForm({ ...form, relation: r.value })}
-                className={cn(
-                  "rounded-xl border px-3 py-2.5 text-sm transition-colors",
-                  form.relation === r.value
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:bg-muted",
-                )}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Phone (optional)"
-            htmlFor="person-phone"
-            hint="Used for WhatsApp reminders."
-          >
-            <Input
-              id="person-phone"
+        )}
+      </form.AppField>
+      <form.AppField name="relation">
+        {(f) => <f.ChoiceGridField legend="Who is this?" options={RELATIONS} />}
+      </form.AppField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <form.AppField name="phone" validators={{ onChange: zPersonPhone }}>
+          {(f) => (
+            <f.TextField
+              label="Phone (optional)"
+              hint="Used for WhatsApp reminders."
               type="tel"
               inputMode="tel"
               maxLength={20}
-              value={form.phone ?? ""}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="98765 43210"
             />
-          </Field>
-          <Field label="Email (optional)" htmlFor="person-email">
-            <Input
-              id="person-email"
-              type="email"
-              maxLength={254}
-              value={form.email ?? ""}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-          </Field>
-        </div>
-        <Button
-          type="submit"
+          )}
+        </form.AppField>
+        <form.AppField name="email" validators={{ onBlur: zPersonEmail }}>
+          {(f) => (
+            <f.TextField label="Email (optional)" type="email" maxLength={254} />
+          )}
+        </form.AppField>
+      </div>
+      <form.AppForm>
+        <form.SubmitButton
           size="lg"
           className="w-full"
-          disabled={!form.name.trim() || save.isPending}
+          disabled={!ready}
+          pending="Saving…"
         >
-          {value?.id ? "Save" : "Add person"}
-        </Button>
-      </form>
-    </ResponsiveSheet>
+          {value.id ? "Save" : "Add person"}
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
   );
 }
