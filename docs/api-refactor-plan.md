@@ -41,15 +41,40 @@ Caching: keep the in-process pattern (`userCacheService`). Candidates: categorie
 
 Schema follow-ups (index only, safe under `db:push`): `budgets.category_id` has no index of its own (rule: every FK has one).
 
-## Phase 2: after the iOS build is approved (contract can change)
+## Phase 2: API contract (deferred until the iOS build is approved)
 
-- Return only the columns a screen uses (e.g. category create/patch drop `userId`, `createdAt`).
-- Split heavy endpoints into smaller routes where a screen needs only part (dashboard, split detail).
-- Unify error bodies for validation (Elysia's long body → `fail()`), once both clients read only `message`.
+Not started on purpose: every item changes what the API returns, and the iOS build in review reads today's shapes. Do it in one release with the iOS/Android clients bumped, and the web's `_definitions` updated in the same change.
+
+- Return only the columns a screen uses (e.g. category create/patch drop `userId`, `createdAt`; admin user detail; split detail).
+- Split heavy endpoints into smaller routes where a screen needs only part (dashboard, split detail, person page).
+- Unify error bodies for validation (Elysia's long 422 body → `fail()` with the first message), once both clients read only `message`.
+- Drop fields kept only for old clients; revisit `transactions` `dayTotals` (an object whose key order isn't stable: return a sorted array).
 - Bump the iOS/Android clients in the same release.
 
-## Phase 3: web
+## Phase 3: web (now; no API changes)
 
-- `src/_definitions/<module>.z.ts`: zod copies of `lib/validations/<module>-validations.ts`, same names and limits; forms and `validateSearch` use them.
-- Per-module query hooks (one file per module: keys, queries, mutations) instead of inline `useQuery` calls.
-- Revisit route code-splitting, preloading and bundle size once the API contract is final.
+Goal: every form is TanStack Form + Zod, no file is too big to read in one go, and shared state lives in Zustand stores with narrow selectors. The API contract stays as it is (phase 2 rule), so every screen must send exactly what it sends today.
+
+### Rules
+
+- **Forms**: `@tanstack/react-form` (1.33+, stable v1) through one `createFormHook` in `components/forms/app-form.tsx` (`useAppForm`, `withForm`, `withFieldGroup`). A real `<form noValidate>`, submit via `form.handleSubmit()`, `isSubmitting` instead of `busy` flags, mutations awaited in `onSubmit`. Field components read only their own field (`useFieldContext`), so typing never re-renders the page. Subscribe with `useSelector(form.store, …)` or `form.Subscribe`; never the deprecated `useStore` re-export or `field.getValue()`.
+- **Zod**: `src/_definitions/<module>.z.ts` (Zod 4, Standard Schema straight into `validators`), mirroring `apps/api/src/lib/validations/<module>-validations.ts`: same names and limits, input-level (strings as typed) plus a `to<Module>Payload` that builds today's request body.
+- **Lazy loading**: no barrel `index.ts` in `_definitions`; import `@/_definitions/<module>.z` directly. Zod and react-form may only be imported from code-split route files, `React.lazy` components and sheet bodies, never from `main.tsx`, `app-shell`, the header, nav or any store, so the first paint carries neither. Checked per batch by building and grepping the entry chunk.
+- **State**: TanStack Form owns form values. Zustand (`src/stores/`) only for state several distant components share (drafts, open sheets, book scope, UI); read with narrow selectors. Visual toggles stay `useState`. Drafts: the form is the source while open and writes through to `draft-store` with a form listener, not an effect per field.
+- **Size**: a file over ~300 lines gets split by responsibility (route file = loader/search + layout; sections and sheets in `components/<module>/`; pure helpers in `lib/`). Hard ceiling 400 lines, except generated files.
+- **Behaviour**: same labels, messages, disabled rules, toasts, reset-after-save and payloads as today.
+
+### Batches
+
+0. ~~Foundation~~: `@tanstack/react-form` 1.33.6 + `zod` 4.6.7; `_definitions/form-fields.z.ts` (`firstError`, email, password, OTP, `matches`), `components/forms/` (`form-context.ts`, `field-shell.tsx` for label/hint/error + aria, `text-fields.tsx` text/password/textarea, `otp-field.tsx`, `username-field.tsx` with a debounced availability validator cached in Query, `form-parts.tsx` submit button + form error, `app-form.tsx` registering them), `hooks/use-debounced-value.ts`. Amount, date, time, select, segmented and switch fields arrive with the batch that first needs them.
+1. ~~Auth pilot~~: `auth-card.tsx` (631 → 113 lines) split into `components/auth/` (login form, register form + its two `withForm` steps, shared bits); `forgot-password` form moved out of the route. Same payloads (checked in the browser), inline errors replace "Passwords don't match" toasts, sign-up blocks a taken username before submit. Zod + react-form ship in a lazy chunk (≈39 kB gzipped) that `index.html` doesn't preload; a forced `forms` chunk group pulled shared deps in and got preloaded, so the bundler's default split stays.
+2. Daily entry: transaction sheet, split sheet, settle sheet, account sheets, transfer (drafts written through from the form).
+3. Money setup: categories, budgets, goals, books + share links, events, recurring + recurring share, reminders.
+4. Split & share: split index, person page, person links, groups.
+5. Settings: `settings.tsx` split into sections, theme editor, passkeys, username, password, delete account, blocks.
+6. Admin: users list, user detail (705 lines), system config (`withForm` per section).
+7. Public pages: `/s/$token`, `/p/$token` (unlock, "I've paid" forms; page split).
+8. Big non-form files: landing (`routes/index.tsx` 1.9k, `thematic-showcase`, `feature-bento`), receipt scanner, chat room + message actions, transactions / dashboard / reminders routes, `lib/offline/sync.ts` + `optimistic.ts`.
+9. Per-module query hooks (one file per module: keys, queries, mutations) replacing `use-finance.ts` and inline `useQuery` calls; then revisit preloading and bundle size.
+
+Verification per batch: `bun run typecheck`, `bun run lint`, `bun run build` (entry chunk free of zod / react-form), then each changed form in the browser against the local API: label focus, error text + `aria-invalid`, submit blocked while invalid, the request body (network panel) identical to before, toast and reset after save, sheets reset on reopen, offline queue still used where it was.

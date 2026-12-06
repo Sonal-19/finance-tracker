@@ -23,15 +23,21 @@ export function OtpInput({
   value,
   onChange,
   onComplete,
+  onBlur,
   autoFocus,
+  id,
 }: {
   value: string;
   onChange: (v: string) => void;
   onComplete?: (v: string) => void;
+  onBlur?: () => void;
   autoFocus?: boolean;
+  id?: string;
 }) {
   return (
     <OTPInput
+      id={id}
+      onBlur={onBlur}
       maxLength={6}
       value={value}
       onChange={onChange}
