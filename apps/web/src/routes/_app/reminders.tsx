@@ -23,22 +23,17 @@ import { toast } from "sonner";
 import { SectionCard } from "@/components/app/section-card";
 import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { confirm } from "@/components/common/confirm-dialog";
-import { DateInput } from "@/components/common/date-input";
-import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";
-import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Segmented } from "@/components/common/segmented";
 import { EmptyState, PageLoader } from "@/components/common/states";
-import { TimeInput, timeLabel } from "@/components/common/time-input";
+import { timeLabel } from "@/components/common/time-input";
+import { REPEAT_LABEL } from "@/components/reminders/reminder-labels";
+import { ReminderSheet } from "@/components/reminders/reminder-sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   type AppNotification,
-  type NewReminder,
   type Reminder,
   useClearNotifications,
-  useCreateReminder,
   useDeleteReminder,
   useDismissNotification,
   useMarkRead,
@@ -49,7 +44,7 @@ import {
   useUpcomingReminders,
   useUpdateReminder,
 } from "@/hooks/use-reminders";
-import { formatAmount, formatDate, todayStr } from "@/lib/format";
+import { formatAmount, formatDate } from "@/lib/format";
 import { disablePush, enablePush, type PushState, pushState } from "@/lib/push";
 import { cn } from "@/lib/utils";
 
@@ -267,14 +262,6 @@ function NotificationRow({
 
 /* ---------------- my reminders ---------------- */
 
-const REPEAT_LABEL: Record<Reminder["repeat"], string> = {
-  once: "Once",
-  daily: "Every day",
-  weekly: "Every week",
-  monthly: "Every month",
-  yearly: "Every year",
-};
-
 function MyReminders({ onEdit }: { onEdit: (r: Reminder) => void }) {
   const { data, isLoading } = useReminders();
   const update = useUpdateReminder();
@@ -400,140 +387,6 @@ function MyReminders({ onEdit }: { onEdit: (r: Reminder) => void }) {
         </ActionRow>
       ))}
     </div>
-  );
-}
-
-/** One hour from now, rounded up to the next 5 minutes. */
-function soon() {
-  const d = new Date(Date.now() + 60 * 60_000);
-  d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
-  return { date: format(d, "yyyy-MM-dd"), time: format(d, "HH:mm") };
-}
-
-function ReminderSheet({
-  value,
-  onClose,
-}: {
-  value: Reminder | "new" | null;
-  onClose: () => void;
-}) {
-  const create = useCreateReminder();
-  const update = useUpdateReminder();
-  const blank = (): NewReminder => ({
-    title: "",
-    note: "",
-    ...soon(),
-    repeat: "once",
-  });
-  const [form, setForm] = useState<NewReminder>(blank);
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    setForm(
-      value && value !== "new"
-        ? {
-            title: value.title,
-            note: value.note ?? "",
-            date: value.date,
-            time: value.time,
-            repeat: value.repeat,
-          }
-        : blank(),
-    );
-  }
-  const saving = create.isPending || update.isPending;
-  const valid = form.title.trim().length > 0 && !!form.date;
-
-  return (
-    <ResponsiveSheet
-      open={!!value}
-      onOpenChange={(o) => !o && onClose()}
-      title={value === "new" ? "New reminder" : "Edit reminder"}
-      description="You get a notification at this time, on every device with notifications on."
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!valid) return;
-          const body = {
-            ...form,
-            title: form.title.trim(),
-            note: form.note?.trim() || null,
-          };
-          if (value && value !== "new")
-            update.mutate({ id: value.id, ...body }, { onSuccess: onClose });
-          else create.mutate(body, { onSuccess: onClose });
-        }}
-      >
-        <Field label="Remind me to" htmlFor="rem-title">
-          <Input
-            id="rem-title"
-            required
-            maxLength={120}
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            placeholder="e.g. Pay credit card bill"
-            className="h-11"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Date" htmlFor="rem-date">
-            <DateInput
-              id="rem-date"
-              min={form.repeat === "once" ? todayStr() : undefined}
-              value={form.date}
-              onChange={(date) => setForm({ ...form, date })}
-            />
-          </Field>
-          <Field label="Time" htmlFor="rem-time">
-            <TimeInput
-              id="rem-time"
-              value={form.time}
-              onChange={(time) => setForm({ ...form, time })}
-            />
-          </Field>
-        </div>
-        <Field label="Repeat">
-          <Segmented
-            className="w-full"
-            size="sm"
-            value={form.repeat}
-            onChange={(repeat) => setForm({ ...form, repeat })}
-            options={(Object.keys(REPEAT_LABEL) as Reminder["repeat"][]).map(
-              (v) => ({
-                value: v,
-                label:
-                  v === "once" ? "Once" : REPEAT_LABEL[v].replace("Every ", ""),
-              }),
-            )}
-          />
-        </Field>
-        <Field label="Note (optional)" htmlFor="rem-note">
-          <Textarea
-            id="rem-note"
-            maxLength={500}
-            rows={2}
-            value={form.note ?? ""}
-            onChange={(e) => setForm({ ...form, note: e.target.value })}
-            placeholder="Shown in the notification"
-          />
-        </Field>
-        <p className="text-xs text-muted-foreground">
-          {form.repeat === "once"
-            ? `Once on ${form.date ? formatDate(form.date) : "…"} at ${timeLabel(form.time)}.`
-            : `${REPEAT_LABEL[form.repeat]} at ${timeLabel(form.time)}, starting ${form.date ? formatDate(form.date) : "…"}.`}
-        </p>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={!valid || saving}
-        >
-          <BellRing /> Save reminder
-        </Button>
-      </form>
-    </ResponsiveSheet>
   );
 }
 

@@ -3,27 +3,22 @@ import { addMonths, format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { SectionCard } from "@/components/app/section-card";
+import {
+  type BudgetTarget,
+  CategoryBudgetSheet,
+  OverallBudgetSheet,
+} from "@/components/budgets/budget-sheets";
 import { ActionRow } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
-import { CollapsibleGrid } from "@/components/common/collapsible-grid";
 import { confirm } from "@/components/common/confirm-dialog";
-import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";
 import { Progress } from "@/components/common/progress";
-import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { EmptyState, PageLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import { useBookScope } from "@/hooks/use-books";
-import {
-  useBudgets,
-  useCategories,
-  useDeleteBudget,
-  useSaveBudget,
-  useUpdateProfile,
-} from "@/hooks/use-finance";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import { useBudgets, useDeleteBudget } from "@/hooks/use-finance";
+import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/budgets")({
@@ -36,10 +31,7 @@ function BudgetsPage() {
   const { data, isLoading } = useBudgets(month, bookId);
   const { user } = useAuth();
   const del = useDeleteBudget();
-  const [editing, setEditing] = useState<{
-    categoryId?: number;
-    amount?: number;
-  } | null>(null);
+  const [editing, setEditing] = useState<BudgetTarget | null>(null);
   const [overallOpen, setOverallOpen] = useState(false);
   const first = parseISO(`${month}-01`);
 
@@ -243,153 +235,5 @@ function BudgetBar({
           : `${formatAmount(budget - spent)} left · ${Math.round(ratio * 100)}% used`}
       </p>
     </div>
-  );
-}
-
-function CategoryBudgetSheet({
-  value,
-  onClose,
-  taken,
-}: {
-  value: { categoryId?: number; amount?: number } | null;
-  onClose: () => void;
-  taken: number[];
-}) {
-  const { data: categories = [] } = useCategories();
-  const save = useSaveBudget();
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [amount, setAmount] = useState("");
-  const [lastValue, setLastValue] = useState(value);
-  if (value !== lastValue) {
-    setLastValue(value);
-    setCategoryId(value?.categoryId ?? null);
-    setAmount(value?.amount ? String(fromAmount(value.amount)) : "");
-  }
-  const editingExisting = !!value?.categoryId;
-  const options = categories.filter(
-    (c) =>
-      c.type === "debit" &&
-      (editingExisting ? c.id === value?.categoryId : !taken.includes(c.id)),
-  );
-
-  return (
-    <ResponsiveSheet
-      open={!!value}
-      onOpenChange={(o) => !o && onClose()}
-      title={editingExisting ? "Edit budget" : "New category budget"}
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!categoryId || !(Number(amount) > 0)) return;
-          save.mutate(
-            { categoryId, amount: toAmount(Number(amount)) },
-            { onSuccess: onClose },
-          );
-        }}
-      >
-        <CollapsibleGrid
-          variant="tile"
-          selectedIndex={options.findIndex((c) => c.id === categoryId)}
-          className="grid-cols-4 gap-2 sm:grid-cols-5"
-        >
-          {options.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCategoryId(c.id)}
-              className={cn(
-                "flex flex-col items-center gap-1 rounded-xl border border-transparent p-2 text-center",
-                categoryId === c.id
-                  ? "border-ring bg-accent"
-                  : "hover:bg-muted",
-              )}
-            >
-              <CategoryIcon icon={c.icon} color={c.color} size="sm" />
-              <span className="line-clamp-2 text-[11px] leading-tight">
-                {c.name}
-              </span>
-            </button>
-          ))}
-        </CollapsibleGrid>
-        <Field label="Monthly limit (₹)" htmlFor="budget-amount">
-          <Input
-            id="budget-amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-            placeholder="5000"
-          />
-        </Field>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={!categoryId || !(Number(amount) > 0) || save.isPending}
-        >
-          Save budget
-        </Button>
-      </form>
-    </ResponsiveSheet>
-  );
-}
-
-function OverallBudgetSheet({
-  open,
-  onOpenChange,
-  current,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  current: number | null;
-}) {
-  const update = useUpdateProfile();
-  const [amount, setAmount] = useState("");
-  const [wasOpen, setWasOpen] = useState(false);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setAmount(current ? String(fromAmount(current)) : "");
-  }
-  return (
-    <ResponsiveSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Overall monthly budget"
-      description="The total you plan to spend each month across all categories."
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          update.mutate(
-            { monthlyBudget: amount ? toAmount(Number(amount)) : null },
-            { onSuccess: () => onOpenChange(false) },
-          );
-        }}
-      >
-        <Field
-          label="Amount (₹)"
-          htmlFor="overall-amount"
-          hint="Leave empty to remove."
-        >
-          <Input
-            id="overall-amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-            placeholder="40000"
-          />
-        </Field>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={update.isPending}
-        >
-          Save
-        </Button>
-      </form>
-    </ResponsiveSheet>
   );
 }

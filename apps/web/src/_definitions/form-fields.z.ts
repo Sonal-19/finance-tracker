@@ -74,3 +74,30 @@ export const zNoteInput = (max: number) =>
 
 /** A trimmed note as the API takes it: empty → null. */
 export const toNote = (raw: string) => raw.trim() || null;
+
+/** An optional amount: empty is fine, anything typed must be positive. */
+export const zOptionalAmountInput = z.string().superRefine((raw, ctx) => {
+  if (raw === "") return;
+  const paise = inputToAmount(raw);
+  if (!(paise > 0))
+    ctx.addIssue({ code: "custom", message: "Enter an amount above 0" });
+  else if (paise > AMOUNT_MAX)
+    ctx.addIssue({ code: "custom", message: "That amount is too large" });
+});
+
+/** An optional amount as the API takes it: empty → null. */
+export const toOptionalAmount = (raw: string) =>
+  raw ? inputToAmount(raw) : null;
+
+/** A required name, as the API's `t.String({ minLength: 1, maxLength })`. */
+export const zNameInput = (max: number, empty = "Enter a name") =>
+  z.string().trim().min(1, empty).max(max, `At most ${max} characters`);
+
+/** An optional date (`""` = none); see `zDateInput`. */
+export const zOptionalDateInput = z
+  .string()
+  .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a date");
+
+/** "To" on or after "from" (both optional). */
+export const isRangeOk = (from: string, to: string) =>
+  !from || !to || to >= from;

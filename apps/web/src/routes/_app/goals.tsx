@@ -2,50 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { differenceInCalendarMonths, parseISO } from "date-fns";
 import { Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { CategoryIcon, COLORS } from "@/components/common/category-icon";
-import { CollapsibleGrid } from "@/components/common/collapsible-grid";
+import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
-import { DateInput } from "@/components/common/date-input";
-import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";
-import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { Segmented } from "@/components/common/segmented";
 import { EmptyState, PageLoader } from "@/components/common/states";
+import {
+  ContributionSheet,
+  type ContributionTarget,
+  GoalSheet,
+} from "@/components/goals/goal-sheets";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  type Goal,
-  useDeleteGoal,
-  useGoalContribution,
-  useGoals,
-  useSaveGoal,
-} from "@/hooks/use-finance";
-import {
-  formatAmount,
-  fromAmount,
-  shortDate,
-  toAmount,
-  todayStr,
-  ymd,
-} from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { type Goal, useDeleteGoal, useGoals } from "@/hooks/use-finance";
+import { formatAmount, shortDate, ymd } from "@/lib/format";
 
 export const Route = createFileRoute("/_app/goals")({
   component: GoalsPage,
 });
-
-const GOAL_ICONS = [
-  "piggy-bank",
-  "shield",
-  "plane",
-  "car",
-  "home",
-  "graduation-cap",
-  "smartphone",
-  "gift",
-  "bike",
-  "target",
-];
 
 function Ring({ ratio, color }: { ratio: number; color: string }) {
   const r = 34;
@@ -80,10 +52,7 @@ function GoalsPage() {
   const { data, isLoading } = useGoals();
   const del = useDeleteGoal();
   const [editing, setEditing] = useState<Goal | "new" | null>(null);
-  const [contrib, setContrib] = useState<{
-    goal: Goal;
-    mode: "add" | "withdraw";
-  } | null>(null);
+  const [contrib, setContrib] = useState<ContributionTarget | null>(null);
 
   return (
     <div className="space-y-5">
@@ -191,226 +160,5 @@ function GoalsPage() {
       <GoalSheet value={editing} onClose={() => setEditing(null)} />
       <ContributionSheet value={contrib} onClose={() => setContrib(null)} />
     </div>
-  );
-}
-
-function GoalSheet({
-  value,
-  onClose,
-}: {
-  value: Goal | "new" | null;
-  onClose: () => void;
-}) {
-  const save = useSaveGoal();
-  const [form, setForm] = useState({
-    name: "",
-    target: "",
-    targetDate: "",
-    color: COLORS[0]!,
-    icon: "piggy-bank",
-  });
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    if (value && value !== "new")
-      setForm({
-        name: value.name,
-        target: String(fromAmount(value.target)),
-        targetDate: value.targetDate ? ymd(value.targetDate) : "",
-        color: value.color,
-        icon: value.icon,
-      });
-    else
-      setForm({
-        name: "",
-        target: "",
-        targetDate: "",
-        color: "#10b981",
-        icon: "piggy-bank",
-      });
-  }
-  return (
-    <ResponsiveSheet
-      open={!!value}
-      onOpenChange={(o) => !o && onClose()}
-      title={value === "new" ? "New savings goal" : "Edit goal"}
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(
-            {
-              id: value && value !== "new" ? value.id : undefined,
-              name: form.name,
-              target: toAmount(Number(form.target)),
-              targetDate: form.targetDate || null,
-              color: form.color,
-              icon: form.icon,
-            },
-            { onSuccess: onClose },
-          );
-        }}
-      >
-        <Field label="Goal name" htmlFor="goal-name">
-          <Input
-            id="goal-name"
-            required
-            maxLength={60}
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="Emergency fund"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Target (₹)" htmlFor="goal-target">
-            <Input
-              id="goal-target"
-              required
-              inputMode="decimal"
-              value={form.target}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  target: e.target.value.replace(/[^\d.]/g, ""),
-                })
-              }
-              placeholder="100000"
-            />
-          </Field>
-          <Field label="Target date" htmlFor="goal-date">
-            <DateInput
-              id="goal-date"
-              min={todayStr()}
-              value={form.targetDate}
-              onChange={(v) => setForm({ ...form, targetDate: v })}
-            />
-          </Field>
-        </div>
-        <CollapsibleGrid
-          selectedIndex={GOAL_ICONS.indexOf(form.icon)}
-          className="grid-cols-[repeat(auto-fill,2.25rem)] gap-2"
-        >
-          {GOAL_ICONS.map((i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setForm({ ...form, icon: i })}
-              className={cn(
-                "rounded-full p-0.5",
-                form.icon === i && "ring-2 ring-ring",
-              )}
-            >
-              <CategoryIcon icon={i} color={form.color} size="sm" />
-            </button>
-          ))}
-        </CollapsibleGrid>
-        <div className="flex flex-wrap gap-2">
-          {COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={c}
-              onClick={() => setForm({ ...form, color: c })}
-              className={cn(
-                "size-7 rounded-full",
-                form.color === c &&
-                  "ring-2 ring-ring ring-offset-2 ring-offset-card",
-              )}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-        </div>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={!form.name || !(Number(form.target) > 0) || save.isPending}
-        >
-          Save goal
-        </Button>
-      </form>
-    </ResponsiveSheet>
-  );
-}
-
-function ContributionSheet({
-  value,
-  onClose,
-}: {
-  value: { goal: Goal; mode: "add" | "withdraw" } | null;
-  onClose: () => void;
-}) {
-  const add = useGoalContribution();
-  const [amount, setAmount] = useState("");
-  const [mode, setMode] = useState<"add" | "withdraw">("add");
-  const [date, setDate] = useState(todayStr());
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    setAmount("");
-    setDate(todayStr());
-    if (value) setMode(value.mode);
-  }
-  return (
-    <ResponsiveSheet
-      open={!!value}
-      onOpenChange={(o) => !o && onClose()}
-      title={value?.goal.name ?? "Goal"}
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!value || !(Number(amount) > 0)) return;
-          add.mutate(
-            {
-              id: value.goal.id,
-              amount:
-                mode === "add"
-                  ? toAmount(Number(amount))
-                  : -toAmount(Number(amount)),
-              date,
-            },
-            { onSuccess: onClose },
-          );
-        }}
-      >
-        <Segmented
-          className="w-full"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "add", label: "Add money" },
-            { value: "withdraw", label: "Withdraw" },
-          ]}
-        />
-        <Field label="Amount (₹)" htmlFor="contrib-amount">
-          <Input
-            id="contrib-amount"
-            autoFocus
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-            placeholder="5000"
-          />
-        </Field>
-        <Field label="Date" htmlFor="contrib-date">
-          <DateInput
-            id="contrib-date"
-            value={date}
-            onChange={(v) => setDate(v)}
-          />
-        </Field>
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={!(Number(amount) > 0) || add.isPending}
-        >
-          {mode === "add" ? "Add to goal" : "Withdraw from goal"}
-        </Button>
-      </form>
-    </ResponsiveSheet>
   );
 }

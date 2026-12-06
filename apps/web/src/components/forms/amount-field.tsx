@@ -2,7 +2,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { FieldShell, type ShellProps } from "./field-shell";
-import { useFieldContext, useFieldError } from "./form-context";
+import { useFieldChange, useFieldContext, useFieldError } from "./form-context";
 
 /** Rupees as typed: up to 10 digits and 2 decimals (the API caps at
  * ₹1,000 crore), optionally signed. */
@@ -12,10 +12,10 @@ const SIGNED = /^-?\d{0,10}(\.\d{0,2})?$/;
 /** Keeps only what an amount can hold; a keystroke that would break the
  * shape (a third decimal, an 11th digit) is dropped. */
 function useAmountChange(negative?: boolean) {
-  const field = useFieldContext<string>();
+  const change = useFieldChange<string>();
   return (raw: string) => {
     const v = raw.replace(negative ? /[^\d.-]/g : /[^\d.]/g, "");
-    if ((negative ? SIGNED : POSITIVE).test(v)) field.handleChange(v);
+    if ((negative ? SIGNED : POSITIVE).test(v)) change(v);
   };
 }
 

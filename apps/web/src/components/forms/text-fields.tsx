@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { FieldShell, type ShellProps } from "./field-shell";
-import { useFieldContext, useFieldError } from "./form-context";
+import { useFieldChange, useFieldContext, useFieldError } from "./form-context";
 
 type InputProps = Omit<
   ComponentProps<typeof Input>,
@@ -35,6 +35,7 @@ export function TextField({
   ...inputProps
 }: TextFieldProps) {
   const field = useFieldContext<string>();
+  const change = useFieldChange<string>();
   const error = useFieldError();
   return (
     <FieldShell
@@ -52,9 +53,7 @@ export function TextField({
             name={field.name}
             value={field.state.value}
             onChange={(e) =>
-              field.handleChange(
-                transform ? transform(e.target.value) : e.target.value,
-              )
+              change(transform ? transform(e.target.value) : e.target.value)
             }
             onBlur={field.handleBlur}
             className={cn(
@@ -130,6 +129,7 @@ export function TextareaField({
     "value" | "onChange" | "onBlur" | "name" | "id"
   >) {
   const field = useFieldContext<string>();
+  const change = useFieldChange<string>();
   const error = useFieldError();
   return (
     <FieldShell
@@ -145,7 +145,7 @@ export function TextareaField({
           {...a11y}
           name={field.name}
           value={field.state.value}
-          onChange={(e) => field.handleChange(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           onBlur={field.handleBlur}
         />
       )}

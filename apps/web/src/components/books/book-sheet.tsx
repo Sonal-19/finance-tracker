@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useSelector } from "@tanstack/react-form";
+import {
+  type BookFormValues,
+  isBookReady,
+  toBookPayload,
+  zBookName,
+  zBookNote,
+} from "@/_definitions/book.z";
 import { CategoryIcon, COLORS } from "@/components/common/category-icon";
-import { CollapsibleGrid } from "@/components/common/collapsible-grid";
-import { Field } from "@/components/common/field";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useAppForm } from "@/components/forms/app-form";
 import { type BookInput, useSaveBook } from "@/hooks/use-books";
+import { useSheetSession } from "@/hooks/use-sheet-session";
 import { BOOK_ICONS } from "@/lib/accounts";
-import { cn } from "@/lib/utils";
 
 export type EditableBook = BookInput & { id?: number };
 
@@ -33,134 +36,99 @@ export function BookSheet({
   value: EditableBook | null;
   onClose: () => void;
 }) {
-  const save = useSaveBook();
-  const [form, setForm] = useState<EditableBook>({
-    name: "",
-    icon: "book-open",
-    color: "#7c3aed",
-    note: "",
-    totals: "included",
-  });
-  const [last, setLast] = useState(value);
-  if (value !== last) {
-    setLast(value);
-    if (value) setForm({ ...value, note: value.note ?? "" });
-  }
-
+  const { open, shown, session } = useSheetSession(value);
   return (
     <ResponsiveSheet
-      open={!!value}
+      open={open}
       onOpenChange={(o) => !o && onClose()}
-      title={value?.id ? "Edit book" : "New book"}
+      title={shown?.id ? "Edit book" : "New book"}
       description="Keep entries for the family, the office or a side business in one place."
     >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(
-            {
-              id: value?.id,
-              name: form.name,
-              icon: form.icon,
-              color: form.color,
-              note: form.note?.trim() || null,
-              totals: form.totals,
-            },
-            { onSuccess: onClose },
-          );
-        }}
-      >
-        <div className="flex items-end gap-3">
-          <CategoryIcon icon={form.icon} color={form.color} size="lg" />
-          <Field label="Book name" htmlFor="book-name" className="flex-1">
-            <Input
-              id="book-name"
-              required
+      {shown && <BookForm key={session} value={shown} onClose={onClose} />}
+    </ResponsiveSheet>
+  );
+}
+
+function BookForm({
+  value,
+  onClose,
+}: {
+  value: EditableBook;
+  onClose: () => void;
+}) {
+  const save = useSaveBook();
+  const form = useAppForm({
+    defaultValues: {
+      name: value.name,
+      icon: value.icon,
+      color: value.color,
+      note: value.note ?? "",
+      totals: value.totals,
+    } as BookFormValues,
+    onSubmit: async ({ value: v }) => {
+      try {
+        await save.mutateAsync({ id: value.id, ...toBookPayload(v) });
+      } catch {
+        return; // the mutation's onError already told the user
+      }
+      onClose();
+    },
+  });
+  const [icon, color] = useSelector(
+    form.store,
+    (s) => [s.values.icon, s.values.color] as const,
+  );
+  const ready = useSelector(form.store, (s) => isBookReady(s.values));
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit();
+      }}
+    >
+      <div className="flex items-end gap-3">
+        <CategoryIcon icon={icon} color={color} size="lg" />
+        <form.AppField
+          name="name"
+          validators={{ onChange: zBookName, onBlur: zBookName }}
+        >
+          {(f) => (
+            <f.TextField
+              label="Book name"
+              className="flex-1"
               maxLength={40}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Family, Office, Shop…"
             />
-          </Field>
-        </div>
-        <CollapsibleGrid
-          selectedIndex={(BOOK_ICONS as readonly string[]).indexOf(form.icon)}
-          className="grid-cols-[repeat(auto-fill,2.25rem)] gap-2"
-        >
-          {BOOK_ICONS.map((i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={i}
-              onClick={() => setForm({ ...form, icon: i })}
-              className={cn(
-                "rounded-full p-0.5",
-                form.icon === i && "ring-2 ring-ring",
-              )}
-            >
-              <CategoryIcon icon={i} color={form.color} size="sm" />
-            </button>
-          ))}
-        </CollapsibleGrid>
-        <div className="flex flex-wrap gap-2">
-          {COLORS.slice(0, 14).map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={c}
-              onClick={() => setForm({ ...form, color: c })}
-              className={cn(
-                "size-7 rounded-full",
-                form.color === c &&
-                  "ring-2 ring-ring ring-offset-2 ring-offset-card",
-              )}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-        </div>
-        <div className="space-y-2">
-          <Label>Whose money is it?</Label>
-          <div role="radiogroup" className="space-y-2">
-            {TOTALS.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                role="radio"
-                aria-checked={form.totals === t.value}
-                onClick={() => setForm({ ...form, totals: t.value })}
-                className={cn(
-                  "block w-full rounded-xl border p-3 text-left transition-colors",
-                  form.totals === t.value
-                    ? "border-primary bg-accent"
-                    : "hover:bg-muted",
-                )}
-              >
-                <span className="block text-sm font-medium">{t.label}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {t.hint}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <Field label="Note (optional)" htmlFor="book-note">
-          <Input
-            id="book-note"
-            maxLength={300}
-            value={form.note ?? ""}
-            onChange={(e) => setForm({ ...form, note: e.target.value })}
-          />
-        </Field>
-        <Button
-          type="submit"
+          )}
+        </form.AppField>
+      </div>
+      <form.AppField name="icon">
+        {(f) => <f.IconField icons={BOOK_ICONS} color={color} />}
+      </form.AppField>
+      <form.AppField name="color">
+        {(f) => <f.ColorField colors={COLORS.slice(0, 14)} />}
+      </form.AppField>
+      <form.AppField name="totals">
+        {(f) => (
+          <f.OptionCardsField legend="Whose money is it?" options={TOTALS} />
+        )}
+      </form.AppField>
+      <form.AppField name="note" validators={{ onChange: zBookNote }}>
+        {(f) => <f.TextField label="Note (optional)" maxLength={300} />}
+      </form.AppField>
+      <form.AppForm>
+        <form.SubmitButton
           size="lg"
           className="w-full"
-          disabled={!form.name.trim() || save.isPending}
+          disabled={!ready}
+          pending="Saving…"
         >
-          {save.isPending ? "Saving…" : value?.id ? "Save changes" : "Add book"}
-        </Button>
-      </form>
-    </ResponsiveSheet>
+          {value.id ? "Save changes" : "Add book"}
+        </form.SubmitButton>
+      </form.AppForm>
+    </form>
   );
 }

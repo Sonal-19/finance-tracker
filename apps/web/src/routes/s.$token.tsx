@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { PayCard, UnlockForm } from "@/components/books/public-share-parts";
-import { periodLabel } from "@/components/books/share-links";
+import { periodLabel } from "@/components/books/share-utils";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { Field } from "@/components/common/field";
 import { Logo } from "@/components/common/logo";

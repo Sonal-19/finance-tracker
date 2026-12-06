@@ -6,10 +6,11 @@ import {
 } from "@/components/app/pickers";
 import { DateInput } from "@/components/common/date-input";
 import { Segmented } from "@/components/common/segmented";
+import { TimeInput } from "@/components/common/time-input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FieldShell, type ShellProps } from "./field-shell";
-import { useFieldContext, useFieldError } from "./form-context";
+import { useFieldChange, useFieldContext, useFieldError } from "./form-context";
 
 /** A `yyyy-MM-dd` date field (dd/MM/yyyy input with a calendar), with
  * optional one-tap presets (Today, Yesterday) before it. */
@@ -29,6 +30,7 @@ export function DateField({
   presets?: { value: string; label: string }[];
 }) {
   const field = useFieldContext<string>();
+  const change = useFieldChange<string>();
   const error = useFieldError();
   return (
     <FieldShell
@@ -47,7 +49,7 @@ export function DateField({
             min={min}
             max={max}
             value={field.state.value}
-            onChange={field.handleChange}
+            onChange={change}
             onBlur={field.handleBlur}
             className={inputClassName}
           />
@@ -61,7 +63,7 @@ export function DateField({
                 type="button"
                 size="sm"
                 variant={field.state.value === p.value ? "default" : "outline"}
-                onClick={() => field.handleChange(p.value)}
+                onClick={() => change(p.value)}
                 className="h-11 md:h-9"
               >
                 {p.label}
@@ -146,5 +148,66 @@ export function EventField({ date }: { date?: string }) {
       onChange={field.handleChange}
       date={date}
     />
+  );
+}
+
+/** A 24-hour `HH:mm` time field with the app's time picker. */
+export function TimeField({ label, hint, required, className }: ShellProps) {
+  const field = useFieldContext<string>();
+  const error = useFieldError();
+  return (
+    <FieldShell
+      label={label}
+      hint={hint}
+      required={required}
+      className={className}
+      error={error}
+    >
+      {(a11y) => (
+        <TimeInput
+          id={a11y.id}
+          value={field.state.value}
+          onChange={field.handleChange}
+        />
+      )}
+    </FieldShell>
+  );
+}
+
+/** A native select for a short fixed list (an enum field). */
+export function SelectField<T extends string>({
+  label,
+  hint,
+  required,
+  className,
+  options,
+}: ShellProps & { options: readonly { value: T; label: string }[] }) {
+  const field = useFieldContext<T>();
+  const error = useFieldError();
+  return (
+    <FieldShell
+      label={label}
+      hint={hint}
+      required={required}
+      className={className}
+      error={error}
+    >
+      {(a11y) => (
+        <select
+          {...a11y}
+          name={field.name}
+          className="h-11 w-full rounded-md border border-input bg-transparent px-3 md:h-9"
+          value={field.state.value}
+          onChange={(e) => field.handleChange(e.target.value as T)}
+          onBlur={field.handleBlur}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </FieldShell>
   );
 }
