@@ -128,7 +128,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "version": "1.0.7",
-      "versionCode": 5
+      "versionCode": 7
     },
     "plugins": [
       "expo-router",
