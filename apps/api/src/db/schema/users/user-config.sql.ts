@@ -12,7 +12,7 @@ import { usersTable } from "./users.sql";
 // the per-user twin of SYSTEM_CONFIG. Adding a key:
 //   1. the default here (with a doc comment)
 //   2. read it via `userConfigService.get(userId)`, never the raw row
-//   3. `UpdateUserConfigSchema` in controllers/profile-controller.ts
+//   3. `UpdateUserConfigSchema` in lib/validations/profile-validations.ts
 //   4. a control on the web Settings page (`useUserConfig()` reads it)
 // No migration: rows that predate the key get the default via `deepMerge`.
 

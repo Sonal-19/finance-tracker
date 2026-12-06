@@ -8,7 +8,7 @@ import { DEFAULT_PRESET, type ThemeColors } from "$/lib/utils/theme";
 // docs/HOW_TO_ADD_SYSTEM_CONFIG_FIELD.md:
 //   1. the default here (with a doc comment and the unit)
 //   2. read it via `systemConfigService.SYSTEM_CONFIG`, never this export
-//   3. `UpdateSystemConfigSchema` in controllers/system-config-controller.ts
+//   3. `UpdateSystemConfigSchema` in lib/validations/system-config-validations.ts
 //   4. a form field in apps/web/src/routes/_app/system-config.tsx
 // A key left out of (3) and (4) simply isn't admin-editable and keeps the
 // default below.

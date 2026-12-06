@@ -10,10 +10,10 @@ the token cache in `src/index.ts`), and patched from the admin-only
 A field lives in four places:
 
 ```
-apps/api/src/db/schema/system/system-config.sql.ts      (1) default value
-apps/api/src/…/wherever-you-read-it.ts                  (2) read it
-apps/api/src/controllers/system-config-controller.ts    (3) PATCH validation
-apps/web/src/routes/_app/system-config.tsx              (4) form field
+apps/api/src/db/schema/system/system-config.sql.ts         (1) default value
+apps/api/src/…/wherever-you-read-it.ts                     (2) read it
+apps/api/src/lib/validations/system-config-validations.ts  (3) PATCH validation
+apps/web/src/routes/_app/system-config.tsx                 (4) form field
 ```
 
 Steps 3–4 are only needed if an admin should be able to edit the field.
@@ -93,7 +93,7 @@ it with `usePublicConfig()`. Only expose what a stranger may see.
 A setting each user picks for themselves (not the admin for everyone) goes
 in `USER_CONFIG` (`db/schema/users/user-config.sql.ts`) instead, the same
 way: default with a doc comment, read through `userConfigService.get(id)`,
-validate in `UpdateUserConfigSchema` (`profile-controller.ts`), and add a
+validate in `UpdateUserConfigSchema` (`lib/validations/profile-validations.ts`), and add a
 control on the Settings page with `useUserConfig()` / `useSaveUserConfig()`.
 Don't add a column to `users` for it.
 

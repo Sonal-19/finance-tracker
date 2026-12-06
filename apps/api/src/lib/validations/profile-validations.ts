@@ -1,0 +1,89 @@
+import { t } from "elysia";
+import {
+  CHAT_PRIVACY,
+  DASHBOARD_ACCOUNTS,
+  DASHBOARD_HEROES,
+  ON_OFF,
+  taggedExpenseModes,
+} from "$/db/schema";
+import { USERNAME_PATTERN } from "$/lib/services/username-service";
+import { tEnum } from "$/lib/utils/schema";
+import { DARK_STYLES, GLASS_STYLES, THEME_CHOICES } from "$/lib/utils/theme";
+
+export const UpdateProfileSchema = t.Object({
+  username: t.Optional(t.String({ pattern: USERNAME_PATTERN })),
+  taggedExpenses: t.Optional(tEnum(taggedExpenseModes)),
+  name: t.Optional(t.String({ minLength: 2, maxLength: 80 })),
+  /** e.g. name@okbank; null or "" clears it. Shown to people the user
+   * splits with so they can pay them from a UPI app. */
+  upiId: t.Optional(
+    t.Nullable(
+      t.String({
+        maxLength: 100,
+        pattern: "^$|^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,63}$",
+      }),
+    ),
+  ),
+  monthlyBudget: t.Optional(t.Nullable(t.Integer({ minimum: 0 }))),
+});
+
+const tPalette = t.Record(t.String(), t.String({ maxLength: 9 }));
+
+// NOTE TO FUTURE EDITORS: the write contract for USER_CONFIG
+// (db/schema/users/user-config.sql.ts). A key missing here is stripped from
+// patches. Each group is optional; inside one, every key is optional too and
+// replaces the saved value as a whole.
+export const UpdateUserConfigSchema = t.Object({
+  /** action id → keys; only the differences from the admin's defaults */
+  SHORTCUTS: t.Optional(t.Record(t.String(), t.String({ maxLength: 40 }))),
+  THEME: t.Optional(
+    t.Partial(
+      t.Object({
+        MODE: tEnum(THEME_CHOICES),
+        SYSTEM_DARK: tEnum(DARK_STYLES),
+        GLASS: tEnum(GLASS_STYLES),
+        PRESET: t.String({ maxLength: 20 }),
+        LIGHT: tPalette,
+        DARK: tPalette,
+        AMOLED: tPalette,
+      }),
+    ),
+  ),
+  DASHBOARD: t.Optional(
+    t.Partial(
+      t.Object({
+        HERO: tEnum(DASHBOARD_HEROES),
+        ACCOUNTS: tEnum(DASHBOARD_ACCOUNTS),
+        COMING_UP_DAYS: t.Integer({ minimum: 0, maximum: 30 }),
+      }),
+    ),
+  ),
+  CHAT: t.Optional(
+    t.Partial(
+      t.Object({
+        PRESENCE: tEnum(CHAT_PRIVACY),
+        READ_RECEIPTS: tEnum(CHAT_PRIVACY),
+      }),
+    ),
+  ),
+  GESTURES: t.Optional(
+    t.Partial(
+      t.Object({
+        HAPTICS: tEnum(ON_OFF),
+        SWIPE: tEnum(ON_OFF),
+      }),
+    ),
+  ),
+});
+
+export const BlockSchema = t.Object({ username: t.String({ maxLength: 40 }) });
+export const ChangePasswordSchema = t.Object({
+  currentPassword: t.String({ minLength: 1 }),
+  newPassword: t.String({ minLength: 8, maxLength: 128 }),
+});
+export const DeleteAccountSchema = t.Object({
+  password: t.String({ minLength: 1 }),
+});
+
+export type UpdateProfile = typeof UpdateProfileSchema.static;
+export type UpdateUserConfig = typeof UpdateUserConfigSchema.static;

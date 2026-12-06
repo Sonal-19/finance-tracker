@@ -7,6 +7,8 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { passkeysTable } from "$/db/schema";
 import { ANDROID_ORIGINS, RP_ALLOWED_ORIGINS, RP_ID } from "$/env";
+import { AppError } from "$/lib/errors";
+import type { RegisterPasskey } from "$/lib/validations/passkey-validations";
 import { systemConfigService } from "./system-config-service";
 
 type ChallengeEntry = {
@@ -20,8 +22,19 @@ type ChallengeEntry = {
 
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 
-/** Thrown for failures the user can act on; the message is safe to show. */
-export class PasskeyError extends Error {}
+/** Thrown for failures the user can act on; the message is safe to show.
+ * The public methods turn it into an `AppError` (403 on login, 400 when
+ * adding one). */
+class PasskeyError extends Error {}
+
+async function as<T>(code: 400 | 403, run: () => T | Promise<T>) {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof PasskeyError) throw new AppError(code, err.message);
+    throw err;
+  }
+}
 
 const checkOrigin = (origin: string) =>
   ANDROID_ORIGINS.includes(origin) ||
@@ -91,7 +104,18 @@ class PasskeyService {
       );
   }
 
-  listForUser(userId: number) {
+  /** The user's passkeys and whether / how many they may add. */
+  async overview(userId: number) {
+    const { PASSKEY_LOGIN_ENABLED, MAX_PASSKEYS_PER_USER } = this.#config;
+    return {
+      passkeys: await this.#list(userId),
+      enabled: PASSKEY_LOGIN_ENABLED,
+      /** 0 = unlimited */
+      max: MAX_PASSKEYS_PER_USER,
+    };
+  }
+
+  #list(userId: number) {
     return db
       .select({
         id: passkeysTable.id,
@@ -104,7 +128,36 @@ class PasskeyService {
       .orderBy(desc(passkeysTable.createdAt));
   }
 
-  async beginRegistration(userId: number) {
+  /** Options for `navigator.credentials.create`. */
+  registrationOptions(user: { id: number; email: string; name: string }) {
+    return as(400, async () => ({
+      ...(await this.#beginRegistration(user.id)),
+      user: { id: `ft-${user.id}`, name: user.email, displayName: user.name },
+    }));
+  }
+
+  register(userId: number, body: RegisterPasskey) {
+    return as(400, () =>
+      this.#completeRegistration(
+        userId,
+        body.challengeId,
+        body.credential,
+        body.title,
+      ),
+    );
+  }
+
+  /** Options for `navigator.credentials.get` (public: no user yet). */
+  loginOptions() {
+    return as(403, () => this.#beginLogin());
+  }
+
+  /** The user id the credential belongs to; the caller issues the session. */
+  login(challengeId: string, credential: unknown) {
+    return as(403, () => this.#completeLogin(challengeId, credential));
+  }
+
+  async #beginRegistration(userId: number) {
     this.#assertEnabled();
     await this.#assertBelowCap(userId);
     const existing = await db
@@ -118,7 +171,7 @@ class PasskeyService {
     };
   }
 
-  async completeRegistration(
+  async #completeRegistration(
     userId: number,
     challengeId: string,
     credential: unknown,
@@ -157,13 +210,12 @@ class PasskeyService {
     return row;
   }
 
-  beginLogin() {
+  #beginLogin() {
     this.#assertEnabled();
     return this.#issueChallenge("login");
   }
 
-  /** Resolves the owning user id; the caller issues the session. */
-  async completeLogin(challengeId: string, credential: unknown) {
+  async #completeLogin(challengeId: string, credential: unknown) {
     this.#assertEnabled();
     const challenge = this.#consumeChallenge(challengeId, "login");
     const assertion = credential as AuthenticationJSON;
@@ -203,7 +255,6 @@ class PasskeyService {
     return passkey.userId;
   }
 
-  /** Returns false when the passkey doesn't exist or isn't the caller's. */
   async remove(userId: number, passkeyId: number) {
     const rows = await db
       .delete(passkeysTable)
@@ -211,7 +262,7 @@ class PasskeyService {
         and(eq(passkeysTable.id, passkeyId), eq(passkeysTable.userId, userId)),
       )
       .returning({ id: passkeysTable.id });
-    return rows.length > 0;
+    if (!rows.length) throw new AppError(404, "Passkey not found");
   }
 }
 

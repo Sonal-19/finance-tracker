@@ -28,6 +28,16 @@ export async function startSession(
   return token;
 }
 
+/** Starts a session for `user` and returns the login/register answer. */
+export async function signIn(
+  cookie: Record<string, Cookie<unknown>>,
+  user: SelectUser,
+  meta: { ip?: string | null; headers: Record<string, string | undefined> },
+) {
+  const token = await startSession(cookie, user.id, meta);
+  return sessionUser(user, token, meta.headers);
+}
+
 /** The login/register answer: the public user, plus the session token for
  * the native app only (it keeps it in the Keychain, as it can't read the
  * httpOnly cookie). Browsers never get the token. */
