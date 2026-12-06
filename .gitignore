@@ -11,3 +11,10 @@ review-account.local.json
 
 # large media kept out of git
 apps/mobile/store/*.mp4
+
+# app build outputs (signed builds live outside git)
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+*.dSYM/
