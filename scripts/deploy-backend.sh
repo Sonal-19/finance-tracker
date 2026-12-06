@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ====== CONFIG ======
-REMOTE="root@oc"
+REMOTE="${REMOTE:-root@oc}"
 REMOTE_DIR="/root/finance-tracker/server"
 SERVICE="finance-tracker-api"
 PORT="4300"
@@ -24,6 +24,12 @@ ssh "$REMOTE" "mkdir -p /root/backups && set -a && . $REMOTE_DIR/.env && set +a 
 
 log "🗄️  Opening tunnel and syncing schema..."
 PROD_DB_URL="$(ssh "$REMOTE" "set -a && . $REMOTE_DIR/.env && set +a && printf %s \"\$DATABASE_URL\"" | sed "s#@localhost:5432/#@127.0.0.1:$TUNNEL_PORT/#")"
+# The repo is public, so are its Actions logs: never let the URL or its password show.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::add-mask::$PROD_DB_URL"
+  DB_PASS="$(printf %s "$PROD_DB_URL" | sed -nE 's#^[a-z]+://[^:/@]+:([^@]+)@.*#\1#p')"
+  [ -n "$DB_PASS" ] && echo "::add-mask::$DB_PASS"
+fi
 # Reuse a tunnel that's already open on the port; only close one we opened.
 TUNNEL_PID=""
 if ! nc -z 127.0.0.1 "$TUNNEL_PORT" 2>/dev/null; then
@@ -66,7 +72,8 @@ ssh "$REMOTE" bash <<REMOTE_EOF
 
   if ! systemctl is-active --quiet $SERVICE; then
     echo "❌ $SERVICE failed to start"
-    tail -30 "$REMOTE_DIR/server.log"
+    # server.log can hold user data; keep it out of (public) CI logs.
+    if [ -z "${GITHUB_ACTIONS:-}" ]; then tail -30 "$REMOTE_DIR/server.log"; else echo "See: bun run server:logs"; fi
     exit 1
   fi
   echo "✅ $SERVICE restarted"

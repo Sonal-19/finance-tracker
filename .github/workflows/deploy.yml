@@ -1,0 +1,154 @@
+# Deploys the API and the web app to prod (root@oc) on every push to main
+# that touches them, after CI passes. Same steps as `bun run deploy:backend`
+# / `deploy:frontend` (scripts/deploy-*.sh): backend = build, pg_dump backup,
+# db:push through an SSH tunnel, restart the systemd service; frontend =
+# build, rsync hashed assets, then index.html.
+#
+# How the runner reaches oc: it joins the tailnet as an ephemeral `tag:ci`
+# node (Tailscale OAuth client) and uses Tailscale SSH, so no SSH key is
+# stored anywhere. The DB URL is read from the server's own .env.
+#
+# Secrets come from Proton Pass (vault "SpentOwl CI", read-only token; the
+# Tailscale item is a copy of Dev Keys → Tailscale → "Tailscale taild8dbdb GitHub CI"):
+#   GitHub environment `production` → secret PROTON_PASS_TOKEN
+#   pass://SpentOwl CI/Tailscale CI/oauth_client_id
+#   pass://SpentOwl CI/Tailscale CI/oauth_secret
+# Setup: docs/ci-cd.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/api/**
+      - apps/web/**
+      - package.json
+      - bun.lock
+      - scripts/deploy-backend.sh
+      - scripts/deploy-frontend.sh
+      - scripts/finance-tracker-api.service
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, backend, frontend]
+        default: all
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits instead of cancelling a deploy
+# halfway through a db:push.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: What changed
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ inputs.target }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            [[ "$TARGET" != "frontend" ]] && echo "backend=true" >> "$GITHUB_OUTPUT"
+            [[ "$TARGET" != "backend" ]] && echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "No usable base commit; deploying both."
+            printf 'backend=true\nfrontend=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          echo "$files"
+          # The web bundle includes the API's shared utils and Eden types.
+          grep -qE '^(apps/api/|package\.json|bun\.lock|scripts/deploy-backend\.sh|scripts/finance-tracker-api\.service|\.github/workflows/deploy\.yml)' <<<"$files" \
+            && echo "backend=true" >> "$GITHUB_OUTPUT"
+          grep -qE '^(apps/web/|apps/api/src/|package\.json|bun\.lock|scripts/deploy-frontend\.sh|\.github/workflows/deploy\.yml)' <<<"$files" \
+            && echo "frontend=true" >> "$GITHUB_OUTPUT"
+          true
+
+  deploy:
+    needs: [ci, changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds PROTON_PASS_TOKEN; limited to the main branch (docs/ci-cd.md).
+    environment:
+      name: production
+      url: https://spentowl.com
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Load secrets (Proton Pass)
+        id: pass
+        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        env:
+          PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
+          TS_OAUTH_CLIENT_ID: pass://SpentOwl CI/Tailscale CI/oauth_client_id
+          TS_OAUTH_SECRET: pass://SpentOwl CI/Tailscale CI/oauth_secret
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0 (latest)
+        with:
+          oauth-client-id: ${{ steps.pass.outputs.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ steps.pass.outputs.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          hostname: spentowl-ci-${{ github.run_id }}
+          ping: oc
+
+      # Tailscale SSH: the tailnet policy lets tag:ci in as root on oc.
+      # Pinned host key, so a different machine answering as "oc" is refused.
+      - name: SSH to oc
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          echo 'oc ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHEvKBbBZJIvBqV5SeO8JHDIzXPEP1+6GYsWnjy009Go' >> ~/.ssh/known_hosts
+          printf 'Host oc\n  User root\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' >> ~/.ssh/config
+          ssh root@oc true
+
+      # Backend first: the new web app may call new API routes.
+      - name: Deploy backend
+        if: needs.changes.outputs.backend == 'true'
+        run: bash scripts/deploy-backend.sh
+
+      - name: Deploy frontend
+        if: needs.changes.outputs.frontend == 'true'
+        run: bash scripts/deploy-frontend.sh
+
+      - name: Summary
+        if: always()
+        env:
+          BACKEND: ${{ needs.changes.outputs.backend == 'true' && job.status }}
+          FRONTEND: ${{ needs.changes.outputs.frontend == 'true' && job.status }}
+        run: |
+          {
+            echo "### Deploy ${GITHUB_SHA::7} → https://spentowl.com"
+            [[ "$BACKEND" != "false" ]] && echo "- Backend: $BACKEND"
+            [[ "$FRONTEND" != "false" ]] && echo "- Frontend: $FRONTEND"
+          } >> "$GITHUB_STEP_SUMMARY"

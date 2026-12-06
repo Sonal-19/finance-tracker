@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ====== CONFIG ======
-REMOTE="root@oc"
+REMOTE="${REMOTE:-root@oc}"
 REMOTE_FINAL="/var/www/finance-tracker/front-end/"
 BUILD_DIR="apps/web/dist"
 

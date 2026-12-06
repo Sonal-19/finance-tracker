@@ -12,7 +12,7 @@
     "app:version": "bun apps/mobile/scripts/app-version.ts",
     "version:android": "bun apps/mobile/scripts/app-version.ts android",
     "version:ios": "bun apps/mobile/scripts/app-version.ts ios",
-    "secrets:android": "bash scripts/set-android-secrets.sh",
+    "secrets:ci": "bash scripts/setup-ci-secrets.sh",
     "play:setup": "bash apps/mobile/scripts/setup-play-ci.sh",
     "deploy": "zsh scripts/deploy-all.sh",
     "deploy:backend": "zsh scripts/deploy-backend.sh",

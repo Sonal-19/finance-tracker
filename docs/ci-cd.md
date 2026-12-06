@@ -1,0 +1,87 @@
+# CI/CD
+
+Every push to `main` ships what it touched, after CI passes. Secrets live in
+Proton Pass; GitHub holds one read-only Proton Pass token, scoped to the
+`production` environment.
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| `ci.yml` | pull requests; called first by the two below | lint, typecheck (api/web/mobile), `bun test` in `apps/api`. No secrets. |
+| `deploy.yml` | push to `main` touching `apps/api`, `apps/web`, `bun.lock`, deploy scripts; manual run (all / backend / frontend) | `scripts/deploy-backend.sh` (build, `pg_dump` backup, `db:push`, restart) and/or `scripts/deploy-frontend.sh` (build, rsync). Backend first. |
+| `mobile-release.yml` | push to `main` touching `apps/mobile` or shared utils → Android to Play **internal**; GitHub release → Android + iOS, attached to the release; manual run | builds, signs, uploads. iOS only on a release or a manual run. |
+
+## How the secrets flow
+
+```
+GitHub environment "production"  ──  PROTON_PASS_TOKEN
+        │   Proton Pass token "spentowl-github-ci": viewer on vault "SpentOwl CI" only,
+        │   expires 2027-12-06 (a copy is in Dev Keys → "SpentOwl GitHub CI token (PROTON_PASS_TOKEN)")
+        ▼  protonpass/load-secret-action (pinned by SHA), values masked in logs
+Proton Pass vault "SpentOwl CI"
+  ├─ Android upload key   keystore_b64, store_password, key_alias, key_password
+  ├─ Tailscale CI         oauth_client_id, oauth_secret
+  │                       (copy of Dev Keys → folder "Tailscale" → "Tailscale taild8dbdb GitHub CI",
+  │                        the master; Proton's per-item token grant fails, so CI reads a copy)
+  └─ App Store Connect    key_id, issuer_id, key_p8_b64, dist_cert_p12_b64, dist_cert_password   (iOS, later)
+```
+
+To add a secret: add a field to an item in "SpentOwl CI" and one line to the
+workflow's load step, `NAME: pass://SpentOwl CI/<item>/<field>`, then read
+`steps.pass.outputs.NAME`. Nothing changes in GitHub.
+
+- The deploy job joins the tailnet (`taild8dbdb`) as an ephemeral `tag:ci`
+  node through the Tailscale OAuth client (scope `auth_keys`, tag `tag:ci`)
+  and reaches `oc` over **Tailscale SSH**. No SSH key is stored; the host key
+  of `oc` is pinned in `deploy.yml`. The tailnet policy already lets `tag:ci`
+  SSH as root into `tag:prod`, and `oc` is tagged `tag:dev, tag:prod`.
+- The policy's allow-all ACL (`*` → `*:*`) means a `tag:ci` node can open
+  connections to every device on the tailnet. SSH logins stay limited to
+  `tag:prod`.
+- The prod `DATABASE_URL` is never stored for CI: the deploy reads it from the
+  server's own `.env`, as the local deploy does, and masks it in the logs.
+- Google Play uploads use Workload Identity Federation (`bun play:setup`), not
+  a key.
+- Secret-using jobs run only on `main` / `v*` tags (environment branch policy),
+  never on pull requests, so a fork's PR can't reach them. The repo is public,
+  so its Actions logs are too: the deploy scripts don't print `server.log` in CI.
+
+## Setup (done 2026-12-06 unless marked)
+
+1. Tailscale: `oc` tagged `tag:prod`; OAuth client created into Proton Pass.
+2. Proton Pass: vault "SpentOwl CI" filled (`bun secrets:ci` refreshes the
+   Android item); token `spentowl-github-ci` created and scoped.
+3. **GitHub (needs a repo admin)**: environment `production` limited to
+   `main` and `v*` tags, then the token as its secret:
+
+```bash
+gh api -X PUT repos/Sonal-19/finance-tracker/environments/production -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+```
+
+```bash
+gh api -X POST repos/Sonal-19/finance-tracker/environments/production/deployment-branch-policies -f name=main -f type=branch
+```
+
+```bash
+gh api -X POST repos/Sonal-19/finance-tracker/environments/production/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+```bash
+pass-cli item view "pass://Dev Keys/SpentOwl GitHub CI token (PROTON_PASS_TOKEN)/token" | tr -d '\n' | gh secret set PROTON_PASS_TOKEN --env production -R Sonal-19/finance-tracker
+```
+
+```bash
+for s in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do gh secret delete "$s" -R Sonal-19/finance-tracker; done
+```
+
+4. **iOS (later)**: an item "App Store Connect" in "SpentOwl CI" with the five
+   fields above (`base64 -i AuthKey_XXXX.p8`, `base64 -i dist.p12`).
+
+Renewing the token (before 2027-12-06):
+`pass-cli personal-access-token renew --personal-access-token-name spentowl-github-ci --expiration 1y`
+gives a new value: save it in the Dev Keys item and run the `gh secret set`
+line again.
+
+## Try it
+
+Actions → Deploy → Run workflow (target `frontend` is the least risky first
+run), then Mobile release → Run workflow (android).

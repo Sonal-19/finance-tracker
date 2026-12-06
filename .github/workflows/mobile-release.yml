@@ -4,21 +4,21 @@
 #     → Android .aab (Play) + .apk (sideload) and iOS .ipa are built from
 #       apps/mobile/app.json and attached to that release.
 #   Push to main touching the mobile app
-#     → Android .aab/.apk as workflow artifacts (14 days), nothing uploaded.
+#     → Android .aab uploaded to Play (internal track) + .aab/.apk as
+#       workflow artifacts (14 days). iOS is not built on push.
 #   Actions → Mobile release → Run workflow
 #     → the same builds as workflow artifacts (14 days), for a test build.
 #
 # Versions come from app.json: bump them first with
 #   bun app:version android patch   /   bun app:version ios patch   /   bun app:version all patch
 #
-# Secrets (Settings → Secrets and variables → Actions):
-#   Android  ANDROID_KEYSTORE_B64        base64 of ~/.android-keys/spentowl-upload.jks
-#            ANDROID_KEYSTORE_PASSWORD   SPENTOWL_UPLOAD_STORE_PASSWORD
-#            ANDROID_KEY_ALIAS           spentowl-upload
-#            ANDROID_KEY_PASSWORD        SPENTOWL_UPLOAD_KEY_PASSWORD
-#   iOS      ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64   App Store Connect API key (Admin)
-#            IOS_DIST_CERT_P12_B64, IOS_DIST_CERT_PASSWORD  "Apple Distribution" cert + key
-# Optional store uploads (skipped when unset):
+# Secrets come from Proton Pass, vault "SpentOwl CI" (read-only token in the
+# GitHub environment `production` as PROTON_PASS_TOKEN). Setup: docs/ci-cd.md.
+#   Android  pass://SpentOwl CI/Android upload key/{keystore_b64, store_password, key_alias, key_password}
+#            (keystore_b64 = base64 of ~/.android-keys/spentowl-upload.jks)
+#   iOS      pass://SpentOwl CI/App Store Connect/{key_id, issuer_id, key_p8_b64,
+#            dist_cert_p12_b64, dist_cert_password}   API key (Admin) + "Apple Distribution" cert
+# Store uploads (skipped when unset):
 #   vars.GCP_WIF_PROVIDER + vars.GCP_PLAY_SERVICE_ACCOUNT  → upload the .aab to Play
 #       (track vars.PLAY_TRACK, default internal; Workload Identity Federation, no JSON key)
 #       Set both with `bun play:setup` (apps/mobile/scripts/setup-play-ci.sh).
@@ -55,14 +55,24 @@ concurrency:
 env:
   EXPO_PUBLIC_API_URL: https://spentowl.com
   NODE_ENV: production
-  # Uploads to stores on a release, or on a manual run that asks for it.
-  STORE_UPLOAD: ${{ github.event_name == 'release' || inputs.store_upload }}
+  # Uploads to stores on a release or a push to main, or on a manual run
+  # that asks for it.
+  STORE_UPLOAD: ${{ github.event_name != 'workflow_dispatch' || inputs.store_upload }}
+
+permissions:
+  contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   android:
-    if: github.event_name == 'release' || inputs.platform != 'ios'
+    needs: ci
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    # Holds PROTON_PASS_TOKEN; limited to main and v* tags (docs/ci-cd.md).
+    environment: production
     permissions:
       contents: write # attach to the release
       id-token: write # Workload Identity Federation → Google Play
@@ -133,15 +143,25 @@ jobs:
       - name: Generate the native project
         run: CI=1 bunx expo prebuild --platform android --clean --no-install
 
+      - name: Load signing secrets (Proton Pass)
+        id: pass
+        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        env:
+          PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
+          KEYSTORE_B64: pass://SpentOwl CI/Android upload key/keystore_b64
+          STORE_PASSWORD: pass://SpentOwl CI/Android upload key/store_password
+          KEY_ALIAS: pass://SpentOwl CI/Android upload key/key_alias
+          KEY_PASSWORD: pass://SpentOwl CI/Android upload key/key_password
+
       - name: Signing key
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ steps.pass.outputs.KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ steps.pass.outputs.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ steps.pass.outputs.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ steps.pass.outputs.KEY_PASSWORD }}
         run: |
           if [[ -z "$KEYSTORE_B64" ]]; then
-            echo "::error::ANDROID_KEYSTORE_B64 is not set; a release build would be debug-signed."
+            echo "::error::No keystore from Proton Pass; a release build would be debug-signed."
             exit 1
           fi
           keystore="$RUNNER_TEMP/spentowl-upload.jks"
@@ -192,9 +212,11 @@ jobs:
 
   ios:
     # Not on push: the iOS build is slow (macOS minutes) and needs signing.
+    needs: ci
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.platform != 'android')
     runs-on: macos-26
     timeout-minutes: 90
+    environment: production
     permissions:
       contents: write # attach to the release
     defaults:
@@ -229,14 +251,25 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Load signing secrets (Proton Pass)
+        id: pass
+        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        env:
+          PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
+          ASC_KEY_ID: pass://SpentOwl CI/App Store Connect/key_id
+          ASC_ISSUER_ID: pass://SpentOwl CI/App Store Connect/issuer_id
+          ASC_KEY_P8_B64: pass://SpentOwl CI/App Store Connect/key_p8_b64
+          CERT_B64: pass://SpentOwl CI/App Store Connect/dist_cert_p12_b64
+          CERT_PASSWORD: pass://SpentOwl CI/App Store Connect/dist_cert_password
+
       - name: Signing (API key + distribution certificate)
         env:
-          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
-          CERT_B64: ${{ secrets.IOS_DIST_CERT_P12_B64 }}
-          CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          ASC_KEY_P8_B64: ${{ steps.pass.outputs.ASC_KEY_P8_B64 }}
+          CERT_B64: ${{ steps.pass.outputs.CERT_B64 }}
+          CERT_PASSWORD: ${{ steps.pass.outputs.CERT_PASSWORD }}
         run: |
           if [[ -z "$ASC_KEY_P8_B64" || -z "$CERT_B64" ]]; then
-            echo "::error::ASC_KEY_P8_B64 and IOS_DIST_CERT_P12_B64 must be set to sign the iOS build."
+            echo "::error::The App Store Connect item in Proton Pass must have key_p8_b64 and dist_cert_p12_b64."
             exit 1
           fi
           mkdir -p "$(dirname "$ASC_KEY_PATH")"
@@ -261,14 +294,17 @@ jobs:
       # and its extensions (widget, share) through the API key.
       - name: Archive
         working-directory: apps/mobile/ios
+        env:
+          ASC_KEY_ID: ${{ steps.pass.outputs.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ steps.pass.outputs.ASC_ISSUER_ID }}
         run: |
           xcodebuild -workspace FinanceTracker.xcworkspace -scheme FinanceTracker \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/SpentOwl.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
-            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM=8TS6Q6LYTG \
             archive | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "^(\*\*|error|warning: .*sign)" || true
@@ -276,6 +312,9 @@ jobs:
 
       - name: Export .ipa
         id: out
+        env:
+          ASC_KEY_ID: ${{ steps.pass.outputs.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ steps.pass.outputs.ASC_ISSUER_ID }}
         run: |
           export_ipa() { # $1 = export | upload
             cat > "$RUNNER_TEMP/ExportOptions-$1.plist" <<PLIST
@@ -295,8 +334,8 @@ jobs:
               -exportPath "$RUNNER_TEMP/export-$1" \
               -allowProvisioningUpdates \
               -authenticationKeyPath "$ASC_KEY_PATH" \
-              -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
-              -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           }
           export_ipa export
           mkdir -p dist

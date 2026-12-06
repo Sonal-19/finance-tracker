@@ -7,7 +7,7 @@
 #   - a Workload Identity pool that trusts GitHub Actions from $REPO only
 # so the workflow gets short-lived Play tokens without any stored JSON key,
 # then sets the GCP_WIF_PROVIDER / GCP_PLAY_SERVICE_ACCOUNT repo variables.
-# Signing secrets are separate: bun secrets:android.
+# Signing secrets are separate: bun secrets:ci (Proton Pass, docs/ci-cd.md).
 #
 # Run it yourself, logged in to the Google account that owns the project:
 #   gcloud auth login <account>

@@ -4,6 +4,7 @@ Product **SpentOwl** at `https://spentowl.com`; code, bundle IDs and repo stay `
 
 - Ports: API **4300**, web **3300** (Vite proxies `/api`). DB `finance_tracker` on local Postgres.
 - Commands: `bun run dev`, `bun run typecheck`, `bun run lint`, `bun run --cwd apps/api db:push | db:seed`, `bun test` in `apps/api`.
+- CI/CD (`docs/ci-cd.md`): every push to `main` deploys API/web (`deploy.yml`) and uploads Android to Play internal (`mobile-release.yml`) after `ci.yml`; secrets come from Proton Pass vault "SpentOwl CI" (only `PROTON_PASS_TOKEN` is in GitHub), the runner reaches `oc` via Tailscale SSH.
 - Prod: API is the systemd service `finance-tracker-api` on `root@oc` (`scripts/finance-tracker-api.service`, logs `/root/finance-tracker/server/server.log`); Bun loads `server/.env` itself. `bun run deploy:backend`, `server:status|logs|events|restart`. nginx `tracker.conf` serves spentowl.com and 301s www and the retired `ft.u4.lol` / `tracker.com.u4.lol`.
 - Brand assets (all icons, favicons, `public/owl.svg`) come from `bun brand/build.ts`; never edit them by hand. iOS plan: `docs/mobile-plan.md`.
 

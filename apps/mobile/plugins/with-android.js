@@ -83,7 +83,8 @@ function withShareTarget(config) {
     const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
       cfg.modResults,
     );
-    const filters = (activity["intent-filter"] ??= []);
+    activity["intent-filter"] ??= [];
+    const filters = activity["intent-filter"];
     const has = filters.some((f) =>
       f.action?.some(
         (a) => a.$["android:name"] === "android.intent.action.SEND",
@@ -97,7 +98,8 @@ function withShareTarget(config) {
     );
     cfg.modResults.manifest.$["xmlns:tools"] ??=
       "http://schemas.android.com/tools";
-    const meta = (app["meta-data"] ??= []);
+    app["meta-data"] ??= [];
+    const meta = app["meta-data"];
     if (
       !meta.some(
         (m) => m.$["android:name"] === "com.google.mlkit.vision.DEPENDENCIES",
