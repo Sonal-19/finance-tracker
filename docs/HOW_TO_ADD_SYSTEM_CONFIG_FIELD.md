@@ -13,7 +13,7 @@ A field lives in four places:
 apps/api/src/db/schema/system/system-config.sql.ts         (1) default value
 apps/api/src/…/wherever-you-read-it.ts                     (2) read it
 apps/api/src/lib/validations/system-config-validations.ts  (3) PATCH validation
-apps/web/src/routes/_app/system-config.tsx                 (4) form field
+apps/web/src/components/admin/system-config-sections.tsx  (4) form field
 ```
 
 Steps 3–4 are only needed if an admin should be able to edit the field.
@@ -67,11 +67,15 @@ always sends whole groups.
 
 ## 4. Form field
 
-In `apps/web/src/routes/_app/system-config.tsx`, add a control to the right
-`SectionCard`: a `ToggleRow` for booleans, an `Input` for numbers (keep the
-text in its own `useState`, validate it, and fold the parsed number into
-`payload`, as `MAX_PASSKEYS_PER_USER` does). The form's type comes from the
-API response through Eden, so there is no separate frontend type to update.
+In `apps/web/src/components/admin/system-config-sections.tsx`, add a field
+to the right section (one `withForm` per card), named by its path in the
+config: `<form.AppField name="config.AUTH.MY_KEY">` with `f.SwitchField` for
+booleans, `f.TextField` / `f.TextareaField` for text. A number is edited as
+text: add it next to `maxPasskeys` in `SystemConfigFormValues`
+(`apps/web/src/_definitions/system-config.z.ts`) with a Zod validator, and
+put it back in `systemConfigValuesOf` / `toSystemConfigPayload`. The config's
+type comes from the API response through Eden, so there is no separate
+frontend type to update.
 
 ## 5. Does a logged-out page need it?
 
@@ -85,7 +89,7 @@ it with `usePublicConfig()`. Only expose what a stranger may see.
 - [ ] Default and doc comment in `system-config.sql.ts`
 - [ ] Read through `systemConfigService.SYSTEM_CONFIG`
 - [ ] Validation in `UpdateSystemConfigSchema` (skip if not admin-editable)
-- [ ] Form field in `system-config.tsx` (skip if not admin-editable)
+- [ ] Form field in `system-config-sections.tsx` (skip if not admin-editable)
 - [ ] `bun run typecheck` and `bun run lint` clean
 
 ## Per-user settings

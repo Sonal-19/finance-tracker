@@ -5,29 +5,20 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
-  HelpCircle,
   Lock,
-  LogOut,
-  Monitor,
   Search,
   ShieldCheck,
-  Smartphone,
-  Tablet,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useState } from "react";
-import { confirm } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   type AdminAction,
   type AdminPermission,
-  type AdminSession,
   useAdminCan,
-  useRevokeSession,
 } from "@/hooks/use-admin";
-import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const count = (n: number) => n.toLocaleString("en-IN");
@@ -117,7 +108,7 @@ export function Pager({
   );
 }
 
-const pill =
+export const pill =
   "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold";
 
 export function RoleBadge({
@@ -158,115 +149,6 @@ export function StatusBadge({ status }: { status: "active" | "suspended" }) {
     <span className={cn(pill, "bg-destructive/12 text-destructive")}>
       <Ban className="size-3" /> Suspended
     </span>
-  );
-}
-
-export function DeviceIcon({
-  kind,
-  className,
-}: {
-  kind: AdminSession["kind"];
-  className?: string;
-}) {
-  const Icon =
-    kind === "mobile"
-      ? Smartphone
-      : kind === "tablet"
-        ? Tablet
-        : kind === "desktop"
-          ? Monitor
-          : HelpCircle;
-  return (
-    <span
-      className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground",
-        className,
-      )}
-    >
-      <Icon className="size-5" />
-    </span>
-  );
-}
-
-type SessionLike = Pick<
-  AdminSession,
-  | "id"
-  | "name"
-  | "kind"
-  | "ip"
-  | "createdAt"
-  | "lastSeenAt"
-  | "expiresAt"
-  | "current"
->;
-
-/** One signed-in device, with a "Sign out" button when it's still live. */
-export function SessionItem({
-  session: s,
-  ended,
-  owner,
-  canRevoke = true,
-}: {
-  session: SessionLike;
-  /** Past session: no button, dimmed. */
-  ended?: boolean;
-  /** Shown under the device on the cross-user list. */
-  owner?: React.ReactNode;
-  /** False hides "Sign out" (no permission, or someone they can't manage). */
-  canRevoke?: boolean;
-}) {
-  const revoke = useRevokeSession();
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-3 px-4 py-3 sm:px-5",
-        ended && "opacity-70",
-      )}
-    >
-      <DeviceIcon kind={s.kind} />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-1.5 font-medium">
-          <span className="truncate">{s.name}</span>
-          {s.current && (
-            <span className={cn(pill, "bg-income/12 text-income")}>
-              This device
-            </span>
-          )}
-        </p>
-        {owner}
-        <p className="truncate text-xs text-muted-foreground">
-          {[
-            s.ip,
-            `signed in ${formatDate(s.createdAt)}`,
-            ended ? null : `active ${ago(s.lastSeenAt)}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      {!ended && canRevoke && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={revoke.isPending}
-          onClick={async () => {
-            if (
-              await confirm({
-                title: `Sign out ${s.name}?`,
-                description: s.current
-                  ? "This is the device you're using now; you'll be logged out."
-                  : "That device will have to log in again.",
-                confirmText: "Sign out",
-                destructive: true,
-              })
-            )
-              revoke.mutate(s.id);
-          }}
-        >
-          <LogOut /> <span className="hidden sm:inline">Sign out</span>
-        </Button>
-      )}
-    </li>
   );
 }
 

@@ -21,10 +21,9 @@ import {
   ActionLine,
   ago,
   count,
-  DeviceIcon,
-  SessionItem,
   UserLink,
 } from "@/components/admin/admin-common";
+import { DeviceIcon, SessionItem } from "@/components/admin/session-item";
 import { SectionCard } from "@/components/app/section-card";
 import { StatCard } from "@/components/app/stat-card";
 import { PageHeader } from "@/components/common/page-header";

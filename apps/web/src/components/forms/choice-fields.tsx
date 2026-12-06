@@ -84,17 +84,26 @@ export function SegmentedField<T extends string>({
   options,
   size,
   className,
+  showLegend,
 }: {
-  /** Read by screen readers only; the options say what they are. */
+  /** Read by screen readers only (unless `showLegend`); the options say
+   * what they are. */
   legend: string;
   options: readonly { value: T; label: ReactNode }[];
   size?: "sm" | "md";
   className?: string;
+  showLegend?: boolean;
 }) {
   const field = useFieldContext<T>();
   return (
     <fieldset className="min-w-0">
-      <legend className="sr-only">{legend}</legend>
+      <legend
+        className={
+          showLegend ? "mb-2 text-sm leading-none font-medium" : "sr-only"
+        }
+      >
+        {legend}
+      </legend>
       <Segmented
         className={cn("w-full", className)}
         size={size}

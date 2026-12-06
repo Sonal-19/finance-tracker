@@ -11,12 +11,10 @@ import {
   StatusBadge,
   useSearchText,
 } from "@/components/admin/admin-common";
+import { CreateUserSheet } from "@/components/admin/create-user-sheet";
 import { SectionCard } from "@/components/app/section-card";
 import { Avatar } from "@/components/app/user-menu";
-import { Field } from "@/components/common/field";
 import { PageHeader } from "@/components/common/page-header";
-import { PasswordInput } from "@/components/common/password-input";
-import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Segmented } from "@/components/common/segmented";
 import {
   EmptyState,
@@ -24,18 +22,9 @@ import {
   PageLoader,
   Spinner,
 } from "@/components/common/states";
-import { UsernameField } from "@/components/common/username-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  type NewUser,
-  type UserFilter,
-  useAdminCan,
-  useAdminUsers,
-  useCreateUser,
-} from "@/hooks/use-admin";
+import { type UserFilter, useAdminCan, useAdminUsers } from "@/hooks/use-admin";
 import { formatDate } from "@/lib/format";
-import { normalizeUsername, usernameProblem } from "@/lib/username";
 
 export const Route = createFileRoute("/_admin/admin/users/")({
   validateSearch: (s: Record<string, unknown>): { create?: boolean } =>
@@ -233,125 +222,5 @@ function UserList() {
         onClose={() => setCreating(false)}
       />
     </div>
-  );
-}
-
-const EMPTY: NewUser = {
-  name: "",
-  email: "",
-  username: "",
-  password: "",
-  role: "user",
-};
-
-function CreateUserSheet({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  const [form, setForm] = useState<NewUser>(EMPTY);
-  const create = useCreateUser();
-  const { master } = useAdminCan();
-  const username = normalizeUsername(form.username);
-  const close = () => {
-    setForm(EMPTY);
-    onClose();
-  };
-  const valid =
-    form.name.trim().length >= 2 &&
-    form.email.includes("@") &&
-    !usernameProblem(username) &&
-    form.password.length >= 8;
-
-  return (
-    <ResponsiveSheet
-      open={open}
-      onOpenChange={(o) => !o && close()}
-      title="Create user"
-      description="They can sign in straight away with this email or username and password."
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!valid) return;
-          create.mutate(
-            { ...form, name: form.name.trim(), username },
-            { onSuccess: close },
-          );
-        }}
-      >
-        <Field label="Full name" htmlFor="new-user-name">
-          <Input
-            id="new-user-name"
-            required
-            minLength={2}
-            maxLength={80}
-            autoComplete="off"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="e.g. Riya Sharma"
-            className="h-11"
-          />
-        </Field>
-        <UsernameField
-          id="new-user-username"
-          value={form.username}
-          onChange={(v) => setForm({ ...form, username: v })}
-        />
-        <Field label="Email" htmlFor="new-user-email">
-          <Input
-            id="new-user-email"
-            type="email"
-            required
-            maxLength={254}
-            autoComplete="off"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            placeholder="riya@example.com"
-            className="h-11"
-          />
-        </Field>
-        <Field
-          label="Password"
-          htmlFor="new-user-password"
-          hint="At least 8 characters. Ask them to change it in Settings."
-        >
-          <PasswordInput
-            id="new-user-password"
-            required
-            minLength={8}
-            maxLength={128}
-            autoComplete="new-password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-          />
-        </Field>
-        {/* Only the master admin makes admins. */}
-        {master && (
-          <Field label="Role">
-            <Segmented
-              className="w-full"
-              value={form.role ?? "user"}
-              onChange={(role) => setForm({ ...form, role })}
-              options={[
-                { value: "user", label: "User" },
-                { value: "admin", label: "Admin" },
-              ]}
-            />
-          </Field>
-        )}
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={!valid || create.isPending}
-        >
-          <UserPlus /> Create user
-        </Button>
-      </form>
-    </ResponsiveSheet>
   );
 }

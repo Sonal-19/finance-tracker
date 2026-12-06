@@ -6,10 +6,10 @@ import {
   RequirePermission,
   RoleBadge,
   SearchBox,
-  SessionItem,
   UserLink,
   useSearchText,
 } from "@/components/admin/admin-common";
+import { SessionItem } from "@/components/admin/session-item";
 import { SectionCard } from "@/components/app/section-card";
 import { PageHeader } from "@/components/common/page-header";
 import {
