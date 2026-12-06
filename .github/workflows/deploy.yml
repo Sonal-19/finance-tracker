@@ -108,7 +108,7 @@ jobs:
 
       - name: Load secrets (Proton Pass)
         id: pass
-        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           TS_OAUTH_CLIENT_ID: pass://SpentOwl CI/Tailscale CI/oauth_client_id

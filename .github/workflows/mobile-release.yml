@@ -145,7 +145,7 @@ jobs:
 
       - name: Load signing secrets (Proton Pass)
         id: pass
-        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           KEYSTORE_B64: pass://SpentOwl CI/Android upload key/keystore_b64
@@ -253,7 +253,7 @@ jobs:
 
       - name: Load signing secrets (Proton Pass)
         id: pass
-        uses: protonpass/load-secret-action@be14c10cac6d490da3b975dd33fc5ff55a5c5e7b # v1.1.0
+        uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           ASC_KEY_ID: pass://SpentOwl CI/App Store Connect/key_id
