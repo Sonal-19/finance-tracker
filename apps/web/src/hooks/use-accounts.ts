@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { savedToast } from "@/hooks/use-finance";
 import { api, call, callMsg } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
-import { queueAddTransfer, queueDeleteTransfer } from "@/lib/offline/sync";
+import { queueAddTransfer, queueDeleteTransfer } from "@/lib/offline/queue";
 
 /* ---------- accounts ---------- */
 

@@ -7,7 +7,7 @@ import {
   queueDeleteSettlement,
   queueDeleteSplit,
   queueSaveSplit,
-} from "@/lib/offline/sync";
+} from "@/lib/offline/queue";
 import type { Relation, SplitMethod } from "@/lib/split";
 
 /* ---------- queries ---------- */

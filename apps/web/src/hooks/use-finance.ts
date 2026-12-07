@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useOutbox } from "@/lib/offline/outbox";
-import { queueDeleteTxn, queueSaveTxn, txnInputOf } from "@/lib/offline/sync";
+import { queueDeleteTxn, queueSaveTxn, txnInputOf } from "@/lib/offline/queue";
 
 export type TxnType = "credit" | "debit";
 export type Period = "day" | "week" | "month" | "year" | "custom";
