@@ -247,7 +247,7 @@ export function AttachmentsField({
         // taps on it don't dismiss the sheet.
         createPortal(
           <Suspense
-            fallback={<div className="fixed inset-0 z-[70] bg-neutral-950" />}
+            fallback={<div className="fixed inset-0 z-70 bg-neutral-950" />}
           >
             <CropEditor
               original={cropping.file}

@@ -141,7 +141,7 @@ function SharedWithPerson({
       )}
 
       {data.groups.length > 1 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] print:hidden">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none print:hidden">
           <Chip on={groupId === null} onClick={() => setGroupId(null)}>
             Everything
           </Chip>

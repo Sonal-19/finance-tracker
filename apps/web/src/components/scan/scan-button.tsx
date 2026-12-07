@@ -26,7 +26,7 @@ export function ScannerHost() {
   return (
     <Suspense
       fallback={
-        open ? <div className="fixed inset-0 z-[60] bg-neutral-950/95" /> : null
+        open ? <div className="fixed inset-0 z-60 bg-neutral-950/95" /> : null
       }
     >
       <ReceiptScanner />

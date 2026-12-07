@@ -52,7 +52,7 @@ export function BlockedUsers() {
         <form.AppForm>
           <form.SubmitButton
             variant="outline"
-            className="mt-[1.375rem] h-11"
+            className="mt-5.5 h-11"
             disabled={empty}
           >
             Block

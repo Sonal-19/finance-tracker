@@ -78,7 +78,7 @@ export function ResponsiveSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg [&>*]:min-w-0",
+          "max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg *:min-w-0",
           className,
         )}
       >

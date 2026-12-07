@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { formatAmount, formatAmountShort, pct } from "@/lib/format";
 
 const heroClass =
-  "relative overflow-hidden rounded-3xl bg-gradient-to-br from-hero to-hero-end p-5 text-white shadow-lg shadow-black/10 sm:p-6";
+  "relative overflow-hidden rounded-3xl bg-linear-to-br from-hero to-hero-end p-5 text-white shadow-lg shadow-black/10 sm:p-6";
 
 function HeroDecor() {
   return (

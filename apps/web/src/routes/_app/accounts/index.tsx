@@ -109,7 +109,7 @@ function AccountsPage() {
         <PageLoader />
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-600 to-teal-800 p-5 text-white shadow-lg shadow-teal-900/20 dark:from-teal-700 dark:to-teal-950">
+          <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-teal-600 to-teal-800 p-5 text-white shadow-lg shadow-teal-900/20 dark:from-teal-700 dark:to-teal-950">
             <p className="text-sm text-white/80">
               Total balance · {active.length} payment methods
             </p>

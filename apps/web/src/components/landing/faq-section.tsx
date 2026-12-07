@@ -53,7 +53,7 @@ export function FaqSection() {
   return (
     <section
       id="faq-section"
-      className="border-t border-border/70 bg-gradient-to-b from-card/30 via-background to-card/20 py-14 sm:py-20 lg:py-24"
+      className="border-t border-border/70 bg-linear-to-b from-card/30 via-background to-card/20 py-14 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 sm:gap-12 lg:gap-10 xl:gap-16 items-start">
@@ -80,7 +80,7 @@ export function FaqSection() {
             {/* Vertical Step Timeline */}
             <div className="relative mt-8 sm:mt-10 space-y-6 sm:space-y-8">
               {/* Continuous Connecting Line */}
-              <div className="pointer-events-none absolute left-4 sm:left-5 top-4 bottom-5 w-0.5 bg-gradient-to-b from-primary/40 via-primary/20 to-border/50" />
+              <div className="pointer-events-none absolute left-4 sm:left-5 top-4 bottom-5 w-0.5 bg-linear-to-b from-primary/40 via-primary/20 to-border/50" />
 
               {HOW_IT_WORKS_STEPS.map((item, idx) => (
                 <div

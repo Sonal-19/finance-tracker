@@ -332,7 +332,7 @@ export function DisputeNotice({ msg }: { msg: ChatMessage }) {
   return (
     <div
       className={cn(
-        "mx-auto flex max-w-[22rem] items-start gap-2 rounded-2xl px-3 py-2 text-xs",
+        "mx-auto flex max-w-88 items-start gap-2 rounded-2xl px-3 py-2 text-xs",
         step === "opened" ? "bg-warning/10" : "bg-muted text-muted-foreground",
       )}
     >

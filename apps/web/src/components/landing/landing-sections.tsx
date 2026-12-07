@@ -12,7 +12,7 @@ export function SimulatorSection({ ref }: { ref: Ref<HTMLElement> }) {
     <section
       ref={ref}
       id="live-demo"
-      className="scroll-mt-20 relative overflow-hidden bg-gradient-to-b from-card/30 via-background to-card/20 py-16 sm:py-24"
+      className="scroll-mt-20 relative overflow-hidden bg-linear-to-b from-card/30 via-background to-card/20 py-16 sm:py-24"
     >
       <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 size-96 rounded-full bg-primary/10 blur-3xl" />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

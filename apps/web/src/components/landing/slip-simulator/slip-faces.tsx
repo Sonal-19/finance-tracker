@@ -38,7 +38,7 @@ export function UpiSlip({ upiData }: { upiData: UpiOption }) {
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${upiData.badgeBg}`}
         >
-          <Check className="size-3 stroke-[3]" /> {upiData.badgeText}
+          <Check className="size-3 stroke-3" /> {upiData.badgeText}
         </span>
         <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
           ✓ Deducted

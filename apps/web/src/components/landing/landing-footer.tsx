@@ -25,7 +25,7 @@ export function LandingFooter({
   const scrollToSimulator = onDemo;
   return (
     <>
-      <section className="relative overflow-hidden border-t border-border/70 py-16 sm:py-28 bg-gradient-to-b from-card/30 via-background to-card/20">
+      <section className="relative overflow-hidden border-t border-border/70 py-16 sm:py-28 bg-linear-to-b from-card/30 via-background to-card/20">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(50%_50%_at_50%_50%,color-mix(in_oklab,var(--primary)_15%,transparent),transparent)]" />
 
         <motion.div

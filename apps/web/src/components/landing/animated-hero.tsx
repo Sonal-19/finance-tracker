@@ -107,7 +107,7 @@ export function AnimatedHero({
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.1 }}
-              className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.15] sm:leading-[1.12] break-words"
+              className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.15] sm:leading-[1.12] wrap-break-word"
             >
               Track Every Rupee with
               <span className="block mt-1 text-[#22c55e] font-black">
@@ -214,8 +214,8 @@ export function AnimatedHero({
                 />
 
                 {/* Subtle Gradient Overlays for High-End Cinematic Integration */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
-                <div className="hidden lg:block absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#143d28] to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
+                <div className="hidden lg:block absolute inset-y-0 left-0 w-24 bg-linear-to-r from-[#143d28] to-transparent pointer-events-none" />
               </motion.div>
             </AnimatePresence>
 

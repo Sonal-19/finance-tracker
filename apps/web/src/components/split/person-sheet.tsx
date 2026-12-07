@@ -93,7 +93,7 @@ function TagForm({ onClose, onSaved }: Props) {
         </form.AppField>
         <form.AppForm>
           <form.SubmitButton
-            className="mt-[1.375rem] h-11"
+            className="mt-5.5 h-11"
             disabled={empty}
             pending="Tag"
           >

@@ -57,7 +57,7 @@ export function CategoryFilter({
         )}
       </div>
       {/* One swipeable row on phones, wrapped on wider screens. */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
         <button
           type="button"
           aria-pressed={picked.size === 0}
@@ -217,7 +217,7 @@ export function MonthCard({
                         : t.category.name}
                     </p>
                     {t.note && (
-                      <p className="text-xs break-words text-muted-foreground">
+                      <p className="text-xs wrap-break-word text-muted-foreground">
                         {t.note}
                       </p>
                     )}

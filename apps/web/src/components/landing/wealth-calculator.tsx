@@ -234,7 +234,7 @@ export function WealthCalculator({ onStartFree }: WealthCalculatorProps) {
         {/* ------------------------------------------------------------------ */}
         <div className="lg:col-span-6 flex flex-col justify-between space-y-6">
           {/* Main Hero Projection Card */}
-          <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-emerald-500/5 p-6 sm:p-8 shadow-inner">
+          <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-linear-to-br from-primary/10 via-card to-emerald-500/5 p-6 sm:p-8 shadow-inner">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-primary flex items-center gap-1.5">
                 <TrendingUp className="size-4" /> Projected Total Wealth (
@@ -276,7 +276,7 @@ export function WealthCalculator({ onStartFree }: WealthCalculatorProps) {
                   style={{ width: `${principalRatio}%` }}
                 />
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300 shadow-sm"
+                  className="h-full bg-linear-to-r from-emerald-500 to-teal-400 transition-all duration-300 shadow-sm"
                   style={{ width: `${gainRatio}%` }}
                 />
               </div>

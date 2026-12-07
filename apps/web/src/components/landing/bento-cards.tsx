@@ -23,7 +23,7 @@ export function UpiCard({
   return (
     <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[28px] border border-border/70 bg-card p-6 sm:p-8 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-xl dark:border-border/50">
       <div
-        className={`pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-gradient-to-br ${activeRailData.bgGlow} blur-3xl`}
+        className={`pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-linear-to-br ${activeRailData.bgGlow} blur-3xl`}
       />
 
       <div>

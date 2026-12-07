@@ -75,7 +75,7 @@ export function AppInstallBanner() {
   return (
     <section
       aria-label="Get the SpentOwl app"
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[60] flex items-center gap-3 rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-xl md:hidden"
+      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-60 flex items-center gap-3 rounded-2xl border border-border bg-card p-3 text-card-foreground shadow-xl md:hidden"
     >
       <button
         type="button"

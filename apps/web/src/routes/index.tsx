@@ -66,7 +66,7 @@ function Landing() {
       <section
         ref={authRef}
         id="auth-section"
-        className="relative scroll-mt-20 border-t border-border/70 bg-gradient-to-b from-card/30 via-background to-card/10 py-3 sm:py-10"
+        className="relative scroll-mt-20 border-t border-border/70 bg-linear-to-b from-card/30 via-background to-card/10 py-3 sm:py-10"
       >
         <div className="mx-auto max-w-3xl px-4">
           <LazyAuthCard mode={mode} onModeChange={setMode} />

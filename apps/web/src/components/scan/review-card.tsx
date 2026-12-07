@@ -211,7 +211,7 @@ export function ReviewCard({
             >
               <SelectValue placeholder="Pick a category" />
             </SelectTrigger>
-            <SelectContent className="z-[70]">
+            <SelectContent className="z-70">
               {cats.map((c) => (
                 <SelectItem key={c.id} value={String(c.id)}>
                   <CategoryIcon

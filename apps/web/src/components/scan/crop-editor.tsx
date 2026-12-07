@@ -175,7 +175,7 @@ export default function CropEditor({
       aria-modal="true"
       aria-label="Crop the photo"
       // pointer-events-auto: a modal sheet under it turns them off on <body>.
-      className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-neutral-950 text-white"
+      className="pointer-events-auto fixed inset-0 z-70 flex flex-col bg-neutral-950 text-white"
     >
       <header className="pt-safe flex items-center gap-2 px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -365,7 +365,7 @@ function Loupe({
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed z-[71] overflow-hidden rounded-full border-2 border-white shadow-2xl"
+      className="pointer-events-none fixed z-71 overflow-hidden rounded-full border-2 border-white shadow-2xl"
       style={{
         width: LOUPE,
         height: LOUPE,

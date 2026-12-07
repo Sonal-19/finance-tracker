@@ -68,7 +68,7 @@ export default function ReceiptScanner() {
       role="dialog"
       aria-modal="true"
       aria-label="Scan receipt"
-      className="fixed inset-0 z-[60] flex flex-col bg-neutral-950/95 text-white backdrop-blur-xl"
+      className="fixed inset-0 z-60 flex flex-col bg-neutral-950/95 text-white backdrop-blur-xl"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -194,7 +194,7 @@ export default function ReceiptScanner() {
         {(review || (step === "error" && photo)) && (
           <section
             className={cn(
-              "scan-card min-h-0 flex-1 overflow-y-auto rounded-3xl bg-card p-4 text-card-foreground shadow-2xl md:w-[26rem] md:flex-none md:p-5",
+              "scan-card min-h-0 flex-1 overflow-y-auto rounded-3xl bg-card p-4 text-card-foreground shadow-2xl md:w-104 md:flex-none md:p-5",
             )}
           >
             {step === "error" ? (
@@ -228,11 +228,11 @@ export default function ReceiptScanner() {
       <canvas
         ref={canvasRef}
         aria-hidden
-        className="pointer-events-none fixed inset-0 z-[65] size-full"
+        className="pointer-events-none fixed inset-0 z-65 size-full"
       />
       {cropping && original && (
         <Suspense
-          fallback={<div className="fixed inset-0 z-[70] bg-neutral-950" />}
+          fallback={<div className="fixed inset-0 z-70 bg-neutral-950" />}
         >
           <CropEditor
             original={original.file}
