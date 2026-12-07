@@ -1,67 +1,14 @@
-import { Copy, Lock } from "lucide-react";
+import { Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/field";
-import { PasswordInput } from "@/components/common/password-input";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { upiLink } from "@/hooks/use-shares";
 import { fromAmount, toAmount } from "@/lib/format";
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
-/** The password step of a protected share link. */
-export function UnlockForm({
-  ownerName,
-  pending,
-  error,
-  onUnlock,
-}: {
-  ownerName: string;
-  pending: boolean;
-  error: Error | null;
-  onUnlock: (password: string) => void;
-}) {
-  const [password, setPassword] = useState("");
-  return (
-    <form
-      className="mx-auto mt-10 max-w-sm space-y-4 rounded-3xl border bg-card p-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onUnlock(password);
-      }}
-    >
-      <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground">
-        <Lock className="size-6" />
-      </span>
-      <div>
-        <h1 className="text-lg font-bold">This page is protected</h1>
-        <p className="text-sm text-muted-foreground">
-          Enter the password {ownerName} gave you.
-        </p>
-      </div>
-      <Field label="Password" htmlFor="share-unlock">
-        <PasswordInput
-          id="share-unlock"
-          autoFocus
-          autoComplete="off"
-          maxLength={64}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </Field>
-      {error && <p className="text-sm text-destructive">{error.message}</p>}
-      <Button
-        type="submit"
-        size="lg"
-        className="w-full"
-        disabled={!password || pending}
-      >
-        {pending ? "Checking…" : "Open"}
-      </Button>
-    </form>
-  );
-}
-
+// Not a form: the amount only fills the QR, nothing is sent.
 /** A UPI QR and copyable UPI ID for paying the link's owner. No `upi://`
  * intent button: NPCI blocks payments started from links. */
 export function PayCard({
@@ -91,7 +38,7 @@ export function PayCard({
         </div>
         <div className="w-full min-w-0 flex-1 space-y-3">
           <Field
-            label="Amount (₹)"
+            label={`Amount (${CURRENCY_SYMBOL})`}
             htmlFor="pay-amount"
             hint="Leave empty to type it in your UPI app."
           >
