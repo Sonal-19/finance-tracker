@@ -2,13 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { qk } from "@/lib/query-keys";
 
 // Reminders and the notification inbox need a connection (like accounts and
 // budgets); the cached lists still show offline.
 
 export const useReminders = () =>
   useQuery({
-    queryKey: ["reminders"],
+    queryKey: qk.reminders.all,
     queryFn: () => call(api.reminders.get()),
   });
 export type Reminder = NonNullable<
@@ -18,7 +20,7 @@ export type NewReminder = Parameters<typeof api.reminders.post>[0];
 
 export const useUpcomingReminders = () =>
   useQuery({
-    queryKey: ["reminders", "upcoming"],
+    queryKey: qk.reminders.upcoming,
     queryFn: () => call(api.reminders.upcoming.get()),
   });
 export type UpcomingReminder = NonNullable<
@@ -31,9 +33,9 @@ function useReminderMutation<V>(fn: (v: V) => Promise<{ message: string }>) {
     mutationFn: fn,
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["reminders"] });
+      qc.invalidateQueries({ queryKey: qk.reminders.all });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }
 
@@ -56,7 +58,7 @@ export const useDeleteReminder = () =>
 
 /* ---------- inbox ---------- */
 
-const INBOX = ["notifications"] as const;
+const INBOX = qk.reminders.inbox;
 
 /** The inbox, refreshed every minute and whenever a push arrives. */
 export function useNotifications() {
@@ -157,7 +159,7 @@ export function useClearNotifications() {
       toast.success(message);
       qc.invalidateQueries({ queryKey: INBOX });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }
 
@@ -169,6 +171,6 @@ export function useTestPush() {
       toast.success(message);
       qc.invalidateQueries({ queryKey: INBOX });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }

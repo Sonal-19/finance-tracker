@@ -1,5 +1,4 @@
 import { formOptions } from "@tanstack/react-form";
-import { useQuery } from "@tanstack/react-query";
 import {
   type SystemConfigFormValues,
   zFxFallback,
@@ -15,7 +14,7 @@ import {
   themeReport,
 } from "@/components/app/theme-editor";
 import { withForm } from "@/components/forms/app-form";
-import { api, call } from "@/lib/api";
+import { useReceiptConfig } from "@/hooks/use-receipt-scan";
 import {
   DEFAULT_SHORTCUTS,
   resolveShortcuts,
@@ -141,10 +140,7 @@ export const CurrencySection = withForm({
 export const ScanSection = withForm({
   ...systemConfigOptions,
   render: function Render({ form }) {
-    const configured = useQuery({
-      queryKey: ["receipts", "config"],
-      queryFn: () => call(api.receipts.config.get()),
-    }).data?.configured;
+    const configured = useReceiptConfig().data?.configured;
     return (
       <SectionCard title="Receipt scanning">
         <div className="space-y-4">

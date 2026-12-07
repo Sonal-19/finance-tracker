@@ -1,16 +1,15 @@
-import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Fingerprint, Loader2, Mail, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { toLoginId, zLoginId, zLoginPassword } from "@/_definitions/auth.z";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
+import { useLogin } from "@/hooks/use-auth-actions";
 import {
   isPasskeySupported,
   usePasskeyLogin,
   usePublicConfig,
 } from "@/hooks/use-passkeys";
-import { api, callMsg } from "@/lib/api";
 import { IS_DEV, useOnAuthed } from "./auth-bits";
 
 const PRIMARY =
@@ -18,12 +17,7 @@ const PRIMARY =
 
 export function LoginForm() {
   const onAuthed = useOnAuthed();
-  const login = useMutation({
-    mutationFn: (body: { email: string; password: string }) =>
-      callMsg(api.auth.login.post(body)),
-    onSuccess: ({ data, message }) => onAuthed(data, message),
-    onError: (e) => toast.error(e.message),
-  });
+  const login = useLogin(({ data, message }) => onAuthed(data, message));
 
   const form = useAppForm({
     defaultValues: { email: "", password: "" },

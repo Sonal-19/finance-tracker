@@ -3,10 +3,11 @@ import { useEffect } from "react";
 import { ApiError, api, call } from "@/lib/api";
 import { claimDevice, forgetDevice } from "@/lib/offline/sync";
 import { resetPush } from "@/lib/push";
+import { qk } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 
 export const authQueryOptions = queryOptions({
-  queryKey: ["auth", "me"] as const,
+  queryKey: qk.auth.me,
   queryFn: () => call(api.auth.me.get()),
   retry: false,
   staleTime: 5 * 60 * 1000,

@@ -1,12 +1,13 @@
 import { toast } from "sonner";
 import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
 import { ApiError } from "@/lib/api";
+import { invalidate, MONEY_VIEWS, qk } from "@/lib/query-keys";
 import { useBookStore } from "@/stores/book-store";
 import { useDraftStore } from "@/stores/draft-store";
 import { CHAT_OUTBOX_KEY, clearOfflineStore, forgetKey } from "./idb";
 import { overlayPending } from "./optimistic";
 import { type Op, opTargetId, useOutbox } from "./outbox";
-import { MONEY_KEYS, replaceOp, uuid } from "./queue";
+import { replaceOp, uuid } from "./queue";
 import { Blocked, conflictStale, send } from "./send";
 
 export const outbox = () => useOutbox.getState();
@@ -113,14 +114,14 @@ function stillNeeded() {
 /** Pulls fresh data for everything on screen (after pushing changes). */
 export async function refresh() {
   await Promise.all([
-    ...MONEY_KEYS.map((k) => qc.invalidateQueries({ queryKey: [k] })),
+    invalidate(qc, MONEY_VIEWS),
     // App-wide settings (shortcut defaults, notice) the admin may have changed,
     // and the user's own (theme, shortcuts) from their other devices.
-    qc.invalidateQueries({ queryKey: ["auth", "config"] }),
-    qc.invalidateQueries({ queryKey: ["profile", "config"] }),
+    qc.invalidateQueries({ queryKey: qk.auth.config }),
+    qc.invalidateQueries({ queryKey: qk.profile.config }),
     // Open chats show balances too (a payment recorded on a person or group
     // page moves them). Query key only: the chat module stays lazy.
-    qc.invalidateQueries({ queryKey: ["chat", "room"] }),
+    qc.invalidateQueries({ queryKey: qk.chat.room }),
   ]);
   if (!outbox().ops.some((o) => o.status === "pending"))
     outbox().set({ lastSyncedAt: Date.now() });
@@ -274,7 +275,7 @@ export async function claimDevice(userId: number) {
       confirmed: {},
       lastSyncedAt: null,
     });
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== qk.auth.all[0] });
   }
   useOutbox.setState({ ownerId: userId });
 }

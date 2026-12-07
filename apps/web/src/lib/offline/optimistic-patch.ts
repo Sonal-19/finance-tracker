@@ -1,6 +1,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 import type { Account, Transfer } from "@/hooks/use-accounts";
-import type { Txn, TxnSummary } from "@/hooks/use-finance";
+import type { Txn, TxnSummary } from "@/hooks/use-transactions";
+import { qk } from "@/lib/query-keys";
 
 // Pure functions that put a local change into the cached server responses,
 // so lists, totals and balances update the moment the user saves. The same
@@ -256,7 +257,7 @@ export function patchBalancesQuery(
   data: unknown,
   deltas: Map<number, number>,
 ) {
-  if (key[0] !== "accounts") return data;
+  if (key[0] !== qk.accounts.all[0]) return data;
   if (key.length === 1)
     return patchAccountBalances(data as AccountsData, deltas);
   // One account's page: ["accounts", id]

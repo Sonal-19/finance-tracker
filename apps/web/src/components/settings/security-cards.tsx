@@ -1,9 +1,6 @@
 import { useSelector } from "@tanstack/react-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   matches,
   zConfirmDelete,
@@ -14,18 +11,12 @@ import { SectionCard } from "@/components/app/section-card";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
+import { useChangePassword, useDeleteAccount } from "@/hooks/use-profile";
 import { useSheetSession } from "@/hooks/use-sheet-session";
-import { api, callMsg } from "@/lib/api";
-import { useAuthStore } from "@/stores/auth-store";
 
 /** Change password (other devices are logged out). */
 export function PasswordCard() {
-  const change = useMutation({
-    mutationFn: (body: { currentPassword: string; newPassword: string }) =>
-      callMsg(api.profile["change-password"].post(body)),
-    onSuccess: ({ message }) => toast.success(message),
-    onError: (e) => toast.error(e.message),
-  });
+  const change = useChangePassword();
   const form = useAppForm({
     defaultValues: { current: "", next: "", confirm: "" },
     onSubmit: async ({ value, formApi }) => {
@@ -141,19 +132,7 @@ export function DangerZoneCard() {
 }
 
 function DeleteAccountForm() {
-  const qc = useQueryClient();
-  const clearUser = useAuthStore((s) => s.clearUser);
-  const navigate = useNavigate();
-  const del = useMutation({
-    mutationFn: (password: string) => callMsg(api.profile.delete({ password })),
-    onSuccess: ({ message }) => {
-      toast.success(message);
-      clearUser();
-      qc.clear();
-      navigate({ to: "/", replace: true });
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const del = useDeleteAccount();
   const form = useAppForm({
     defaultValues: { password: "" },
     onSubmit: async ({ value }) => {

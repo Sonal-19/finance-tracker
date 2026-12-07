@@ -23,7 +23,7 @@ import { Segmented } from "@/components/common/segmented";
 import { ErrorState, PageLoader } from "@/components/common/states";
 import { useActiveAccounts } from "@/hooks/use-accounts";
 import { useBookScope } from "@/hooks/use-books";
-import { useSummary } from "@/hooks/use-finance";
+import { useSummary } from "@/hooks/use-reports";
 import { formatAmount, pct, todayStr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

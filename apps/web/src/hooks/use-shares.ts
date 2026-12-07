@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { invalidate, qk } from "@/lib/query-keys";
 
 /** Every public link the user has made, newest first. */
 export const useShares = () =>
   useQuery({
-    queryKey: ["shares"],
+    queryKey: qk.shares.all,
     queryFn: () => call(api.shares.get({ query: {} })),
   });
 export type Share = NonNullable<ReturnType<typeof useShares>["data"]>[number];
@@ -28,8 +30,6 @@ export type ShareInput = {
   payButton?: Share["payButton"];
 };
 
-const onError = (e: Error) => toast.error(e.message);
-
 export function useSaveShare() {
   const qc = useQueryClient();
   return useMutation({
@@ -43,7 +43,7 @@ export function useSaveShare() {
           ? api.shares({ id }).patch(body)
           : api.shares.post({ bookId, ...body }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["shares"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.shares.all }),
     onError,
   });
 }
@@ -54,7 +54,7 @@ export function useDeleteShare() {
     mutationFn: (id: number) => callMsg(api.shares({ id }).delete()),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["shares"] });
+      qc.invalidateQueries({ queryKey: qk.shares.all });
     },
     onError,
   });
@@ -64,7 +64,7 @@ export function useDeleteShare() {
 
 export const usePaymentClaims = (bookId: number) =>
   useQuery({
-    queryKey: ["shares", "claims", bookId],
+    queryKey: qk.shares.claims(bookId),
     queryFn: () => call(api.shares.claims.get({ query: { bookId } })),
   });
 export type PaymentClaim = NonNullable<
@@ -85,14 +85,13 @@ export function useDecideClaim() {
       ),
     onSuccess: ({ message }) => {
       toast.success(message);
-      for (const k of [
-        "shares",
-        "books",
-        "transactions",
-        "reports",
-        "accounts",
-      ])
-        qc.invalidateQueries({ queryKey: [k] });
+      invalidate(qc, [
+        qk.shares.all,
+        qk.books.all,
+        qk.transactions.all,
+        qk.reports.all,
+        qk.accounts.all,
+      ]);
     },
     onError,
   });
@@ -102,7 +101,7 @@ export function useDecideClaim() {
 
 export const usePublicShare = (token: string) =>
   useQuery({
-    queryKey: ["public-share", token],
+    queryKey: qk.shares.public(token),
     queryFn: () => call(api.public.shares({ token }).get()),
     retry: false,
   });
@@ -117,7 +116,7 @@ export function useUnlockShare(token: string) {
     mutationFn: (password: string) =>
       call(api.public.shares({ token }).unlock.post({ password })),
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["public-share", token] }),
+      qc.invalidateQueries({ queryKey: qk.shares.public(token) }),
   });
 }
 
@@ -131,7 +130,7 @@ export function useReportPayment(token: string) {
     }) => callMsg(api.public.shares({ token }).claims.post(body)),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["public-share", token] });
+      qc.invalidateQueries({ queryKey: qk.shares.public(token) });
     },
     onError,
   });

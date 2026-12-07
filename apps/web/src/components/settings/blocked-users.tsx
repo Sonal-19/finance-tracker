@@ -1,35 +1,18 @@
 import { useSelector } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { toTagUsername, zTagUsername } from "@/_definitions/people.z";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
-import { api, call, callMsg } from "@/lib/api";
+import {
+  useBlockedUsers,
+  useBlockUser,
+  useUnblockUser,
+} from "@/hooks/use-profile";
 
 /** People who may not tag you on splits: block by @username, unblock. */
 export function BlockedUsers() {
-  const qc = useQueryClient();
-  const { data: blocked = [] } = useQuery({
-    queryKey: ["profile", "blocks"],
-    queryFn: () => call(api.profile.blocks.get()),
-  });
-  const refresh = () =>
-    qc.invalidateQueries({ queryKey: ["profile", "blocks"] });
-  const block = useMutation({
-    mutationFn: (username: string) =>
-      callMsg(api.profile.blocks.post({ username })),
-    onSuccess: ({ message }) => {
-      toast.success(message);
-      refresh();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const unblock = useMutation({
-    mutationFn: (username: string) =>
-      callMsg(api.profile.blocks({ username }).delete()),
-    onSuccess: refresh,
-    onError: (e) => toast.error(e.message),
-  });
+  const { data: blocked = [] } = useBlockedUsers();
+  const block = useBlockUser();
+  const unblock = useUnblockUser();
   const form = useAppForm({
     defaultValues: { username: "" },
     onSubmit: async ({ value, formApi }) => {

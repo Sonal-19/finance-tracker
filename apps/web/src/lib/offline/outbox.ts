@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Transfer, TransferInput } from "@/hooks/use-accounts";
-import type { Txn, TxnInput } from "@/hooks/use-finance";
 import type { SettlementInput, Split, SplitInput } from "@/hooks/use-splits";
+import type { Txn, TxnInput } from "@/hooks/use-transactions";
 import { idbStorage } from "./idb";
 
 // The outbox: every change to daily entries (transactions, transfers, splits,

@@ -21,12 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  type Currency,
-  type TxnType,
-  useCategories,
-} from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
 import type { ReceiptScan } from "@/hooks/use-receipt-scan";
+import type { Currency, TxnType } from "@/hooks/use-transactions";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FieldRefs } from "./reveal-targets";

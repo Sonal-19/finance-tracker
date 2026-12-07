@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DateInput } from "@/components/common/date-input";
 import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
-import type { Period } from "@/hooks/use-finance";
+import type { Period } from "@/hooks/use-reports";
 import { todayStr } from "@/lib/format";
 
 export type PeriodState = {

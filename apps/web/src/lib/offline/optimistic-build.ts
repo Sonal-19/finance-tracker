@@ -1,8 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { AppEvent, Transfer, TransferInput } from "@/hooks/use-accounts";
 import type { Book } from "@/hooks/use-books";
-import type { Category, Txn, TxnInput } from "@/hooks/use-finance";
+import type { Category } from "@/hooks/use-categories";
 import type { Person, Split, SplitGroup, SplitInput } from "@/hooks/use-splits";
+import type { Txn, TxnInput } from "@/hooks/use-transactions";
+import { qk } from "@/lib/query-keys";
 import { previewShares } from "@/lib/split";
 import type { AccountsData } from "./optimistic-patch";
 import type { SyncMark } from "./outbox";
@@ -19,10 +21,11 @@ export function buildTxn(
   base?: Txn | null,
   clientId?: string,
 ): Txn & SyncMark {
-  const categories = qc.getQueryData<Category[]>(["categories"]) ?? [];
-  const accounts = qc.getQueryData<AccountsData>(["accounts"])?.accounts ?? [];
-  const books = qc.getQueryData<Book[]>(["books"]) ?? [];
-  const events = qc.getQueryData<AppEvent[]>(["events"]) ?? [];
+  const categories = qc.getQueryData<Category[]>(qk.categories.all) ?? [];
+  const accounts =
+    qc.getQueryData<AccountsData>(qk.accounts.all)?.accounts ?? [];
+  const books = qc.getQueryData<Book[]>(qk.books.all) ?? [];
+  const events = qc.getQueryData<AppEvent[]>(qk.events.all) ?? [];
 
   const cat = categories.find((c) => c.id === body.categoryId);
   const activeAccounts = accounts.filter((a) => a.status === "active");
@@ -109,10 +112,10 @@ export function buildTxn(
 
 /** Best known USD→INR rate for a date while offline. */
 function cachedFxRate(qc: QueryClient, date: string): number | null {
-  const exact = qc.getQueryData<{ rate: number }>(["fx", "USD", date]);
+  const exact = qc.getQueryData<{ rate: number }>(qk.fx.rate("USD", date));
   if (exact) return exact.rate;
   const any = qc
-    .getQueriesData<{ rate: number }>({ queryKey: ["fx", "USD"] })
+    .getQueriesData<{ rate: number }>({ queryKey: qk.fx.currency("USD") })
     .find(([, d]) => d?.rate)?.[1];
   return any?.rate ?? null;
 }
@@ -122,7 +125,8 @@ export function buildTransfer(
   id: number,
   body: TransferInput,
 ): Transfer & SyncMark {
-  const accounts = qc.getQueryData<AccountsData>(["accounts"])?.accounts ?? [];
+  const accounts =
+    qc.getQueryData<AccountsData>(qk.accounts.all)?.accounts ?? [];
   const pick = (aid: number) => {
     const a = accounts.find((x) => x.id === aid);
     return a
@@ -148,9 +152,9 @@ export function buildSplit(
   body: SplitInput,
   base?: Split | null,
 ): Split & SyncMark {
-  const categories = qc.getQueryData<Category[]>(["categories"]) ?? [];
-  const groups = qc.getQueryData<SplitGroup[]>(["split-groups"]) ?? [];
-  const people = qc.getQueryData<Person[]>(["people"]) ?? [];
+  const categories = qc.getQueryData<Category[]>(qk.categories.all) ?? [];
+  const groups = qc.getQueryData<SplitGroup[]>(qk.splitGroups.all) ?? [];
+  const people = qc.getQueryData<Person[]>(qk.people.all) ?? [];
   const cat = categories.find((c) => c.id === body.categoryId);
   const group = groups.find((g) => g.id === body.groupId);
   const payer = people.find((p) => p.id === body.paidByPersonId);

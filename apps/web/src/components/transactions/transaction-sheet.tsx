@@ -5,7 +5,7 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PageLoader } from "@/components/common/states";
 import { AttachmentsField } from "@/components/transactions/attachments-field";
 import { Button } from "@/components/ui/button";
-import type { Txn } from "@/hooks/use-finance";
+import type { Txn } from "@/hooks/use-transactions";
 import { formatAmount, shortDate } from "@/lib/format";
 import { preloadWhenIdle } from "@/lib/preload";
 import { useDraft } from "@/stores/draft-store";

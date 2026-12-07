@@ -8,11 +8,11 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { useActiveAccounts } from "@/hooks/use-accounts";
 import { useActiveBooks } from "@/hooks/use-books";
+import { useCategories } from "@/hooks/use-categories";
 import {
   type SharedRecurring,
   useAnswerRecurringShare,
-  useCategories,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-recurring";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { formatAmount, shortDate } from "@/lib/format";
 import { FREQ_LABEL } from "./recurring-labels";

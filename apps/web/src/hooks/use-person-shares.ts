@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { invalidate, qk } from "@/lib/query-keys";
 
 /* ---------- the owner's side ---------- */
 
 const personSharesQuery = (personId: number) => ({
-  queryKey: ["person-shares", personId],
+  queryKey: qk.personShares.of(personId),
   queryFn: () => call(api["person-shares"].get({ query: { personId } })),
 });
 
@@ -28,7 +30,7 @@ export function usePrefetchPersonShares() {
 export function useCachedPersonShares() {
   const qc = useQueryClient();
   return (personId: number) =>
-    qc.getQueryData<PersonShare[]>(["person-shares", personId]);
+    qc.getQueryData<PersonShare[]>(qk.personShares.of(personId));
 }
 export type PersonShare = NonNullable<
   ReturnType<typeof usePersonShares>["data"]
@@ -48,8 +50,6 @@ export type PersonShareInput = {
   participants?: PersonShare["participants"];
 };
 
-const onError = (e: Error) => toast.error(e.message);
-
 export function useSavePersonShare() {
   const qc = useQueryClient();
   return useMutation({
@@ -63,7 +63,7 @@ export function useSavePersonShare() {
           ? api["person-shares"]({ id }).patch(body)
           : api["person-shares"].post({ personId, ...body }),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["person-shares"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.personShares.all }),
     onError,
   });
 }
@@ -74,7 +74,7 @@ export function useDeletePersonShare() {
     mutationFn: (id: number) => callMsg(api["person-shares"]({ id }).delete()),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["person-shares"] });
+      qc.invalidateQueries({ queryKey: qk.personShares.all });
     },
     onError,
   });
@@ -82,7 +82,7 @@ export function useDeletePersonShare() {
 
 export const useSettlementClaims = (personId: number) =>
   useQuery({
-    queryKey: ["person-shares", "claims", personId],
+    queryKey: qk.personShares.claims(personId),
     queryFn: () =>
       call(api["person-shares"].claims.get({ query: { personId } })),
   });
@@ -99,8 +99,12 @@ export function useDecideSettlementClaim() {
       ),
     onSuccess: ({ message }) => {
       toast.success(message);
-      for (const k of ["person-shares", "people", "splits", "split-groups"])
-        qc.invalidateQueries({ queryKey: [k] });
+      invalidate(qc, [
+        qk.personShares.all,
+        qk.people.all,
+        qk.splits.all,
+        qk.splitGroups.all,
+      ]);
     },
     onError,
   });
@@ -110,7 +114,7 @@ export function useDecideSettlementClaim() {
 
 export const usePublicPersonShare = (token: string) =>
   useQuery({
-    queryKey: ["public-person-share", token],
+    queryKey: qk.personShares.public(token),
     queryFn: () => call(api.public["person-shares"]({ token }).get()),
     retry: false,
   });
@@ -125,7 +129,7 @@ export function useUnlockPersonShare(token: string) {
     mutationFn: (password: string) =>
       call(api.public["person-shares"]({ token }).unlock.post({ password })),
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["public-person-share", token] }),
+      qc.invalidateQueries({ queryKey: qk.personShares.public(token) }),
   });
 }
 
@@ -139,7 +143,7 @@ export function useReportSettlement(token: string) {
     }) => callMsg(api.public["person-shares"]({ token }).claims.post(body)),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["public-person-share", token] });
+      qc.invalidateQueries({ queryKey: qk.personShares.public(token) });
     },
     onError,
   });

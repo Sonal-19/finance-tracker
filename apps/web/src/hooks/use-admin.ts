@@ -6,10 +6,12 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { qk } from "@/lib/query-keys";
 
 export const useAdminOverview = () =>
   useQuery({
-    queryKey: ["admin", "overview"],
+    queryKey: qk.admin.overview,
     queryFn: () => call(api.admin.overview.get()),
   });
 export type AdminOverview = NonNullable<
@@ -24,7 +26,7 @@ export const useAdminUsers = (
   filter: UserFilter = "all",
 ) =>
   useQuery({
-    queryKey: ["admin", "users", q, page, filter],
+    queryKey: qk.admin.users(q, page, filter),
     queryFn: () =>
       call(
         api.admin.users.get({
@@ -50,16 +52,16 @@ export function useCreateUser() {
     mutationFn: (body: NewUser) => callMsg(api.admin.users.post(body)),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["admin"] });
-      qc.invalidateQueries({ queryKey: ["username-available"] });
+      qc.invalidateQueries({ queryKey: qk.admin.all });
+      qc.invalidateQueries({ queryKey: qk.usernameAvailableAll });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }
 
 export const useAdminUser = (id: number) =>
   useQuery({
-    queryKey: ["admin", "user", id],
+    queryKey: qk.admin.user(id),
     queryFn: () => call(api.admin.users({ id }).get()),
   });
 export type AdminUserDetail = NonNullable<
@@ -69,7 +71,7 @@ export type AdminSession = AdminUserDetail["sessions"][number];
 
 export const useAdminSessions = (q: string, page: number) =>
   useQuery({
-    queryKey: ["admin", "sessions", q, page],
+    queryKey: qk.admin.sessions(q, page),
     queryFn: () =>
       call(api.admin.sessions.get({ query: { q: q || undefined, page } })),
     placeholderData: keepPreviousData,
@@ -80,7 +82,7 @@ export type AdminLiveSession = NonNullable<
 
 export const useAdminActivity = (page: number) =>
   useQuery({
-    queryKey: ["admin", "activity", page],
+    queryKey: qk.admin.activity(page),
     queryFn: () => call(api.admin.activity.get({ query: { page } })),
     placeholderData: keepPreviousData,
   });
@@ -95,9 +97,9 @@ function useAdminMutation<V>(fn: (v: V) => Promise<{ message: string }>) {
     mutationFn: fn,
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["admin"] });
+      qc.invalidateQueries({ queryKey: qk.admin.all });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }
 
@@ -130,7 +132,7 @@ export const useSetUserPassword = () =>
 /** The signed-in admin's own access: master or not, and their permissions. */
 export const useAdminMe = () =>
   useQuery({
-    queryKey: ["admin", "me"],
+    queryKey: qk.admin.me,
     queryFn: () => call(api.admin.me.get()),
     staleTime: 30_000,
   });

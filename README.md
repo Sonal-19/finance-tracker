@@ -56,5 +56,5 @@ Open http://localhost:3300.
 | `apps/api/src/db/schema/*` | Drizzle tables (money stored as integer **paise**) |
 | `apps/api/src/lib/services/*` | Sessions, OTP, mail, reports, recurring job |
 | `apps/web/src/routes/*` | Pages (`index` = landing + auth, `_app/*` = logged-in app) |
-| `apps/web/src/hooks/use-finance.ts` | All queries and mutations |
+| `apps/web/src/hooks/use-<module>.ts` | Queries and mutations, one file per module; keys in `lib/query-keys.ts` |
 | `docs/implementation-plan.md` | The original plan |

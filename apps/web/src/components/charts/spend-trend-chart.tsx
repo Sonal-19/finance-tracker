@@ -7,7 +7,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Summary } from "@/hooks/use-finance";
+import type { Summary } from "@/hooks/use-reports";
 import { formatAmountShort } from "@/lib/format";
 import { ChartTooltip, EXPENSE_COLOR } from "./chart-tooltip";
 import { bucketLabel } from "./income-expense-chart";

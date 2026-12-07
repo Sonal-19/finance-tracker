@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -8,7 +7,7 @@ import {
   zOtp,
 } from "@/_definitions/form-fields.z";
 import { useAppForm } from "@/components/forms/app-form";
-import { api, callMsg } from "@/lib/api";
+import { useForgotPassword, useResetPassword } from "@/hooks/use-auth-actions";
 import { DevOtpHint, ResendCode, useCountdown } from "./auth-bits";
 
 export type ResetStep = "email" | "reset";
@@ -27,24 +26,14 @@ export function ForgotPasswordForm({
   const navigate = useNavigate();
   const [cooldown, setCooldown] = useCountdown();
 
-  const send = useMutation({
-    mutationFn: (email: string) =>
-      callMsg(api.auth.password.forgot.post({ email })),
-    onSuccess: ({ message }, email) => {
-      toast.success(message);
-      onStep("reset", email);
-      setCooldown(60);
-    },
-    onError: (e) => toast.error(e.message),
+  const send = useForgotPassword(({ message }, email) => {
+    toast.success(message);
+    onStep("reset", email);
+    setCooldown(60);
   });
-  const reset = useMutation({
-    mutationFn: (body: { email: string; otp: string; password: string }) =>
-      callMsg(api.auth.password.reset.post(body)),
-    onSuccess: ({ message }) => {
-      toast.success(message);
-      navigate({ to: "/", replace: true });
-    },
-    onError: (e) => toast.error(e.message),
+  const reset = useResetPassword(({ message }) => {
+    toast.success(message);
+    navigate({ to: "/", replace: true });
   });
 
   const form = useAppForm({

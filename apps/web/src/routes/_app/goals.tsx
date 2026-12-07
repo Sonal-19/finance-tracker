@@ -12,7 +12,7 @@ import {
   GoalSheet,
 } from "@/components/goals/goal-sheets";
 import { Button } from "@/components/ui/button";
-import { type Goal, useDeleteGoal, useGoals } from "@/hooks/use-finance";
+import { type Goal, useDeleteGoal, useGoals } from "@/hooks/use-goals";
 import { formatAmount, shortDate, ymd } from "@/lib/format";
 
 export const Route = createFileRoute("/_app/goals")({

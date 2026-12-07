@@ -1,11 +1,11 @@
 import { useSelector } from "@tanstack/react-form";
-import { idOf, splitPreview } from "@/_definitions/split.z";
 import { inputToAmount } from "@/_definitions/form-fields.z";
+import { idOf, splitPreview } from "@/_definitions/split.z";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { withForm } from "@/components/forms/app-form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { useCategories } from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
 import { formatAmount } from "@/lib/format";
 import { SPLIT_METHODS } from "@/lib/split";
 import { cn } from "@/lib/utils";

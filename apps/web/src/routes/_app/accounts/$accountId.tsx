@@ -34,7 +34,8 @@ import {
   useSaveAccount,
   useTransfers,
 } from "@/hooks/use-accounts";
-import { useSummary, useTransactions } from "@/hooks/use-finance";
+import { useSummary } from "@/hooks/use-reports";
+import { useTransactions } from "@/hooks/use-transactions";
 import { accountTypeLabel } from "@/lib/accounts";
 import { formatAmount, shortDate, todayStr } from "@/lib/format";
 import { cn } from "@/lib/utils";

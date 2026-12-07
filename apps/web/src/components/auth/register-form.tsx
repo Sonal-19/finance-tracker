@@ -1,18 +1,15 @@
-import { useMutation } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAppForm } from "@/components/forms/app-form";
+import { useRegister, useSendRegisterOtp } from "@/hooks/use-auth-actions";
 import { usePublicConfig } from "@/hooks/use-passkeys";
-import { api, callMsg } from "@/lib/api";
 import { useCountdown, useOnAuthed } from "./auth-bits";
 import {
   RegisterDetails,
   RegisterVerify,
   registerOptions,
 } from "./register-steps";
-
-type RegisterBody = Parameters<typeof api.auth.register.post>[0];
 
 /** Sign-up: details, then (when the server asks) the emailed code. One form
  * keeps the values across both steps. */
@@ -23,20 +20,11 @@ export function RegisterForm() {
   const { data: config } = usePublicConfig();
   const otpRequired = !!config?.registrationOtpRequired;
 
-  const register = useMutation({
-    mutationFn: (body: RegisterBody) => callMsg(api.auth.register.post(body)),
-    onSuccess: ({ data, message }) => onAuthed(data, message),
-    onError: (e) => toast.error(e.message),
-  });
-  const sendOtp = useMutation({
-    mutationFn: (body: { email: string; username: string }) =>
-      callMsg(api.auth.register["send-otp"].post(body)),
-    onSuccess: ({ message }) => {
-      toast.success(message);
-      setStep("verify");
-      setCooldown(60);
-    },
-    onError: (e) => toast.error(e.message),
+  const register = useRegister(({ data, message }) => onAuthed(data, message));
+  const sendOtp = useSendRegisterOtp(({ message }) => {
+    toast.success(message);
+    setStep("verify");
+    setCooldown(60);
   });
 
   const form = useAppForm({

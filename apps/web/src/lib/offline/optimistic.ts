@@ -1,7 +1,8 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { Transfer } from "@/hooks/use-accounts";
-import type { Txn, TxnSummary } from "@/hooks/use-finance";
 import type { Split } from "@/hooks/use-splits";
+import type { Txn, TxnSummary } from "@/hooks/use-transactions";
+import { qk } from "@/lib/query-keys";
 import { buildSplit, buildTransfer, buildTxn } from "./optimistic-build";
 import {
   type Filters,
@@ -23,9 +24,9 @@ export function patchTxnQuery(
   next: Txn | null,
 ): unknown {
   if (data === undefined) return data;
-  if (key[0] === "accounts")
+  if (key[0] === qk.accounts.all[0])
     return patchBalancesQuery(key, data, txnBalanceDeltas(prev, next));
-  if (key[0] !== "transactions") return data;
+  if (key[0] !== qk.transactions.all[0]) return data;
   if (key[1] === "summary")
     return patchSummary(data as TxnSummary, key[2] as Filters, prev, next);
   if (key[1] === "page") {
@@ -69,7 +70,7 @@ const time = (d: unknown) => new Date(String(d)).getTime() || 0;
 export function findTxn(qc: QueryClient, id: number): Txn | null {
   let best: Txn | null = null;
   for (const [, data] of qc.getQueriesData<unknown>({
-    queryKey: ["transactions"],
+    queryKey: qk.transactions.all,
   })) {
     const pages =
       (data as Infinite<TxnPage>)?.pages ??
@@ -91,7 +92,7 @@ export function patchTransferQuery(
   prev: Transfer | null,
   next: Transfer | null,
 ) {
-  if (data === undefined || key[0] !== "accounts") return data;
+  if (data === undefined || key[0] !== qk.accounts.all[0]) return data;
   if (key[1] !== "transfers")
     return patchBalancesQuery(key, data, transferBalanceDeltas(prev, next));
   const list = data as Transfer[];
@@ -108,7 +109,7 @@ export function patchTransferQuery(
 
 export function findTransfer(qc: QueryClient, id: number): Transfer | null {
   for (const [, data] of qc.getQueriesData<Transfer[]>({
-    queryKey: ["accounts", "transfers"],
+    queryKey: qk.accounts.transfersAll,
   })) {
     const hit = data?.find((t) => t.id === id);
     if (hit) return hit;
@@ -124,7 +125,7 @@ export function patchSplitQuery(
   prev: Split | null,
   next: Split | null,
 ) {
-  if (data === undefined || key[0] !== "splits") return data;
+  if (data === undefined || key[0] !== qk.splits.all[0]) return data;
   const id = prev?.id ?? next?.id;
   if (key[1] === "list") {
     const list = data as Split[];
@@ -138,10 +139,9 @@ export function patchSplitQuery(
 }
 
 export function findSplit(qc: QueryClient, id: number): Split | null {
-  const detail = qc.getQueryData<Split>(["splits", id]);
+  const detail = qc.getQueryData<Split>(qk.splits.detail(id));
   const listed =
-    qc.getQueryData<Split[]>(["splits", "list"])?.find((s) => s.id === id) ??
-    null;
+    qc.getQueryData<Split[]>(qk.splits.list)?.find((s) => s.id === id) ?? null;
   if (!detail || !listed) return detail ?? listed;
   return time(listed.updatedAt) > time(detail.updatedAt) ? listed : detail;
 }
@@ -153,10 +153,10 @@ type Change =
   | { entity: "transfer"; prev: Transfer | null; next: Transfer | null }
   | { entity: "split"; prev: Split | null; next: Split | null };
 
-const PREFIX = {
-  txn: ["transactions", "accounts"],
-  transfer: ["accounts"],
-  split: ["splits"],
+const PREFIX: Record<Change["entity"], readonly QueryKey[]> = {
+  txn: [qk.transactions.all, qk.accounts.all],
+  transfer: [qk.accounts.all],
+  split: [qk.splits.all],
 };
 
 function patchQuery(key: QueryKey, data: unknown, c: Change) {
@@ -168,10 +168,8 @@ function patchQuery(key: QueryKey, data: unknown, c: Change) {
 
 /** Applies a change to every cached query it touches. */
 export function applyChange(qc: QueryClient, c: Change) {
-  for (const root of PREFIX[c.entity])
-    for (const [key, data] of qc.getQueriesData<unknown>({
-      queryKey: [root],
-    })) {
+  for (const queryKey of PREFIX[c.entity])
+    for (const [key, data] of qc.getQueriesData<unknown>({ queryKey })) {
       const next = patchQuery(key, data, c);
       if (next !== data) qc.setQueryData(key, next);
     }
@@ -234,7 +232,7 @@ export function overlayPending(
   for (const op of ops) {
     if (op.kind === "txn.create" && hasClientId(out, op.opId)) continue;
     const c = changeOf(qc, op);
-    if (!c || !PREFIX[c.entity].includes(root)) continue;
+    if (!c || !PREFIX[c.entity].some((p) => p[0] === root)) continue;
     out = patchQuery(key, out, c);
   }
   return out;

@@ -18,14 +18,14 @@ import { AttachmentsField } from "@/components/transactions/attachments-field";
 import { Button } from "@/components/ui/button";
 import { useActiveAccounts } from "@/hooks/use-accounts";
 import { useActiveBooks, useBookScope } from "@/hooks/use-books";
+import { useCategories } from "@/hooks/use-categories";
 import {
   type Txn,
   type TxnType,
-  useCategories,
   useDeleteTransaction,
   useFxRate,
   useSaveTransaction,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-transactions";
 import { todayStr } from "@/lib/format";
 import { useOutbox } from "@/lib/offline/outbox";
 import { cn } from "@/lib/utils";

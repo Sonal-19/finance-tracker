@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
 import { useActiveBooks, useBookScope } from "@/hooks/use-books";
-import { useSaveTransaction } from "@/hooks/use-finance";
 import { type ReceiptScan, scanReceipt } from "@/hooks/use-receipt-scan";
+import { useSaveTransaction } from "@/hooks/use-transactions";
 import { ApiError } from "@/lib/api";
 import { fromAmount, toAmount, todayStr } from "@/lib/format";
 import { useScanStore } from "@/stores/scan-store";

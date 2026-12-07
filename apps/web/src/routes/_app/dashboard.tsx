@@ -26,15 +26,12 @@ import { TransactionRow } from "@/components/transactions/transaction-list";
 import { Button } from "@/components/ui/button";
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
 import { useBookScope } from "@/hooks/use-books";
-import {
-  useBalance,
-  useBudgets,
-  useGoals,
-  useRecurring,
-  useSummary,
-  useTransactions,
-} from "@/hooks/use-finance";
+import { useBudgets } from "@/hooks/use-budgets";
+import { useGoals } from "@/hooks/use-goals";
+import { useRecurring } from "@/hooks/use-recurring";
+import { useBalance, useSummary } from "@/hooks/use-reports";
 import { useSplitSummary } from "@/hooks/use-splits";
+import { useTransactions } from "@/hooks/use-transactions";
 import { useUserConfig } from "@/hooks/use-user-config";
 import { formatAmount, todayStr } from "@/lib/format";
 import { useTxnSheet } from "@/stores/txn-sheet-store";

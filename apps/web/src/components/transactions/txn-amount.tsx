@@ -6,7 +6,7 @@ import { zFxRate, zTxnAmount } from "@/_definitions/transaction.z";
 import { withForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { type Currency, useFxRate } from "@/hooks/use-finance";
+import { type Currency, useFxRate } from "@/hooks/use-transactions";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";

@@ -11,11 +11,8 @@ import { PageHeader } from "@/components/common/page-header";
 import { Segmented } from "@/components/common/segmented";
 import { PageLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
-import {
-  type Category,
-  type TxnType,
-  useCategories,
-} from "@/hooks/use-finance";
+import { type Category, useCategories } from "@/hooks/use-categories";
+import type { TxnType } from "@/hooks/use-transactions";
 
 export const Route = createFileRoute("/_app/categories")({
   component: CategoriesPage,

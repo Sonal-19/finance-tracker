@@ -2,7 +2,7 @@ import { useSelector } from "@tanstack/react-form";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
-import { useCategories } from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { type SharedSplit, useSetSharedAdded } from "@/hooks/use-splits";
 import { formatAmount } from "@/lib/format";

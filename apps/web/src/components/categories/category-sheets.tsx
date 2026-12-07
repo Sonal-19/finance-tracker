@@ -15,11 +15,11 @@ import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
 import {
   type Category,
-  type TxnType,
   useDeleteCategory,
   useSaveCategory,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-categories";
 import { useSheetSession } from "@/hooks/use-sheet-session";
+import type { TxnType } from "@/hooks/use-transactions";
 import { cn } from "@/lib/utils";
 
 /** New / edit category. */

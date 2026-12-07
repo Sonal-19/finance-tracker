@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { savedToast } from "@/hooks/use-finance";
 import { api, call, callMsg } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
+import { onError, savedToast } from "@/lib/mutation-feedback";
 import { queueAddTransfer, queueDeleteTransfer } from "@/lib/offline/queue";
+import { invalidate, qk } from "@/lib/query-keys";
 
 /* ---------- accounts ---------- */
 
 export const useAccounts = () =>
   useQuery({
-    queryKey: ["accounts"],
+    queryKey: qk.accounts.all,
     queryFn: () => call(api.accounts.get()),
   });
 export type Account = NonNullable<
@@ -29,13 +30,13 @@ export function useActiveAccounts() {
 
 export const useAccount = (id: number) =>
   useQuery({
-    queryKey: ["accounts", id],
+    queryKey: qk.accounts.detail(id),
     queryFn: () => call(api.accounts({ id }).get()),
   });
 
 export const useTransfers = (accountId?: number) =>
   useQuery({
-    queryKey: ["accounts", "transfers", accountId ?? "all"],
+    queryKey: qk.accounts.transfers(accountId),
     queryFn: () =>
       call(api.transfers.get({ query: accountId ? { accountId } : {} })),
   });
@@ -46,14 +47,14 @@ export type Transfer = NonNullable<
 /* ---------- events ---------- */
 
 export const useEvents = () =>
-  useQuery({ queryKey: ["events"], queryFn: () => call(api.events.get()) });
+  useQuery({ queryKey: qk.events.all, queryFn: () => call(api.events.get()) });
 export type AppEvent = NonNullable<
   ReturnType<typeof useEvents>["data"]
 >[number];
 
 export const useEvent = (id: number) =>
   useQuery({
-    queryKey: ["events", id],
+    queryKey: qk.events.detail(id),
     queryFn: () => call(api.events({ id }).get()),
   });
 
@@ -68,20 +69,17 @@ export function useActiveEvent() {
 function useInvalidateMoney() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(
-      [
-        "accounts",
-        "events",
-        "books",
-        "transactions",
-        "reports",
-        "budgets",
-        "recurring",
-        "splits",
-      ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
-    );
+    invalidate(qc, [
+      qk.accounts.all,
+      qk.events.all,
+      qk.books.all,
+      qk.transactions.all,
+      qk.reports.all,
+      qk.budgets.all,
+      qk.recurring.all,
+      qk.splits.all,
+    ]);
 }
-const onError = (e: Error) => toast.error(e.message);
 
 export type AccountType = "bank" | "cash" | "credit_card" | "wallet" | "other";
 export type AccountInput = {

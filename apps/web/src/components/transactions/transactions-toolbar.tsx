@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import type { TxnFilters } from "@/hooks/use-finance";
+import type { TxnFilters } from "@/hooks/use-transactions";
 import { MODE, MODES, type Mode } from "@/lib/txn-period";
 
 /** Previous / next period, how much is shown at once, and back to today. */

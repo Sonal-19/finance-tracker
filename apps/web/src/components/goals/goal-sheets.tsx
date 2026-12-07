@@ -15,11 +15,7 @@ import {
 import { COLORS } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
-import {
-  type Goal,
-  useGoalContribution,
-  useSaveGoal,
-} from "@/hooks/use-finance";
+import { type Goal, useGoalContribution, useSaveGoal } from "@/hooks/use-goals";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { fromAmount, todayStr, ymd } from "@/lib/format";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";

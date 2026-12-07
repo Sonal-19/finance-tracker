@@ -1,5 +1,6 @@
 import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
 import { api, call } from "@/lib/api";
+import { qk } from "@/lib/query-keys";
 
 /**
  * Web Push for this browser (VAPID, no Firebase), as in task-uncle. Once
@@ -9,7 +10,7 @@ import { api, call } from "@/lib/api";
  * session), forget on logout.
  */
 
-export const PUSH_KEY = ["push-config"] as const;
+export const PUSH_KEY = qk.push.config;
 export type PushConfig = { publicKey: string | null; devices: number };
 
 export type PushState =

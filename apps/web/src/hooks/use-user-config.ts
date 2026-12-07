@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { usePublicConfig } from "@/hooks/use-passkeys";
 import { api, call, callMsg } from "@/lib/api";
+import { qk } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 import {
   type ThemeVars,
@@ -16,7 +17,7 @@ export type UserConfig = NonNullable<
   Awaited<ReturnType<typeof fetchUserConfig>>
 >;
 
-const KEY = ["profile", "config"] as const;
+const KEY = qk.profile.config;
 const fetchUserConfig = () => call(api.profile.config.get());
 
 /** The signed-in user's preferences (shortcuts, theme, dashboard). Cached
@@ -62,7 +63,7 @@ export function useSaveUserConfig({ quiet = false } = {}) {
       if (!quiet) toast.success(message);
       qc.setQueryData(KEY, data);
       // Chat privacy changes what chats show (ticks, online, last seen).
-      if (patch.CHAT) void qc.invalidateQueries({ queryKey: ["chat"] });
+      if (patch.CHAT) void qc.invalidateQueries({ queryKey: qk.chat.all });
     },
     onError: (e, _patch, ctx) => {
       if (ctx?.before) qc.setQueryData(KEY, ctx.before);

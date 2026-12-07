@@ -18,11 +18,8 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm, withForm } from "@/components/forms/app-form";
 import { useActiveAccounts } from "@/hooks/use-accounts";
 import { useActiveBooks } from "@/hooks/use-books";
-import {
-  type RecurringRule,
-  useCategories,
-  useSaveRecurring,
-} from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
+import { type RecurringRule, useSaveRecurring } from "@/hooks/use-recurring";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { describeReminder } from "@/lib/reminders";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";

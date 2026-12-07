@@ -1,21 +1,12 @@
 import { useSelector } from "@tanstack/react-form";
-import { queryOptions, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, X } from "lucide-react";
 import { useMemo } from "react";
 import { zUsername } from "@/_definitions/auth.z";
-import { api, call } from "@/lib/api";
+import { usernameAvailability } from "@/hooks/use-auth-actions";
 import { normalizeUsername, USERNAME_MAX } from "@/lib/username";
 import { useFieldContext, useFieldError } from "./form-context";
 import { TextField } from "./text-fields";
-
-const availability = (name: string) =>
-  queryOptions({
-    queryKey: ["username-available", name],
-    queryFn: () =>
-      call(api.auth["username-available"].get({ query: { username: name } })),
-    staleTime: 10_000,
-    retry: false,
-  });
 
 /**
  * Validators for a username field: the local rules on every change, then
@@ -32,7 +23,7 @@ export function useUsernameValidators(current?: string) {
         const name = normalizeUsername(value);
         if (!name || name === current) return undefined;
         try {
-          const res = await qc.fetchQuery(availability(name));
+          const res = await qc.fetchQuery(usernameAvailability(name));
           return res.available ? undefined : (res.reason ?? "Not available");
         } catch (e) {
           return e instanceof Error ? e.message : "Couldn't check that name";

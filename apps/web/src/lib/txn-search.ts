@@ -1,4 +1,4 @@
-import type { TxnFilters } from "@/hooks/use-finance";
+import type { TxnFilters } from "@/hooks/use-transactions";
 import type { Mode } from "@/lib/txn-period";
 
 // Kept apart from txn-period: the route's validateSearch ships with the

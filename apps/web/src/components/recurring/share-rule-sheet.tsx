@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import {
   type RecurringRule,
   useSaveRecurringShares,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-recurring";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
 import { formatAmount, fromAmount } from "@/lib/format";

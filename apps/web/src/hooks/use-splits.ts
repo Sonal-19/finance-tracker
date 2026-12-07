@@ -1,31 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { savedToast } from "@/hooks/use-finance";
 import { api, call, callMsg } from "@/lib/api";
+import { onError, savedToast } from "@/lib/mutation-feedback";
 import {
   queueAddSettlement,
   queueDeleteSettlement,
   queueDeleteSplit,
   queueSaveSplit,
 } from "@/lib/offline/queue";
+import { invalidate, qk } from "@/lib/query-keys";
 import type { Relation, SplitMethod } from "@/lib/split";
 
 /* ---------- queries ---------- */
 
 export const usePeople = () =>
-  useQuery({ queryKey: ["people"], queryFn: () => call(api.people.get()) });
+  useQuery({ queryKey: qk.people.all, queryFn: () => call(api.people.get()) });
 export type Person = NonNullable<ReturnType<typeof usePeople>["data"]>[number];
 
 export const usePerson = (id: number) =>
   useQuery({
-    queryKey: ["people", id],
+    queryKey: qk.people.detail(id),
     queryFn: () => call(api.people({ id }).get()),
   });
 export type PersonDetail = NonNullable<ReturnType<typeof usePerson>["data"]>;
 
 export const useSplitGroups = () =>
   useQuery({
-    queryKey: ["split-groups"],
+    queryKey: qk.splitGroups.all,
     queryFn: () => call(api["split-groups"].get()),
   });
 export type SplitGroup = NonNullable<
@@ -34,13 +35,13 @@ export type SplitGroup = NonNullable<
 
 export const useSplitGroup = (id: number) =>
   useQuery({
-    queryKey: ["split-groups", id],
+    queryKey: qk.splitGroups.detail(id),
     queryFn: () => call(api["split-groups"]({ id }).get()),
   });
 
 export const useSplits = () =>
   useQuery({
-    queryKey: ["splits", "list"],
+    queryKey: qk.splits.list,
     queryFn: () => call(api.splits.get({ query: { limit: 100 } })),
   });
 export type Split = NonNullable<ReturnType<typeof useSplits>["data"]>[number];
@@ -48,19 +49,19 @@ export type Split = NonNullable<ReturnType<typeof useSplits>["data"]>[number];
 export function useSplit(id: number | null) {
   const qc = useQueryClient();
   return useQuery({
-    queryKey: ["splits", id],
+    queryKey: qk.splits.detail(id),
     queryFn: () => call(api.splits({ id: id! }).get()),
     // A split made offline (negative id) exists only in the cached list.
     enabled: !!id && id > 0,
     initialData: () =>
-      qc.getQueryData<Split[]>(["splits", "list"])?.find((s) => s.id === id),
+      qc.getQueryData<Split[]>(qk.splits.list)?.find((s) => s.id === id),
     initialDataUpdatedAt: 0,
   });
 }
 
 export const useSplitSummary = () =>
   useQuery({
-    queryKey: ["splits", "summary"],
+    queryKey: qk.splits.summary,
     queryFn: () => call(api.splits.summary.get()),
   });
 
@@ -71,22 +72,18 @@ export const useSplitSummary = () =>
 function useInvalidateSplits() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(
-      [
-        "people",
-        "split-groups",
-        "splits",
-        "transactions",
-        "reports",
-        "budgets",
-        "categories",
-        "accounts",
-        "events",
-      ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
-    );
+    invalidate(qc, [
+      qk.people.all,
+      qk.splitGroups.all,
+      qk.splits.all,
+      qk.transactions.all,
+      qk.reports.all,
+      qk.budgets.all,
+      qk.categories.all,
+      qk.accounts.all,
+      qk.events.all,
+    ]);
 }
-
-const onError = (e: Error) => toast.error(e.message);
 
 export type PersonInput = {
   name: string;
@@ -207,7 +204,7 @@ export function useAddSettlement() {
   return useMutation({
     mutationFn: async (body: SettlementInput) => {
       const name = qc
-        .getQueryData<Person[]>(["people"])
+        .getQueryData<Person[]>(qk.people.all)
         ?.find((p) => p.id === body.personId)?.name;
       queueAddSettlement(body, name);
       return name;
@@ -269,7 +266,7 @@ export function useUntagPerson() {
 
 export const useSharedSplits = () =>
   useQuery({
-    queryKey: ["splits", "shared"],
+    queryKey: qk.splits.shared,
     queryFn: () => call(api.splits.shared.get()),
   });
 export type SharedSplit = NonNullable<
@@ -292,11 +289,11 @@ export function useSetSharedAdded() {
     }) => callMsg(api.splits.shared({ id }).decision.put(body)),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["splits", "shared"] });
-      qc.invalidateQueries({ queryKey: ["transactions"] });
-      qc.invalidateQueries({ queryKey: ["reports"] });
-      qc.invalidateQueries({ queryKey: ["accounts"] });
-      qc.invalidateQueries({ queryKey: ["budgets"] });
+      qc.invalidateQueries({ queryKey: qk.splits.shared });
+      qc.invalidateQueries({ queryKey: qk.transactions.all });
+      qc.invalidateQueries({ queryKey: qk.reports.all });
+      qc.invalidateQueries({ queryKey: qk.accounts.all });
+      qc.invalidateQueries({ queryKey: qk.budgets.all });
     },
     onError,
   });

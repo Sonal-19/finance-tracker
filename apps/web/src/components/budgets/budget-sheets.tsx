@@ -9,11 +9,9 @@ import {
 } from "@/_definitions/budget.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
-import {
-  useCategories,
-  useSaveBudget,
-  useUpdateProfile,
-} from "@/hooks/use-finance";
+import { useSaveBudget } from "@/hooks/use-budgets";
+import { useCategories } from "@/hooks/use-categories";
+import { useUpdateProfile } from "@/hooks/use-profile";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { fromAmount } from "@/lib/format";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";

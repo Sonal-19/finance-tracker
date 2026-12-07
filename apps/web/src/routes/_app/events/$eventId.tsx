@@ -16,7 +16,7 @@ import {
 import { GroupedTransactions } from "@/components/transactions/transaction-list";
 import { Button } from "@/components/ui/button";
 import { useDeleteEvent, useEvent, useSaveEvent } from "@/hooks/use-accounts";
-import { useTransactions } from "@/hooks/use-finance";
+import { useTransactions } from "@/hooks/use-transactions";
 import { dateRangeLabel } from "@/lib/accounts";
 import { dayLabel, formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";

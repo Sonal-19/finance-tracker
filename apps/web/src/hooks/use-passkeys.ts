@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { qk } from "@/lib/query-keys";
 
 /** Loaded on demand so the WebAuthn code stays out of the main bundle. */
 const webauthn = () => import("@passwordless-id/webauthn");
@@ -21,7 +23,7 @@ function passkeyErrorMessage(e: unknown) {
 /** Public slice of the system config (sign-ups open, passkey login, notice). */
 export const usePublicConfig = () =>
   useQuery({
-    queryKey: ["auth", "config"],
+    queryKey: qk.auth.config,
     queryFn: () => call(api.auth.config.get()),
     staleTime: 5 * 60 * 1000,
   });
@@ -50,7 +52,7 @@ export function usePasskeyLogin() {
 
 export const usePasskeys = () =>
   useQuery({
-    queryKey: ["passkeys"],
+    queryKey: qk.passkeys.all,
     queryFn: () => call(api.passkeys.get()),
   });
 export type Passkey = NonNullable<
@@ -88,7 +90,7 @@ export function useAddPasskey() {
     },
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["passkeys"] });
+      qc.invalidateQueries({ queryKey: qk.passkeys.all });
     },
     onError: (e) => toast.error(passkeyErrorMessage(e)),
   });
@@ -100,9 +102,9 @@ export function useRemovePasskey() {
     mutationFn: (id: number) => callMsg(api.passkeys({ id }).delete()),
     onSuccess: ({ message }) => {
       toast.success(message);
-      qc.invalidateQueries({ queryKey: ["passkeys"] });
+      qc.invalidateQueries({ queryKey: qk.passkeys.all });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }
 
@@ -110,7 +112,7 @@ export function useRemovePasskey() {
 
 export const useSystemConfig = () =>
   useQuery({
-    queryKey: ["admin", "system-config"],
+    queryKey: qk.admin.systemConfig,
     queryFn: () => call(api.admin["system-config"].get()),
   });
 export type SystemConfigData = NonNullable<
@@ -124,10 +126,10 @@ export function useSaveSystemConfig() {
       callMsg(api.admin["system-config"].patch(config)),
     onSuccess: ({ data, message }) => {
       toast.success(message);
-      qc.setQueryData(["admin", "system-config"], data);
-      qc.invalidateQueries({ queryKey: ["auth", "config"] });
-      qc.invalidateQueries({ queryKey: ["passkeys"] });
+      qc.setQueryData(qk.admin.systemConfig, data);
+      qc.invalidateQueries({ queryKey: qk.auth.config });
+      qc.invalidateQueries({ queryKey: qk.passkeys.all });
     },
-    onError: (e) => toast.error(e.message),
+    onError,
   });
 }

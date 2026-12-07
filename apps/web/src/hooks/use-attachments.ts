@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { qk } from "@/lib/query-keys";
 
 export const MAX_ATTACHMENTS = 5;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -30,7 +32,7 @@ export async function attachmentFile(a: { id: number; fileName: string }) {
 
 export const useAttachments = (transactionId?: number) =>
   useQuery({
-    queryKey: ["attachments", transactionId],
+    queryKey: qk.attachments.of(transactionId),
     queryFn: () =>
       call(
         api.attachments.get({
@@ -63,9 +65,9 @@ function useInvalidateAttachments() {
   const qc = useQueryClient();
   return (transactionId: number) =>
     Promise.all([
-      qc.invalidateQueries({ queryKey: ["attachments", transactionId] }),
+      qc.invalidateQueries({ queryKey: qk.attachments.of(transactionId) }),
       // The list shows a paperclip for entries with files.
-      qc.invalidateQueries({ queryKey: ["transactions"] }),
+      qc.invalidateQueries({ queryKey: qk.transactions.all }),
     ]);
 }
 
@@ -83,7 +85,7 @@ export function useDeleteAttachment(transactionId?: number) {
   return useMutation({
     mutationFn: (id: number) => call(api.attachments({ id }).delete()),
     onSuccess: () => transactionId && invalidate(transactionId),
-    onError: (e: Error) => toast.error(e.message),
+    onError,
   });
 }
 
@@ -101,6 +103,6 @@ export function useReplaceAttachment(transactionId?: number) {
       toast.success("Image updated");
       return transactionId && invalidate(transactionId);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError,
   });
 }

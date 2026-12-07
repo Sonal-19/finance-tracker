@@ -4,6 +4,7 @@ import { KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { homeFor } from "@/components/app/nav-items";
+import { qk } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 
 export const IS_DEV = import.meta.env.DEV;
@@ -76,7 +77,7 @@ export function useOnAuthed() {
   const navigate = useNavigate();
   return (user: Parameters<typeof setUser>[0], message: string) => {
     setUser(user);
-    qc.setQueryData(["auth", "me"], user);
+    qc.setQueryData(qk.auth.me, user);
     toast.success(message);
     navigate({ to: homeFor(user), replace: true });
   };

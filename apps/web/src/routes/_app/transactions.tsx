@@ -15,13 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAccounts, useEvents } from "@/hooks/use-accounts";
 import { useBookScope } from "@/hooks/use-books";
+import { useCategories } from "@/hooks/use-categories";
 import {
   TXN_PAGE_SIZE,
   type TxnFilters,
-  useCategories,
   useTransactionsPage,
   useTransactionsSummary,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-transactions";
 import { shortDate, todayStr } from "@/lib/format";
 import {
   MAX_CHART_DAYS,

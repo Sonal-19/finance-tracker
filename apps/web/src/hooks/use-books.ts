@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, call, callMsg } from "@/lib/api";
+import { onError } from "@/lib/mutation-feedback";
+import { invalidate, qk } from "@/lib/query-keys";
 import { useBookStore } from "@/stores/book-store";
 
 export const useBooks = () =>
-  useQuery({ queryKey: ["books"], queryFn: () => call(api.books.get()) });
+  useQuery({ queryKey: qk.books.all, queryFn: () => call(api.books.get()) });
 export type Book = NonNullable<ReturnType<typeof useBooks>["data"]>[number];
 
 export const useBook = (id: number) =>
   useQuery({
-    queryKey: ["books", id],
+    queryKey: qk.books.detail(id),
     queryFn: () => call(api.books({ id }).get()),
   });
 
@@ -38,18 +40,15 @@ export function useBookScope() {
 function useInvalidateBooks() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(
-      [
-        "books",
-        "transactions",
-        "reports",
-        "budgets",
-        "recurring",
-        "splits",
-      ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
-    );
+    invalidate(qc, [
+      qk.books.all,
+      qk.transactions.all,
+      qk.reports.all,
+      qk.budgets.all,
+      qk.recurring.all,
+      qk.splits.all,
+    ]);
 }
-const onError = (e: Error) => toast.error(e.message);
 
 export type BookInput = {
   name: string;

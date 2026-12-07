@@ -1,8 +1,10 @@
 import type { TransferInput } from "@/hooks/use-accounts";
-import type { Category, Txn, TxnInput } from "@/hooks/use-finance";
+import type { Category } from "@/hooks/use-categories";
 import type { SettlementInput, Split, SplitInput } from "@/hooks/use-splits";
+import type { Txn, TxnInput } from "@/hooks/use-transactions";
 import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
 import { formatAmount } from "@/lib/format";
+import { qk } from "@/lib/query-keys";
 import {
   applyChange,
   changeOf,
@@ -13,21 +15,6 @@ import {
 import { buildSplit, buildTransfer, buildTxn } from "./optimistic-build";
 import { newTempId, type Op, type OpData, opTargetId } from "./outbox";
 import { outbox, scheduleFlush } from "./sync";
-
-/** Everything a synced change can move. */
-export const MONEY_KEYS = [
-  "transactions",
-  "reports",
-  "budgets",
-  "accounts",
-  "events",
-  "books",
-  "splits",
-  "people",
-  "split-groups",
-  "categories",
-  "recurring",
-];
 
 export const uuid = () => crypto.randomUUID();
 
@@ -81,7 +68,8 @@ function dropLocal(id: number) {
 }
 
 const catName = (id: number | null | undefined) =>
-  qc.getQueryData<Category[]>(["categories"])?.find((c) => c.id === id)?.name;
+  qc.getQueryData<Category[]>(qk.categories.all)?.find((c) => c.id === id)
+    ?.name;
 
 function txnLabel(b: TxnInput) {
   const amount =

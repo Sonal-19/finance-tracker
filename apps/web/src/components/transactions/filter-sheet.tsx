@@ -5,7 +5,8 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useAccounts, useEvents } from "@/hooks/use-accounts";
-import { type TxnFilters, useCategories } from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
+import type { TxnFilters } from "@/hooks/use-transactions";
 import { cn } from "@/lib/utils";
 
 export function FilterSheet({

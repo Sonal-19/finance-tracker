@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { Currency, Txn, TxnInput, TxnType } from "@/hooks/use-finance";
+import type {
+  Currency,
+  Txn,
+  TxnInput,
+  TxnType,
+} from "@/hooks/use-transactions";
 import { fromAmount, ymd } from "@/lib/format";
 import {
   inputToAmount,

@@ -17,7 +17,7 @@ import { EmptyState, PageLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useBookScope } from "@/hooks/use-books";
-import { useBudgets, useDeleteBudget } from "@/hooks/use-finance";
+import { useBudgets, useDeleteBudget } from "@/hooks/use-budgets";
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

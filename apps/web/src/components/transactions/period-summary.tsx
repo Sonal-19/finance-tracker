@@ -13,7 +13,7 @@ import {
 } from "@/components/charts/chart-tooltip";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { Progress } from "@/components/common/progress";
-import type { TxnSummary, TxnType } from "@/hooks/use-finance";
+import type { TxnSummary, TxnType } from "@/hooks/use-transactions";
 import { formatAmount, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

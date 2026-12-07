@@ -13,7 +13,7 @@ import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
 import { useActiveBooks } from "@/hooks/use-books";
-import { type Txn, useDeleteTransaction } from "@/hooks/use-finance";
+import { type Txn, useDeleteTransaction } from "@/hooks/use-transactions";
 import {
   dayLabel,
   formatAmount,

@@ -6,7 +6,8 @@ import {
 } from "@/_definitions/transaction.z";
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
 import { useActiveBooks, useBookScope } from "@/hooks/use-books";
-import { type Txn, type TxnType, useCategories } from "@/hooks/use-finance";
+import { useCategories } from "@/hooks/use-categories";
+import type { Txn, TxnType } from "@/hooks/use-transactions";
 import { fromAmount, todayStr } from "@/lib/format";
 import { getDraft } from "@/stores/draft-store";
 import type { TxnPrefill } from "@/stores/txn-sheet-store";

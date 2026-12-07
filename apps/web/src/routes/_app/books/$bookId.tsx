@@ -27,7 +27,7 @@ import {
   useMakeDefaultBook,
   useSaveBook,
 } from "@/hooks/use-books";
-import { useTransactions } from "@/hooks/use-finance";
+import { useTransactions } from "@/hooks/use-transactions";
 import { formatAmount } from "@/lib/format";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
 

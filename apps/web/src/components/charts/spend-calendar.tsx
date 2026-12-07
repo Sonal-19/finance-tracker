@@ -10,7 +10,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useCalendar } from "@/hooks/use-finance";
+import { useCalendar } from "@/hooks/use-reports";
 import { formatAmount, formatAmountShort, todayStr, ymd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

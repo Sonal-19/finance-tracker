@@ -30,7 +30,7 @@ import {
   useDeleteRecurring,
   useRecurring,
   useSaveRecurring,
-} from "@/hooks/use-finance";
+} from "@/hooks/use-recurring";
 import { formatAmount, shortDate } from "@/lib/format";
 import { describeReminder } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
