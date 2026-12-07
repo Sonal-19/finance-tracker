@@ -220,7 +220,10 @@ jobs:
   ios:
     needs: ci
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
-    runs-on: macos-26
+    # Apple requires the iOS 27 SDK (Xcode 27+) for uploads from April 2027
+    # (ITMS-90725). The xcode-27 image defaults to 27.1; we pin 27.2 below,
+    # the same Xcode as local builds.
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: production
     permissions:
@@ -233,6 +236,11 @@ jobs:
       ASC_KEY_PATH: ${{ github.workspace }}/.asc/AuthKey.p8
     steps:
       - uses: actions/checkout@v5
+
+      - name: Use Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
 
       - uses: oven-sh/setup-bun@v2
 

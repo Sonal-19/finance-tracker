@@ -101,6 +101,12 @@ const sheet: NativeStackNavigationOptions = ANDROID
       presentation: "formSheet",
       sheetAllowedDetents: "fitToContents",
       sheetElevation: 24,
+      // react-native-screens' animated resize (4.30) never grows a sheet
+      // back after it shrank: Share → Text → Both left the picture and
+      // the Share button below the screen. Resizing without the animation
+      // follows the content both ways. Every sheet whose content changes
+      // height (share format, bill split, toggles) relies on this.
+      sheetResizeAnimationEnabled: false,
     }
   : {
       presentation: "formSheet",
