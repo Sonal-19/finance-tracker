@@ -91,6 +91,10 @@ type FtNativeModule = {
   } | null>;
   /** Android: Play's full-screen immediate update (restarts the app). */
   startAppUpdate?(): Promise<"ok" | "cancelled" | "failed" | "unavailable">;
+  /** The system share sheet with a picture (a file URI) and/or a message;
+   * resolves whether it was shared (Android can't tell: true once shown).
+   * Missing in builds made before it existed. */
+  shareImage?(uri: string | null, text: string | null): Promise<boolean>;
   /** Android 13+: asks the system to add a Quick Settings tile. */
   addQuickTile?(
     which: "add" | "scan",

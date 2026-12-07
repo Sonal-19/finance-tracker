@@ -1,10 +1,12 @@
+import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "@/components/menu-link";
 import { SymbolView } from "@/components/symbol";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Card, Empty, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { copyLink, shareLink, useAnswerClaim } from "@/lib/links";
+import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 type LinkItem = {
@@ -16,6 +18,7 @@ type LinkItem = {
   expired: boolean;
   expiresOn: string | null;
   upiId: string | null;
+  payeeName?: string | null;
   viewCount: number;
   createdAt: unknown;
   fromDate?: string | null;
@@ -32,8 +35,9 @@ function period(from?: string | null, to?: string | null) {
 }
 
 /**
- * Public links of a book or a person, as native rows: tap to share, touch
- * and hold for Copy / Share / Edit / Delete (a native context menu).
+ * Public links of a book or a person, as native rows: tap to edit, touch
+ * and hold for Share / Share with QR code / Copy / Delete (a native
+ * context menu).
  */
 export function LinkList(props: {
   links: LinkItem[];
@@ -45,6 +49,25 @@ export function LinkList(props: {
   intro: string;
 }) {
   const c = useColors();
+  // A link without its own UPI ID uses the profile's.
+  const profileUpi = useMe().data?.upiId?.trim() || null;
+  const shareWithQr = (
+    url: string,
+    message: string | null,
+    upiId: string | null,
+    payeeName?: string | null,
+  ) => {
+    const own = upiId?.trim();
+    router.push({
+      pathname: "/share-card",
+      params: {
+        link: url,
+        upi: own || profileUpi || "",
+        payee: (own && payeeName?.trim()) || "",
+        message: message ?? "",
+      },
+    });
+  };
   return (
     <>
       <View style={styles.head}>
@@ -135,6 +158,13 @@ export function LinkList(props: {
                     title="Share"
                     icon="square.and.arrow.up"
                     onPress={() => void shareLink(url, l.message)}
+                  />
+                  <Link.MenuAction
+                    title="Share with QR code"
+                    icon="qrcode"
+                    onPress={() =>
+                      shareWithQr(url, l.message, l.upiId, l.payeeName)
+                    }
                   />
                   <Link.MenuAction
                     title="Copy link"

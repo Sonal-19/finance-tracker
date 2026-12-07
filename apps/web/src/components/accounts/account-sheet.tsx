@@ -133,7 +133,10 @@ function AccountForm({
       </form.Field>
       <div className="flex items-end gap-3">
         <CategoryIcon icon={icon} color={color} size="lg" />
-        <form.AppField name="name" validators={{ onChange: zAccountName, onBlur: zAccountName }}>
+        <form.AppField
+          name="name"
+          validators={{ onChange: zAccountName, onBlur: zAccountName }}
+        >
           {(f) => (
             <f.TextField
               label="Name"

@@ -1,7 +1,8 @@
-import { Segmented } from "@/components/native/segmented";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { Segmented } from "@/components/native/segmented";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SheetHeader, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
@@ -29,16 +30,15 @@ export default function SettleScreen() {
   const [direction, setDirection] = useState<"received" | "paid">("received");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const filled = useRef(false);
+  const [filled, setFilled] = useState(false);
 
-  // Start from what's owed, whichever way.
-  useEffect(() => {
-    if (!person || filled.current) return;
-    filled.current = true;
+  // Start from what's owed, whichever way (once, during render).
+  if (person && !filled) {
+    setFilled(true);
     setDirection(person.balance.net < 0 ? "paid" : "received");
     if (Math.abs(person.balance.net) >= 1)
       setAmount(fromAmount(person.balance.net));
-  }, [person]);
+  }
 
   const paise = toAmount(amount);
   const canSave = paise > 0 && !!person;
@@ -59,7 +59,7 @@ export default function SettleScreen() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -123,6 +123,6 @@ export default function SettleScreen() {
           Records {formatAmount(paise)}; no money is moved by the app.
         </Text>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }

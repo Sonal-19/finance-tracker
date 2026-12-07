@@ -1,4 +1,3 @@
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useState } from "react";
 import {
   type LayoutRectangle,
@@ -20,6 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
@@ -105,10 +105,8 @@ export function CropEditor(props: {
     (v) => {
       if (goal.value.length !== 8 || src.value.length !== 8) return;
       const e = 1 - (1 - v) ** 3;
-      q.value = goal.value.map(
-        (g, i) => src.value[i]! + (g - src.value[i]!) * e,
-      );
-      if (v >= 1) goal.value = [];
+      q.set(goal.value.map((g, i) => src.value[i]! + (g - src.value[i]!) * e));
+      if (v >= 1) goal.set([]);
     },
   );
   const start = useSharedValue<number[]>([]);
@@ -168,10 +166,10 @@ export function CropEditor(props: {
             best = 4 + i;
           }
         }
-      active.value = best;
-      start.value = [...v];
+      active.set(best);
+      start.set([...v]);
       if (best >= 0) {
-        held.value = withTiming(1, { duration: 140 });
+        held.set(withTiming(1, { duration: 140 }));
         scheduleOnRN(grab);
       }
     },
@@ -195,26 +193,28 @@ export function CropEditor(props: {
         shift((a - 3) % 4);
       }
       // A corner can't cross over: the shape stays a proper four-sided one.
-      if (convex(moved)) q.value = moved;
+      if (convex(moved)) q.set(moved);
     },
     onFinalize: () => {
       "worklet";
-      held.value = withTiming(0, { duration: 140 }, (done) => {
-        if (done) active.value = -1;
-      });
+      held.set(
+        withTiming(0, { duration: 140 }, (done) => {
+          if (done) active.set(-1);
+        }),
+      );
     },
   });
 
   const set = (quad: Quad) => {
     haptic("select");
-    src.value = [...q.value];
-    goal.value = flat(quad);
-    tq.value = 0;
-    tq.value = withTiming(1, { duration: 320 });
+    src.set([...q.value]);
+    goal.set(flat(quad));
+    tq.set(0);
+    tq.set(withTiming(1, { duration: 320 }));
   };
   const rotate = () => {
     haptic("tap");
-    q.value = flat(rotateQuad(unflat(q.value), 1));
+    q.set(flat(rotateQuad(unflat(q.value), 1)));
     setTurns((t) => (t + 1) % 4);
   };
   const apply = () => {

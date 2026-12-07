@@ -1,23 +1,11 @@
-import { Segmented } from "@/components/native/segmented";
-import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
-import {
-  Footnote,
-  fromYmd,
-  OptionalDateRow,
-  TextRow,
-  toYmd,
-} from "@/components/form-rows";
+import { Footnote, OptionalDateRow, TextRow } from "@/components/form-rows";
+import { DateField } from "@/components/native/date-field";
+import { Segmented } from "@/components/native/segmented";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, MenuRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
@@ -27,6 +15,8 @@ import {
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
+import { useCreateAndPick } from "@/lib/pick-return";
+import { PHONE } from "@/lib/platform";
 import { useAccounts, useCategories } from "@/lib/queries";
 import {
   FREQUENCIES,
@@ -38,7 +28,7 @@ import {
   useSaveRule,
 } from "@/lib/recurring";
 import { useColors } from "@/lib/theme";
-import { PHONE } from "@/lib/platform";
+import { fromYmd, toYmd } from "@/lib/ymd";
 
 type Reminder = "default" | "custom" | "off";
 const DAYS = [0, 1, 2, 3, 5, 7, 10, 14, 30];
@@ -80,16 +70,18 @@ export default function RecurringEditSheet() {
   const [endDate, setEnd] = useState("");
   const [accountId, setAccountId] = useState<number | null>(null);
   const [bookId, setBookId] = useState<number | null>(null);
+  const newAccount = useCreateAndPick("account", setAccountId);
+  const newBook = useCreateAndPick("book", setBookId);
   const [note, setNote] = useState("");
   const [reminder, setReminder] = useState<Reminder>("default");
   const [daysBefore, setDaysBefore] = useState(1);
   const [time, setTime] = useState("09:00");
   const [cadence, setCadence] = useState<"daily" | "once">("once");
-  const filled = useRef(false);
+  const [filled, setFilled] = useState(false);
 
-  useEffect(() => {
-    if (!rule || filled.current) return;
-    filled.current = true;
+  // Filled once, during render (not in an effect), when the rule is in.
+  if (rule && !filled) {
+    setFilled(true);
     setType(rule.type);
     setAmount(fromAmount(rule.amount));
     setCategoryId(rule.categoryId);
@@ -103,7 +95,7 @@ export default function RecurringEditSheet() {
     if (rule.reminderDaysBefore != null) setDaysBefore(rule.reminderDaysBefore);
     if (rule.reminderTime) setTime(rule.reminderTime.slice(0, 5));
     if (rule.reminderCadence) setCadence(rule.reminderCadence);
-  }, [rule]);
+  }
 
   const options = useMemo(
     () =>
@@ -112,10 +104,9 @@ export default function RecurringEditSheet() {
         .sort((a, b) => b.txnCount - a.txnCount),
     [cats.data, type],
   );
-  useEffect(() => {
-    if (categoryId && cats.data && !options.some((o) => o.id === categoryId))
-      setCategoryId(null);
-  }, [options, categoryId, cats.data]);
+  // A category of the other type is dropped when the type changes.
+  if (categoryId && cats.data && !options.some((o) => o.id === categoryId))
+    setCategoryId(null);
 
   const active = (accounts.data?.accounts ?? []).filter(
     (a) => a.status === "active" || a.id === accountId,
@@ -173,7 +164,7 @@ export default function RecurringEditSheet() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -240,6 +231,7 @@ export default function RecurringEditSheet() {
         categories={options}
         value={categoryId}
         onChange={setCategoryId}
+        createType={copy ? undefined : type}
       />
 
       <SectionLabel>SCHEDULE</SectionLabel>
@@ -292,6 +284,10 @@ export default function RecurringEditSheet() {
               label: a.name,
             }))}
             onChange={(v) => setAccountId(Number(v))}
+            create={{
+              label: "New payment method",
+              onPress: () => newAccount(),
+            }}
           />
         ) : null}
         {activeBooks.length > 1 ? (
@@ -304,6 +300,7 @@ export default function RecurringEditSheet() {
                 label: b.name,
               }))}
               onChange={(v) => setBookId(Number(v))}
+              create={{ label: "New book", onPress: () => newBook() }}
             />
           </View>
         ) : null}
@@ -402,7 +399,7 @@ export default function RecurringEditSheet() {
           />
         </View>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

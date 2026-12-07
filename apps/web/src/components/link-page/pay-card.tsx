@@ -4,9 +4,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/field";
 import { Input } from "@/components/ui/input";
-import { upiLink } from "@/hooks/use-shares";
 import { fromAmount, toAmount } from "@/lib/format";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+import { upiLink } from "$/lib/utils/upi";
 
 // Not a form: the amount only fills the QR, nothing is sent.
 /** A UPI QR and copyable UPI ID for paying the link's owner. No `upi://`

@@ -1,7 +1,8 @@
-import { NativeSwitch } from "@/components/native/switch";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { NativeSwitch } from "@/components/native/switch";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import {
   Card,
   ColorPicker,
@@ -15,11 +16,13 @@ import {
 import { haptic } from "@/lib/haptics";
 import { BOOK_ICONS } from "@/lib/icons";
 import { useBooks, useSaveBook } from "@/lib/manage";
+import { handBack, idOf } from "@/lib/pick-return";
 import { useColors } from "@/lib/theme";
 
 export default function EditBook() {
   const c = useColors();
-  const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
+  const p = useLocalSearchParams<{ id?: string; pick?: string }>();
+  const id = Number(p.id) || 0;
   const existing = useBooks().data?.find((b) => b.id === id);
   const save = useSaveBook();
 
@@ -52,12 +55,17 @@ export default function EditBook() {
         color,
         totals: separate ? "separate" : "included",
       },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: (row) => {
+          if (!id) handBack(p.pick, idOf(row));
+          router.back();
+        },
+      },
     );
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -121,7 +129,7 @@ export default function EditBook() {
       />
       <SectionLabel>COLOUR</SectionLabel>
       <ColorPicker value={color} onChange={setColor} />
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

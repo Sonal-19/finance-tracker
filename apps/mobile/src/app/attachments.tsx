@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import { useState } from "react";
 import {
   FlatList,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "@/components/symbol";
 import {
   type Attachment,
   imageSource,
@@ -87,63 +87,61 @@ export default function AttachmentsViewer() {
         }}
         renderItem={({ item }) => <Page a={item} w={width} h={height} />}
       />
-      <>
-        <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
-          <Pressable
-            hitSlop={12}
-            onPress={() => router.back()}
-            style={styles.round}
-            accessibilityLabel="Close"
-          >
-            <SymbolView name="xmark" size={16} tintColor="#fff" weight="bold" />
-          </Pressable>
-          <Text style={styles.counter}>
-            {photos.length > 1 ? `${index + 1} of ${photos.length}` : ""}
-          </Text>
-          {current ? (
-            <View style={styles.actions}>
-              {canCrop ? (
-                <Pressable
-                  hitSlop={12}
-                  onPress={() => {
-                    haptic("tap");
-                    void cropSavedPhoto(txnId, current);
-                  }}
-                  style={styles.round}
-                  accessibilityLabel="Crop this photo"
-                >
-                  <SymbolView name="crop" size={16} tintColor="#fff" />
-                </Pressable>
-              ) : null}
+      <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
+        <Pressable
+          hitSlop={12}
+          onPress={() => router.back()}
+          style={styles.round}
+          accessibilityLabel="Close"
+        >
+          <SymbolView name="xmark" size={16} tintColor="#fff" weight="bold" />
+        </Pressable>
+        <Text style={styles.counter}>
+          {photos.length > 1 ? `${index + 1} of ${photos.length}` : ""}
+        </Text>
+        {current ? (
+          <View style={styles.actions}>
+            {canCrop ? (
               <Pressable
                 hitSlop={12}
-                onPress={() =>
-                  del(current.id, () => {
-                    if (photos.length <= 1) router.back();
-                    else setIndex((i) => Math.max(0, i - 1));
-                  })
-                }
+                onPress={() => {
+                  haptic("tap");
+                  void cropSavedPhoto(txnId, current);
+                }}
                 style={styles.round}
-                accessibilityLabel="Remove this file"
+                accessibilityLabel="Crop this photo"
               >
-                <SymbolView name="trash" size={16} tintColor="#fff" />
+                <SymbolView name="crop" size={16} tintColor="#fff" />
               </Pressable>
-            </View>
-          ) : (
-            <View style={styles.round} />
-          )}
-        </View>
-        {current ? (
-          <View style={[styles.bottom, { paddingBottom: insets.bottom + 10 }]}>
-            <Text style={styles.meta} numberOfLines={1}>
-              {current.fileName}
-            </Text>
-            <Text style={styles.sub}>
-              {kb(current.size)} · added {formatDayOf(current.createdAt)}
-            </Text>
+            ) : null}
+            <Pressable
+              hitSlop={12}
+              onPress={() =>
+                del(current.id, () => {
+                  if (photos.length <= 1) router.back();
+                  else setIndex((i) => Math.max(0, i - 1));
+                })
+              }
+              style={styles.round}
+              accessibilityLabel="Remove this file"
+            >
+              <SymbolView name="trash" size={16} tintColor="#fff" />
+            </Pressable>
           </View>
-        ) : null}
-      </>
+        ) : (
+          <View style={styles.round} />
+        )}
+      </View>
+      {current ? (
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 10 }]}>
+          <Text style={styles.meta} numberOfLines={1}>
+            {current.fileName}
+          </Text>
+          <Text style={styles.sub}>
+            {kb(current.size)} · added {formatDayOf(current.createdAt)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

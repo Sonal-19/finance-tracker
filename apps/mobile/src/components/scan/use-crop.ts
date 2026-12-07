@@ -1,7 +1,8 @@
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { haptic } from "@/lib/haptics";
 import { cropReceipt, forgetReceiptImage } from "@/lib/receipt";
 import { type Corners, type CropJob, useScanStore } from "@/lib/scan-store";
+import { useLatest } from "@/lib/use-latest";
 import { boxesOnCrop, type Quad, unrotatePoints } from "$/lib/utils/crop";
 import { fit, type Rect } from "./geometry";
 
@@ -27,8 +28,7 @@ let jobs = 0;
  * sits on screen right now (it is fitted into it).
  */
 export function useCrop(area: () => Rect, reduce: boolean) {
-  const areaRef = useRef(area);
-  areaRef.current = area;
+  const areaRef = useLatest(area);
 
   /** Plays a job; resolves when it is over (or skipped). */
   const play = (job: Omit<CropJob, "id" | "done">) =>
@@ -103,7 +103,7 @@ export function useCrop(area: () => Rect, reduce: boolean) {
         commit,
       });
     },
-    [reduce],
+    [reduce, areaRef],
   );
 
   /** Back to the photo as read: the crop sinks back into its place. */
@@ -133,7 +133,7 @@ export function useCrop(area: () => Rect, reduce: boolean) {
       backdrop: false,
       commit,
     });
-  }, [reduce]);
+  }, [reduce, areaRef]);
 
   return { apply, undo };
 }

@@ -1,15 +1,20 @@
-import { SymbolView } from "@/components/symbol";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { HintBubble } from "@/components/hint-bubble";
+import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { useHint } from "@/lib/hints";
 import { useColors } from "@/lib/theme";
 
 /** How far a message must be pulled to reply (points). */
@@ -33,6 +38,26 @@ export function SwipeReply(props: {
   const x = useSharedValue(0);
   const armed = useSharedValue(false);
   const { onReply } = props;
+  const hint = useHint("chat-reply", props.enabled);
+
+  // First time on this phone: the newest message slides out to show the
+  // reply arrow, twice, with a caption.
+  useEffect(() => {
+    if (!hint.show) return;
+    const out = () => withTiming(REPLY_AT, { duration: 380 });
+    const back = () => withSpring(0, { damping: 20, stiffness: 260 });
+    x.set(
+      withSequence(
+        withDelay(800, out()),
+        withDelay(500, back()),
+        withDelay(400, out()),
+        withDelay(500, back()),
+      ),
+    );
+    const t = setTimeout(hint.done, 4200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hint.show]);
 
   const pan = usePanGesture({
     enabled: props.enabled,
@@ -43,18 +68,18 @@ export function SwipeReply(props: {
       "worklet";
       const t = Math.max(0, e.translationX);
       // Full speed to the threshold, then resistance.
-      x.value = t < REPLY_AT ? t : Math.min(MAX, REPLY_AT + (t - REPLY_AT) / 3);
+      x.set(t < REPLY_AT ? t : Math.min(MAX, REPLY_AT + (t - REPLY_AT) / 3));
       const over = x.value >= REPLY_AT;
       if (over !== armed.value) {
-        armed.value = over;
+        armed.set(over);
         if (over) scheduleOnRN(buzz);
       }
     },
     onFinalize: () => {
       "worklet";
       if (armed.value) scheduleOnRN(onReply);
-      armed.value = false;
-      x.value = withSpring(0, { damping: 20, stiffness: 260 });
+      armed.set(false);
+      x.set(withSpring(0, { damping: 20, stiffness: 260 }));
     },
   });
 
@@ -81,6 +106,9 @@ export function SwipeReply(props: {
           </View>
         </Animated.View>
         <Animated.View style={slide}>{props.children}</Animated.View>
+        {hint.show ? (
+          <HintBubble text="Swipe a message right to reply" />
+        ) : null}
       </View>
     </GestureDetector>
   );

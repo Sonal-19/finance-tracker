@@ -1,5 +1,3 @@
-import { Link } from "@/components/menu-link";
-import { SymbolView } from "@/components/symbol";
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
@@ -11,8 +9,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
+import { EmptyAction } from "@/components/empty-action";
+import { Link } from "@/components/menu-link";
 import { Segmented } from "@/components/native/segmented";
 import { PullRefresh } from "@/components/pull-refresh";
+import { SymbolView } from "@/components/symbol";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
 import {
   type ChatRoomItem,
@@ -164,7 +165,7 @@ function ChatsScreenSigned() {
   const [filter, setFilter] = useState<Filter>("all");
   const [text, setText] = useState("");
   const query = useDeferredValue(text);
-  const rooms = q.data ?? [];
+  const rooms = useMemo(() => q.data ?? [], [q.data]);
   const unread = rooms.filter((r) => r.unread > 0).length;
   const hasGroups = rooms.some((r) => r.kind === "group");
   const hasPeople = rooms.some((r) => r.kind !== "group");
@@ -266,8 +267,13 @@ function ChatsScreenSigned() {
                       : filter === "groups"
                         ? "No group chats yet."
                         : "No chats here yet."
-                  : "Chats open with people you've tagged by @username and with your groups. Add someone in Split & share."))}
+                  : "Chats open with people you've tagged by @username and with your groups."))}
           </Empty>
+        }
+        ListFooterComponent={
+          !q.isPending && !rooms.length ? (
+            <EmptyAction label="Add someone" href="/person/new" />
+          ) : undefined
         }
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
         contentContainerStyle={{ paddingBottom: 140 }}

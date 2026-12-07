@@ -84,6 +84,8 @@ export function useAppUpdate() {
   // On start, and again (with Play's screen) each time the phone is back
   // online, so an update released while offline is taken at once.
   useEffect(() => {
+    // Asks the store (an external system); state is set once it answers.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (online) void check(true);
   }, [online, check]);
 

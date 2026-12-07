@@ -1,16 +1,12 @@
-import { DateField } from "@/components/native/date-field";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import {
-  AreaRow,
-  Footnote,
-  fromYmd,
-  TextRow,
-  toYmd,
-} from "@/components/form-rows";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AreaRow, Footnote, TextRow } from "@/components/form-rows";
+import { DateField } from "@/components/native/date-field";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, MenuRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { PHONE } from "@/lib/platform";
 import {
   REPEATS,
   type Repeat,
@@ -21,7 +17,7 @@ import {
   whenLabel,
 } from "@/lib/reminders";
 import { useColors } from "@/lib/theme";
-import { PHONE } from "@/lib/platform";
+import { fromYmd, toYmd } from "@/lib/ymd";
 
 const hhmm = (d: Date) =>
   `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -43,28 +39,30 @@ export default function ReminderEditSheet() {
   const status = useReminderStatus();
   const remove = useDeleteReminder();
 
-  // A new one starts in an hour, on the hour.
-  const start = new Date(Date.now() + 3600_000);
+  // The time the sheet opened (read once: render stays pure). A new one
+  // starts in an hour from then, on the hour.
+  const [now] = useState(() => Date.now());
+  const start = new Date(now + 3600_000);
   start.setMinutes(0, 0, 0);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(toYmd(start));
   const [time, setTime] = useState(hhmm(start));
   const [repeat, setRepeat] = useState<Repeat>("once");
-  const filled = useRef(false);
+  const [filled, setFilled] = useState(false);
 
-  useEffect(() => {
-    if (!existing || filled.current) return;
-    filled.current = true;
+  // Filled once, during render (not in an effect), when it's loaded.
+  if (existing && !filled) {
+    setFilled(true);
     setTitle(existing.title);
     setNote(existing.note ?? "");
     setDate(existing.date);
     setTime(existing.time.slice(0, 5));
     setRepeat(existing.repeat);
-  }, [existing]);
+  }
 
   const when = at(date, time);
-  const past = repeat === "once" && when.getTime() <= Date.now();
+  const past = repeat === "once" && when.getTime() <= now;
   const canSave = title.trim().length > 0 && !past && (!id || !!existing);
 
   const submit = () => {
@@ -85,7 +83,7 @@ export default function ReminderEditSheet() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -173,7 +171,7 @@ export default function ReminderEditSheet() {
           />
         </View>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

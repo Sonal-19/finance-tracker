@@ -9,11 +9,11 @@ import {
   SectionLabel,
   ui,
 } from "@/components/ui";
+import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Category, useDeleteCategory } from "@/lib/manage";
 import { useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
-import { showActionSheet } from "@/lib/action-sheet";
 
 export default function CategoriesScreen() {
   const c = useColors();

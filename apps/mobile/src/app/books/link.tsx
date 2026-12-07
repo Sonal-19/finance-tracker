@@ -1,13 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { useState } from "react";
 import {
   Footnote,
   OptionalDateRow,
   SwitchRow,
   TextRow,
-  toYmd,
 } from "@/components/form-rows";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
   bookLinkUrl,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/links";
 import { useBooks } from "@/lib/manage";
 import { useColors } from "@/lib/theme";
+import { toYmd } from "@/lib/ymd";
 
 const today = () => toYmd(new Date());
 
@@ -48,25 +48,24 @@ export default function BookLinkSheet() {
   const [upiId, setUpi] = useState("");
   const [payeeName, setPayee] = useState("");
   const [showFiles, setShowFiles] = useState(false);
-  const filled = useRef(false);
-
-  useEffect(() => {
-    if (filled.current || (id && !editing)) return;
-    filled.current = true;
+  // Filled once, during render (not in an effect), when the data is in.
+  const [filled, setFilled] = useState(false);
+  if (!filled && !(id && !editing)) {
+    setFilled(true);
     if (!editing) {
       setUpi(last?.upiId ?? "");
       setPayee(last?.payeeName ?? "");
-      return;
+    } else {
+      setTitle(editing.title ?? "");
+      setMessage(editing.message ?? "");
+      setFrom(editing.fromDate ?? "");
+      setTo(editing.toDate ?? "");
+      setExpires(editing.expiresOn ?? "");
+      setUpi(editing.upiId ?? "");
+      setPayee(editing.payeeName ?? "");
+      setShowFiles(editing.attachments === "shown");
     }
-    setTitle(editing.title ?? "");
-    setMessage(editing.message ?? "");
-    setFrom(editing.fromDate ?? "");
-    setTo(editing.toDate ?? "");
-    setExpires(editing.expiresOn ?? "");
-    setUpi(editing.upiId ?? "");
-    setPayee(editing.payeeName ?? "");
-    setShowFiles(editing.attachments === "shown");
-  }, [id, editing, last]);
+  }
 
   const upi = upiId.trim();
   const upiOk = !upi || UPI_ID.test(upi);
@@ -101,7 +100,7 @@ export default function BookLinkSheet() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -232,6 +231,6 @@ export default function BookLinkSheet() {
           ? "Shown as a QR code to scan and an ID to copy, for what's still due."
           : "That doesn't look like a UPI ID (name@bank)."}
       </Footnote>
-    </ScrollView>
+    </SheetScrollView>
   );
 }

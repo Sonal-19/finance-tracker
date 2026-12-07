@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatAmount, toAmount } from "@/lib/format";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
+import { useLatest } from "@/lib/use-latest";
 import { HOP_STAGGER } from "./fx";
 import { type FieldGroup, prettyDate, type Rect, unionBox } from "./geometry";
 import type { FieldTargets } from "./review-card";
@@ -33,14 +34,17 @@ export function useFlights(
   const phase = useScanStore((s) => s.phase);
   const [flights, setFlights] = useState<FlightJob[]>([]);
   const flown = useRef(false);
-  const args = useRef({ groups, photo });
-  args.current = { groups, photo };
+  const args = useLatest({ groups, photo });
 
   // A new scan flies again.
   const scan = useScanStore((s) => s.scan);
+  const [scanWas, setScanWas] = useState(scan);
+  if (scanWas !== scan) {
+    setScanWas(scan);
+    setFlights([]);
+  }
   useEffect(() => {
     flown.current = false;
-    setFlights([]);
   }, [scan]);
 
   useEffect(() => {
@@ -107,7 +111,7 @@ export function useFlights(
       reduce ? 0 : 480,
     );
     return () => clearTimeout(id);
-  }, [phase, reduce, targets]);
+  }, [phase, reduce, targets, args]);
 
   const land = (key: FieldKey) =>
     useScanStore.setState((s) => ({ landed: { ...s.landed, [key]: true } }));

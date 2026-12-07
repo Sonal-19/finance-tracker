@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { type ComponentRef, useRef, useState } from "react";
 import {
   Pressable,
@@ -20,12 +19,12 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { seedLocal } from "@/lib/local";
+import { ANDROID, PHONE } from "@/lib/platform";
 import { useSession } from "@/lib/session";
 import { useColors } from "@/lib/theme";
-
-import { ANDROID, PHONE } from "@/lib/platform";
 
 const OWL = require("@/assets/images/splash-icon.png");
 

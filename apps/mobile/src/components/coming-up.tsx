@@ -1,7 +1,7 @@
 import { router } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
 import { formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useRecurring } from "@/lib/recurring";

@@ -1,6 +1,6 @@
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useScanStore } from "@/lib/scan-store";
 import type { Rect } from "./geometry";

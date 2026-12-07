@@ -1,7 +1,7 @@
 import {
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuPopup,
-  DropdownMenuGroup,
   Text,
 } from "@expo/ui/jetpack-compose";
 import { Link as RouterLink } from "expo-router";
@@ -15,9 +15,9 @@ import {
   useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
+import { ThemedHost } from "@/components/native/themed-host";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { ThemedHost } from "@/components/native/themed-host";
 
 type Action = {
   title: string;

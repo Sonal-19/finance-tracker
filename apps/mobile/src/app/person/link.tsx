@@ -1,13 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { useState } from "react";
 import {
   Footnote,
   OptionalDateRow,
   SwitchRow,
   TextRow,
-  toYmd,
 } from "@/components/form-rows";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
   copyLink,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/links";
 import { usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { toYmd } from "@/lib/ymd";
 
 /**
  * New / edit a person's public link (`/p/<token>`): every bill and payment
@@ -42,22 +42,21 @@ export default function PersonLinkSheet() {
   const [upiId, setUpi] = useState("");
   const [payeeName, setPayee] = useState("");
   const [others, setOthers] = useState(true);
-  const filled = useRef(false);
-
-  useEffect(() => {
-    if (filled.current || (id && !editing)) return;
-    filled.current = true;
+  // Filled once, during render (not in an effect), when the data is in.
+  const [filled, setFilled] = useState(false);
+  if (!filled && !(id && !editing)) {
+    setFilled(true);
     if (!editing) {
       setUpi(last?.upiId ?? "");
       setPayee(last?.payeeName ?? "");
-      return;
+    } else {
+      setMessage(editing.message ?? "");
+      setExpires(editing.expiresOn ?? "");
+      setUpi(editing.upiId ?? "");
+      setPayee(editing.payeeName ?? "");
+      setOthers(editing.participants === "shown");
     }
-    setMessage(editing.message ?? "");
-    setExpires(editing.expiresOn ?? "");
-    setUpi(editing.upiId ?? "");
-    setPayee(editing.payeeName ?? "");
-    setOthers(editing.participants === "shown");
-  }, [id, editing, last]);
+  }
 
   const upi = upiId.trim();
   const upiOk = !upi || UPI_ID.test(upi);
@@ -88,7 +87,7 @@ export default function PersonLinkSheet() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -190,6 +189,6 @@ export default function PersonLinkSheet() {
           ? "Shown as a QR code to scan and an ID to copy, for what they owe you."
           : "That doesn't look like a UPI ID (name@bank)."}
       </Footnote>
-    </ScrollView>
+    </SheetScrollView>
   );
 }

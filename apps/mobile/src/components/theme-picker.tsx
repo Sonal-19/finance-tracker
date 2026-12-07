@@ -1,5 +1,6 @@
-import { SymbolView } from "@/components/symbol";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
+import { materialYouAvailable } from "@/lib/material-you";
 import { useIsGuest } from "@/lib/session";
 import {
   type Palette,
@@ -9,15 +10,15 @@ import {
   useThemeStore,
 } from "@/lib/theme";
 import { saveTheme } from "@/lib/theme-sync";
-import { materialYouAvailable } from "@/lib/material-you";
 
-const PHONE = process.env.EXPO_OS === "android" ? "phone" : "iPhone";
 import {
   MODE_LABEL,
   THEME_PRESETS,
   type ThemeChoice,
   type ThemeMode,
 } from "$/lib/utils/theme";
+
+const PHONE = process.env.EXPO_OS === "android" ? "phone" : "iPhone";
 
 /** A tiny screen drawn in a mode's own colours. */
 function Preview({ p }: { p: Palette }) {

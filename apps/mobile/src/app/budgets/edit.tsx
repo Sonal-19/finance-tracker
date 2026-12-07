@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import {
   Card,
   EntityIcon,
@@ -12,6 +13,7 @@ import {
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
+import { useCreateAndPick } from "@/lib/pick-return";
 import { useBudget, useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
@@ -29,16 +31,17 @@ export default function EditBudget() {
     Number(p.categoryId) || null,
   );
   const [amount, setAmount] = useState("");
-  const filled = useRef(false);
+  const [filled, setFilled] = useState(false);
+  const newCategory = useCreateAndPick("category", setCategoryId);
 
-  useEffect(() => {
-    if (!budgets || filled.current) return;
-    filled.current = true;
+  // Filled once, during render (not in an effect), when the data is in.
+  if (budgets && !filled) {
+    setFilled(true);
     const current = overall
       ? budgets.overall.budget
       : budgets.categories.find((b) => b.category.id === categoryId)?.amount;
     if (current) setAmount(fromAmount(current));
-  }, [budgets, overall, categoryId]);
+  }
 
   const expense = cats.filter((x) => x.type === "debit");
   const paise = toAmount(amount);
@@ -53,7 +56,7 @@ export default function EditBudget() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -130,10 +133,27 @@ export default function EditBudget() {
                 </Pressable>
               );
             })}
+            <Pressable
+              onPress={() => {
+                haptic("tap");
+                newCategory({ type: "debit" });
+              }}
+              style={[
+                styles.chip,
+                { backgroundColor: c.card, borderColor: c.border },
+              ]}
+              accessibilityRole="button"
+            >
+              <Text
+                style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}
+              >
+                + New category
+              </Text>
+            </Pressable>
           </View>
         </>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

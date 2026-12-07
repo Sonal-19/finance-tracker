@@ -1,6 +1,5 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +8,8 @@ import {
   Text,
   View,
 } from "react-native";
+import { SymbolView } from "@/components/symbol";
+import { showActionSheet } from "@/lib/action-sheet";
 import {
   type Attachment,
   imageSource,
@@ -20,7 +21,6 @@ import {
 } from "@/lib/attachments";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { showActionSheet } from "@/lib/action-sheet";
 
 const SIZE = 84;
 

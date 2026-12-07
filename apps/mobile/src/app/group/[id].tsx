@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { EmptyAction } from "@/components/empty-action";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Avatar,
@@ -94,7 +95,10 @@ export default function GroupScreen() {
                 ))}
               </Card>
             ) : (
-              <Empty>No bills in this group yet.</Empty>
+              <>
+                <Empty>No bills in this group yet.</Empty>
+                <EmptyAction label="Add a bill" href={`/bill?groupId=${id}`} />
+              </>
             )}
           </>
         ) : null}

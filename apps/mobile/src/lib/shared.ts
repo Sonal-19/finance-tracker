@@ -1,6 +1,6 @@
 import { ExtensionStorage } from "@bacons/apple-targets";
 import { type Href, router } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { type ActivityState, FtNative } from "../../modules/ft-native";
 import { API_URL } from "./config";
@@ -95,7 +95,10 @@ export function useWidgetSync() {
   const liveActivity = usePrefs((s) => s.liveActivity);
   const last = useRef("");
 
-  const items = recent.data?.pages[0]?.items ?? [];
+  const items = useMemo(
+    () => recent.data?.pages[0]?.items ?? [],
+    [recent.data],
+  );
   const ready = !!month.data && !!cats.data;
 
   useEffect(() => {

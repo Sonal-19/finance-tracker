@@ -1,15 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { SymbolView } from "@/components/symbol";
 import { useEffect, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Footnote } from "@/components/form-rows";
+import { SheetScrollView } from "@/components/sheet-scroll";
+import { SymbolView } from "@/components/symbol";
 import {
   Avatar,
   Card,
@@ -106,7 +100,7 @@ export default function RecurringShareSheet() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -233,7 +227,7 @@ export default function RecurringShareSheet() {
       ) : rule?.shares.length ? (
         <Footnote>Saving with nobody picked stops sharing it.</Footnote>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

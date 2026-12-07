@@ -12,7 +12,10 @@ import {
 } from "@/_definitions/person-share.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
-import { type PersonShare, useSavePersonShare } from "@/hooks/use-person-shares";
+import {
+  type PersonShare,
+  useSavePersonShare,
+} from "@/hooks/use-person-shares";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { todayStr } from "@/lib/format";
 import { copyPersonLink } from "./person-link-utils";
@@ -27,10 +30,7 @@ type Props = {
 };
 
 /** Create / edit a person's public link. */
-export function PersonLinkSheet({
-  open,
-  ...props
-}: Props & { open: boolean }) {
+export function PersonLinkSheet({ open, ...props }: Props & { open: boolean }) {
   const { session } = useSheetSession(open);
   return (
     <ResponsiveSheet
@@ -47,13 +47,7 @@ export function PersonLinkSheet({
   );
 }
 
-function PersonLinkForm({
-  personId,
-  first,
-  editing,
-  lastUpi,
-  onClose,
-}: Props) {
+function PersonLinkForm({ personId, first, editing, lastUpi, onClose }: Props) {
   const save = useSavePersonShare();
   const form = useAppForm({
     defaultValues: {

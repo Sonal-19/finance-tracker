@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { fromAmount } from "@/lib/format";
 import type { AiPatch, Scan, Word } from "@/lib/receipt";
+import { toYmd } from "@/lib/ymd";
 import type { Quad } from "$/lib/utils/crop";
 import type { ReceiptImage } from "../../modules/ft-native";
 
@@ -42,9 +43,6 @@ export type CropJob = {
   commit: () => void;
   done: () => void;
 };
-
-export const toYmd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type ScanState = {
   phase: ScanPhase;

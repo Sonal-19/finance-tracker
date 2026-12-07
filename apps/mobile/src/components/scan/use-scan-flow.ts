@@ -18,6 +18,7 @@ import {
 } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";
 import { takeSharedReceipt } from "@/lib/share-in";
+import { useLatest } from "@/lib/use-latest";
 import {
   AUTO_CROP_BELOW,
   coverage,
@@ -55,8 +56,7 @@ export function useScanFlow(
   const cats = useCategories();
   const accounts = useAccounts();
   const store = useScanStore;
-  const optsRef = useRef(opts);
-  optsRef.current = opts;
+  const optsRef = useLatest(opts);
 
   const read = useCallback(
     async (first: ReceiptImage, from: "camera" | "photos" | null = null) => {
@@ -123,7 +123,7 @@ export function useScanFlow(
         haptic("error");
       }
     },
-    [cats.data, accounts.data, reduce, store],
+    [cats.data, accounts.data, reduce, store, optsRef],
   );
 
   // Cancelling the camera or Photos leaves the screen as it was: the
@@ -148,6 +148,23 @@ export function useScanFlow(
     [read, store],
   );
 
+  /** A photo shared from another app (`?shared=`, `lib/share-in.ts`). */
+  const readShared = async (name: string) => {
+    try {
+      const img = await takeSharedReceipt(name);
+      if (img) return void read(img, "photos");
+      store.getState().set({
+        phase: "error",
+        error: "That photo isn't here any more. Share it again.",
+      });
+    } catch (e) {
+      store.getState().set({
+        phase: "error",
+        error: message(e, "Couldn't read that photo"),
+      });
+    }
+  };
+
   // Fresh state on the picker (scan with the camera or choose a photo).
   // Only a deep link that asks for one (`?source=camera|photos`, Shortcuts,
   // the FAB's long press) opens it straight away.
@@ -166,23 +183,6 @@ export function useScanFlow(
       else if (source === "camera" && canUseCamera()) void take("camera");
     }, 450);
   }, [source, shared, take, store]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** A photo shared from another app (`?shared=`, `lib/share-in.ts`). */
-  const readShared = async (name: string) => {
-    try {
-      const img = await takeSharedReceipt(name);
-      if (img) return void read(img, "photos");
-      store.getState().set({
-        phase: "error",
-        error: "That photo isn't here any more. Share it again.",
-      });
-    } catch (e) {
-      store.getState().set({
-        phase: "error",
-        error: message(e, "Couldn't read that photo"),
-      });
-    }
-  };
 
   // A photo nobody saved doesn't stay on the phone.
   useEffect(

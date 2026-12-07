@@ -1,5 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
+    <!-- Share card pictures (react-native-view-shot writes them to cache/). -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.ftnative.share"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/ft_share_paths" />
+    </provider>
     <!-- Quick Settings tiles (Android's Control Center buttons). -->
     <service
       android:name="lol.u4.ft.ftnative.AddExpenseTile"

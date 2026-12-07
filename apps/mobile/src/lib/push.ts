@@ -1,5 +1,6 @@
 import * as Application from "expo-application";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -76,7 +77,7 @@ export async function enablePush() {
   if (Platform.OS === "android")
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
       name: "Reminders and updates",
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
     });
   // Ask while the OS still lets us. Android reports a never-asked
   // permission as "denied" + canAskAgain (iOS says "undetermined").

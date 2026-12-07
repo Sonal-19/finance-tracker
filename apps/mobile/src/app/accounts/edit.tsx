@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import {
   Card,
   ColorPicker,
@@ -15,13 +16,15 @@ import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { ACCOUNT_TYPES, type AccountType } from "@/lib/icons";
 import { useSaveAccount } from "@/lib/manage";
+import { handBack, idOf } from "@/lib/pick-return";
 import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 /** Add or edit a payment method. */
 export default function EditAccount() {
   const c = useColors();
-  const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
+  const p = useLocalSearchParams<{ id?: string; pick?: string }>();
+  const id = Number(p.id) || 0;
   const existing = useAccounts().data?.accounts.find((a) => a.id === id);
   const save = useSaveAccount();
 
@@ -70,12 +73,17 @@ export default function EditAccount() {
         color,
         openingBalance: owes ? -paise : paise,
       },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: (row) => {
+          if (!id) handBack(p.pick, idOf(row));
+          router.back();
+        },
+      },
     );
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -164,7 +172,7 @@ export default function EditAccount() {
       <IconPicker value={icon} color={color} onChange={setIcon} />
       <SectionLabel>COLOUR</SectionLabel>
       <ColorPicker value={color} onChange={setColor} />
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

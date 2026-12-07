@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { useLatest } from "@/lib/use-latest";
 import { GLOW, type Rect } from "./geometry";
 
 /** A turning rainbow rim around the photo while it's being read. */
@@ -200,9 +201,8 @@ export function Flight(props: {
   // The text's width, measured once laid out (for a left-aligned landing).
   const textW = useSharedValue(0);
   // Started once; a re-render mustn't restart (and so cancel) the flight.
-  const land = useRef(props.onLand);
-  land.current = props.onLand;
-  const onLand = useCallback(() => land.current(), []);
+  const land = useLatest(props.onLand);
+  const onLand = useCallback(() => land.current(), [land]);
   const landed = useSharedValue(0);
   useAnimatedReaction(
     () => p.value >= LAND_AT,

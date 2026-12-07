@@ -386,7 +386,7 @@ export async function acceptShare(
     .innerJoin(R, eq(R.id, S.ruleId))
     .where(and(eq(S.id, shareId), eq(S.userId, userId)))
     .limit(1);
-  if (!row || row.share.status !== "pending")
+  if (row?.share.status !== "pending")
     return { ok: false, code: 404, message: "Invitation not found" };
   const { share, rule } = row;
   if (rule.status === "completed")

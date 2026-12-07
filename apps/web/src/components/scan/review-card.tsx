@@ -274,7 +274,6 @@ export function ReviewCard({
           {showItems && (
             <ul className="space-y-1 border-t px-3 py-2 text-sm">
               {scan.items.map((it, k) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list read off the bill
                 <li key={k} className="flex gap-2">
                   <span className="min-w-0 flex-1 truncate">
                     {it.qty && it.qty > 1 ? `${it.qty} × ` : ""}

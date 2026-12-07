@@ -8,6 +8,11 @@ import {
 } from "$/db/schema";
 import { USERNAME_PATTERN } from "$/lib/services/username-service";
 import { tEnum } from "$/lib/utils/schema";
+import {
+  SHARE_FORMATS,
+  SHARE_TEMPLATES,
+  SHARE_VISIBILITY,
+} from "$/lib/utils/share";
 import { DARK_STYLES, GLASS_STYLES, THEME_CHOICES } from "$/lib/utils/theme";
 
 export const UpdateProfileSchema = t.Object({
@@ -71,6 +76,19 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         HAPTICS: tEnum(ON_OFF),
         SWIPE: tEnum(ON_OFF),
+      }),
+    ),
+  ),
+  SHARE: t.Optional(
+    t.Partial(
+      t.Object({
+        FORMAT: tEnum(SHARE_FORMATS),
+        TEMPLATE: tEnum(SHARE_TEMPLATES),
+        AMOUNT: tEnum(SHARE_VISIBILITY),
+        NOTE: tEnum(SHARE_VISIBILITY),
+        CATEGORY: tEnum(SHARE_VISIBILITY),
+        DATE: tEnum(SHARE_VISIBILITY),
+        UPI: tEnum(SHARE_VISIBILITY),
       }),
     ),
   ),

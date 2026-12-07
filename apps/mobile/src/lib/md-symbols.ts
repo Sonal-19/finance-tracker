@@ -91,6 +91,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "gift.fill": "redeem",
   "graduationcap.fill": "school",
   "hand.draw": "draw",
+  "hand.point.up.left.fill": "swipe",
   "hand.raised.fill": "block",
   "hand.raised": "block",
   "heart.fill": "favorite",

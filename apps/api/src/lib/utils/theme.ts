@@ -565,3 +565,6 @@ export function cleanThemeColors(input: Partial<ThemeColors>): ThemeColors {
     AMOLED: cleanPalette(input.AMOLED),
   };
 }
+
+/** QR codes in every theme: scanners need dark modules on a light ground. */
+export const QR_COLORS = { fg: "#000000", bg: "#ffffff" } as const;

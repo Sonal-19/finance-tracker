@@ -1,20 +1,22 @@
-import { NativeSwitch } from "@/components/native/switch";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount, openScan } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { ComingUpCard } from "@/components/coming-up";
+import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
+import { NativeSwitch } from "@/components/native/switch";
 import { PullRefresh } from "@/components/pull-refresh";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
+import { PHONE } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import {
   useBudget,
@@ -28,7 +30,6 @@ import { canScan } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
-import { PHONE } from "@/lib/platform";
 
 /** The inbox, with a count of unread ones. */
 function Bell() {
@@ -303,9 +304,17 @@ export default function HomeScreen() {
           </View>
           <View style={[styles.card, { borderColor: c.border }]}>
             {latest.length === 0 ? (
-              <Text style={[styles.empty, { color: c.muted }]}>
-                {recent.isPending ? "Loading…" : "No transactions yet"}
-              </Text>
+              <>
+                <Text style={[styles.empty, { color: c.muted }]}>
+                  {recent.isPending ? "Loading…" : "No transactions yet"}
+                </Text>
+                {recent.isPending ? null : (
+                  <EmptyAction
+                    label="Add your first expense"
+                    href="/add?type=debit"
+                  />
+                )}
+              </>
             ) : (
               latest.map((t) => <TransactionRow key={t.id} txn={t} />)
             )}

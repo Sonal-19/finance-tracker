@@ -1,5 +1,4 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { SymbolView } from "@/components/symbol";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -8,6 +7,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import {
   dayOfMonth,

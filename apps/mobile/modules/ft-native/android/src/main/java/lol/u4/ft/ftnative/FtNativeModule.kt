@@ -8,6 +8,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.content.FileProvider
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -226,6 +227,26 @@ class FtNativeModule : Module() {
         }
         .addOnFailureListener { promise.resolve("unavailable") }
     }
+
+    // ── Sharing out (share card) ─────────────────────────────────────────
+    // React Native's Share takes only text on Android: the picture goes as
+    // a content:// stream from our FileProvider (cache/ only), with the text
+    // as EXTRA_TEXT, so WhatsApp & co. get the photo with its caption.
+    AsyncFunction("shareImage") { uri: String?, text: String? ->
+      val activity = appContext.currentActivity ?: return@AsyncFunction false
+      val intent = Intent(Intent.ACTION_SEND)
+      val file = uri?.let { File(Uri.parse(it).path ?: return@let null) }?.takeIf { it.exists() }
+      if (file != null) {
+        val content = FileProvider.getUriForFile(activity, "${activity.packageName}.ftnative.share", file)
+        intent.type = "image/jpeg"
+        intent.putExtra(Intent.EXTRA_STREAM, content)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      } else intent.type = "text/plain"
+      if (!text.isNullOrEmpty()) intent.putExtra(Intent.EXTRA_TEXT, text)
+      if (file == null && text.isNullOrEmpty()) return@AsyncFunction false
+      activity.startActivity(Intent.createChooser(intent, null))
+      true
+    }.runOnQueue(Queues.MAIN)
 
     // ── Share sheet ("Share → SpentOwl" with a photo or PDF) ─────────────
     // MainActivity takes ACTION_SEND / SEND_MULTIPLE (plugins/with-android.js). The

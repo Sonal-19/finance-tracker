@@ -31,6 +31,6 @@
     "@types/web-push": "3.6.4",
     "drizzle-kit": "catalog:",
     "pg": "latest",
-    "typescript": "catalog:"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

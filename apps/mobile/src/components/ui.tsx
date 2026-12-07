@@ -203,19 +203,34 @@ export function MenuRow(props: {
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
+  /** A last "New …" item that runs this instead of choosing (e.g. opens
+   * the form for a new payment method, which is picked on save). */
+  create?: { label: string; onPress: () => void };
 }) {
   const c = useColors();
+  // The native menu shows whatever was tapped; re-mount it after "New …" so
+  // it goes back to showing the real choice.
+  const [nonce, setNonce] = useState(0);
+  const options = props.create
+    ? [...props.options, { value: NEW, label: `+ ${props.create.label}` }]
+    : props.options;
   return (
     <View style={styles.menuRow}>
       <Text style={{ color: c.foreground, fontSize: 16 }}>{props.label}</Text>
       <SelectMenu
+        key={nonce}
         value={props.value}
-        options={props.options}
-        onChange={props.onChange}
+        options={options}
+        onChange={(v) => {
+          if (v !== NEW) return props.onChange(v);
+          setNonce((n) => n + 1);
+          props.create?.onPress();
+        }}
       />
     </View>
   );
 }
+const NEW = "__new__";
 
 /**
  * The top of a form sheet. iOS: Cancel · Title · Save. Android: a Material
@@ -230,6 +245,8 @@ export function SheetHeader(props: {
   onSave?: () => void;
   /** Next to the title (e.g. a scan button). */
   accessory?: ReactNode;
+  /** Instead of going back (Cancel on iOS, ✕ on Android). */
+  onClose?: () => void;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -301,6 +318,17 @@ export function SheetHeader(props: {
             closes the sheet. */}
         <View style={[styles.mHandle, { backgroundColor: c.muted }]} />
         <View style={styles.mRow}>
+          {/* Not everyone knows a sheet drags away: an explicit way out. */}
+          <Pressable
+            hitSlop={12}
+            onPress={() => (props.onClose ?? router.back)()}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            android_ripple={{ color: c.border, borderless: true, radius: 22 }}
+            style={styles.mClose}
+          >
+            <SymbolView name="xmark" size={24} tintColor={c.foreground} />
+          </Pressable>
           <View style={styles.mTitleRow}>
             <Text
               style={[styles.mTitle, { color: c.foreground }]}
@@ -318,7 +346,7 @@ export function SheetHeader(props: {
 
   return (
     <View style={styles.header}>
-      <Pressable hitSlop={12} onPress={() => router.back()}>
+      <Pressable hitSlop={12} onPress={() => (props.onClose ?? router.back)()}>
         <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
       </Pressable>
       <View style={styles.titleRow}>
@@ -502,6 +530,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   mTitle: { fontSize: 22, fontWeight: "500", flexShrink: 1 },
+  mClose: {
+    width: 40,
+    height: 40,
+    marginLeft: -8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   mSave: {
     minWidth: 76,
     height: 40,

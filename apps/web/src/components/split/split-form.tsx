@@ -203,7 +203,10 @@ function SplitFormBody({
       <div className="grid grid-cols-[1fr_auto] gap-3">
         <form.AppField
           name="description"
-          validators={{ onChange: zSplitDescription, onBlur: zSplitDescription }}
+          validators={{
+            onChange: zSplitDescription,
+            onBlur: zSplitDescription,
+          }}
         >
           {(f) => (
             <f.TextField

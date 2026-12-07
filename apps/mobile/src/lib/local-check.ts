@@ -4,6 +4,8 @@
  * strings on the wire (Eden `parseDate: false`), hence `Wire`.
  * `me` is left out on purpose: a guest has no email, username, etc.
  */
+/* eslint-disable @typescript-eslint/no-unused-vars -- the fetchers below
+   are never called: they exist only for their return types. */
 import { api, call } from "./api";
 import type { localApi } from "./local";
 

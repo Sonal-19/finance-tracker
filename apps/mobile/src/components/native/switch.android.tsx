@@ -1,8 +1,8 @@
-import { View } from "react-native";
 import { Switch } from "@expo/ui/jetpack-compose";
+import { View } from "react-native";
+import { ThemedHost } from "@/components/native/themed-host";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { ThemedHost } from "@/components/native/themed-host";
 import type { NativeSwitchProps } from "./switch";
 
 /** Material 3 switch in the app's (or the wallpaper's) colours. */

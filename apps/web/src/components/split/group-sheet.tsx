@@ -12,8 +12,8 @@ import { CategoryIcon, COLORS } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
-import { type GroupInput, usePeople, useSaveGroup } from "@/hooks/use-splits";
 import { useSheetSession } from "@/hooks/use-sheet-session";
+import { type GroupInput, usePeople, useSaveGroup } from "@/hooks/use-splits";
 import { cn } from "@/lib/utils";
 import { type EditablePerson, PersonSheet } from "./person-sheet";
 import { PersonAvatar } from "./split-common";
@@ -149,10 +149,7 @@ function GroupForm({
             <fieldset className="min-w-0 space-y-2">
               <legend className="sr-only">Members</legend>
               <div className="flex items-center justify-between">
-                <span
-                  aria-hidden
-                  className="text-sm leading-none font-medium"
-                >
+                <span aria-hidden className="text-sm leading-none font-medium">
                   Members ({ids.length})
                 </span>
                 <Button

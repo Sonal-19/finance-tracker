@@ -1,28 +1,35 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { SymbolView } from "@/components/symbol";
 import type { ComponentRef, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
 import { formatAmount, formatDay } from "@/lib/format";
 import { symbolFor } from "@/lib/icons";
 import type { Palette } from "@/lib/theme";
-import { onColor } from "$/lib/utils/theme";
+import type { ShareUpi } from "$/lib/utils/share";
+import { onColor, QR_COLORS } from "$/lib/utils/theme";
+import { Qr } from "./share/qr";
 
 const ICON = require("@/assets/icons/classic.png");
 const OWL = require("@/assets/images/splash-icon.png");
 
 /** What a share card shows. Only what the sharer chose to send: no payment
- * method, book or account names. */
-export type CardData =
+ * method, book or account names. `upi` (from `shareUpi`) puts the sharer's
+ * UPI QR and ID in the footer. */
+export type CardData = { upi?: ShareUpi | null } & (
   | {
       kind: "txn";
+      /** The note, else the category (`visibleTxn` in `$/lib/utils/share`). */
       title: string;
-      amount: number;
+      /** The category under the note; null when hidden or the title. */
+      sub: string | null;
+      /** null = hidden by the sharer. */
+      amount: number | null;
       type: "credit" | "debit";
-      category: string;
+      /** null when the category is hidden (a plain icon instead). */
       icon?: string | null;
       color?: string | null;
-      date: string;
+      date: string | null;
       /** The sharer's share of a split bill. */
       split: boolean;
     }
@@ -34,11 +41,17 @@ export type CardData =
       me: string | null;
       /** + they owe the sharer, − the sharer owes them (paise). */
       net: number;
-    };
+      /** false = the figure is left off. */
+      showAmount: boolean;
+    }
+);
 
 /** 4:5, so it fills a WhatsApp / Instagram post; 1080×1350 at @3x. */
 export const CARD_W = 360;
 export const CARD_H = 450;
+
+/** The QR's side on the card (×3 when captured: ~250 px, easy to scan). */
+const QR = 84;
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -83,16 +96,50 @@ export function ShareCard({
         )}
       </View>
 
-      <View style={styles.footer}>
-        <Text style={[styles.tagline, { color: onHero }]}>
-          Every rupee, accounted for.
-        </Text>
-        <View style={[styles.pill, { backgroundColor: c.card }]}>
-          <Text style={[styles.pillText, { color: c.primary }]}>
-            spentowl.com
-          </Text>
+      {data.upi ? (
+        <View style={styles.footer}>
+          <View style={styles.qrTile}>
+            <Qr value={data.upi.link} size={QR} />
+          </View>
+          <View style={styles.qrText}>
+            <Text style={[styles.scanLabel, { color: onHero }]}>
+              SCAN TO PAY
+            </Text>
+            <Text style={[styles.payee, { color: onHero }]} numberOfLines={1}>
+              {data.upi.payeeName}
+            </Text>
+            <Text
+              style={[styles.upiId, { color: onHero }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {data.upi.id}
+            </Text>
+            <View
+              style={[
+                styles.pill,
+                styles.pillSmall,
+                { backgroundColor: c.card },
+              ]}
+            >
+              <Text style={[styles.pillTextSmall, { color: c.primary }]}>
+                spentowl.com
+              </Text>
+            </View>
+          </View>
         </View>
-      </View>
+      ) : (
+        <View style={styles.footer}>
+          <Text style={[styles.tagline, { color: onHero }]}>
+            Every rupee, accounted for.
+          </Text>
+          <View style={[styles.pill, { backgroundColor: c.card }]}>
+            <Text style={[styles.pillText, { color: c.primary }]}>
+              spentowl.com
+            </Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -111,16 +158,18 @@ function TxnPanel({
       <View style={styles.topRow}>
         <View style={[styles.chip, { backgroundColor: chip }]}>
           <SymbolView
-            name={symbolFor(data.icon)}
+            name={data.icon ? symbolFor(data.icon) : "banknote.fill"}
             size={22}
             tintColor={onColor(chip)}
           />
         </View>
-        <View style={[styles.tag, { backgroundColor: c.surface }]}>
-          <Text style={[styles.tagText, { color: c.muted }]}>
-            {formatDay(data.date)}
-          </Text>
-        </View>
+        {data.date ? (
+          <View style={[styles.tag, { backgroundColor: c.surface }]}>
+            <Text style={[styles.tagText, { color: c.muted }]}>
+              {formatDay(data.date)}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <Text style={[styles.label, { color: c.muted }]}>
         {data.split
@@ -129,20 +178,29 @@ function TxnPanel({
             ? "RECEIVED"
             : "SPENT"}
       </Text>
+      {data.amount !== null ? (
+        <Text
+          style={[styles.amount, { color: credit ? c.income : c.expense }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {credit ? "+" : "−"}
+          {formatAmount(Math.abs(data.amount))}
+        </Text>
+      ) : null}
       <Text
-        style={[styles.amount, { color: credit ? c.income : c.expense }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
+        style={[
+          styles.title,
+          { color: c.foreground },
+          data.amount === null && styles.titleBig,
+        ]}
+        numberOfLines={2}
       >
-        {credit ? "+" : "−"}
-        {formatAmount(Math.abs(data.amount))}
-      </Text>
-      <Text style={[styles.title, { color: c.foreground }]} numberOfLines={2}>
         {data.title}
       </Text>
-      {data.title !== data.category ? (
+      {data.sub ? (
         <Text style={[styles.sub, { color: c.muted }]} numberOfLines={1}>
-          {data.category}
+          {data.sub}
         </Text>
       ) : null}
     </>
@@ -188,7 +246,13 @@ function BalancePanel({
         numberOfLines={1}
         adjustsFontSizeToFit
       >
-        {settled ? "Settled up" : formatAmount(Math.abs(data.net))}
+        {settled
+          ? "Settled up"
+          : data.showAmount
+            ? formatAmount(Math.abs(data.net))
+            : data.net > 0
+              ? "Owed to me"
+              : "I owe"}
       </Text>
       <Text style={[styles.title, { color: c.foreground }]} numberOfLines={2}>
         {line}
@@ -261,6 +325,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   title: { fontSize: 18, fontWeight: "700", marginTop: 6 },
+  titleBig: { fontSize: 30, marginTop: 10 },
   sub: { fontSize: 14, marginTop: 4 },
   faces: { flexDirection: "row" },
   face: {
@@ -280,4 +345,20 @@ const styles = StyleSheet.create({
   tagline: { fontSize: 13, fontWeight: "600", opacity: 0.9 },
   pill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillText: { fontSize: 14, fontWeight: "800" },
+  qrTile: {
+    padding: 7,
+    borderRadius: 14,
+    backgroundColor: QR_COLORS.bg,
+  },
+  qrText: { flex: 1, marginLeft: 14, gap: 2, alignItems: "flex-start" },
+  scanLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    opacity: 0.85,
+  },
+  payee: { fontSize: 17, fontWeight: "800" },
+  upiId: { fontSize: 13, fontWeight: "600", opacity: 0.9, marginBottom: 6 },
+  pillSmall: { paddingHorizontal: 10, paddingVertical: 5 },
+  pillTextSmall: { fontSize: 12, fontWeight: "800" },
 });

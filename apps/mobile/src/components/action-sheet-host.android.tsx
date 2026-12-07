@@ -10,7 +10,7 @@ import {
   fillMaxWidth,
   padding,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { useRef } from "react";
+import { useState } from "react";
 import { StyleSheet } from "react-native";
 import { ThemedHost } from "@/components/native/themed-host";
 import { useActionSheet } from "@/lib/action-sheet";
@@ -22,7 +22,8 @@ import { useColors } from "@/lib/theme";
 export function ActionSheetHost() {
   const c = useColors();
   const req = useActionSheet((s) => s.open);
-  const sheet = useRef<ModalBottomSheetRef>(null);
+  // State, not a ref: rows' click modifiers are built during render.
+  const [sheet, setSheet] = useState<ModalBottomSheetRef | null>(null);
   if (!req) return null;
 
   const destructive = new Set(
@@ -37,10 +38,15 @@ export function ActionSheetHost() {
     req.onPick(i);
   };
   const cancel = () => finish(req.cancelButtonIndex ?? -1);
+  /** A row: the sheet slides away, then the pick is reported. */
+  const pick = (i: number) => {
+    haptic("tap");
+    void sheet?.hide().then(() => finish(i));
+  };
 
   return (
     <ThemedHost style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <ModalBottomSheet ref={sheet} onDismissRequest={cancel}>
+      <ModalBottomSheet ref={setSheet} onDismissRequest={cancel}>
         <Column modifiers={[fillMaxWidth(), padding(0, 0, 0, 24)]}>
           {req.title ? (
             <Text
@@ -70,12 +76,7 @@ export function ActionSheetHost() {
                     ? c.destructive
                     : c.foreground,
                 }}
-                modifiers={[
-                  clickable(() => {
-                    haptic("tap");
-                    void sheet.current?.hide().then(() => finish(i));
-                  }),
-                ]}
+                modifiers={[clickable(() => pick(i))]}
               >
                 <ListItem.HeadlineContent>
                   <Text

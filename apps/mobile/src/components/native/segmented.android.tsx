@@ -4,9 +4,9 @@ import {
   Text,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { ThemedHost } from "@/components/native/themed-host";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { ThemedHost } from "@/components/native/themed-host";
 import type { SegmentedProps } from "./segmented";
 
 /** Material 3 single-choice segmented buttons, in the app's colours. */

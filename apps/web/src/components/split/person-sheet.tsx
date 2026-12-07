@@ -11,12 +11,12 @@ import {
 } from "@/_definitions/people.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
+import { useSheetSession } from "@/hooks/use-sheet-session";
 import {
   type PersonInput,
   useLinkPerson,
   useSavePerson,
 } from "@/hooks/use-splits";
-import { useSheetSession } from "@/hooks/use-sheet-session";
 import { RELATIONS } from "@/lib/split";
 
 export type EditablePerson = PersonInput & { id?: number };
@@ -61,8 +61,7 @@ function TagForm({ onClose, onSaved }: Props) {
       } catch {
         return; // the mutation's onError already told the user
       }
-      if (saved.data)
-        onSaved?.({ id: saved.data.id, name: saved.data.name });
+      if (saved.data) onSaved?.({ id: saved.data.id, name: saved.data.name });
       onClose();
     },
   });
@@ -178,7 +177,11 @@ function PersonForm({
         </form.AppField>
         <form.AppField name="email" validators={{ onBlur: zPersonEmail }}>
           {(f) => (
-            <f.TextField label="Email (optional)" type="email" maxLength={254} />
+            <f.TextField
+              label="Email (optional)"
+              type="email"
+              maxLength={254}
+            />
           )}
         </form.AppField>
       </div>

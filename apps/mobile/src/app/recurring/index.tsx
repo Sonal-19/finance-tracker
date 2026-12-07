@@ -1,9 +1,9 @@
 import { router, Stack } from "expo-router";
-import { Link } from "@/components/menu-link";
-import { SymbolView } from "@/components/symbol";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
+import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
+import { SymbolView } from "@/components/symbol";
 import { Card, Empty, EntityIcon, SectionLabel, ui } from "@/components/ui";
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";

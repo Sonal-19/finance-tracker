@@ -1,5 +1,4 @@
 import { type Href, router, Stack } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
   Alert,
   FlatList,
@@ -9,13 +8,14 @@ import {
   View,
 } from "react-native";
 import { PullRefresh } from "@/components/pull-refresh";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { Empty } from "@/components/ui";
+import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
 import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
-import { showActionSheet } from "@/lib/action-sheet";
 
 const ICON: Record<string, SFSymbol> = {
   recurring: "arrow.triangle.2.circlepath",

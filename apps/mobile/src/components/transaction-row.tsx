@@ -1,8 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
-import { Link } from "@/components/menu-link";
-import { SymbolView } from "@/components/symbol";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Swipeable, {
   type SwipeableMethods,
@@ -11,9 +9,13 @@ import Animated, {
   type SharedValue,
   useAnimatedStyle,
 } from "react-native-reanimated";
+import { HintBubble } from "@/components/hint-bubble";
+import { Link } from "@/components/menu-link";
+import { SymbolView } from "@/components/symbol";
 import { confirmDelete } from "@/lib/actions";
 import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useHint } from "@/lib/hints";
 import { usePrefs } from "@/lib/prefs";
 import { type Txn, useDeleteTransaction } from "@/lib/queries";
 import { isGuest } from "@/lib/session";
@@ -110,6 +112,23 @@ export function TransactionRow({ txn }: { txn: Txn }) {
   const swipe = usePrefs((s) => s.swipe);
   const del = useDeleteTransaction();
   const ref = useRef<SwipeableMethods>(null);
+  const hint = useHint("txn-swipe", swipe);
+
+  // First time on this phone: the first row shows what a swipe does by
+  // sliding open each way and back, with a caption.
+  useEffect(() => {
+    if (!hint.show) return;
+    const steps: [number, () => void][] = [
+      [700, () => ref.current?.openLeft()],
+      [1900, () => ref.current?.close()],
+      [2500, () => ref.current?.openRight()],
+      [3700, () => ref.current?.close()],
+      [4600, hint.done],
+    ];
+    const timers = steps.map(([ms, fn]) => setTimeout(fn, ms));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hint.show]);
 
   const edit = () =>
     txn.splitId
@@ -185,7 +204,7 @@ export function TransactionRow({ txn }: { txn: Txn }) {
 
   if (!swipe) return link;
 
-  return (
+  const row = (
     <Swipeable
       ref={ref}
       friction={1.6}
@@ -226,6 +245,14 @@ export function TransactionRow({ txn }: { txn: Txn }) {
     >
       {link}
     </Swipeable>
+  );
+  return hint.show ? (
+    <>
+      {row}
+      <HintBubble text="Swipe right to edit, left to delete" />
+    </>
+  ) : (
+    row
   );
 }
 

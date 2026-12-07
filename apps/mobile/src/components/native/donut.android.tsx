@@ -19,13 +19,18 @@ export function Donut({ data, style }: DonutProps) {
   const circ = 2 * Math.PI * r;
   const gap = data.length > 1 ? (GAP_DEG / 360) * circ : 0;
 
-  let offset = 0;
+  // Where each slice starts along the ring.
+  const lens = data.map((d) => (Math.max(0, d.y) / total) * circ);
+  const starts = lens.map((_, i) =>
+    lens.slice(0, i).reduce((a, b) => a + b, 0),
+  );
   return (
     <View style={style} onLayout={onLayout}>
       {size > 0 && total > 0 ? (
         <Svg width={size} height={size} style={{ alignSelf: "center" }}>
-          {data.map((d) => {
-            const len = (Math.max(0, d.y) / total) * circ;
+          {data.map((d, i) => {
+            const len = lens[i]!;
+            const offset = starts[i]!;
             const dash = Math.max(0, len - gap);
             const el = (
               <Circle
@@ -42,7 +47,6 @@ export function Donut({ data, style }: DonutProps) {
                 transform={`rotate(-90 ${outer} ${outer})`}
               />
             );
-            offset += len;
             return el;
           })}
         </Svg>

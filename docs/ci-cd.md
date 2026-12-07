@@ -8,7 +8,7 @@ Proton Pass; GitHub holds one read-only Proton Pass token, scoped to the
 | --- | --- | --- |
 | `ci.yml` | pull requests; called first by the two below | lint, typecheck (api/web/mobile), `bun test` in `apps/api`. No secrets. |
 | `deploy.yml` | push to `main` touching `apps/api`, `apps/web`, `bun.lock`, deploy scripts; manual run (all / backend / frontend) | `scripts/deploy-backend.sh` (build, `pg_dump` backup, `db:push`, restart) and/or `scripts/deploy-frontend.sh` (build, rsync). Backend first. |
-| `mobile-release.yml` | push to `main` touching `apps/mobile` or shared utils → Android to Play **internal**; GitHub release → Android + iOS, attached to the release; manual run | builds, signs, uploads. iOS only on a release or a manual run. |
+| `mobile-release.yml` | push to `main` touching `apps/mobile` or shared utils → Android to Play **internal** + iOS to **TestFlight**; GitHub release → both, attached to the release; manual run | builds, signs, uploads. Build numbers: max(store's next free, app.json) (`scripts/play.sh`, `scripts/asc.sh`). |
 
 ## How the secrets flow
 
@@ -22,7 +22,11 @@ Proton Pass vault "SpentOwl CI"
   ├─ Tailscale CI         oauth_client_id, oauth_secret
   │                       (copy of Dev Keys → folder "Tailscale" → "Tailscale taild8dbdb GitHub CI",
   │                        the master; Proton's per-item token grant fails, so CI reads a copy)
-  └─ App Store Connect    key_id, issuer_id, key_p8_b64, dist_cert_p12_b64, dist_cert_password   (iOS, later)
+  └─ App Store Connect    key_id, issuer_id, key_p8_b64, dist_cert_p12_b64, dev_cert_p12_b64,
+                          dist_cert_password (one password for both p12s)
+                          (team API key "SpentOwl CI", Admin, key 6P88FPM952; Apple Distribution
+                           + Apple Development certs made for CI on 2026-12-07, expire 2027-12-07;
+                           archive signs with Development, the export re-signs with Distribution)
 ```
 
 To add a secret: add a field to an item in "SpentOwl CI" and one line to the
@@ -73,8 +77,13 @@ pass-cli item view "pass://Dev Keys/SpentOwl GitHub CI token (PROTON_PASS_TOKEN)
 for s in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do gh secret delete "$s" -R Sonal-19/finance-tracker; done
 ```
 
-4. **iOS (later)**: an item "App Store Connect" in "SpentOwl CI" with the five
-   fields above (`base64 -i AuthKey_XXXX.p8`, `base64 -i dist.p12`).
+4. **iOS (done 2026-12-07)**: item "App Store Connect" in "SpentOwl CI" with the
+   six fields above. The certs' private keys exist only in those p12s. Before
+   2027-12-07, make new DISTRIBUTION and DEVELOPMENT certs (ASC API
+   `POST /v1/certificates` with a CSR, or Xcode → Settings → Accounts), export
+   them as p12s and replace `dist_cert_p12_b64`, `dev_cert_p12_b64` and
+   `dist_cert_password`. Set the repo variable `IOS_UPLOAD=false` to build
+   without uploading to TestFlight.
 
 Renewing the token (before 2027-12-06):
 `pass-cli personal-access-token renew --personal-access-token-name spentowl-github-ci --expiration 1y`

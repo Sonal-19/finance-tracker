@@ -1,8 +1,8 @@
-import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 import { Donut } from "@/components/native/donut";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import {
@@ -287,11 +287,10 @@ export function CalendarModule(props: {
                   style={[
                     styles.calDay,
                     { backgroundColor: fill },
-                    d === today &&
-                      !inActive && {
-                        borderWidth: 1.5,
-                        borderColor: c.primary,
-                      },
+                    ((d === today && !inActive) || ringed) && {
+                      borderWidth: 1.5,
+                      borderColor: c.primary,
+                    },
                   ]}
                 >
                   <Text style={[styles.calNum, { color: fg }]}>

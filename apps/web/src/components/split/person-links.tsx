@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
+import { LinkQrButton, LinkQrSheet } from "@/components/common/link-qr-sheet";
 import { Button } from "@/components/ui/button";
 import {
   type PersonShare,
@@ -37,6 +38,7 @@ export function PersonLinks({
   // Start a new link with the UPI details of any earlier link.
   const { data: bookLinks = [] } = useShares();
   const del = useDeletePersonShare();
+  const [qrFor, setQrFor] = useState<PersonShare | null>(null);
   const [sheet, setSheet] = useState<{
     open: boolean;
     editing: PersonShare | null;
@@ -107,6 +109,7 @@ export function PersonLinks({
               >
                 <Copy />
               </Button>
+              <LinkQrButton onClick={() => setQrFor(s)} />
               <Button variant="ghost" size="icon" asChild>
                 <a
                   href={personShareUrl(s.token)}
@@ -155,6 +158,14 @@ export function PersonLinks({
         editing={sheet.editing}
         lastUpi={lastUpi}
         onClose={() => setSheet((s) => ({ ...s, open: false }))}
+      />
+      <LinkQrSheet
+        open={!!qrFor}
+        onOpenChange={(o) => !o && setQrFor(null)}
+        url={qrFor ? personShareUrl(qrFor.token) : ""}
+        message={qrFor?.message ?? null}
+        upiId={qrFor?.upiId}
+        payeeName={qrFor?.payeeName}
       />
     </SectionCard>
   );

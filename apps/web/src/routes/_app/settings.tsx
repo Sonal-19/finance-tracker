@@ -20,6 +20,7 @@ import {
   DangerZoneCard,
   PasswordCard,
 } from "@/components/settings/security-cards";
+import { SharingCard } from "@/components/settings/sharing-card";
 import { ShortcutsCard } from "@/components/settings/shortcuts-card";
 import { Button } from "@/components/ui/button";
 
@@ -43,6 +44,7 @@ function SettingsPage() {
       <AppearanceCard />
       <DashboardCard />
       <GesturesCard />
+      <SharingCard />
       <ShortcutsCard />
       <AppCard />
       <PasskeysCard />

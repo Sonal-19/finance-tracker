@@ -1,5 +1,4 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
   Alert,
   Pressable,
@@ -8,8 +7,10 @@ import {
   Text,
   View,
 } from "react-native";
+import { EmptyAction } from "@/components/empty-action";
 import { ClaimList, LinkList } from "@/components/link-list";
 import { PullRefresh } from "@/components/pull-refresh";
+import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
   Avatar,
   Card,
@@ -303,6 +304,9 @@ export default function PersonScreen() {
               : (q.error?.message ?? "No bills or payments yet.")}
           </Empty>
         )}
+        {!q.isPending && !q.error && !q.data?.activity.length ? (
+          <EmptyAction label="Add a bill" href={`/bill?personId=${id}`} />
+        ) : null}
 
         <LinkList
           links={(links.data ?? []).filter((l) => l.personId === id)}

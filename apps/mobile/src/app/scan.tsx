@@ -36,6 +36,7 @@ import { forgetReceiptImage } from "@/lib/receipt";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { useLatest } from "@/lib/use-latest";
 
 /**
  * Receipt scan, all on the iPhone: VisionKit's document camera (or a photo),
@@ -100,8 +101,7 @@ function Scanner() {
   const reviewing = phase === "review" || phase === "saved";
 
   // ── cropping: always fitted into the area the photo is in now ────────
-  const areaRef = useRef(readingArea);
-  areaRef.current = reviewing ? reviewArea : readingArea;
+  const areaRef = useLatest(reviewing ? reviewArea : readingArea);
   const cropper = useCrop(() => areaRef.current, reduce);
   const { take, read } = useScanFlow(p.source, reduce, {
     area: () => readingArea,

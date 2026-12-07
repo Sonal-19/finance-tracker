@@ -146,9 +146,11 @@ const tween = (
   easing: (t: number) => number = Easing.linear,
 ) =>
   new Promise<void>((resolve) => {
-    sv.value = withTiming(value, { duration: ms, easing }, () => {
-      scheduleOnRN(resolve);
-    });
+    sv.set(
+      withTiming(value, { duration: ms, easing }, () => {
+        scheduleOnRN(resolve);
+      }),
+    );
   });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const pop = () => haptic("select");
@@ -250,12 +252,14 @@ function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
       if (kind !== "auto") return;
       for (let i = 0; i < 4; i++) {
         if ((prev ?? 0) < at[i]! && v >= at[i]!) {
-          dots[i]!.value = withSpring(1, { damping: 7, stiffness: 260 });
-          sparks[i]!.value = 0;
-          sparks[i]!.value = withTiming(1, {
-            duration: 700,
-            easing: Easing.out(Easing.quad),
-          });
+          dots[i]!.set(withSpring(1, { damping: 7, stiffness: 260 }));
+          sparks[i]!.set(0);
+          sparks[i]!.set(
+            withTiming(1, {
+              duration: 700,
+              easing: Easing.out(Easing.quad),
+            }),
+          );
           scheduleOnRN(pop);
         }
       }
@@ -284,7 +288,7 @@ function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
     const fadeOut = (sv: SharedValue<number>) =>
       tween(sv, 0, ms * 0.55, Easing.out(Easing.cubic));
     if (kind === "undo") {
-      layerOp.value = 1;
+      layerOp.set(1);
       job.commit();
       const up = (sv: SharedValue<number>, v = 1) =>
         tween(sv, v, ms * 0.6, Easing.out(Easing.cubic));
@@ -304,15 +308,15 @@ function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
 
     if (kind === "auto") {
       void tween(dim, 1, 420, Easing.out(Easing.cubic));
-      outline.value = 1;
+      outline.set(1);
       await tween(traced, 1, 760, Easing.inOut(Easing.cubic));
       // A breath: the finished outline pulses once.
       await tween(outline, 1.35, 90);
       await tween(outline, 1, 90);
-      ghostOp.value = 1;
+      ghostOp.set(1);
     }
     // The layer shows exactly what the photo shows inside the outline.
-    layerOp.value = 1;
+    layerOp.set(1);
     job.commit();
     await wait(16);
     void fadeOut(dim);
@@ -498,15 +502,22 @@ function Corner(props: {
   );
 }
 
+/** A fixed pseudo-random 0–1 per speck and use: looks random, but the
+ * same every render (render stays pure, no `Math.random`). */
+const jitter = (k: number, salt: number) => {
+  const x = Math.sin(k * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 /** A burst of glowing specks from a corner as it pops. */
 function Sparks(props: { x: number; y: number; p: SharedValue<number> }) {
   const specks = useMemo(
     () =>
       Array.from({ length: SPARKS }, (_, k) => ({
-        a: (k / SPARKS) * Math.PI * 2 + Math.random() * 0.7,
-        d: 18 + Math.random() * 26,
-        s: 2.5 + Math.random() * 3,
-        c: GLOW[Math.floor(Math.random() * GLOW.length)]!,
+        a: (k / SPARKS) * Math.PI * 2 + jitter(k, 1) * 0.7,
+        d: 18 + jitter(k, 2) * 26,
+        s: 2.5 + jitter(k, 3) * 3,
+        c: GLOW[Math.floor(jitter(k, 4) * GLOW.length)]!,
       })),
     [],
   );

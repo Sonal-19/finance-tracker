@@ -1,5 +1,6 @@
 import type { AiPatch, Scan } from "@/lib/receipt";
 import type { FieldKey } from "@/lib/scan-store";
+import { fromYmd } from "@/lib/ymd";
 import type { ReceiptImage } from "../../../modules/ft-native";
 
 /** The assistant glow, same as the web's scan-fx. Decorative only (never
@@ -23,10 +24,6 @@ export type FieldGroup = {
   color: string;
 };
 
-export const fromYmd = (s: string) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1, 12);
-};
 export const prettyDate = (s: string) =>
   fromYmd(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 

@@ -9,13 +9,13 @@ import {
   SectionLabel,
   ui,
 } from "@/components/ui";
+import { showActionSheet } from "@/lib/action-sheet";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { accountTypeLabel } from "@/lib/icons";
 import { type Account, useAccountAction } from "@/lib/manage";
 import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
-import { showActionSheet } from "@/lib/action-sheet";
 
 /** Payment methods (accounts): balances, default, archive. */
 export default function AccountsScreen() {

@@ -109,6 +109,10 @@ jobs:
       - name: Load secrets (Proton Pass)
         id: pass
         uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
+        # Pinned: "latest" asks the GitHub API unauthenticated, which shared
+        # runners hit the rate limit on (HTTP 403). Bump by hand.
+        with:
+          version: 2.8.1
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           TS_OAUTH_CLIENT_ID: pass://SpentOwl CI/Tailscale CI/oauth_client_id

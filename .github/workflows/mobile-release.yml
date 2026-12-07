@@ -4,8 +4,8 @@
 #     → Android .aab (Play) + .apk (sideload) and iOS .ipa are built from
 #       apps/mobile/app.json and attached to that release.
 #   Push to main touching the mobile app
-#     → Android .aab uploaded to Play (internal track) + .aab/.apk as
-#       workflow artifacts (14 days). iOS is not built on push.
+#     → Android .aab uploaded to Play (internal track) and iOS .ipa uploaded
+#       to TestFlight, both also kept as workflow artifacts (14 days).
 #   Actions → Mobile release → Run workflow
 #     → the same builds as workflow artifacts (14 days), for a test build.
 #
@@ -17,12 +17,15 @@
 #   Android  pass://SpentOwl CI/Android upload key/{keystore_b64, store_password, key_alias, key_password}
 #            (keystore_b64 = base64 of ~/.android-keys/spentowl-upload.jks)
 #   iOS      pass://SpentOwl CI/App Store Connect/{key_id, issuer_id, key_p8_b64,
-#            dist_cert_p12_b64, dist_cert_password}   API key (Admin) + "Apple Distribution" cert
+#            dist_cert_p12_b64, dev_cert_p12_b64, dist_cert_password}   team API key "SpentOwl CI"
+#            (Admin) + CI's "Apple Distribution" and "Apple Development" certs (both
+#            expire 2027-12-07; one password for both p12s)
 # Store uploads (skipped when unset):
 #   vars.GCP_WIF_PROVIDER + vars.GCP_PLAY_SERVICE_ACCOUNT  → upload the .aab to Play
 #       (track vars.PLAY_TRACK, default internal; Workload Identity Federation, no JSON key)
 #       Set both with `bun play:setup` (apps/mobile/scripts/setup-play-ci.sh).
-#   vars.IOS_UPLOAD = true  → also upload the .ipa to App Store Connect (TestFlight)
+#   iOS always uploads to TestFlight when STORE_UPLOAD is true (set vars.IOS_UPLOAD
+#   to false to stop it).
 
 name: Mobile release
 
@@ -146,6 +149,10 @@ jobs:
       - name: Load signing secrets (Proton Pass)
         id: pass
         uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
+        # Pinned: "latest" asks the GitHub API unauthenticated, which shared
+        # runners hit the rate limit on (HTTP 403). Bump by hand.
+        with:
+          version: 2.8.1
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           KEYSTORE_B64: pass://SpentOwl CI/Android upload key/keystore_b64
@@ -211,9 +218,8 @@ jobs:
         run: apps/mobile/scripts/play.sh upload "${{ steps.out.outputs.aab }}" "${{ vars.PLAY_TRACK || 'internal' }}"
 
   ios:
-    # Not on push: the iOS build is slow (macOS minutes) and needs signing.
     needs: ci
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.platform != 'android')
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
     runs-on: macos-26
     timeout-minutes: 90
     environment: production
@@ -234,42 +240,34 @@ jobs:
         working-directory: .
         run: bun install --frozen-lockfile
 
-      - name: Version
-        id: version
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          name=$(bun scripts/app-version.ts name ios)
-          build=$(bun scripts/app-version.ts build-number ios)
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          {
-            echo "### iOS $name ($build)"
-            if [[ -n "$TAG" && "${TAG#v}" != "$name" ]]; then
-              echo
-              echo "⚠️ Release tag \`$TAG\` does not match the iOS version $name in app.json."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Load signing secrets (Proton Pass)
         id: pass
         uses: protonpass/load-secret-action@e51765b8ef320ff9304a1f6523737714b67c5ddf # main; the v1 tags ship without dist/
+        # Pinned: "latest" asks the GitHub API unauthenticated, which shared
+        # runners hit the rate limit on (HTTP 403). Bump by hand.
+        with:
+          version: 2.8.1
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
           ASC_KEY_ID: pass://SpentOwl CI/App Store Connect/key_id
           ASC_ISSUER_ID: pass://SpentOwl CI/App Store Connect/issuer_id
           ASC_KEY_P8_B64: pass://SpentOwl CI/App Store Connect/key_p8_b64
           CERT_B64: pass://SpentOwl CI/App Store Connect/dist_cert_p12_b64
+          DEV_CERT_B64: pass://SpentOwl CI/App Store Connect/dev_cert_p12_b64
           CERT_PASSWORD: pass://SpentOwl CI/App Store Connect/dist_cert_password
 
-      - name: Signing (API key + distribution certificate)
+      # Archive signs with Apple Development (automatic signing won't take a
+      # Distribution identity), the export re-signs with Apple Distribution.
+      # Both certs are fixed ones from Proton Pass, so Xcode never mints new ones.
+      - name: Signing (API key + development and distribution certificates)
         env:
           ASC_KEY_P8_B64: ${{ steps.pass.outputs.ASC_KEY_P8_B64 }}
           CERT_B64: ${{ steps.pass.outputs.CERT_B64 }}
+          DEV_CERT_B64: ${{ steps.pass.outputs.DEV_CERT_B64 }}
           CERT_PASSWORD: ${{ steps.pass.outputs.CERT_PASSWORD }}
         run: |
-          if [[ -z "$ASC_KEY_P8_B64" || -z "$CERT_B64" ]]; then
-            echo "::error::The App Store Connect item in Proton Pass must have key_p8_b64 and dist_cert_p12_b64."
+          if [[ -z "$ASC_KEY_P8_B64" || -z "$CERT_B64" || -z "$DEV_CERT_B64" ]]; then
+            echo "::error::The App Store Connect item in Proton Pass must have key_p8_b64, dist_cert_p12_b64 and dev_cert_p12_b64."
             exit 1
           fi
           mkdir -p "$(dirname "$ASC_KEY_PATH")"
@@ -280,10 +278,46 @@ jobs:
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$kc_pass" "$keychain"
           echo "$CERT_B64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
-          security import "$RUNNER_TEMP/dist.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          echo "$DEV_CERT_B64" | base64 --decode > "$RUNNER_TEMP/dev.p12"
+          for p12 in dist dev; do
+            security import "$RUNNER_TEMP/$p12.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          done
           security set-key-partition-list -S apple-tool:,apple: -k "$kc_pass" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/dist.p12"
+          read -ra existing <<< "$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          rm "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/dev.p12"
+
+      # max(next free build on App Store Connect, buildNumber in app.json),
+      # like Android's versionCode. Pull a skipped-ahead number back with
+      # `bun app:version sync ios <n>`.
+      - name: Version
+        id: version
+        env:
+          ASC_KEY_ID: ${{ steps.pass.outputs.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ steps.pass.outputs.ASC_ISSUER_ID }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          name=$(bun scripts/app-version.ts name ios)
+          repo=$(bun scripts/app-version.ts build-number ios)
+          asc=$(scripts/asc.sh next-build-number)
+          build=$(( asc > repo ? asc : repo ))
+          if [[ $build != "$repo" ]]; then
+            bun scripts/app-version.ts set ios "$name" "$build"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          {
+            echo "### iOS $name ($build)"
+            echo "App Store Connect next free: $asc · app.json: $repo"
+            if [[ $build != "$repo" ]]; then
+              echo
+              echo "The repo is behind App Store Connect. Run \`bun app:version sync ios $build\` and commit."
+            fi
+            if [[ -n "$TAG" && "${TAG#v}" != "$name" ]]; then
+              echo
+              echo "⚠️ Release tag \`$TAG\` does not match the iOS version $name in app.json."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate the native project
         run: |
@@ -305,7 +339,7 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" \
+            CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM=8TS6Q6LYTG \
             archive | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "^(\*\*|error|warning: .*sign)" || true
           test -d "$RUNNER_TEMP/SpentOwl.xcarchive" || { tail -200 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
@@ -342,7 +376,7 @@ jobs:
           ipa=$(find "$RUNNER_TEMP/export-export" -name '*.ipa' | head -1)
           cp "$ipa" "dist/SpentOwl-ios-${{ steps.version.outputs.name }}-${{ steps.version.outputs.build }}.ipa"
           ls -la dist
-          if [[ "$STORE_UPLOAD" == "true" && "${{ vars.IOS_UPLOAD }}" == "true" ]]; then
+          if [[ "$STORE_UPLOAD" == "true" && "${{ vars.IOS_UPLOAD }}" != "false" ]]; then
             export_ipa upload
             echo "Uploaded to App Store Connect (TestFlight)." >> "$GITHUB_STEP_SUMMARY"
           fi

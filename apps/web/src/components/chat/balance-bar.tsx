@@ -7,10 +7,10 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { upiLink } from "@/hooks/use-shares";
 import type { RoomBalance } from "@/lib/chat/chat-api";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { upiLink } from "$/lib/utils/upi";
 
 const settled = (n: number) => Math.abs(n) < 1;
 

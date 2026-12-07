@@ -4,10 +4,10 @@ import {
   type RouterAction,
   useQuickActionRouting,
 } from "expo-quick-actions/router";
-import type { NativeStackNavigationOptions } from "expo-router";
 import {
   DarkTheme,
   DefaultTheme,
+  type NativeStackNavigationOptions,
   router,
   Stack,
   type Theme,
@@ -19,17 +19,18 @@ import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActionSheetHost } from "@/components/action-sheet-host";
 import { ForceUpdate } from "@/components/force-update";
+import { PromptHost } from "@/components/prompt-host";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
+import { clearDrafts } from "@/lib/drafts";
 import { formatAmount } from "@/lib/format";
 import { clearOutbox } from "@/lib/outbox";
 import { ANDROID } from "@/lib/platform";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
+import { forgetReceiptImage } from "@/lib/receipt";
 import { useSession } from "@/lib/session";
 import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
-import { clearDrafts } from "@/lib/drafts";
-import { forgetReceiptImage } from "@/lib/receipt";
 import { shareSession, usePendingOpen, useWidgetSync } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useThemeSync } from "@/lib/theme-sync";
@@ -315,6 +316,7 @@ export default function RootLayout() {
             </Stack.Protected>
           </Stack>
           <ActionSheetHost />
+          <PromptHost />
           {/* Over everything, signed in or not: a store version is out. */}
           <ForceUpdate />
         </ThemeProvider>

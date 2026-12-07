@@ -1,5 +1,5 @@
-import { SymbolView } from "@/components/symbol";
 import { StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
 import type { ShownMessage } from "@/lib/chat";
 import { formatAmount, formatDay } from "@/lib/format";
 import { useColors } from "@/lib/theme";

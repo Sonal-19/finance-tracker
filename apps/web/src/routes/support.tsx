@@ -11,7 +11,8 @@ function Support() {
       <p>
         Something not working, or an idea? Email{" "}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and mention your
-        username and the app version (iPhone or Android app: Settings → bottom of the page).
+        username and the app version (iPhone or Android app: Settings → bottom
+        of the page).
       </p>
 
       <h2>Common questions</h2>
@@ -32,8 +33,8 @@ function Support() {
         <strong>How do I delete my account?</strong> iPhone or Android app:
         Settings → Delete account. Web: Settings. It removes everything for
         good. Can't sign in? Email{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from your account
-        email and we'll delete it for you.
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from your
+        account email and we'll delete it for you.
       </p>
       <p>
         Read the <Link to="/privacy">privacy policy</Link>.

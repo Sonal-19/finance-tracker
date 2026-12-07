@@ -382,7 +382,7 @@ async function loadScanConfig() {
 export async function detectPaper(uri: string): Promise<Quad | null> {
   try {
     const q = await FtNative?.detectReceipt(uri);
-    if (!q || q.length !== 8) return null;
+    if (q?.length !== 8) return null;
     return [
       [q[0]!, q[1]!],
       [q[2]!, q[3]!],

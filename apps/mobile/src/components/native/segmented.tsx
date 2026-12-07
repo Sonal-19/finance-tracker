@@ -1,7 +1,7 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
-import { haptic } from "@/lib/haptics";
 import type { StyleProp, ViewStyle } from "react-native";
+import { haptic } from "@/lib/haptics";
 
 /**
  * A segmented control: SwiftUI's segmented Picker on iOS, Material 3

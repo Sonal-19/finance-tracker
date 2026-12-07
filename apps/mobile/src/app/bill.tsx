@@ -1,8 +1,6 @@
-import { Segmented } from "@/components/native/segmented";
-import { DateField } from "@/components/native/date-field";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -13,6 +11,9 @@ import {
   View,
 } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
+import { DateField } from "@/components/native/date-field";
+import { Segmented } from "@/components/native/segmented";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import {
@@ -23,22 +24,17 @@ import {
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
+import { useCreateAndPick } from "@/lib/pick-return";
 import { useCategories, useTransaction } from "@/lib/queries";
 import { usePeople, useSplitGroups } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { fromYmd, toYmd } from "@/lib/ymd";
 import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 
 const ME = "me";
 const keyOf = (personId: number | null) =>
   personId === null ? ME : String(personId);
 const idOf = (key: string) => (key === ME ? null : Number(key));
-
-const toYmd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const fromYmd = (s: string) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1, 12);
-};
 
 const METHODS: { value: SplitMethod; label: string }[] = [
   { value: "equal", label: "Equally" },
@@ -89,33 +85,35 @@ export default function BillScreen() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const filled = useRef(false);
+  const newPerson = useCreateAndPick("person", (id) =>
+    setWho((w) => (w.includes(String(id)) ? w : [...w, String(id)])),
+  );
+  // Filled once from what arrives (adjusted during render, not in an
+  // effect). Picking a group again re-fills its members.
+  const [filled, setFilled] = useState(false);
+  const [fromFilled, setFromFilled] = useState(false);
 
   // A group bill starts with all its members.
   const group = groups.find((g) => g.id === groupId);
-  useEffect(() => {
-    if (!group || filled.current || editId) return;
-    filled.current = true;
+  if (group && !filled && !editId) {
+    setFilled(true);
     setWho([ME, ...group.members.map((m) => String(m.id))]);
-  }, [group, editId]);
+  }
 
   // Split an expense: start from what was recorded.
-  const fromFilled = useRef(false);
-  useEffect(() => {
-    const t = source.data;
-    if (!t || fromFilled.current) return;
-    fromFilled.current = true;
+  const t = source.data;
+  if (t && !fromFilled) {
+    setFromFilled(true);
     setDescription(t.note || t.category.name);
     setTotal(fromAmount(t.amount));
     setDate(t.date);
     setCategoryId(t.category.id);
-  }, [source.data]);
+  }
 
   // Edit: fill once from the saved bill.
-  useEffect(() => {
-    const s = existing.data;
-    if (!s || filled.current) return;
-    filled.current = true;
+  const s = existing.data;
+  if (s && !filled) {
+    setFilled(true);
     setDescription(s.description);
     setTotal(fromAmount(s.total));
     setDate(s.date);
@@ -133,7 +131,7 @@ export default function BillScreen() {
           ]),
         ),
       );
-  }, [existing.data]);
+  }
 
   const paise = toAmount(total);
   const shareValue = (k: string) =>
@@ -272,7 +270,7 @@ export default function BillScreen() {
   );
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -324,12 +322,12 @@ export default function BillScreen() {
           >
             {chip("none", "No group", groupId === null, () => {
               setGroupId(null);
-              filled.current = false;
+              setFilled(false);
             })}
             {groups.map((g) =>
               chip(String(g.id), g.name, groupId === g.id, () => {
                 haptic("select");
-                filled.current = false;
+                setFilled(false);
                 setGroupId(g.id);
               }),
             )}
@@ -345,6 +343,13 @@ export default function BillScreen() {
             toggle(String(x.id)),
           ),
         )}
+        {/* Someone new: add them without leaving the bill; they're ticked. */}
+        {groupId
+          ? null
+          : chip("new", "+ Add person", false, () => {
+              haptic("tap");
+              newPerson();
+            })}
       </View>
 
       <SectionLabel>PAID BY</SectionLabel>
@@ -433,6 +438,7 @@ export default function BillScreen() {
         value={categoryId}
         onChange={setCategoryId}
         autoLabel="Auto"
+        createType="debit"
       />
 
       {editId ? (
@@ -442,7 +448,7 @@ export default function BillScreen() {
           </Text>
         </Pressable>
       ) : null}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

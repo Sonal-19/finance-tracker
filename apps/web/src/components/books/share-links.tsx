@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
+import { LinkQrButton, LinkQrSheet } from "@/components/common/link-qr-sheet";
 import { Button } from "@/components/ui/button";
 import {
   type Share,
@@ -32,6 +33,7 @@ export function ShareLinks({
 }) {
   const { data: all = [] } = useShares();
   const del = useDeleteShare();
+  const [qrFor, setQrFor] = useState<Share | null>(null);
   const [sheet, setSheet] = useState<{ open: boolean; editing: Share | null }>({
     open: false,
     editing: null,
@@ -101,6 +103,7 @@ export function ShareLinks({
               >
                 <Copy />
               </Button>
+              <LinkQrButton onClick={() => setQrFor(s)} />
               <Button variant="ghost" size="icon" asChild>
                 <a
                   href={shareUrl(s.token)}
@@ -149,6 +152,14 @@ export function ShareLinks({
         editing={sheet.editing}
         lastUpi={all.find((s) => s.upiId)}
         onClose={() => setSheet((s) => ({ ...s, open: false }))}
+      />
+      <LinkQrSheet
+        open={!!qrFor}
+        onOpenChange={(o) => !o && setQrFor(null)}
+        url={qrFor ? shareUrl(qrFor.token) : ""}
+        message={qrFor?.message ?? null}
+        upiId={qrFor?.upiId}
+        payeeName={qrFor?.payeeName}
       />
     </SectionCard>
   );

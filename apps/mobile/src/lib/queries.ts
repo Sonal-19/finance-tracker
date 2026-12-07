@@ -49,6 +49,11 @@ export const refreshLocal = () =>
 
 const PAGE = 50;
 
+/** One page of the plain transaction list; its rows are `Txn`. */
+const fetchPage = (offset = 0) =>
+  call(api.transactions.get({ query: { limit: PAGE, offset } }));
+const fetchCategories = () => call(api.categories.get());
+
 export const useMe = () =>
   useQuery({
     queryKey: ["me"],
@@ -94,8 +99,7 @@ export const useBudget = () =>
 export const useCategories = () =>
   useQuery({
     queryKey: ["categories"],
-    queryFn: () =>
-      either(() => call(api.categories.get()), localApi.categories),
+    queryFn: () => either(fetchCategories, localApi.categories),
     staleTime: 5 * 60_000,
   });
 
@@ -125,10 +129,7 @@ export function useTransactions() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       either(
-        () =>
-          call(
-            api.transactions.get({ query: { limit: PAGE, offset: pageParam } }),
-          ),
+        () => fetchPage(pageParam),
         () => localApi.transactions(pageParam, PAGE),
       ),
     getNextPageParam: (last, _all, offset) =>
@@ -248,12 +249,10 @@ type TxnPage = Awaited<ReturnType<typeof fetchPage>>;
 export type Txn = NonNullable<
   Awaited<ReturnType<typeof fetchPage>>
 >["items"][number];
-const fetchPage = () => call(api.transactions.get({ query: {} }));
 
 export type Category = NonNullable<
   Awaited<ReturnType<typeof fetchCategories>>
 >[number];
-const fetchCategories = () => call(api.categories.get());
 
 export type TxnInput = {
   type: "credit" | "debit";

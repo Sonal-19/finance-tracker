@@ -1,5 +1,3 @@
-import { DateField } from "@/components/native/date-field";
-import { SymbolView } from "@/components/symbol";
 import type { ComponentRef, RefObject } from "react";
 import {
   Pressable,
@@ -10,6 +8,8 @@ import {
   View,
 } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
+import { DateField } from "@/components/native/date-field";
+import { SymbolView } from "@/components/symbol";
 import { MenuRow } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
@@ -18,13 +18,14 @@ import {
   toAmount,
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useCreateAndPick } from "@/lib/pick-return";
 import { useAccounts, useCategories } from "@/lib/queries";
-import { type FieldKey, toYmd, useScanStore } from "@/lib/scan-store";
+import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { fromYmd, toYmd } from "@/lib/ymd";
 import { onColor } from "$/lib/utils/theme";
 import { Landing } from "./fx";
-import { fromYmd } from "./geometry";
 
 export type FieldTargets = RefObject<
   Record<FieldKey, ComponentRef<typeof View> | null>
@@ -41,6 +42,9 @@ export function ReviewCard(props: {
   const c = useColors();
   const guest = useIsGuest();
   const s = useScanStore();
+  const newAccount = useCreateAndPick("account", (accountId) =>
+    s.set({ accountId }),
+  );
   const cats = useCategories();
   const accounts = useAccounts();
   const { tint, reduce, targets } = props;
@@ -137,6 +141,7 @@ export function ReviewCard(props: {
         categories={categories}
         value={s.categoryId}
         onChange={(categoryId) => s.set({ categoryId })}
+        createType="debit"
       />
       {scan.account && s.accountId === scan.account.id ? (
         <Reason icon="creditcard" text={scan.account.reason} />
@@ -159,6 +164,10 @@ export function ReviewCard(props: {
                 label: a.name,
               }))}
               onChange={(v) => s.set({ accountId: Number(v) })}
+              create={{
+                label: "New payment method",
+                onPress: () => newAccount(),
+              }}
             />
             <View style={[styles.line, { backgroundColor: c.border }]} />
           </>

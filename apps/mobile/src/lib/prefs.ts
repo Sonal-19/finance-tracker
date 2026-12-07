@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { SharePrefs } from "$/lib/utils/share";
 
 /**
  * Device-only preferences (the web keeps its equivalents in
@@ -11,6 +12,8 @@ type Prefs = {
   swipe: boolean;
   /** Keep today's spending on the Lock Screen / Dynamic Island. */
   liveActivity: boolean;
+  /** Share choices without an account (with one they're in user_config). */
+  guestShare: Partial<SharePrefs>;
   set: (patch: Partial<Omit<Prefs, "set">>) => void;
 };
 
@@ -20,6 +23,7 @@ export const usePrefs = create<Prefs>()(
       haptics: true,
       swipe: true,
       liveActivity: false,
+      guestShare: {},
       set: (patch) => set(patch),
     }),
     {

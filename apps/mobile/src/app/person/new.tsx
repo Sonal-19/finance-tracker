@@ -1,9 +1,11 @@
-import { Segmented } from "@/components/native/segmented";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Segmented } from "@/components/native/segmented";
+import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
+import { handBack, idOf } from "@/lib/pick-return";
 import {
   RELATIONS,
   type Relation,
@@ -19,7 +21,8 @@ import { useColors } from "@/lib/theme";
  */
 export default function NewPerson() {
   const c = useColors();
-  const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
+  const p = useLocalSearchParams<{ id?: string; pick?: string }>();
+  const id = Number(p.id) || 0;
   const existing = usePeople().data?.find((p) => p.id === id);
   const save = useSavePerson();
   const tagPerson = useTagPerson();
@@ -46,7 +49,12 @@ export default function NewPerson() {
     mode === "username"
       ? /^@?[a-zA-Z0-9_]{3,20}$/.test(username.trim())
       : name.trim().length > 0;
-  const done = { onSuccess: () => router.back() };
+  const done = {
+    onSuccess: (row: unknown) => {
+      if (!id) handBack(p.pick, idOf(row));
+      router.back();
+    },
+  };
   const submit = () => {
     if (!canSave) return;
     if (mode === "username") tagPerson.mutate(username.trim(), done);
@@ -63,7 +71,7 @@ export default function NewPerson() {
   };
 
   return (
-    <ScrollView
+    <SheetScrollView
       style={{ backgroundColor: c.background }}
       contentContainerStyle={ui.sheet}
       keyboardShouldPersistTaps="handled"
@@ -167,7 +175,7 @@ export default function NewPerson() {
           </View>
         </>
       )}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 

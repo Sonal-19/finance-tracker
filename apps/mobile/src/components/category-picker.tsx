@@ -1,4 +1,3 @@
-import { SymbolView } from "@/components/symbol";
 import { useMemo, useState } from "react";
 import {
   FlatList,
@@ -10,7 +9,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { useCreateAndPick } from "@/lib/pick-return";
+import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 import { EntityIcon } from "./ui";
 
@@ -36,9 +39,29 @@ export function CategoryPicker(props: {
   value: number | null;
   onChange: (id: number | null) => void;
   autoLabel?: string;
+  /** Offer "New category" of this type; the new one is picked on save. */
+  createType?: "debit" | "credit";
 }) {
   const c = useColors();
   const [open, setOpen] = useState(false);
+  const openCreate = useCreateAndPick("category", (id) => {
+    haptic("success");
+    props.onChange(id);
+  });
+  const create = props.createType
+    ? (name?: string) => {
+        haptic("tap");
+        const go = () =>
+          openCreate({
+            type: props.createType!,
+            ...(name ? { name } : {}),
+          });
+        if (!open) return go();
+        // A sheet can't open over the closing modal: wait for it.
+        setOpen(false);
+        setTimeout(go, 350);
+      }
+    : undefined;
   const sorted = useMemo(
     () =>
       [...props.categories].sort(
@@ -114,6 +137,9 @@ export function CategoryPicker(props: {
             onPress={() => pick(x.id)}
           />
         ))}
+        {create ? (
+          <Chip label="+ New" on={false} onPress={() => create()} />
+        ) : null}
       </ScrollView>
 
       <Modal
@@ -127,6 +153,7 @@ export function CategoryPicker(props: {
           value={props.value}
           autoLabel={props.autoLabel}
           onPick={pick}
+          onCreate={create}
           onClose={() => setOpen(false)}
         />
       </Modal>
@@ -184,9 +211,12 @@ function Grid(props: {
   value: number | null;
   autoLabel?: string;
   onPick: (id: number | null) => void;
+  onCreate?: (name?: string) => void;
   onClose: () => void;
 }) {
   const c = useColors();
+  // Android shows the modal full screen, edge to edge: clear the status bar.
+  const top = useSafeAreaInsets().top;
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -197,15 +227,34 @@ function Grid(props: {
 
   return (
     <View style={[styles.sheet, { backgroundColor: c.background }]}>
-      <View style={styles.sheetHead}>
-        <Text style={[styles.sheetTitle, { color: c.foreground }]}>
+      <View style={[styles.sheetHead, ANDROID && { paddingTop: top + 12 }]}>
+        {ANDROID ? (
+          // Material: close on the leading edge, like the form sheets.
+          <Pressable
+            hitSlop={12}
+            onPress={props.onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <SymbolView name="xmark" size={22} tintColor={c.foreground} />
+          </Pressable>
+        ) : null}
+        <Text
+          style={[
+            styles.sheetTitle,
+            { color: c.foreground },
+            ANDROID && { flex: 1, marginLeft: 16 },
+          ]}
+        >
           Category
         </Text>
-        <Pressable hitSlop={12} onPress={props.onClose}>
-          <Text style={{ color: c.primary, fontSize: 17, fontWeight: "600" }}>
-            Done
-          </Text>
-        </Pressable>
+        {ANDROID ? null : (
+          <Pressable hitSlop={12} onPress={props.onClose}>
+            <Text style={{ color: c.primary, fontSize: 17, fontWeight: "600" }}>
+              Done
+            </Text>
+          </Pressable>
+        )}
       </View>
       <View style={[styles.search, { backgroundColor: c.surface }]}>
         <SymbolView name="magnifyingglass" size={16} tintColor={c.muted} />
@@ -254,9 +303,51 @@ function Grid(props: {
           ) : undefined
         }
         ListEmptyComponent={
-          <Text style={[styles.none, { color: c.muted }]}>
-            No category matches “{q.trim()}”
-          </Text>
+          <View style={{ alignItems: "center", gap: 14 }}>
+            <Text style={[styles.none, { color: c.muted }]}>
+              No category matches “{q.trim()}”
+            </Text>
+            {props.onCreate ? (
+              <Pressable
+                onPress={() => props.onCreate?.(q.trim())}
+                style={[styles.createBtn, { backgroundColor: c.primary }]}
+                accessibilityRole="button"
+              >
+                <Text
+                  style={{
+                    color: c.onPrimary,
+                    fontSize: 16,
+                    fontWeight: "600",
+                  }}
+                >
+                  Create “{q.trim()}”
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        }
+        ListFooterComponent={
+          props.onCreate && shown.length ? (
+            <Pressable
+              onPress={() => props.onCreate?.(q.trim() || undefined)}
+              style={({ pressed }) => [
+                styles.autoRow,
+                { backgroundColor: c.card, opacity: pressed ? 0.6 : 1 },
+              ]}
+              accessibilityRole="button"
+            >
+              <SymbolView
+                name="plus.circle.fill"
+                size={20}
+                tintColor={c.primary}
+              />
+              <Text
+                style={{ color: c.primary, fontSize: 16, fontWeight: "600" }}
+              >
+                New category
+              </Text>
+            </Pressable>
+          ) : undefined
         }
         renderItem={({ item }) => {
           const on = item.id === props.value;
@@ -362,4 +453,5 @@ const styles = StyleSheet.create({
   },
   cellText: { fontSize: 12, textAlign: "center" },
   none: { textAlign: "center", marginTop: 40, fontSize: 15 },
+  createBtn: { borderRadius: 999, paddingHorizontal: 20, paddingVertical: 12 },
 });

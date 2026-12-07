@@ -1,4 +1,5 @@
 import { snakeCase } from "drizzle-orm/pg-core";
+import { SHARE_DEFAULTS, type SharePrefs } from "$/lib/utils/share";
 import type { ShortcutMap } from "$/lib/utils/shortcuts";
 import type {
   DarkStyle,
@@ -70,6 +71,12 @@ export const USER_CONFIG = {
     /** Swiping a row sideways shows its actions (Edit, Delete…). */
     SWIPE: "on" as OnOff,
   },
+  /** What Share on a transaction or a balance sends, so it's one tap:
+   * FORMAT photo / text / both, TEMPLATE the picture's look ("theme" =
+   * the app's current mode), and AMOUNT / NOTE / CATEGORY / DATE shown or
+   * hidden (on the picture and in the text). The share screen can still
+   * change any of them for one share. */
+  SHARE: { ...SHARE_DEFAULTS } as SharePrefs,
 };
 
 export type UserConfig = typeof USER_CONFIG;

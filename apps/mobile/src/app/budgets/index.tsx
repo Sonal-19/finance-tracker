@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { EmptyAction } from "@/components/empty-action";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -170,7 +171,10 @@ export default function BudgetsScreen() {
                 ))}
               </Card>
             ) : (
-              <Empty>No category budgets yet. Tap Add to set one.</Empty>
+              <>
+                <Empty>No category budgets yet.</Empty>
+                <EmptyAction label="Set a budget" href="/budgets/edit" />
+              </>
             )}
           </>
         ) : null}

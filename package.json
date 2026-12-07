@@ -6,9 +6,10 @@
     "dev": "bun run --if-present --workspaces --parallel dev",
     "build": "bun run --if-present --workspaces --parallel build",
     "typecheck": "bun run --if-present --workspaces --parallel typecheck",
-    "lint": "biome lint .",
+    "lint": "biome check . && bun run --cwd apps/mobile lint",
+    "lint:fix": "biome check --write . && bun run --cwd apps/mobile lint --fix",
     "format": "biome format --write .",
-    "check": "biome check .",
+    "check": "bun run lint && bun run typecheck",
     "app:version": "bun apps/mobile/scripts/app-version.ts",
     "version:android": "bun apps/mobile/scripts/app-version.ts android",
     "version:ios": "bun apps/mobile/scripts/app-version.ts ios",
@@ -36,8 +37,7 @@
       "react-dom": "19.2.8",
       "drizzle-orm": "1.0.0-rc.4",
       "drizzle-kit": "1.0.0-rc.4",
-      "@biomejs/biome": "2.5.12",
-      "typescript": "7.0.2"
+      "@biomejs/biome": "2.5.12"
     },
     "packages": [
       "apps/*"
@@ -46,6 +46,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
     "@types/bun": "^1.4.1",
-    "typescript": "7.0.2"
+    "@typescript/native": "npm:typescript@7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

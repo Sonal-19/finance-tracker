@@ -1,5 +1,3 @@
-import { NativeSwitch } from "@/components/native/switch";
-import { DateField } from "@/components/native/date-field";
 import type { ReactNode } from "react";
 import {
   StyleSheet,
@@ -8,19 +6,15 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
+import { DateField } from "@/components/native/date-field";
+import { NativeSwitch } from "@/components/native/switch";
 import { useColors } from "@/lib/theme";
+import { fromYmd, toYmd } from "@/lib/ymd";
 
 /**
  * Settings-style rows for an inset-grouped `Card` (iOS Settings look):
  * label on the left, the control on the right, hairlines between rows.
  */
-
-export const toYmd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const fromYmd = (s: string) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1, 12);
-};
 
 function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
   const c = useColors();
