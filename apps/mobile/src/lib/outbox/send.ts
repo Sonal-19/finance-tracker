@@ -1,10 +1,7 @@
-import { Directory, File, Paths } from "expo-file-system";
 import { FtReceipts, FtUpload } from "../../../modules/ft-native";
-import { removeAndroidPhoto, uploadAndroid } from "../android-photos";
 import { APP_HEADERS, ApiError, api, call } from "../api";
 import { queryClient } from "../cache";
 import { API_URL } from "../config";
-import { ANDROID } from "../platform";
 import { currentToken } from "../session";
 import { realId } from "./store";
 import type { Op } from "./types";
@@ -94,8 +91,7 @@ export async function send(op: Op): Promise<number | null> {
       const id = realId(op.txnId);
       if (!id) throw new Waiting();
       await upload(id, op);
-      if (ANDROID) removeAndroidPhoto(op.uri);
-      else FtReceipts?.removeReceiptImage(op.uri);
+      FtReceipts?.removeReceiptImage(op.uri);
       return null;
     }
     case "chat.send": {
@@ -115,43 +111,18 @@ export async function send(op: Op): Promise<number | null> {
 }
 
 /** Multipart upload, done natively from the file on disk (React Native's
- * fetch here can't send `{ uri }` file parts). */
-/** Same arguments as FtUpload.uploadFile. The server keeps the file part's
- * own name, which here is the file's on disk: a PDF (stored as
- * `<uuid>--<name>.pdf`) goes up from a copy under its real name. */
-const uploadAndroidFile = async (
-  url: string,
-  headers: Record<string, string>,
-  fields: Record<string, string>,
-  uri: string,
-  name: string,
-  type: string,
-) => {
-  if (type !== "application/pdf")
-    return uploadAndroid(url, headers, fields, uri, type);
-  const dir = new Directory(Paths.cache, `upload-${Date.now()}`);
-  dir.create({ intermediates: true });
-  try {
-    const named = new File(dir, name);
-    new File(uri).copy(named);
-    return await uploadAndroid(url, headers, fields, named.uri, type);
-  } finally {
-    try {
-      dir.delete();
-    } catch {}
-  }
-};
-
+ * fetch can't send `{ uri }` file parts). The file part is named `op.name`,
+ * which the server keeps (a PDF stored as `<uuid>--<name>.pdf` goes up
+ * under its real name). */
 async function upload(
   transactionId: number,
   op: { uri: string; name: string; type: string },
 ) {
-  if (!FtUpload && !ANDROID)
-    throw new ApiError("Attachments need the phone app", 400);
+  if (!FtUpload) throw new ApiError("Attachments need the phone app", 400);
   const token = currentToken();
   let res: { status: number; body: string };
   try {
-    res = await (ANDROID ? uploadAndroidFile : FtUpload!.uploadFile)(
+    res = await FtUpload.uploadFile(
       `${API_URL}/api/attachments`,
       {
         ...APP_HEADERS,
@@ -168,8 +139,7 @@ async function upload(
   if (res.status >= 200 && res.status < 300) return;
   // The transaction is gone: nothing to attach to, drop the photo.
   if (res.status === 404) {
-    if (ANDROID) removeAndroidPhoto(op.uri);
-    else FtReceipts?.removeReceiptImage(op.uri);
+    FtReceipts?.removeReceiptImage(op.uri);
     return;
   }
   let message = `Upload failed (${res.status})`;

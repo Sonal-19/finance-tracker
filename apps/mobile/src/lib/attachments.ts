@@ -5,12 +5,10 @@ import { useMemo } from "react";
 import { Alert } from "react-native";
 import { showActionSheet } from "@/lib/action-sheet";
 import { FtReceipts, type ReceiptImage } from "../../modules/ft-native";
-import { pickAndroidPhoto, rotateAndroid } from "./android-photos";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
 import { useOutbox } from "./outbox";
-import { ANDROID } from "./platform";
 import { canScan } from "./receipt";
 import { currentToken, isGuest } from "./session";
 
@@ -139,7 +137,6 @@ export async function autoUpright(uri: string): Promise<string> {
 
 /** A quarter turn clockwise, by hand. */
 export async function rotateLocal(uri: string): Promise<string> {
-  if (ANDROID) return rotateAndroid(uri);
   if (!FtReceipts) return uri;
   const turned = await FtReceipts.cropImage(uri, WHOLE, 1);
   FtReceipts.removeReceiptImage(uri);
@@ -151,12 +148,8 @@ export async function rotateLocal(uri: string): Promise<string> {
  * picked photo saved on the device, already upright; null when cancelled.
  */
 export function pickAttachment(): Promise<string | null> {
-  if (ANDROID && !FtReceipts) {
-    haptic("tap");
-    return pickAndroidPhoto();
-  }
   if (!FtReceipts) {
-    Alert.alert("Attachments need the iPhone app");
+    Alert.alert("Attachments need the phone app");
     return Promise.resolve(null);
   }
   const options = [

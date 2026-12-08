@@ -219,14 +219,6 @@
           ]
         }
       ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "SpentOwl attaches the bills and receipts you choose to your entries.",
-          "cameraPermission": "SpentOwl uses the camera to photograph bills and receipts.",
-          "microphonePermission": false
-        }
-      ],
       "expo-sqlite",
       "./plugins/with-android.js"
     ],

@@ -1,6 +1,6 @@
 import { load } from "./load";
 
-/** ios/Upload. iPhone only. */
+/** ios/Upload, android/…/upload. */
 export type FtUploadModule = {
   /** multipart POST of a file on disk; rejects when there's no answer. */
   uploadFile(

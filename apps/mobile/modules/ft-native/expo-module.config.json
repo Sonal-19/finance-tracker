@@ -18,7 +18,8 @@
       "lol.u4.ft.ftnative.receipts.FtReceiptsModule",
       "lol.u4.ft.ftnative.share.FtShareModule",
       "lol.u4.ft.ftnative.sounds.FtSoundsModule",
-      "lol.u4.ft.ftnative.tiles.FtTilesModule"
+      "lol.u4.ft.ftnative.tiles.FtTilesModule",
+      "lol.u4.ft.ftnative.upload.FtUploadModule"
     ]
   }
 }

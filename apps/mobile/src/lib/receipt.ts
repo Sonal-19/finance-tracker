@@ -17,10 +17,10 @@ import {
   type AiStatus,
   FtReceiptAI,
   FtReceipts,
+  FtUpload,
   type OcrResult,
   type ReceiptImage,
 } from "../../modules/ft-native";
-import { removeAndroidPhoto, uploadAndroid } from "./android-photos";
 import { APP_HEADERS, api, call } from "./api";
 import { queryClient } from "./cache";
 import { API_URL } from "./config";
@@ -314,12 +314,13 @@ async function readOnServer(
   timeoutMs: number,
 ): Promise<AiPatch | null> {
   const token = currentToken();
-  if (!token || !serverAi()) return null;
-  const ask = uploadAndroid(
+  if (!token || !serverAi() || !FtUpload) return null;
+  const ask = FtUpload.uploadFile(
     `${API_URL}/api/receipts/scan`,
     { ...APP_HEADERS, authorization: `Bearer ${token}` },
     {},
     uri,
+    "receipt.jpg",
     "image/jpeg",
   );
   const timeout = new Promise<null>((r) =>
@@ -434,4 +435,4 @@ export function sweepReceiptImages() {
 
 /** Drops a photo that wasn't kept (cancelled scan, or uploaded). */
 export const forgetReceiptImage = (uri: string) =>
-  FtReceipts ? FtReceipts.removeReceiptImage(uri) : removeAndroidPhoto(uri);
+  FtReceipts?.removeReceiptImage(uri);

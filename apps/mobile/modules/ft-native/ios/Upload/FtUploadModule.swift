@@ -1,8 +1,8 @@
 import ExpoModulesCore
 import Foundation
 
-/// File uploads straight from disk. JS: `FtUpload` (src/upload.ts). iPhone
-/// only (Android uploads through expo-file-system for now).
+/// File uploads straight from disk. JS: `FtUpload` (src/upload.ts); twin of
+/// android/…/upload/FtUploadModule.kt.
 public class FtUploadModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtUpload")
