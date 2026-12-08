@@ -37,9 +37,20 @@ class FtNativeModule : Module() {
 
   private var pending: Pair<Int, Promise>? = null
   private var sharedName: String? = null
+  private var sounds: Sounds? = null
 
   override fun definition() = ModuleDefinition {
     Name("FtNative")
+
+    // ── Sounds (Sounds.kt) ───────────────────────────────────────────────
+    Function("playSound") { name: String ->
+      val s = sounds ?: Sounds(ctx.applicationContext).also { sounds = it }
+      s.play(name)
+    }
+    OnDestroy {
+      sounds?.release()
+      sounds = null
+    }
 
     // ── iPhone-only, answered as "not available" ──────────────────────────
     Function("setSession") { _: String?, _: String, _: String -> }

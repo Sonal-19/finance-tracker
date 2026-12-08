@@ -5,10 +5,11 @@ import { resetHints } from "@/lib/hints";
 import { IOS } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import { liveActivitiesAvailable } from "@/lib/shared";
+import { playSaved } from "@/lib/sounds";
 import { FtNative } from "../../../modules/ft-native";
 import { Row, Section } from "./row";
 
-type Toggle = "haptics" | "swipe" | "liveActivity";
+type Toggle = "haptics" | "saveSound" | "swipe" | "liveActivity";
 
 function useToggle() {
   const prefs = usePrefs();
@@ -25,7 +26,7 @@ function useToggle() {
 export function GesturesSection() {
   const { prefs, toggle } = useToggle();
   return (
-    <Section title="TOUCH & GESTURES">
+    <Section title="TOUCH, SOUND & GESTURES">
       <Row
         first
         symbol="iphone.radiowaves.left.and.right"
@@ -33,6 +34,20 @@ export function GesturesSection() {
         subtitle="A tick on taps, swipes and saves"
         right={
           <NativeSwitch value={prefs.haptics} onChange={toggle("haptics")} />
+        }
+      />
+      <Row
+        symbol="speaker.wave.2"
+        title="Sounds"
+        subtitle="A soft chime when income or an expense is added"
+        right={
+          <NativeSwitch
+            value={prefs.saveSound}
+            onChange={(v) => {
+              toggle("saveSound")(v);
+              if (v) playSaved("credit");
+            }}
+          />
         }
       />
       <Row

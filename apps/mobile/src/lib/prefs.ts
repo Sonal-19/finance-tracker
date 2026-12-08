@@ -9,6 +9,8 @@ import type { SharePrefs } from "$/lib/utils/share";
  */
 type Prefs = {
   haptics: boolean;
+  /** A chime after adding income or an expense. */
+  saveSound: boolean;
   swipe: boolean;
   /** Keep today's spending on the Lock Screen / Dynamic Island. */
   liveActivity: boolean;
@@ -21,6 +23,7 @@ export const usePrefs = create<Prefs>()(
   persist(
     (set) => ({
       haptics: true,
+      saveSound: true,
       swipe: true,
       liveActivity: false,
       guestShare: {},

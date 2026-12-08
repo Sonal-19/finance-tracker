@@ -13,6 +13,7 @@ import {
 import { APP_TZ } from "$/env";
 import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
+import { channelForKind } from "$/lib/utils/push-channels";
 import {
   addDaysTo,
   daysLeftText,
@@ -103,7 +104,13 @@ export async function deliver(d: Delivery) {
   if (!row) return false;
   await pushService
     .sendToUser(d.userId, [
-      { title: d.title, body: d.body, tag: d.dedupeKey, url: d.url },
+      {
+        title: d.title,
+        body: d.body,
+        tag: d.dedupeKey,
+        url: d.url,
+        channel: channelForKind(d.kind),
+      },
     ])
     .catch((err) => console.error("[Reminders] push failed", err));
   return true;

@@ -4,6 +4,7 @@ import { AndroidImportance } from "expo-notifications";
 import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { PUSH_CHANNELS } from "$/lib/utils/push-channels";
 import { api, call } from "./api";
 
 /**
@@ -15,9 +16,6 @@ import { api, call } from "./api";
  * Every push carries `url`, the same path the web would open; the app opens
  * it if it has that screen, else Home.
  */
-
-/** Must match ANDROID_CHANNEL_ID in the API's fcm-service.ts. */
-const ANDROID_CHANNEL = "default";
 
 /** Paths the app has a screen for so far (`src/app`). */
 const APP_ROUTES = new Set([
@@ -74,11 +72,19 @@ async function register(token: Notifications.DevicePushToken) {
  * registers this device. Called once signed in.
  */
 export async function enablePush() {
+  // One channel per kind of push (the API picks it), so each can be turned
+  // off in Android's app settings. Re-creating one only updates its name and
+  // description; the user's choices for it stay.
   if (Platform.OS === "android")
-    await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
-      name: "Reminders and updates",
-      importance: AndroidImportance.HIGH,
-    });
+    await Promise.all(
+      PUSH_CHANNELS.map((ch) =>
+        Notifications.setNotificationChannelAsync(ch.id, {
+          name: ch.name,
+          description: ch.description,
+          importance: AndroidImportance.HIGH,
+        }),
+      ),
+    );
   // Ask while the OS still lets us. Android reports a never-asked
   // permission as "denied" + canAskAgain (iOS says "undetermined").
   let { status, canAskAgain } = await Notifications.getPermissionsAsync();

@@ -8,6 +8,7 @@ import {
   type SelectDevicePushToken,
 } from "$/db/schema";
 import { VAPID } from "$/env";
+import type { PushChannel } from "$/lib/utils/push-channels";
 import { apnsService, type SendResult } from "./apns-service";
 import { fcmService } from "./fcm-service";
 
@@ -22,6 +23,8 @@ export type PushPayload = {
   tag: string;
   /** Opened on tap. */
   url: string;
+  /** Android notification channel; "default" when omitted. */
+  channel?: PushChannel;
 };
 
 /** A reminder older than this is dropped by the push service rather than
@@ -164,6 +167,7 @@ async function sendNativeOne(
     tag: p.tag,
     ttl: TTL_SECONDS,
     data,
+    channel: p.channel ?? "default",
   });
 }
 

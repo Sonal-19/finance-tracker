@@ -1,4 +1,5 @@
 import { FCM } from "$/env";
+import type { PushChannel } from "$/lib/utils/push-channels";
 import type { SendResult } from "./apns-service";
 import { GoogleAuthError, GoogleServiceAccount } from "./google-auth";
 
@@ -14,10 +15,10 @@ export type FcmMessage = {
   tag: string;
   ttl: number;
   data: Record<string, string>;
+  /** Android notification channel (`$/lib/utils/push-channels`). An app too
+   * old to have it shows the push in its fallback channel. */
+  channel: PushChannel;
 };
-
-/** Must match the channel the app creates (apps/mobile/src/lib/push.ts). */
-export const ANDROID_CHANNEL_ID = "default";
 
 class FcmService {
   readonly #google = new GoogleServiceAccount(
@@ -42,7 +43,7 @@ class FcmService {
         collapse_key: msg.tag.slice(0, 100),
         notification: {
           tag: msg.tag,
-          channel_id: ANDROID_CHANNEL_ID,
+          channel_id: msg.channel,
           sound: "default",
         },
       },

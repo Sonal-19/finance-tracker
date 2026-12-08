@@ -35,6 +35,7 @@ import { useSaveTransaction } from "@/lib/queries";
 import { forgetReceiptImage } from "@/lib/receipt";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
+import { playSaved } from "@/lib/sounds";
 import { useColors } from "@/lib/theme";
 import { useLatest } from "@/lib/use-latest";
 
@@ -177,6 +178,7 @@ function Scanner() {
       queueAttachment(id, s.image.uri);
     }
     s.set({ phase: "saved" });
+    playSaved(type);
     setTimeout(() => router.back(), reduce ? 500 : 900);
   };
   const editDetails = () => {

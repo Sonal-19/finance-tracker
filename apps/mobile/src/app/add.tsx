@@ -33,6 +33,7 @@ import {
 import { canScan, forgetReceiptImage } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { useSheetFit } from "@/lib/sheet-fit";
+import { playSaved } from "@/lib/sounds";
 import { useColors } from "@/lib/theme";
 import { onColor } from "$/lib/utils/theme";
 
@@ -112,6 +113,7 @@ export default function AddScreen() {
     // can't attach, so theirs go).
     if (id === null) for (const u of photos) forgetReceiptImage(u);
     draft.clear();
+    if (!editId) playSaved(type);
     if (id !== null && photos.length) {
       photos.forEach((uri, i) => {
         queueAttachment(

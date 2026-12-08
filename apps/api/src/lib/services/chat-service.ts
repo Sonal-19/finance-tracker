@@ -600,6 +600,7 @@ async function pushOffline(
         body: group && row.kind === "text" ? `${sender?.name}: ${text}` : text,
         tag: `chat:${key}`,
         url: `/chat/${key}`,
+        channel: "chat",
       },
     ]);
   }

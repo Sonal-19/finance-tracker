@@ -95,6 +95,9 @@ type FtNativeModule = {
    * resolves whether it was shared (Android can't tell: true once shown).
    * Missing in builds made before it existed. */
   shareImage?(uri: string | null, text: string | null): Promise<boolean>;
+  /** A short interface sound, silent in silent mode, mixed over music.
+   * Missing in builds made before it existed. */
+  playSound?(name: "income" | "expense"): void;
   /** Android 13+: asks the system to add a Quick Settings tile. */
   addQuickTile?(
     which: "add" | "scan",

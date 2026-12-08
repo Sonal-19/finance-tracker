@@ -93,8 +93,15 @@ public class FtNativeModule: Module {
     }
   }
 
+  private let sounds = Sounds()
+
   public func definition() -> ModuleDefinition {
     Name("FtNative")
+
+    /// A short interface sound ("income" / "expense"), Sounds.swift.
+    Function("playSound") { (name: String) in
+      self.sounds.play(name)
+    }
 
     /** Shares the session and API address with the extensions; nil token signs them out. */
     Function("setSession") { (token: String?, apiUrl: String, group: String) in
