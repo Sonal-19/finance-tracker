@@ -7,7 +7,7 @@ import {
   IOS_APP_STORE_ID,
   PLAY_STORE_URL,
 } from "$/lib/utils/app-stores";
-import { FtNative } from "../../modules/ft-native";
+import { FtAppUpdate } from "../../modules/ft-native";
 import { useOutbox } from "./outbox";
 import { ANDROID } from "./platform";
 
@@ -66,11 +66,11 @@ export function useAppUpdate() {
     if (__DEV__) return;
     try {
       if (ANDROID) {
-        const info = await FtNative?.appUpdateInfo?.();
+        const info = await FtAppUpdate?.appUpdateInfo?.();
         if (!info) return;
         setRequired(info.available);
         if (info.available && prompt && info.immediateAllowed) {
-          const result = await FtNative?.startAppUpdate?.();
+          const result = await FtAppUpdate?.startAppUpdate?.();
           if (result === "ok") setRequired(false);
         }
       } else {
@@ -99,7 +99,7 @@ export function useAppUpdate() {
   /** Play's own update screen when it allows one, else the store page. */
   const update = useCallback(async () => {
     if (ANDROID) {
-      const result = await FtNative?.startAppUpdate?.().catch(
+      const result = await FtAppUpdate?.startAppUpdate?.().catch(
         () => "failed" as const,
       );
       if (result === "ok") return setRequired(false);

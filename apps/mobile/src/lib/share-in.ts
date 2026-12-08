@@ -3,7 +3,11 @@ import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Alert, AppState, Platform } from "react-native";
-import { FtNative, type ReceiptImage } from "../../modules/ft-native";
+import {
+  FtReceipts,
+  FtShare,
+  type ReceiptImage,
+} from "../../modules/ft-native";
 import { MAX_ATTACHMENT_BYTES } from "./attachments";
 import { haptic } from "./haptics";
 import { useSession } from "./session";
@@ -29,7 +33,7 @@ const ANDROID = Platform.OS === "android";
 let androidPending: string | null = null;
 const androidStorage = {
   get: () => {
-    const fresh = FtNative?.takeSharedImage?.();
+    const fresh = FtShare?.takeSharedImage?.();
     if (fresh) androidPending = fresh;
     return androidPending;
   },
@@ -78,12 +82,12 @@ export async function takeSharedReceipt(
   name: string,
 ): Promise<ReceiptImage | null> {
   const file = sharedFile(name);
-  if (!file || !FtNative) {
+  if (!file || !FtReceipts) {
     forgetSharedReceipt();
     return null;
   }
   try {
-    return await FtNative.prepareImage(file.uri);
+    return await FtReceipts.prepareImage(file.uri);
   } finally {
     forgetSharedReceipt();
   }

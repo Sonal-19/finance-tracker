@@ -4,7 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { Alert } from "react-native";
 import { showActionSheet } from "@/lib/action-sheet";
-import { FtNative, type ReceiptImage } from "../../modules/ft-native";
+import { FtReceipts, type ReceiptImage } from "../../modules/ft-native";
 import { pickAndroidPhoto, rotateAndroid } from "./android-photos";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
@@ -125,12 +125,12 @@ const WHOLE = [0, 0, 1, 0, 1, 1, 0, 1];
  * Returns the upright copy (the original is dropped) or the same uri.
  */
 export async function autoUpright(uri: string): Promise<string> {
-  if (!FtNative) return uri;
+  if (!FtReceipts) return uri;
   try {
-    const turns = await FtNative.uprightTurns(uri);
+    const turns = await FtReceipts.uprightTurns(uri);
     if (!turns) return uri;
-    const turned = await FtNative.cropImage(uri, WHOLE, turns);
-    FtNative.removeReceiptImage(uri);
+    const turned = await FtReceipts.cropImage(uri, WHOLE, turns);
+    FtReceipts.removeReceiptImage(uri);
     return turned.uri;
   } catch {
     return uri;
@@ -140,9 +140,9 @@ export async function autoUpright(uri: string): Promise<string> {
 /** A quarter turn clockwise, by hand. */
 export async function rotateLocal(uri: string): Promise<string> {
   if (ANDROID) return rotateAndroid(uri);
-  if (!FtNative) return uri;
-  const turned = await FtNative.cropImage(uri, WHOLE, 1);
-  FtNative.removeReceiptImage(uri);
+  if (!FtReceipts) return uri;
+  const turned = await FtReceipts.cropImage(uri, WHOLE, 1);
+  FtReceipts.removeReceiptImage(uri);
   return turned.uri;
 }
 
@@ -151,16 +151,16 @@ export async function rotateLocal(uri: string): Promise<string> {
  * picked photo saved on the device, already upright; null when cancelled.
  */
 export function pickAttachment(): Promise<string | null> {
-  if (ANDROID && !FtNative) {
+  if (ANDROID && !FtReceipts) {
     haptic("tap");
     return pickAndroidPhoto();
   }
-  if (!FtNative) {
+  if (!FtReceipts) {
     Alert.alert("Attachments need the iPhone app");
     return Promise.resolve(null);
   }
   const options = [
-    ...(canScan() && FtNative.canScanDocuments() ? ["Scan with camera"] : []),
+    ...(canScan() && FtReceipts.canScanDocuments() ? ["Scan with camera"] : []),
     "Choose photo",
     "Cancel",
   ];
@@ -177,9 +177,9 @@ export function pickAttachment(): Promise<string | null> {
         try {
           const img =
             pick === "Scan with camera"
-              ? await FtNative!.scanDocument()
+              ? await FtReceipts!.scanDocument()
               : pick === "Choose photo"
-                ? await FtNative!.pickPhoto()
+                ? await FtReceipts!.pickPhoto()
                 : null;
           resolve(img ? await autoUpright(img.uri) : null);
         } catch (e) {
@@ -197,7 +197,7 @@ export function pickAttachment(): Promise<string | null> {
  * `cropImage` and `removeReceiptImage` work on it like on a picked photo).
  */
 export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
-  if (!FtNative) throw new Error("Cropping needs the phone app");
+  if (!FtReceipts) throw new Error("Cropping needs the phone app");
   const tmp = new File(Paths.cache, `att-${a.id}-${a.v}`);
   try {
     const file = await File.downloadFileAsync(
@@ -205,7 +205,7 @@ export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
       tmp,
       { headers: authHeaders(), idempotent: true },
     );
-    return await FtNative.prepareImage(file.uri);
+    return await FtReceipts.prepareImage(file.uri);
   } catch (e) {
     const offline = /network|offline|internet/i.test((e as Error).message);
     throw new Error(
@@ -222,7 +222,7 @@ export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
 
 /** Swaps a saved photo for an edited copy (`PUT /api/attachments/:id/file`).
  * Sent natively from the file on disk: React Native's fetch here can't send
- * `{ uri }` file parts, and `FtNative.uploadFile` only POSTs. */
+ * `{ uri }` file parts, and `FtUpload.uploadFile` only POSTs. */
 export async function replaceAttachment(id: number, uri: string) {
   let res: { status: number; body: string };
   try {

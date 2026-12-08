@@ -6,7 +6,7 @@ import { IOS } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { playSaved } from "@/lib/sounds";
-import { FtNative } from "../../../modules/ft-native";
+import { FtTiles } from "../../../modules/ft-native";
 import { Row, Section } from "./row";
 
 type Toggle = "haptics" | "saveSound" | "swipe" | "liveActivity";
@@ -131,7 +131,7 @@ export function IphoneExtrasSections() {
 /** Asks Android to add one of the app's Quick Settings tiles. */
 async function addTile(which: "add" | "scan") {
   haptic("tap");
-  const res = await FtNative?.addQuickTile?.(which).catch(() => "unsupported");
+  const res = await FtTiles?.addQuickTile?.(which).catch(() => "unsupported");
   if (res === "added") haptic("success");
   else if (res === "already")
     Alert.alert(
@@ -147,7 +147,7 @@ async function addTile(which: "add" | "scan") {
 
 /** Android's stand-in for Control Center: Quick Settings tiles. */
 export function QuickSettingsSection() {
-  if (!FtNative?.addQuickTile) return null;
+  if (!FtTiles?.addQuickTile) return null;
   return (
     <Section title="QUICK SETTINGS">
       <Row

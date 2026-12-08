@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Alert } from "react-native";
 
 /**
- * Attachments on Android, where the iPhone's `FtNative` (VisionKit, PhotosUI,
+ * Attachments on Android, where the iPhone's native modules (VisionKit, PhotosUI,
  * native upload) doesn't exist: the system Photo Picker / camera through
  * expo-image-picker, rotation through expo-image-manipulator, uploads through
  * expo-file-system. Photos live under Documents/receipts like on iOS, so the
@@ -85,7 +85,7 @@ export function removeAndroidPhoto(uri: string) {
   } catch {}
 }
 
-/** Multipart POST of a photo on disk; same answer shape as FtNative.uploadFile. */
+/** Multipart POST of a photo on disk; same answer shape as FtUpload.uploadFile. */
 export async function uploadAndroid(
   url: string,
   headers: Record<string, string>,

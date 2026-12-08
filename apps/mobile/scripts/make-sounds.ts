@@ -1,5 +1,5 @@
 /**
- * Builds the "saved" sounds played by `FtNative.playSound` (lib/sounds.ts),
+ * Builds the "saved" sounds played by `FtSounds.playSound` (lib/sounds.ts),
  * into the native module: ios/sounds/ and android/src/main/res/raw/.
  * They are synthesized here, so they're ours: no licence to track.
  *

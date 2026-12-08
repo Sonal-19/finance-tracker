@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { FtNative } from "../../modules/ft-native";
+import { FtReceipts } from "../../modules/ft-native";
 import type { Attachment } from "./attachments";
 
 /**
@@ -28,7 +28,7 @@ const requests = new Map<string, Request>();
 let seq = 0;
 
 /** The crop editor runs on `modules/ft-native` (both phones). */
-export const canCrop = !!FtNative;
+export const canCrop = !!FtReceipts;
 
 export const cropRequest = (key: string) => requests.get(key);
 

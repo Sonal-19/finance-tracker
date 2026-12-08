@@ -1,4 +1,4 @@
-package lol.u4.ft.ftnative
+package lol.u4.ft.ftnative.receipts
 
 import android.content.Context
 import android.graphics.Bitmap

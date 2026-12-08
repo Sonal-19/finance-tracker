@@ -4,7 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { FtNative } from "../../modules/ft-native";
+import { FtAppIcon } from "../../modules/ft-native";
 
 /** Same ids as `brand/build.ts` (assets/icons/variants.json). Classic is the main icon; the rest
  * are the alternate icon sets `plugins/with-alternate-icons.js` adds as `AppIcon-<id>`. */
@@ -61,12 +61,12 @@ export function AppIconPicker() {
   const [current, setCurrent] = useState<string | null>(null);
 
   useEffect(() => {
-    FtNative?.appIcon()
+    FtAppIcon?.appIcon()
       .then((name) => setCurrent(idOf(name)))
       .catch(() => setCurrent("classic"));
   }, []);
 
-  if (!FtNative?.setAppIcon) return null;
+  if (!FtAppIcon?.setAppIcon) return null;
 
   const pick = async (id: string) => {
     if (id === current) return;
@@ -74,7 +74,7 @@ export function AppIconPicker() {
     setCurrent(id);
     haptic("select");
     try {
-      await FtNative?.setAppIcon?.(nativeName(id));
+      await FtAppIcon?.setAppIcon?.(nativeName(id));
     } catch (e) {
       setCurrent(before);
       haptic("error");

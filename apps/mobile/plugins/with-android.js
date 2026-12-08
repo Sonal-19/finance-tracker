@@ -117,7 +117,7 @@ function withShareTarget(config) {
     // "share receipt" often types that text/plain), or several files at once (any
     // type, as the list's type is often */*). The module keeps only the
     // first image, else the first PDF, and says so when there is neither
-    // (FtNativeModule.takeShare).
+    // (FtShareModule.takeShare in modules/ft-native).
     // Not SEND */*: that would list SpentOwl for every file of any kind.
     const share = (action, mimeTypes) => ({
       action: [{ $: { "android:name": `android.intent.action.${action}` } }],

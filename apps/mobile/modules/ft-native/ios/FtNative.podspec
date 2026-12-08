@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'FtNative'
   s.version        = '1.0.0'
-  s.summary        = 'Finance Tracker: Live Activities, the session shared with extensions, on-device receipt scanning'
+  s.summary        = 'SpentOwl native features: one Expo module per folder (see README.md)'
   s.author         = 'Finance Tracker'
   s.homepage       = 'https://spentowl.com'
   s.license        = 'UNLICENSED'
@@ -14,5 +14,5 @@ Pod::Spec.new do |s|
   s.weak_frameworks = 'FoundationModels'
   s.source_files   = '**/*.swift'
   # The "saved" chimes (scripts/make-sounds.ts), copied into the app bundle.
-  s.resources      = ['sounds/*.wav']
+  s.resources      = ['Sounds/*.wav']
 end

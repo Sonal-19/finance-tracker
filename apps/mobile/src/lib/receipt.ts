@@ -15,7 +15,8 @@ import {
 } from "$/lib/utils/receipt-guess";
 import {
   type AiStatus,
-  FtNative,
+  FtReceiptAI,
+  FtReceipts,
   type OcrResult,
   type ReceiptImage,
 } from "../../modules/ft-native";
@@ -66,8 +67,8 @@ export type AiPatch = {
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export const canScan = () => !!FtNative;
-export const canUseCamera = () => FtNative?.canScanDocuments() ?? false;
+export const canScan = () => !!FtReceipts;
+export const canUseCamera = () => FtReceipts?.canScanDocuments() ?? false;
 
 /**
  * Android has no on-device model: "AI" there is the API's reader
@@ -86,7 +87,7 @@ export const aiStatus = (): AiStatus =>
     ? serverAi()
       ? "available"
       : "unsupported"
-    : (FtNative?.aiStatus() ?? "unsupported");
+    : (FtReceiptAI?.aiStatus() ?? "unsupported");
 
 /** "Same as your last bill from X", from transactions already on the phone. */
 function lastFromShop(f: ReceiptFields, categories: Category[]): Guess | null {
@@ -121,9 +122,9 @@ export async function readOnDevice(
   categories: Category[],
   accounts: Account[],
 ): Promise<Scan> {
-  if (!FtNative) throw new Error("Scanning needs the phone app");
+  if (!FtReceipts) throw new Error("Scanning needs the phone app");
   const started = Date.now();
-  const ocr = await FtNative.recognizeText(image.uri);
+  const ocr = await FtReceipts.recognizeText(image.uri);
   const fields = readReceipt(
     { width: ocr.width, height: ocr.height, words: ocr.words },
     ymd(new Date()),
@@ -200,13 +201,13 @@ export async function refineWithAI(
   uri = scan.image.uri,
 ): Promise<AiPatch | null> {
   if (ANDROID) return readOnServer(scan, uri, timeoutMs);
-  if (!FtNative || aiStatus() !== "available" || scan.words.length < 3)
+  if (!FtReceiptAI || aiStatus() !== "available" || scan.words.length < 3)
     return null;
   const own = categories.filter((c) => c.type === scan.fields.type);
   const text = linesOf(scan.words)
     .map((r) => r.map((w) => w.t).join(" "))
     .join("\n");
-  const ask = FtNative.aiReadReceipt(
+  const ask = FtReceiptAI.aiReadReceipt(
     JSON.stringify({
       text,
       categories: own.map((c) => c.name),
@@ -381,7 +382,7 @@ async function loadScanConfig() {
 /** The paper's corners on a photo (Vision), or null. Never throws. */
 export async function detectPaper(uri: string): Promise<Quad | null> {
   try {
-    const q = await FtNative?.detectReceipt(uri);
+    const q = await FtReceipts?.detectReceipt(uri);
     if (q?.length !== 8) return null;
     return [
       [q[0]!, q[1]!],
@@ -397,7 +398,7 @@ export async function detectPaper(uri: string): Promise<Quad | null> {
 /** Quarter turns clockwise that make a photo upright; 0 on any doubt. */
 export async function uprightTurns(uri: string): Promise<number> {
   try {
-    return (await FtNative?.uprightTurns(uri)) ?? 0;
+    return (await FtReceipts?.uprightTurns(uri)) ?? 0;
   } catch {
     return 0;
   }
@@ -409,15 +410,15 @@ export async function cropReceipt(
   quad: Quad,
   turns: number,
 ): Promise<ReceiptImage> {
-  if (!FtNative) throw new Error("Cropping needs the phone app");
-  return FtNative.cropImage(image.uri, quad.flat(), turns);
+  if (!FtReceipts) throw new Error("Cropping needs the phone app");
+  return FtReceipts.cropImage(image.uri, quad.flat(), turns);
 }
 
-export const pickReceiptPhoto = () => FtNative?.pickPhoto() ?? null;
-export const scanWithCamera = () => FtNative?.scanDocument() ?? null;
+export const pickReceiptPhoto = () => FtReceipts?.pickPhoto() ?? null;
+export const scanWithCamera = () => FtReceipts?.scanDocument() ?? null;
 export const prewarmAI = () => {
   if (ANDROID) void loadScanConfig();
-  else if (aiStatus() === "available") FtNative?.aiPrewarm();
+  else if (aiStatus() === "available") FtReceiptAI?.aiPrewarm();
 };
 /** Removes photos left by scans that never finished (app closed mid-way);
  * the ones queued for upload stay. */
@@ -428,9 +429,9 @@ export function sweepReceiptImages() {
   // Files a half-filled form still holds (`lib/drafts.ts`).
   for (const d of Object.values(useDraftStore.getState().drafts))
     keep.push(...((d.value as { photos?: string[] }).photos ?? []));
-  FtNative?.sweepReceiptImages(keep);
+  FtReceipts?.sweepReceiptImages(keep);
 }
 
 /** Drops a photo that wasn't kept (cancelled scan, or uploaded). */
 export const forgetReceiptImage = (uri: string) =>
-  FtNative ? FtNative.removeReceiptImage(uri) : removeAndroidPhoto(uri);
+  FtReceipts ? FtReceipts.removeReceiptImage(uri) : removeAndroidPhoto(uri);

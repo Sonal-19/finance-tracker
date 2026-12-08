@@ -1,9 +1,10 @@
-package lol.u4.ft.ftnative
+package lol.u4.ft.ftnative.sounds
 
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import lol.u4.ft.ftnative.R
 import java.util.Collections
 
 /**

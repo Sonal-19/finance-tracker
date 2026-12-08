@@ -2,7 +2,11 @@ import { ExtensionStorage } from "@bacons/apple-targets";
 import { type Href, router } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
 import { AppState, Platform } from "react-native";
-import { type ActivityState, FtNative } from "../../modules/ft-native";
+import {
+  type ActivityState,
+  FtLiveActivity,
+  FtSession,
+} from "../../modules/ft-native";
 import { API_URL } from "./config";
 import { usePrefs } from "./prefs";
 import {
@@ -28,10 +32,10 @@ const storage = ios ? new ExtensionStorage(APP_GROUP) : null;
 /** Called on sign-in, app start and sign-out (null). */
 export function shareSession(token: string | null) {
   try {
-    FtNative?.setSession(token, API_URL, APP_GROUP);
+    FtSession?.setSession(token, API_URL, APP_GROUP);
     if (!token) {
       storage?.remove("snapshot");
-      void FtNative?.endActivity();
+      void FtLiveActivity?.endActivity();
       ExtensionStorage.reloadWidget();
     }
   } catch (e) {
@@ -180,22 +184,23 @@ export function useWidgetSync() {
 }
 
 async function syncActivity(on: boolean, state: ActivityState) {
-  if (!FtNative) return;
+  if (!FtLiveActivity) return;
   try {
     if (!on) {
-      if (FtNative.activeActivityId()) await FtNative.endActivity();
+      if (FtLiveActivity.activeActivityId()) await FtLiveActivity.endActivity();
       return;
     }
-    if (FtNative.activeActivityId()) await FtNative.updateActivity(state);
-    else if (FtNative.areActivitiesEnabled())
-      await FtNative.startActivity("Today's spending", state);
+    if (FtLiveActivity.activeActivityId())
+      await FtLiveActivity.updateActivity(state);
+    else if (FtLiveActivity.areActivitiesEnabled())
+      await FtLiveActivity.startActivity("Today's spending", state);
   } catch (e) {
     console.warn("[shared] live activity", e);
   }
 }
 
 export const liveActivitiesAvailable = () =>
-  !!FtNative && FtNative.areActivitiesEnabled();
+  !!FtLiveActivity && FtLiveActivity.areActivitiesEnabled();
 
 /**
  * Opens the screen an App Intent left in the App Group (`pendingOpen`, e.g.

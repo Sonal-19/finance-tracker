@@ -1,9 +1,24 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["FtNativeModule"]
+    "modules": [
+      "FtAppIconModule",
+      "FtLiveActivityModule",
+      "FtReceiptAIModule",
+      "FtReceiptsModule",
+      "FtSessionModule",
+      "FtShareModule",
+      "FtSoundsModule",
+      "FtUploadModule"
+    ]
   },
   "android": {
-    "modules": ["lol.u4.ft.ftnative.FtNativeModule"]
+    "modules": [
+      "lol.u4.ft.ftnative.appupdate.FtAppUpdateModule",
+      "lol.u4.ft.ftnative.receipts.FtReceiptsModule",
+      "lol.u4.ft.ftnative.share.FtShareModule",
+      "lol.u4.ft.ftnative.sounds.FtSoundsModule",
+      "lol.u4.ft.ftnative.tiles.FtTilesModule"
+    ]
   }
 }
