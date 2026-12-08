@@ -19,7 +19,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActionSheetHost } from "@/components/action-sheet-host";
 import { ForceUpdate } from "@/components/force-update";
+import { OwlSplash } from "@/components/owl";
 import { PromptHost } from "@/components/prompt-host";
+import { clearBookScope } from "@/lib/book-scope";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
 import { clearDrafts } from "@/lib/drafts";
@@ -127,6 +129,14 @@ const list = (title: string): NativeStackNavigationOptions => ({
   headerBackButtonDisplayMode: "minimal",
 });
 
+/** A public link's page: pushed with a plain title. */
+const link: NativeStackNavigationOptions = {
+  headerShown: true,
+  title: "",
+  headerBackButtonDisplayMode: "minimal",
+  headerShadowVisible: false,
+};
+
 export default function RootLayout() {
   const token = useSession((s) => s.token);
   const guest = useSession((s) => s.guest);
@@ -181,6 +191,7 @@ export default function RootLayout() {
       clearOutbox();
       // Half-typed forms (and the photos they kept) are that user's. Not on
       // every guest launch (no token there either).
+      if (hadToken.current) clearBookScope();
       if (hadToken.current)
         clearDrafts((v) => {
           for (const u of (v as { photos?: string[] }).photos ?? [])
@@ -196,7 +207,9 @@ export default function RootLayout() {
   // Receipts shared from Photos & co. (signed in or not: it asks first).
   useSharedReceipt();
 
-  if (token === undefined) return null;
+  // The native splash is plain colour; the owl splash takes over from it and
+  // plays once the session is known.
+  if (token === undefined) return <OwlSplash ready={false} />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -215,6 +228,10 @@ export default function RootLayout() {
               statusBarStyle: c.dark ? "light" : "dark",
             }}
           >
+            {/* Someone's public link (https://spentowl.com/s/… and /p/…,
+                universal / app links): opens with or without an account. */}
+            <Stack.Screen name="s/[token]" options={link} />
+            <Stack.Screen name="p/[token]" options={link} />
             <Stack.Protected guard={inApp}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
@@ -325,6 +342,7 @@ export default function RootLayout() {
           <PromptHost />
           {/* Over everything, signed in or not: a store version is out. */}
           <ForceUpdate />
+          <OwlSplash ready />
         </ThemeProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>

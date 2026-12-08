@@ -18,7 +18,16 @@ export function pendingTxn<T>(id: number, body: TxnBody, base?: T): T {
     queryClient.getQueryData<{
       accounts: (Named & { defaultSince: unknown })[];
     }>(["accounts"])?.accounts ?? [];
+  const books =
+    queryClient.getQueryData<
+      (Named & { defaultSince: unknown; status: string })[]
+    >(["books"]) ?? [];
   const cat = cats.find((c) => c.id === body.categoryId);
+  // Omitted book = the default one (`bookService.resolve`), so a book-scoped
+  // list can tell where a queued row belongs.
+  const book =
+    books.find((b) => b.id === body.bookId) ??
+    (body.bookId ? undefined : books.find((b) => b.defaultSince));
   const acc =
     accounts.find((a) => a.id === body.accountId) ??
     accounts.find((a) => a.defaultSince) ??
@@ -42,7 +51,9 @@ export function pendingTxn<T>(id: number, body: TxnBody, base?: T): T {
     account: acc
       ? { id: acc.id, name: acc.name }
       : (prev.account ?? { id: 0, name: "" }),
-    book: prev.book ?? null,
+    book: book
+      ? { id: book.id, name: book.name, color: book.color, icon: book.icon }
+      : (prev.book ?? null),
     updatedAt: prev.updatedAt ?? new Date().toISOString(),
     attachmentCount: prev.attachmentCount ?? 0,
     _sync: "pending",

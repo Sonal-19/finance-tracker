@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { askForAccount, openScan } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
+import { BookSwitcher } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
@@ -13,6 +14,7 @@ import { PullRefresh } from "@/components/pull-refresh";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
+import { useBookScope } from "@/lib/book-scope";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
@@ -97,11 +99,12 @@ export default function HomeScreen() {
   const c = useColors();
   const qc = useQueryClient();
   const me = useMe();
-  const summary = useMonthSummary();
-  const today = useTodaySummary();
+  const { bookId } = useBookScope();
+  const summary = useMonthSummary(bookId);
+  const today = useTodaySummary(bookId);
   const balance = useTotalBalance();
-  const budget = useBudget();
-  const recent = useTransactions();
+  const budget = useBudget(bookId);
+  const recent = useTransactions(bookId);
   const guest = useIsGuest();
   const liveActivity = usePrefs((s) => s.liveActivity);
   const setPrefs = usePrefs((s) => s.set);
@@ -135,6 +138,7 @@ export default function HomeScreen() {
               {firstName ? `Hi, ${firstName}` : "Home"}
             </Text>
             <View style={styles.headerButtons}>
+              <BookSwitcher />
               {guest ? null : <Bell />}
               {canScan() ? (
                 <Pressable

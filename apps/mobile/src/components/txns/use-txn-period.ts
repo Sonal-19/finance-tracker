@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Bar } from "@/components/txns/period-chart";
+import { useBookScope } from "@/lib/book-scope";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { todayYmd } from "@/lib/local";
@@ -55,6 +56,8 @@ export function useTxnPeriod() {
   const [q, setQ] = useState("");
   const [scrub, setScrub] = useState<number | null>(null);
   const [calShift, setCalShift] = useState(0);
+  // Home's book switcher, shown in this header too.
+  const { bookId } = useBookScope();
 
   useEffect(() => {
     const id = setTimeout(() => setQ(typed.trim()), 300);
@@ -69,10 +72,11 @@ export function useTxnPeriod() {
     () => ({
       ...(range ? { from: range.from, to: range.to } : {}),
       ...(type ? { type } : {}),
+      ...(bookId ? { bookId } : {}),
       ...(cats.length ? { categoryIds: cats.join(",") } : {}),
       ...(q ? { q } : {}),
     }),
-    [range?.from, range?.to, type, cats, q], // eslint-disable-line react-hooks/exhaustive-deps
+    [range?.from, range?.to, type, bookId, cats, q], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const summary = useTxnSummary(
     filters,
@@ -90,6 +94,7 @@ export function useTxnPeriod() {
     from: calMonth.from,
     to: calMonth.to,
     ...(type ? { type } : {}),
+    ...(bookId ? { bookId } : {}),
     ...(cats.length ? { categoryIds: cats.join(",") } : {}),
     ...(q ? { q } : {}),
   });

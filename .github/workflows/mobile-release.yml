@@ -295,7 +295,7 @@ jobs:
           security list-keychains -d user -s "$keychain" "${existing[@]}"
           rm "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/dev.p12"
 
-      # max(next free build on App Store Connect, buildNumber in app.json),
+      # max(next free build on App Store Connect, buildNumber in app.json, run number),
       # like Android's versionCode. Pull a skipped-ahead number back with
       # `bun app:version sync ios <n>`.
       - name: Version
@@ -308,7 +308,13 @@ jobs:
           name=$(bun scripts/app-version.ts name ios)
           repo=$(bun scripts/app-version.ts build-number ios)
           asc=$(scripts/asc.sh next-build-number)
+          # App Store Connect lists an upload only minutes later, so a run
+          # right after another saw the same "next" number and Apple refused
+          # it as a duplicate. The run number only goes up, so two runs never
+          # pick the same build.
+          run=${{ github.run_number }}
           build=$(( asc > repo ? asc : repo ))
+          build=$(( run > build ? run : build ))
           if [[ $build != "$repo" ]]; then
             bun scripts/app-version.ts set ios "$name" "$build"
           fi
@@ -316,7 +322,7 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           {
             echo "### iOS $name ($build)"
-            echo "App Store Connect next free: $asc · app.json: $repo"
+            echo "App Store Connect next free: $asc · app.json: $repo · run: $run"
             if [[ $build != "$repo" ]]; then
               echo
               echo "The repo is behind App Store Connect. Run \`bun app:version sync ios $build\` and commit."

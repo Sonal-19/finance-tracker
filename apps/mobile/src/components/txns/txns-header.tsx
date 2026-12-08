@@ -5,6 +5,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
 } from "react-native-reanimated";
+import { BookSwitcher } from "@/components/book-switcher";
 import { PickMenu } from "@/components/native/pick-menu";
 import { Segmented } from "@/components/native/segmented";
 import { SymbolView } from "@/components/symbol";
@@ -70,6 +71,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
         <Text style={[styles.title, { color: c.foreground }]}>
           Transactions
         </Text>
+        <BookSwitcher size={42} />
         <Pressable
           hitSlop={8}
           onPress={() => {

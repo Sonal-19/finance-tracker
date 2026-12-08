@@ -7,36 +7,29 @@
  */
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  OWL_BEAK,
+  OWL_EYE_R,
+  OWL_EYES,
+  OWL_FACE,
+  OWL_FEET,
+  OWL_HEAD,
+  OWL_HOLE,
+  OWL_TALLY,
+} from "../apps/api/src/lib/utils/owl-mark";
 
 const OUT = import.meta.dir;
 const S = 1024; // artboard; iOS masks the corners itself, so icons are full-bleed squares
 
-/** The owl, on a 1024 artboard, centred. Head with two ear tufts and a slight dip between them. */
-const HEAD =
-  "M 226 262 C 290 290 340 318 380 350 Q 512 330 644 350 C 684 318 734 290 798 262 " +
-  "C 806 400 812 548 772 664 C 724 796 620 850 512 850 " +
-  "C 404 850 300 796 252 664 C 212 548 218 400 226 262 Z";
-/** Facial disc: the heart-shaped lighter face around the eyes. */
-const FACE =
-  "M 512 438 C 470 380 300 360 290 500 C 282 620 380 676 512 720 " +
-  "C 644 676 742 620 734 500 C 724 360 554 380 512 438 Z";
-/** Coin eyes: a coin with a rim and a square hole (an old cash coin) for the pupil. */
-const EYES = [
-  { x: 406, y: 528 },
-  { x: 618, y: 528 },
-];
-const EYE_R = 92;
-const HOLE = 52; // square hole side
-const BEAK = "M 512 616 L 548 650 L 512 716 L 476 650 Z";
-/** Three tally marks on the chest: spent, counted. */
-const TALLY = [448, 512, 576].map((x) => `M ${x} 764 L ${x} 806`);
-/** Two little feet (three toes each) under the body. */
-const FEET = [440, 584]
-  .map(
-    (x) =>
-      `M ${x - 34} 842 Q ${x - 30} 884 ${x - 22} 892 M ${x} 846 L ${x} 898 M ${x + 34} 842 Q ${x + 30} 884 ${x + 22} 892`,
-  )
-  .join(" ");
+/** The owl's shapes live in the shared module, so the apps' animated owl matches the icons. */
+const HEAD = OWL_HEAD;
+const FACE = OWL_FACE;
+const EYES = OWL_EYES;
+const EYE_R = OWL_EYE_R;
+const HOLE = OWL_HOLE;
+const BEAK = OWL_BEAK;
+const TALLY = OWL_TALLY;
+const FEET = OWL_FEET;
 
 type Paint = string; // a colour or url(#id)
 type Variant = {

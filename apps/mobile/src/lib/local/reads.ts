@@ -10,8 +10,10 @@ import {
 
 /* Reads for account-free mode, in the API's exact shapes (`local.ts`). */
 
-/** Transactions in books that count in the user's totals. */
-const counted = () => {
+/** Transactions in one book, else in the books that count in the user's
+ * totals (the API's `bookService.countedCond`). */
+const counted = (bookId?: number) => {
+  if (bookId) return get().txns.filter((t) => t.bookId === bookId);
   const included = new Set(
     get()
       .books.filter((b) => b.totals === "included")
@@ -20,9 +22,11 @@ const counted = () => {
   return get().txns.filter((t) => included.has(t.bookId));
 };
 
-/** Transactions matching the Transactions tab's filters (every book). */
+/** Transactions matching the Transactions tab's filters (every book unless
+ * `bookId`). */
 export type LocalTxnFilters = {
   type?: "credit" | "debit";
+  bookId?: number;
   categoryIds?: string;
   from?: string;
   to?: string;
@@ -36,6 +40,7 @@ function filterTxns(f: LocalTxnFilters) {
   const q = f.q?.trim().toLowerCase();
   return s.txns.filter((t) => {
     if (f.type && t.type !== f.type) return false;
+    if (f.bookId && t.bookId !== f.bookId) return false;
     if (cats && !cats.has(t.categoryId)) return false;
     if (f.from && t.date < f.from) return false;
     if (f.to && t.date > f.to) return false;
@@ -166,8 +171,10 @@ export const localApi = {
     guest: true as const,
   }),
 
-  transactions: (offset: number, limit: number) => {
-    const all = [...get().txns].sort(newestFirst);
+  transactions: (offset: number, limit: number, bookId?: number) => {
+    const all = get()
+      .txns.filter((t) => !bookId || t.bookId === bookId)
+      .sort(newestFirst);
     const items = all.slice(offset, offset + limit);
     const { income, expense } = sums(all);
     const dayTotals: Record<string, { income: number; expense: number }> = {};
@@ -181,7 +188,7 @@ export const localApi = {
     };
   },
 
-  /** The list with the Transactions tab's filters (every book, like the API). */
+  /** The list with the Transactions tab's filters (like the API). */
   txnList: (f: LocalTxnFilters, offset: number, limit: number) => {
     const all = filterTxns(f).sort(newestFirst);
     const items = all.slice(offset, offset + limit);
@@ -217,7 +224,7 @@ export const localApi = {
     return t ? txnView(t) : null;
   },
 
-  summary: (period: "month" | "day") => {
+  summary: (period: "month" | "day", bookId?: number) => {
     const today = todayYmd();
     const range =
       period === "day" ? { from: today, to: today } : monthRange(today);
@@ -226,7 +233,7 @@ export const localApi = {
         ? { from: addDays(today, -1), to: addDays(today, -1) }
         : monthRange(addDays(range.from, -1));
     const inRange = (r: { from: string; to: string }) =>
-      counted().filter((t) => t.date >= r.from && t.date <= r.to);
+      counted(bookId).filter((t) => t.date >= r.from && t.date <= r.to);
     const total = (rows: LocalTxn[]) => {
       const { income, expense } = sums(rows);
       return { income, expense, net: income - expense, count: rows.length };
@@ -318,12 +325,12 @@ export const localApi = {
     });
   },
 
-  budgets: () => {
+  budgets: (bookId?: number) => {
     const s = get();
     const today = todayYmd();
     const range = monthRange(today);
     const spentBy = new Map<number, number>();
-    for (const t of counted())
+    for (const t of counted(bookId))
       if (t.type === "debit" && t.date >= range.from && t.date <= range.to)
         spentBy.set(t.categoryId, (spentBy.get(t.categoryId) ?? 0) + t.amount);
     const totalSpent = [...spentBy.values()].reduce((a, b) => a + b, 0);

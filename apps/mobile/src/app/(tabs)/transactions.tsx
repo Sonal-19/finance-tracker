@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFab } from "@/components/add-fab";
 import { EmptyAction } from "@/components/empty-action";
+import { OwlLoader } from "@/components/owl";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
 import { TransactionRow } from "@/components/transaction-row";
@@ -93,7 +94,7 @@ export default function TransactionsScreen() {
           ListHeaderComponent={header}
           ListEmptyComponent={
             list.isPending ? (
-              <ActivityIndicator style={{ padding: 32 }} />
+              <OwlLoader style={{ margin: 32 }} />
             ) : (
               <View style={styles.empty}>
                 <SymbolView name="tray" size={34} tintColor={c.muted} />

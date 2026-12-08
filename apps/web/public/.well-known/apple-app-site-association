@@ -1,4 +1,15 @@
 {
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["8TS6Q6LYTG.lol.u4.ft"],
+        "components": [
+          { "/": "/s/*", "comment": "Book links open in the app" },
+          { "/": "/p/*", "comment": "Person links open in the app" }
+        ]
+      }
+    ]
+  },
   "webcredentials": {
     "apps": ["8TS6Q6LYTG.lol.u4.ft"]
   }

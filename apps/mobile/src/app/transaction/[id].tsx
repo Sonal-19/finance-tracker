@@ -1,14 +1,8 @@
 import * as Clipboard from "expo-clipboard";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
+import { OwlLoader } from "@/components/owl";
 import { SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import {
@@ -41,7 +35,7 @@ export default function TransactionScreen() {
     return (
       <View style={[styles.center, { backgroundColor: c.background }]}>
         {q.isPending ? (
-          <ActivityIndicator />
+          <OwlLoader />
         ) : (
           <Text style={{ color: c.muted }}>
             {q.error?.message ?? "Not found"}

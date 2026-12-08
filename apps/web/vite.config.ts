@@ -4,6 +4,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { OWL_CSS, OWL_SPLASH_SCRIPT } from "./src/lib/owl-anim";
 
 const API = "http://localhost:4300";
 
@@ -16,6 +17,18 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
+    {
+      // The animated owl's styles, and the boot splash that plays before the app's JS loads.
+      name: "owl-splash",
+      transformIndexHtml: () => [
+        { tag: "style", children: OWL_CSS, injectTo: "head" },
+        {
+          tag: "script",
+          children: OWL_SPLASH_SCRIPT,
+          injectTo: "body-prepend",
+        },
+      ],
+    },
     VitePWA({
       // The manifest is hand-written in public/manifest.webmanifest.
       manifest: false,

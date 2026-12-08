@@ -39,6 +39,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "bolt.badge.clock": "schedule",
   "bolt.fill": "bolt",
   "book.closed.fill": "book",
+  "books.vertical.fill": "library_books",
   "book.fill": "menu_book",
   "briefcase.fill": "work",
   "bubble.left.and.bubble.right.fill": "forum",

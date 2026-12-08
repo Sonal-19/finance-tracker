@@ -1,6 +1,7 @@
 import { CloudOff, Loader2 } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 import { ApiError } from "@/lib/api";
+import { type OwlTone, owlSvg } from "@/lib/owl-anim";
 import { cn } from "@/lib/utils";
 
 export function Spinner({ className }: { className?: string }) {
@@ -9,10 +10,37 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
+/** The SpentOwl loader (coin eyes flip, tally marks count). Use for anything
+ * bigger than a button; `Spinner` stays for inline spots. Styles come from
+ * `lib/owl-anim.ts` (injected into index.html). */
+export function OwlLoader({
+  className,
+  tone = "theme",
+  label = "Loading",
+}: {
+  className?: string;
+  tone?: OwlTone;
+  label?: string;
+}) {
+  const uid = React.useId().replace(/:/g, "");
+  const html = React.useMemo(
+    () => owlSvg({ mode: "loop", tone, uid }),
+    [tone, uid],
+  );
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      className={cn("inline-block size-12", className)}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
 export function PageLoader() {
   return (
     <div className="grid min-h-[40vh] place-items-center">
-      <Spinner className="size-7" />
+      <OwlLoader className="size-14" />
     </div>
   );
 }

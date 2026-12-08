@@ -50,8 +50,8 @@ export const refreshLocal = () =>
 const PAGE = 50;
 
 /** One page of the plain transaction list; its rows are `Txn`. */
-const fetchPage = (offset = 0) =>
-  call(api.transactions.get({ query: { limit: PAGE, offset } }));
+const fetchPage = (offset = 0, bookId?: number) =>
+  call(api.transactions.get({ query: { limit: PAGE, offset, bookId } }));
 const fetchCategories = () => call(api.categories.get());
 
 export const useMe = () =>
@@ -60,25 +60,32 @@ export const useMe = () =>
     queryFn: () => either(() => call(api.auth.me.get()), localApi.me),
   });
 
-/** This month's income, spending and categories (counted books only). */
-export const useMonthSummary = () =>
+/** Query key tail for Home's book switcher: nothing for all books, so the
+ * widgets (which always show all books) share the same cache entry. */
+const bookKey = (bookId?: number) => (bookId ? [bookId] : []);
+
+/** This month's income, spending and categories: one book, else the
+ * counted books only. */
+export const useMonthSummary = (bookId?: number) =>
   useQuery({
-    queryKey: ["reports", "summary", "month"],
+    queryKey: ["reports", "summary", "month", ...bookKey(bookId)],
     queryFn: () =>
       either(
-        () => call(api.reports.summary.get({ query: { period: "month" } })),
-        () => localApi.summary("month"),
+        () =>
+          call(api.reports.summary.get({ query: { period: "month", bookId } })),
+        () => localApi.summary("month", bookId),
       ),
   });
 
 /** Today, same books as the month (for the widgets and Live Activity). */
-export const useTodaySummary = () =>
+export const useTodaySummary = (bookId?: number) =>
   useQuery({
-    queryKey: ["reports", "summary", "day"],
+    queryKey: ["reports", "summary", "day", ...bookKey(bookId)],
     queryFn: () =>
       either(
-        () => call(api.reports.summary.get({ query: { period: "day" } })),
-        () => localApi.summary("day"),
+        () =>
+          call(api.reports.summary.get({ query: { period: "day", bookId } })),
+        () => localApi.summary("day", bookId),
       ),
   });
 
@@ -89,11 +96,14 @@ export const useTotalBalance = () =>
       either(() => call(api.reports.balance.get()), localApi.balance),
   });
 
-export const useBudget = () =>
+export const useBudget = (bookId?: number) =>
   useQuery({
-    queryKey: ["budgets"],
+    queryKey: ["budgets", ...bookKey(bookId)],
     queryFn: () =>
-      either(() => call(api.budgets.get({ query: {} })), localApi.budgets),
+      either(
+        () => call(api.budgets.get({ query: { bookId } })),
+        () => localApi.budgets(bookId),
+      ),
   });
 
 export const useCategories = () =>
@@ -111,26 +121,34 @@ export const useAccounts = () =>
   });
 
 /** The list from the server with this device's queued changes on top
- * (new rows marked `_sync: "pending"`), so it reads the same offline. */
-export function useTransactions() {
+ * (new rows marked `_sync: "pending"`), so it reads the same offline.
+ * `bookId` narrows it to one book (Home's switcher). */
+export function useTransactions(bookId?: number) {
   const ops = useOutbox((s) => s.ops);
   const idMap = useOutbox((s) => s.idMap);
   const select = useCallback(
     (d: InfiniteData<TxnPage>) => ({
       ...d,
       pages: d.pages.map((p, i) =>
-        p ? { ...p, items: overlayTxns(p.items, ops, idMap, i === 0) } : p,
+        p
+          ? {
+              ...p,
+              items: overlayTxns(p.items, ops, idMap, i === 0).filter(
+                (t) => !bookId || t.book?.id === bookId,
+              ),
+            }
+          : p,
       ),
     }),
-    [ops, idMap],
+    [ops, idMap, bookId],
   );
   return useInfiniteQuery({
-    queryKey: ["transactions", "infinite"],
+    queryKey: ["transactions", "infinite", ...bookKey(bookId)],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       either(
-        () => fetchPage(pageParam),
-        () => localApi.transactions(pageParam, PAGE),
+        () => fetchPage(pageParam, bookId),
+        () => localApi.transactions(pageParam, PAGE, bookId),
       ),
     getNextPageParam: (last, _all, offset) =>
       last?.hasMore ? offset + PAGE : undefined,
@@ -138,7 +156,8 @@ export function useTransactions() {
   });
 }
 
-/** The Transactions tab's filters (the API's `filterQuery`, every book). */
+/** The Transactions tab's filters (the API's `filterQuery`; every book
+ * unless `bookId`). */
 export type TxnFilters = LocalTxnFilters;
 
 const LIST_PAGE = 100;
@@ -162,6 +181,7 @@ export function useTxnList(f: TxnFilters) {
                   (!f.from || t.date >= f.from) &&
                   (!f.to || t.date <= f.to) &&
                   (!f.type || t.type === f.type) &&
+                  (!f.bookId || t.book?.id === f.bookId) &&
                   (!f.categoryIds ||
                     f.categoryIds.split(",").includes(String(t.category.id))),
               ),
@@ -169,7 +189,7 @@ export function useTxnList(f: TxnFilters) {
           : p,
       ),
     }),
-    [ops, idMap, f.from, f.to, f.type, f.categoryIds],
+    [ops, idMap, f.from, f.to, f.type, f.bookId, f.categoryIds],
   );
   return useInfiniteQuery({
     queryKey: ["transactions", "list", f],

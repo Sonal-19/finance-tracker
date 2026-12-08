@@ -106,9 +106,23 @@
           }
         ]
       },
-      "associatedDomains": ["webcredentials:spentowl.com"]
+      "associatedDomains": [
+        "webcredentials:spentowl.com",
+        "applinks:spentowl.com"
+      ]
     },
     "android": {
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "spentowl.com", "pathPrefix": "/s/" },
+            { "scheme": "https", "host": "spentowl.com", "pathPrefix": "/p/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0f766e",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -135,12 +149,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0f766e",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120,
-          "dark": {
-            "backgroundColor": "#0b1015"
-          }
+          "backgroundColor": "#0f766e"
         }
       ],
       "expo-secure-store",
