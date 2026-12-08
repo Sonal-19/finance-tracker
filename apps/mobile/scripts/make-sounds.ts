@@ -1,6 +1,6 @@
 /**
  * Builds the "saved" sounds played by `FtSounds.playSound` (lib/sounds.ts),
- * into the native module: ios/sounds/ and android/src/main/res/raw/.
+ * into the native module: ios/Sounds/ and android/src/main/res/raw/.
  * They are synthesized here, so they're ours: no licence to track.
  *
  *   bun apps/mobile/scripts/make-sounds.ts
@@ -13,7 +13,7 @@ import { join } from "node:path";
 const RATE = 44_100;
 const MODULE = join(import.meta.dir, "../modules/ft-native");
 const OUT = [
-  join(MODULE, "ios/sounds"),
+  join(MODULE, "ios/Sounds"),
   join(MODULE, "android/src/main/res/raw"),
 ];
 
