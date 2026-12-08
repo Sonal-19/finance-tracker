@@ -1,7 +1,7 @@
-import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import type { RoomData } from "@/components/chat/types";
 import type { ShownMessage } from "@/lib/chat";
+import { copyText } from "@/lib/clipboard";
 import { haptic } from "@/lib/haptics";
 import { confirmBlock, reportChat } from "@/lib/safety";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
@@ -52,7 +52,7 @@ export function RoomToolbars(props: {
           icon={tb_doc_on_doc}
           accessibilityLabel="Copy"
           onPress={() => {
-            void Clipboard.setStringAsync(texts.map((m) => m.body).join("\n"));
+            copyText(texts.map((m) => m.body).join("\n"));
             haptic("success");
             done();
           }}

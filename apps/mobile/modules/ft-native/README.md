@@ -12,6 +12,7 @@ file, a Kotlin file and a typed JS handle with the same function names:
 | Live Activity | `ios/LiveActivity/` | — | `FtLiveActivity` |
 | App icon | `ios/AppIcon/` | — | `FtAppIcon` |
 | Session shared with extensions | `ios/Session/` | — | `FtSession` |
+| Clipboard (copy text) | `ios/Clipboard/` | `android/…/clipboard/` | `FtClipboard` |
 | File upload | `ios/Upload/` | `android/…/upload/` | `FtUpload` |
 | Quick Settings tiles | — | `android/…/tiles/` | `FtTiles` |
 | Play in-app updates | — | `android/…/appupdate/` | `FtAppUpdate` |

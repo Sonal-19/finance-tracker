@@ -92,7 +92,7 @@ export default function BookLinkSheet() {
       },
       {
         onSuccess: (row) => {
-          if (!id && row) void copyLink(bookLinkUrl(row.token));
+          if (!id && row) copyLink(bookLinkUrl(row.token));
           router.back();
         },
       },

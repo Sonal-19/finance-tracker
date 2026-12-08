@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as Clipboard from "expo-clipboard";
 import { Alert, Share } from "react-native";
+import { copyText } from "@/lib/clipboard";
 import { api, call } from "./api";
 import { API_URL, SITE_URL } from "./config";
 import { haptic } from "./haptics";
@@ -176,8 +176,8 @@ export function useAnswerClaim(kind: "book" | "person") {
   });
 }
 
-export async function copyLink(url: string) {
-  await Clipboard.setStringAsync(url);
+export function copyLink(url: string) {
+  copyText(url);
   haptic("success");
 }
 

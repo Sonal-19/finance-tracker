@@ -169,7 +169,7 @@ export function LinkList(props: {
                   <Link.MenuAction
                     title="Copy link"
                     icon="doc.on.doc"
-                    onPress={() => void copyLink(url)}
+                    onPress={() => copyLink(url)}
                   />
                   <Link.MenuAction
                     title="Delete"

@@ -79,7 +79,7 @@ export default function PersonLinkSheet() {
       },
       {
         onSuccess: (row) => {
-          if (!id && row) void copyLink(personLinkUrl(row.token));
+          if (!id && row) copyLink(personLinkUrl(row.token));
           router.back();
         },
       },

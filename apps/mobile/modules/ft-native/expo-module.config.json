@@ -3,6 +3,7 @@
   "apple": {
     "modules": [
       "FtAppIconModule",
+      "FtClipboardModule",
       "FtLiveActivityModule",
       "FtReceiptAIModule",
       "FtReceiptsModule",
@@ -15,6 +16,7 @@
   "android": {
     "modules": [
       "lol.u4.ft.ftnative.appupdate.FtAppUpdateModule",
+      "lol.u4.ft.ftnative.clipboard.FtClipboardModule",
       "lol.u4.ft.ftnative.receipts.FtReceiptsModule",
       "lol.u4.ft.ftnative.share.FtShareModule",
       "lol.u4.ft.ftnative.sounds.FtSoundsModule",

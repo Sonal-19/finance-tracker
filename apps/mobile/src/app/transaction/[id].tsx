@@ -1,4 +1,3 @@
-import * as Clipboard from "expo-clipboard";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
@@ -11,6 +10,7 @@ import {
   useDeleteAttachment,
   usePendingAttachments,
 } from "@/lib/attachments";
+import { copyText } from "@/lib/clipboard";
 import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
@@ -191,8 +191,8 @@ export default function TransactionScreen() {
         <Action
           label="Copy amount"
           color={c.primary}
-          onPress={async () => {
-            await Clipboard.setStringAsync((t.amount / 100).toFixed(2));
+          onPress={() => {
+            copyText((t.amount / 100).toFixed(2));
             haptic("success");
           }}
         />

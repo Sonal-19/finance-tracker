@@ -1,4 +1,3 @@
-import * as Clipboard from "expo-clipboard";
 import { router, Stack } from "expo-router";
 import { type ReactNode, useState } from "react";
 import {
@@ -15,6 +14,7 @@ import { PasswordInput } from "@/components/password-input";
 import { PullRefresh } from "@/components/pull-refresh";
 import { Qr } from "@/components/share/qr";
 import { SymbolView } from "@/components/symbol";
+import { copyText } from "@/lib/clipboard";
 import {
   CURRENCY_SYMBOL,
   formatAmount,
@@ -261,8 +261,8 @@ export function PayCard({
         onChangeText={(v) => setText((p) => cleanAmount(v, p))}
       />
       <Pressable
-        onPress={async () => {
-          await Clipboard.setStringAsync(upi.id);
+        onPress={() => {
+          copyText(upi.id);
           haptic("success");
           setCopied(true);
           setTimeout(() => setCopied(false), 1600);

@@ -1,4 +1,3 @@
-import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -13,6 +12,7 @@ import { HintBubble } from "@/components/hint-bubble";
 import { Link } from "@/components/menu-link";
 import { SymbolView } from "@/components/symbol";
 import { confirmDelete } from "@/lib/actions";
+import { copyText } from "@/lib/clipboard";
 import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useHint } from "@/lib/hints";
@@ -181,7 +181,7 @@ export function TransactionRow({ txn }: { txn: Txn }) {
           title="Copy amount"
           icon="doc.on.doc"
           onPress={() => {
-            void Clipboard.setStringAsync((txn.amount / 100).toFixed(2));
+            copyText((txn.amount / 100).toFixed(2));
             haptic("success");
           }}
         />

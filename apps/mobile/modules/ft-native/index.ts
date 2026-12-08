@@ -7,6 +7,7 @@
  */
 export * from "./src/app-icon";
 export * from "./src/app-update";
+export * from "./src/clipboard";
 export * from "./src/live-activity";
 export * from "./src/receipt-ai";
 export * from "./src/receipts";
