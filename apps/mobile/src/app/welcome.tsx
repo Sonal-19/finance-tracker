@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import {
@@ -20,6 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { seedLocal } from "@/lib/local";
 import { ANDROID, PHONE } from "@/lib/platform";
@@ -114,12 +114,7 @@ export default function WelcomeScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
-      <LinearGradient
-        colors={[c.hero, c.heroEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <View style={[StyleSheet.absoluteFill, gradient([c.hero, c.heroEnd])]} />
       <SafeAreaView style={styles.flex}>
         <View style={styles.top}>
           {!last ? (

@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -8,6 +7,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { SymbolView } from "@/components/symbol";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import {
   dayOfMonth,
@@ -165,19 +165,19 @@ export function PeriodDial(props: {
         />
         <View style={[styles.needle, { backgroundColor: c.foreground }]} />
       </View>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[fadeFrom, withAlpha(fadeFrom, 0)]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[styles.fade, { left: 0 }]}
+      <View
+        style={[
+          styles.fade,
+          { left: 0 },
+          gradient([fadeFrom, withAlpha(fadeFrom, 0)], "to right"),
+        ]}
       />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[withAlpha(fadeFrom, 0), fadeFrom]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[styles.fade, { right: 0 }]}
+      <View
+        style={[
+          styles.fade,
+          { right: 0 },
+          gradient([withAlpha(fadeFrom, 0), fadeFrom], "to right"),
+        ]}
       />
     </View>
   );
@@ -255,5 +255,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   needle: { width: 2, height: 22, borderRadius: 1, marginTop: -2 },
-  fade: { position: "absolute", top: 0, bottom: 0, width: 56 },
+  fade: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 56,
+    pointerEvents: "none",
+  },
 });

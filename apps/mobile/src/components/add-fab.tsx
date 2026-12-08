@@ -1,11 +1,11 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openScan } from "@/components/account-needed";
 import { GLOW } from "@/components/scan/geometry";
 import { SymbolView } from "@/components/symbol";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { canScan } from "@/lib/receipt";
 import { useColors } from "@/lib/theme";
@@ -83,16 +83,11 @@ function AiButton() {
       accessibilityHint="Long press to pick a photo"
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.92 : 1 }] })}
     >
-      <LinearGradient
-        colors={[...GLOW]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.ring}
-      >
+      <View style={[styles.ring, gradient([...GLOW])]}>
         <View style={[styles.ai, { backgroundColor: c.card }]}>
           <SymbolView name="sparkles" size={20} tintColor={GLOW[1]} />
         </View>
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }

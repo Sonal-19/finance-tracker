@@ -1,8 +1,8 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import type { Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
+import { gradient } from "@/lib/gradient";
 import type { Palette } from "@/lib/theme";
 import type { ShareUpi } from "$/lib/utils/share";
 import { onColor, QR_COLORS } from "$/lib/utils/theme";
@@ -31,12 +31,7 @@ export function QrCard({
   const big = upi ? 168 : 196;
   return (
     <View ref={ref} collapsable={false} style={styles.frame}>
-      <LinearGradient
-        colors={[c.hero, c.heroEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <View style={[StyleSheet.absoluteFill, gradient([c.hero, c.heroEnd])]} />
       <View style={styles.header}>
         <Image source={ICON} style={styles.logo} />
         <Text style={[styles.brand, { color: onHero }]}>SpentOwl</Text>

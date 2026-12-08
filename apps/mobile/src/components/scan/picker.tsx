@@ -1,9 +1,9 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "@/components/symbol";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
 import { aiStatus, canUseCamera } from "@/lib/receipt";
@@ -19,12 +19,7 @@ export function Picker(props: { onTake: Take }) {
   return (
     <Animated.View entering={FadeIn} style={styles.pick}>
       <View style={styles.pickIcon}>
-        <LinearGradient
-          colors={[...GLOW]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+        <View style={[StyleSheet.absoluteFill, gradient([...GLOW])]} />
         <SymbolView name="doc.text.viewfinder" size={40} tintColor="#fff" />
       </View>
       <Text style={styles.pickTitle}>Scan a receipt</Text>

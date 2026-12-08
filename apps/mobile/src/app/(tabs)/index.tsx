@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,6 +15,7 @@ import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { useBookScope } from "@/lib/book-scope";
 import { formatAmount, formatAmountShort } from "@/lib/format";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
 import { PHONE } from "@/lib/platform";
@@ -197,12 +197,7 @@ export default function HomeScreen() {
               router.push("/transactions");
             }}
           >
-            <LinearGradient
-              colors={[c.hero, c.heroEnd]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.hero}
-            >
+            <View style={[styles.hero, gradient([c.hero, c.heroEnd])]}>
               <Text style={styles.heroLabel}>Spent this month</Text>
               <Text style={styles.heroAmount}>
                 {current ? formatAmount(current.expense) : "—"}
@@ -251,7 +246,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
               </View>
-            </LinearGradient>
+            </View>
           </Pressable>
 
           <View style={styles.quickRow}>

@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -20,6 +19,7 @@ import Svg, {
   LinearGradient as SvgGradient,
 } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { type CropJob, useScanStore } from "@/lib/scan-store";
 import { GLOW } from "./geometry";
@@ -340,6 +340,8 @@ function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
     opacity: Math.sin(sheen.value * Math.PI),
     transform: [{ translateX: -LW * 0.5 + LW * 1.6 * sheen.value }],
   }));
+  // The sheen's diagonal: corner (0, 0.3) → (1, 0.7) of its 0.45·LW × LH box, as a CSS angle.
+  const sheenAngle = `${(Math.atan2(0.45 * LW, -0.4 * LH) * 180) / Math.PI}deg`;
   const ghostStyle = useAnimatedStyle(() => ({ opacity: ghostOp.value }));
   const backStyle = useAnimatedStyle(() => ({ opacity: backOp.value }));
   const r = ghost.rect;
@@ -413,15 +415,18 @@ function Play({ job, onReveal }: { job: CropJob; onReveal: () => void }) {
           onError={onLoad}
         />
         <Animated.View style={[styles.sheen, { width: LW * 0.45 }, sheenStyle]}>
-          <LinearGradient
-            colors={[
-              "rgba(255,255,255,0)",
-              "rgba(255,255,255,0.45)",
-              "rgba(255,255,255,0)",
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              gradient(
+                [
+                  "rgba(255,255,255,0)",
+                  "rgba(255,255,255,0.45)",
+                  "rgba(255,255,255,0)",
+                ],
+                sheenAngle,
+              ),
             ]}
-            start={{ x: 0, y: 0.3 }}
-            end={{ x: 1, y: 0.7 }}
-            style={StyleSheet.absoluteFill}
           />
         </Animated.View>
       </Animated.View>

@@ -1,9 +1,9 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import type { ComponentRef, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { formatAmount, formatDay } from "@/lib/format";
+import { gradient } from "@/lib/gradient";
 import { symbolFor } from "@/lib/icons";
 import type { Palette } from "@/lib/theme";
 import type { ShareUpi } from "$/lib/utils/share";
@@ -74,12 +74,7 @@ export function ShareCard({
   const onHero = onColor(c.hero);
   return (
     <View ref={ref} collapsable={false} style={styles.frame}>
-      <LinearGradient
-        colors={[c.hero, c.heroEnd]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <View style={[StyleSheet.absoluteFill, gradient([c.hero, c.heroEnd])]} />
       {/* The owl, large and faint, as a watermark behind the panel. */}
       <Image source={OWL} style={styles.watermark} contentFit="contain" />
 

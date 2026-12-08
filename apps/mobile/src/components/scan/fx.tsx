@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -16,6 +15,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { gradient } from "@/lib/gradient";
 import { useLatest } from "@/lib/use-latest";
 import { GLOW, type Rect } from "./geometry";
 
@@ -46,12 +46,7 @@ export function GlowRim(props: {
   return (
     <Animated.View style={[styles.rim, wrap]} pointerEvents="none">
       <Animated.View style={[styles.rimSpin, spinStyle]}>
-        <LinearGradient
-          colors={[...GLOW, GLOW[0]]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
+        <View style={[StyleSheet.absoluteFill, gradient([...GLOW, GLOW[0]])]} />
       </Animated.View>
     </Animated.View>
   );
@@ -69,15 +64,20 @@ export function Sweep() {
   const style = useAnimatedStyle(() => ({ top: `${y.value * 100}%` }));
   return (
     <Animated.View style={[styles.sweep, style]} pointerEvents="none">
-      <LinearGradient
-        colors={[
-          "rgba(77,141,255,0)",
-          "rgba(77,141,255,0.35)",
-          "rgba(255,79,216,0.45)",
-          "rgba(45,226,230,0.3)",
-          "rgba(45,226,230,0)",
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          gradient(
+            [
+              "rgba(77,141,255,0)",
+              "rgba(77,141,255,0.35)",
+              "rgba(255,79,216,0.45)",
+              "rgba(45,226,230,0.3)",
+              "rgba(45,226,230,0)",
+            ],
+            "to bottom",
+          ),
         ]}
-        style={StyleSheet.absoluteFill}
       />
     </Animated.View>
   );
