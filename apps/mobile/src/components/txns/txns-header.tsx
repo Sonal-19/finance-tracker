@@ -6,6 +6,11 @@ import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
 import { BookSwitcher } from "@/components/book-switcher";
+import {
+  HEADER_BUTTON,
+  HeaderButton,
+  HeaderCircle,
+} from "@/components/header-button";
 import { PickMenu } from "@/components/native/pick-menu";
 import { Segmented } from "@/components/native/segmented";
 import { SymbolView } from "@/components/symbol";
@@ -71,31 +76,20 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
         <Text style={[styles.title, { color: c.foreground }]}>
           Transactions
         </Text>
-        <BookSwitcher size={42} />
-        <Pressable
-          hitSlop={8}
+        <BookSwitcher />
+        <HeaderButton
+          symbol={searching ? "xmark" : "magnifyingglass"}
+          label={searching ? "Close search" : "Search"}
+          weight="semibold"
+          color={c.foreground}
           onPress={() => {
-            haptic("tap");
             setSearching((v) => !v);
             if (searching) setTyped("");
           }}
-          accessibilityRole="button"
-          accessibilityLabel={searching ? "Close search" : "Search"}
-          style={({ pressed }) => [
-            styles.round,
-            { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-          ]}
-        >
-          <SymbolView
-            name={searching ? "xmark" : "magnifyingglass"}
-            size={20}
-            weight="semibold"
-            tintColor={c.foreground}
-          />
-        </Pressable>
+        />
         {/* Fixed size: a self-sizing SwiftUI host can measure wrong here
             and push everything under it down. */}
-        <View style={[styles.round, { backgroundColor: c.card }]}>
+        <HeaderCircle>
           <PickMenu
             icon={{ ios: "line.3.horizontal.decrease", android: "filter_list" }}
             label="Filter"
@@ -128,7 +122,8 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
                 : undefined
             }
             color={c.foreground}
-            size={42}
+            size={HEADER_BUTTON.size}
+            iconSize={HEADER_BUTTON.menuFont}
           />
           {filtered ? (
             <View
@@ -139,7 +134,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
               ]}
             />
           ) : null}
-        </View>
+        </HeaderCircle>
       </View>
 
       {searching ? (
@@ -457,13 +452,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: { flex: 1, fontSize: 34, fontWeight: "700" },
-  round: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   dot: {
     position: "absolute",
     top: 6,

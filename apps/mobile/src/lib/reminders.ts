@@ -178,6 +178,9 @@ export type ComingItem = {
   title: string;
   /** "Due today", "Reminder in 20 min", "Expected tomorrow"… */
   when: string;
+  /** yyyy-MM-dd an entry is due (recurring only; `at` may be a reminder
+   * slot or today). */
+  day?: string;
   detail: string | null;
   amount?: number;
   type?: "debit" | "credit";
@@ -273,6 +276,7 @@ export function comingUp(
       title: rule.note?.trim() || rule.category.name,
       when,
       detail: slot && left > 0 ? `Reminder ${whenLabel(slot, now)}` : null,
+      day: rule.nextRunDate,
       amount: rule.amount,
       type: rule.type,
       href: `/recurring/edit?id=${rule.id}`,

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { HEADER_BUTTON, HeaderCircle } from "@/components/header-button";
 import { PickMenu } from "@/components/native/pick-menu";
 import { useBookScope, useBookScopeStore } from "@/lib/book-scope";
 import { haptic } from "@/lib/haptics";
@@ -12,26 +12,14 @@ import { useColors } from "@/lib/theme";
  * book's own icon and colour (a plain book for All books), opening a list
  * of book names. Hidden with fewer than two active books.
  */
-export function BookSwitcher(props: { size?: number }) {
+export function BookSwitcher() {
   const c = useColors();
   const { book, list } = useBookScope();
   const setBookId = useBookScopeStore((s) => s.setBookId);
   if (list.length < 2) return null;
-  const size = props.size ?? 40;
   const sf = book ? symbolFor(book.icon) : "books.vertical.fill";
   return (
-    // Fixed size: a self-sizing SwiftUI host can measure wrong in a row.
-    <View
-      style={[
-        styles.round,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: c.card,
-        },
-      ]}
-    >
+    <HeaderCircle>
       <PickMenu
         icon={{ ios: sf, android: mdFor(sf) }}
         label={book ? `Book: ${book.name}` : "Book: All books"}
@@ -46,12 +34,9 @@ export function BookSwitcher(props: { size?: number }) {
           setBookId(v === "all" ? null : Number(v));
         }}
         color={book?.color ?? c.primary}
-        size={size}
+        size={HEADER_BUTTON.size}
+        iconSize={HEADER_BUTTON.menuFont}
       />
-    </View>
+    </HeaderCircle>
   );
 }
-
-const styles = StyleSheet.create({
-  round: { alignItems: "center", justifyContent: "center" },
-});

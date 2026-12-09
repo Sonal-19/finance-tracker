@@ -65,6 +65,13 @@ case "${1:-sim}" in
     fi
     SIM="${SIM:-$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)}"
     [[ -z "$SIM" ]] && { echo "Boot a Simulator first (or set SIM=)."; exit 1; }
+    # A name ("iPhone 18 Pro") → its UDID: `-destination id=` takes only a
+    # UDID and otherwise falls back to "My Mac", which this app can't run on.
+    if [[ ! "$SIM" =~ ^[0-9A-F-]{36}$ ]]; then
+      NAME="$SIM"
+      SIM=$(xcrun simctl list devices available | grep -F "    $NAME (" | grep -oE '[0-9A-F-]{36}' | head -1)
+      [[ -z "$SIM" ]] && { echo "No Simulator named \"$NAME\"."; exit 1; }
+    fi
     LOG="${TMPDIR:-/tmp}/spentowl-xcodebuild.log"
     echo "Building for $SIM (log: $LOG)…"
     if ! xcodebuild -workspace ios/FinanceTracker.xcworkspace -scheme FinanceTracker \
@@ -73,6 +80,9 @@ case "${1:-sim}" in
       grep -E "error:|\*\* BUILD FAILED" "$LOG" | head -20
       exit 1
     fi
+    # A Simulator booted moments ago isn't ready: openurl then times out
+    # and the dev client sits on a blank screen. Wait for it first.
+    xcrun simctl bootstatus "$SIM" -b >/dev/null
     APP=$(ls -dt ~/Library/Developer/Xcode/DerivedData/FinanceTracker-*/Build/Products/Debug-iphonesimulator/FinanceTracker.app | head -1)
     xcrun simctl install "$SIM" "$APP"
     xcrun simctl openurl "$SIM" "financetracker://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"

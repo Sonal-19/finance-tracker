@@ -8,6 +8,7 @@ import { BookSwitcher } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
+import { AiHeaderButton, HeaderButton } from "@/components/header-button";
 import { NativeSwitch } from "@/components/native/switch";
 import { PullRefresh } from "@/components/pull-refresh";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
@@ -38,26 +39,12 @@ function Bell() {
   const c = useColors();
   const unread = useInbox().data?.unread ?? 0;
   return (
-    <Pressable
-      hitSlop={10}
-      onPress={() => {
-        haptic("tap");
-        router.push("/notifications");
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={
-        unread ? `Notifications, ${unread} unread` : "Notifications"
-      }
-      style={({ pressed }) => [
-        styles.scanBtn,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-      ]}
+    <HeaderButton
+      symbol={unread ? "bell.badge.fill" : "bell"}
+      label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      color={c.primary}
+      onPress={() => router.push("/notifications")}
     >
-      <SymbolView
-        name={unread ? "bell.badge.fill" : "bell"}
-        size={19}
-        tintColor={c.primary}
-      />
       {unread ? (
         <View style={[styles.badge, { backgroundColor: c.expense }]}>
           <Text style={[styles.badgeText, { color: c.onDestructive }]}>
@@ -65,7 +52,7 @@ function Bell() {
           </Text>
         </View>
       ) : null}
-    </Pressable>
+    </HeaderButton>
   );
 }
 
@@ -141,25 +128,12 @@ export default function HomeScreen() {
               <BookSwitcher />
               {guest ? null : <Bell />}
               {canScan() ? (
-                <Pressable
-                  hitSlop={10}
-                  onPress={() => {
-                    haptic("tap");
-                    openScan();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Scan a receipt"
-                  style={({ pressed }) => [
-                    styles.scanBtn,
-                    { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  <SymbolView
-                    name="doc.text.viewfinder"
-                    size={20}
-                    tintColor={c.primary}
-                  />
-                </Pressable>
+                <AiHeaderButton
+                  label="Scan a bill with AI"
+                  longPressHint="Long press to pick a photo"
+                  onPress={() => openScan()}
+                  onLongPress={() => openScan({ source: "photos" })}
+                />
               ) : null}
             </View>
           </View>
@@ -346,13 +320,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  scanBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
   },
   nudge: {
     flexDirection: "row",

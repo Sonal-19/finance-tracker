@@ -50,13 +50,33 @@ enum FT {
   static var scanURL: URL { url("scan?source=camera") }
 
   /** Today as yyyy-MM-dd in Asia/Kolkata, like the API's dates. */
-  static func today() -> String {
+  static func today() -> String { ymd(Date()) }
+
+  /** The Asia/Kolkata calendar, which the API's dates are in. */
+  static var calendar: Calendar {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Asia/Kolkata") ?? .current
+    return cal
+  }
+
+  /** yyyy-MM-dd → that day's start, in Asia/Kolkata. */
+  static func day(_ ymd: String) -> Date? {
     let f = DateFormatter()
     f.calendar = Calendar(identifier: .gregorian)
     f.locale = Locale(identifier: "en_US_POSIX")
     f.timeZone = TimeZone(identifier: "Asia/Kolkata")
     f.dateFormat = "yyyy-MM-dd"
-    return f.string(from: Date())
+    return f.date(from: ymd)
+  }
+
+  /** `date` as yyyy-MM-dd in Asia/Kolkata. */
+  static func ymd(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.timeZone = TimeZone(identifier: "Asia/Kolkata")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: date)
   }
 }
 
@@ -78,6 +98,25 @@ struct SnapshotCategory: Codable, Hashable {
 }
 
 /** Amounts are paise (integers), as everywhere else in the project. */
+/** One of Home's "Coming up" items (bills, expected income, reminders). */
+struct SnapshotUpcoming: Codable, Hashable {
+  var title: String
+  /** "bill", "income" or "reminder". */
+  var kind: String
+  /** yyyy-MM-dd a bill / income is due. */
+  var day: String?
+  /** ISO time of a reminder. */
+  var at: String?
+  var amount: Int?
+  /** App path, e.g. /recurring/edit?id=3. */
+  var href: String
+}
+
+struct SnapshotAccount: Codable, Hashable {
+  var id: Int
+  var name: String
+}
+
 struct Snapshot: Codable {
   var name: String?
   var month: String
@@ -90,6 +129,11 @@ struct Snapshot: Codable {
   var count: Int
   var recent: [SnapshotTxn]
   var categories: [SnapshotCategory]
+  /** Active payment methods, the default first. Missing in snapshots
+   saved by older builds. */
+  var accounts: [SnapshotAccount]?
+  /** Missing in snapshots saved by older builds. */
+  var upcoming: [SnapshotUpcoming]?
   var updatedAt: String
 
   static func load() -> Snapshot? {
@@ -127,6 +171,9 @@ struct Snapshot: Codable {
       .init(id: 3, name: "Shopping", type: "debit", color: "#ec4899"),
       .init(id: 4, name: "Bills", type: "debit", color: "#0ea5e9"),
     ],
+    upcoming: [
+      .init(title: "Jio Postpaid Bill", kind: "bill", day: FT.today(), at: nil, amount: 106_500, href: "/recurring/edit?id=1")
+    ],
     updatedAt: "")
 }
 
@@ -156,6 +203,14 @@ enum Money {
     f.maximumFractionDigits = 0
     return f
   }()
+
+  /** Rupees as the add form takes them: "250", "99.5". */
+  static func plain(_ paise: Int) -> String {
+    paise % 100 == 0
+      ? String(paise / 100)
+      : String(format: "%.2f", Double(paise) / 100).replacingOccurrences(
+        of: "0$", with: "", options: .regularExpression)
+  }
 
   /** ₹1,23,456.00 */
   static func format(_ paise: Int) -> String {

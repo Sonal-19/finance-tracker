@@ -39,21 +39,63 @@ struct CategoryEntity: AppEntity {
   }
 }
 
-/** Categories come from the snapshot the app last saved. */
+/** Categories from the snapshot the app last saved, most used first. In
+ Log Transaction only the chosen type's (no income categories for an
+ expense). */
 struct CategoryQuery: EntityStringQuery {
-  private var all: [CategoryEntity] {
+  @IntentParameterDependency<AddTransactionIntent>(\.$kind) var add
+
+  private var every: [CategoryEntity] {
     (Snapshot.load()?.categories ?? []).map(CategoryEntity.init)
   }
 
+  private var offered: [CategoryEntity] {
+    guard let type = add?.kind.apiType else { return every }
+    return every.filter { $0.type == type }
+  }
+
   func entities(for identifiers: [Int]) async throws -> [CategoryEntity] {
-    all.filter { identifiers.contains($0.id) }
+    every.filter { identifiers.contains($0.id) }
   }
 
   func entities(matching string: String) async throws -> [CategoryEntity] {
+    offered.filter { $0.name.localizedCaseInsensitiveContains(string) }
+  }
+
+  func suggestedEntities() async throws -> [CategoryEntity] { offered }
+}
+
+/** A payment method ("Accounts" in the code, "Payment methods" in the UI). */
+struct PaymentMethodEntity: AppEntity {
+  var id: Int
+  var name: String
+
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Payment method"
+  static var defaultQuery = PaymentMethodQuery()
+
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+  init(_ a: SnapshotAccount) {
+    id = a.id
+    name = a.name
+  }
+}
+
+/** Active payment methods from the snapshot, the default first. */
+struct PaymentMethodQuery: EntityStringQuery {
+  private var all: [PaymentMethodEntity] {
+    (Snapshot.load()?.accounts ?? []).map(PaymentMethodEntity.init)
+  }
+
+  func entities(for identifiers: [Int]) async throws -> [PaymentMethodEntity] {
+    all.filter { identifiers.contains($0.id) }
+  }
+
+  func entities(matching string: String) async throws -> [PaymentMethodEntity] {
     all.filter { $0.name.localizedCaseInsensitiveContains(string) }
   }
 
-  func suggestedEntities() async throws -> [CategoryEntity] { all }
+  func suggestedEntities() async throws -> [PaymentMethodEntity] { all }
 }
 
 enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
@@ -62,6 +104,7 @@ enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
   case badAmount
   case notAnImage
   case server(String)
+  case openApp
 
   var localizedStringResource: LocalizedStringResource {
     switch self {
@@ -70,16 +113,27 @@ enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
     case .badAmount: "The amount has to be more than zero."
     case .notAnImage: "That isn't a photo SpentOwl can read."
     case .server(let message): "\(message)"
+    case .openApp: "Open SpentOwl to finish: the form is filled in for you."
     }
   }
 }
 
-/** Logs a transaction straight to the API, no app launch needed. */
+/**
+ Logs a transaction straight to the API, no app launch needed. Asks the
+ amount, then the category (only that type's, most used first) unless the
+ shortcut already set one: everything landing in "Other" made the reports
+ useless. Without an account (guest) or a connection it can't save from
+ here, so it opens the add form filled in and the app saves it (offline
+ too, through its outbox).
+ */
 struct AddTransactionIntent: AppIntent {
   static var title: LocalizedStringResource = "Log Transaction"
   static var description = IntentDescription(
-    "Adds an expense or income to SpentOwl without opening the app.",
+    "Adds an expense or income to SpentOwl without opening the app. Asks which category unless you set one.",
     categoryName: "Transactions")
+
+  @available(iOS 26.0, *)
+  static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
   @Parameter(title: "Amount", description: "In rupees", inclusiveRange: (0.01, 100_000_000))
   var amount: Double
@@ -87,15 +141,18 @@ struct AddTransactionIntent: AppIntent {
   @Parameter(title: "Type", default: .expense)
   var kind: TxnKind
 
-  @Parameter(title: "Category")
+  @Parameter(title: "Category", description: "Asked when empty")
   var category: CategoryEntity?
+
+  @Parameter(title: "Paid with", description: "Your default payment method when empty")
+  var paidWith: PaymentMethodEntity?
 
   @Parameter(title: "Note")
   var note: String?
 
   static var parameterSummary: some ParameterSummary {
-    Summary("Log \(\.$kind) of \(\.$amount)") {
-      \.$category
+    Summary("Log \(\.$kind) of \(\.$amount) in \(\.$category)") {
+      \.$paidWith
       \.$note
     }
   }
@@ -106,26 +163,79 @@ struct AddTransactionIntent: AppIntent {
     self.kind = kind
   }
 
-  /** The picked category, else one called Other/Misc, else the first of that type. */
-  private func resolveCategory(_ snapshot: Snapshot?) -> SnapshotCategory? {
-    let ofType = (snapshot?.categories ?? []).filter { $0.type == kind.apiType }
-    if let category { return ofType.first { $0.id == category.id } ?? SnapshotCategory(id: category.id, name: category.name, type: category.type) }
-    let fallback = ["other", "others", "miscellaneous", "misc", "general"]
-    return ofType.first { fallback.contains($0.name.lowercased()) } ?? ofType.first
-  }
-
   func perform() async throws -> some IntentResult & ProvidesDialog {
-    guard FT.token != nil else { throw IntentFailure.signedOut }
     let paise = Int((amount * 100).rounded())
     guard paise > 0 else { throw IntentFailure.badAmount }
-    guard let cat = resolveCategory(Snapshot.load()) else { throw IntentFailure.noCategory }
+    let snapshot = Snapshot.load()
+    let ofType = (snapshot?.categories ?? []).filter { $0.type == kind.apiType }
+    guard !ofType.isEmpty else { throw IntentFailure.noCategory }
+
+    var picked = category
+    if picked == nil {
+      picked = try await $category.requestDisambiguation(
+        among: ofType.map(CategoryEntity.init),
+        dialog: kind == .expense
+          ? "What was the \(Money.format(paise)) for?"
+          : "Where did the \(Money.format(paise)) come from?")
+    }
+    let cat = picked.flatMap { p in ofType.first { $0.id == p.id } } ?? ofType[0]
+
+    guard FT.token != nil else {
+      try await finishInApp(paise, cat, why: "Saving from here needs an account. Finish in SpentOwl?")
+      return .result(dialog: "It's filled in. Tap Save in SpentOwl.")
+    }
     var body: Api.JSON = [
       "type": kind.apiType, "amount": paise, "categoryId": cat.id, "date": FT.today(),
     ]
+    if let paidWith { body["accountId"] = paidWith.id }
     if let note, !note.isEmpty { body["note"] = note }
-    _ = try await Api.addTransaction(body, category: cat)
+    do {
+      _ = try await Api.addTransaction(body, category: cat)
+    } catch is URLError {
+      try await finishInApp(paise, cat, why: "You're offline. Finish in SpentOwl? It saves once you're back online.")
+      return .result(dialog: "It's filled in. Tap Save in SpentOwl.")
+    }
+
     let what = kind == .expense ? "expense" : "income"
-    return .result(dialog: "Added \(Money.format(paise)) \(what) in \(cat.name).")
+    var line = "Added \(Money.format(paise)) \(what) in \(cat.name)"
+    if let paidWith { line += ", paid with \(paidWith.name)" }
+    line += "."
+    if kind == .expense, let s = Snapshot.load() {
+      line += " That's \(Money.format(s.spentToday)) today"
+      if let budget = s.budget, budget > 0 {
+        let left = budget - s.spent
+        line += left >= 0
+          ? ", \(Money.format(left)) left this month."
+          : ", \(Money.format(-left)) over this month's budget."
+      } else {
+        line += "."
+      }
+    }
+    return .result(dialog: "\(line)")
+  }
+
+  /** Opens the add form with everything asked so far; the app saves it.
+   Before iOS 26 an intent can't bring the app forward from here, so it
+   leaves the form waiting and says to open the app. */
+  private func finishInApp(_ paise: Int, _ cat: SnapshotCategory, why: LocalizedStringResource) async throws {
+    var path = "/add?type=\(kind.apiType)&amount=\(Money.plain(paise))&categoryId=\(cat.id)"
+    if let paidWith { path += "&accountId=\(paidWith.id)" }
+    if let note, !note.isEmpty,
+      let q = note.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(["&", "=", "+", "?"]))
+    {
+      path += "&note=\(q)"
+    }
+    FT.defaults?.set(path, forKey: FT.pendingOpenKey)
+    if #available(iOS 26.0, *) {
+      do {
+        try await continueInForeground(IntentDialog(why))
+      } catch {
+        FT.defaults?.removeObject(forKey: FT.pendingOpenKey)
+        throw error
+      }
+      return
+    }
+    throw IntentFailure.openApp
   }
 }
 
@@ -264,6 +374,20 @@ struct OpenAddIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult {
     FT.defaults?.set("/add?type=\(kind.apiType)", forKey: FT.pendingOpenKey)
+    return .result()
+  }
+}
+
+/** Opens the scan screen on the camera; behind the Control Center button. */
+struct OpenScanIntent: AppIntent {
+  static var title: LocalizedStringResource = "Scan a Bill"
+  static var description = IntentDescription(
+    "Opens SpentOwl's camera to scan a bill.", categoryName: "Transactions")
+  static var openAppWhenRun = true
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    FT.defaults?.set("/scan?source=camera", forKey: FT.pendingOpenKey)
     return .result()
   }
 }

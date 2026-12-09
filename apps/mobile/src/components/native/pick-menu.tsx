@@ -1,5 +1,11 @@
 import { Button, Host, Menu, Picker, Text } from "@expo/ui/swift-ui";
-import { font, frame, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import {
+  font,
+  frame,
+  labelStyle,
+  tag,
+  tint,
+} from "@expo/ui/swift-ui/modifiers";
 import type { SFSymbol, SymbolViewProps } from "expo-symbols";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 
@@ -31,6 +37,8 @@ export type PickMenuProps<T extends string> = {
   color: ColorValue;
   /** The button is a square of this size. */
   size: number;
+  /** The glyph's font size on iOS (default 19); Android draws it 3 larger. */
+  iconSize?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -38,11 +46,14 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   return (
     <Host style={[{ width: p.size, height: p.size }, p.style]}>
       <Menu
-        label=""
+        // The real label, drawn icon-only: an empty title still kept room
+        // beside the icon and pushed it off centre.
+        label={p.label}
         systemImage={p.icon.ios}
         modifiers={[
+          labelStyle("iconOnly"),
           tint(p.color),
-          font({ size: 19, weight: "semibold" }),
+          font({ size: p.iconSize ?? 19, weight: "semibold" }),
           frame({ width: p.size, height: p.size }),
         ]}
       >

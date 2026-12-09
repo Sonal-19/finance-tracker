@@ -10,6 +10,7 @@ import {
 import { API_URL } from "./config";
 import { usePrefs } from "./prefs";
 import {
+  useAccounts,
   useBudget,
   useCategories,
   useMe,
@@ -18,6 +19,14 @@ import {
   useTotalBalance,
   useTransactions,
 } from "./queries";
+import { useRecurring } from "./recurring";
+import {
+  comingUp,
+  useComingUpDays,
+  useReminders,
+  useUpcomingReminders,
+} from "./reminders";
+import { useIsGuest } from "./session";
 
 /**
  * Everything the app hands to the widget extension (targets/widget):
@@ -29,11 +38,15 @@ export const APP_GROUP = "group.lol.u4.ft";
 const ios = Platform.OS === "ios";
 const storage = ios ? new ExtensionStorage(APP_GROUP) : null;
 
-/** Called on sign-in, app start and sign-out (null). */
-export function shareSession(token: string | null) {
+/**
+ * Called on sign-in, app start and sign-out (null). `signedOut` drops the
+ * previous user's snapshot; a guest start (also no token) must keep it, or
+ * the widgets and Siri never see the guest's categories.
+ */
+export function shareSession(token: string | null, signedOut = false) {
   try {
     FtSession?.setSession(token, API_URL, APP_GROUP);
-    if (!token) {
+    if (signedOut) {
       storage?.remove("snapshot");
       void FtLiveActivity?.endActivity();
       ExtensionStorage.reloadWidget();
@@ -68,6 +81,19 @@ type Snapshot = {
     type: string;
     color: string | null;
   }[];
+  /** Active payment methods, the default first (Siri's "Paid with"). */
+  accounts: { id: number; name: string }[];
+  /** Home's "Coming up", most urgent first: what the widget's changing
+   * line can lead with. Bills carry their due `day`, reminders their `at`;
+   * the widget words them for the moment it draws. */
+  upcoming: {
+    title: string;
+    kind: "bill" | "income" | "reminder";
+    day: string | null;
+    at: string | null;
+    amount: number | null;
+    href: string;
+  }[];
   updatedAt: string;
 };
 
@@ -95,6 +121,12 @@ export function useWidgetSync() {
   const balance = useTotalBalance();
   const budget = useBudget();
   const cats = useCategories();
+  const accounts = useAccounts();
+  const guest = useIsGuest();
+  const reminders = useReminders();
+  const rules = useRecurring(!guest);
+  const slots = useUpcomingReminders();
+  const { days } = useComingUpDays();
   const recent = useTransactions();
   const liveActivity = usePrefs((s) => s.liveActivity);
   const last = useRef("");
@@ -134,6 +166,29 @@ export function useWidgetSync() {
       categories: [...(cats.data ?? [])]
         .sort((a, b) => b.txnCount - a.txnCount)
         .map((c) => ({ id: c.id, name: c.name, type: c.type, color: c.color })),
+      accounts: (accounts.data?.accounts ?? [])
+        .filter((a) => a.status === "active")
+        .sort((a, b) => Number(!!b.defaultSince) - Number(!!a.defaultSince))
+        .map((a) => ({ id: a.id, name: a.name })),
+      // Wider than Home's window (a week) so the widget can say "next" too;
+      // it still only leads with what's close. Hidden on Home (0), hidden here.
+      upcoming:
+        guest || days <= 0
+          ? []
+          : comingUp(reminders.data, rules.data, slots.data, Math.max(days, 7))
+              .slice(0, 5)
+              .map((it) => ({
+                title: it.title,
+                kind: it.key.startsWith("r")
+                  ? "reminder"
+                  : it.type === "credit"
+                    ? "income"
+                    : "bill",
+                day: it.day ?? null,
+                at: it.key.startsWith("r") ? it.at.toISOString() : null,
+                amount: it.amount ?? null,
+                href: it.href,
+              })),
       updatedAt: new Date().toISOString(),
     };
     const { updatedAt: _u, ...compare } = snapshot;
@@ -168,6 +223,12 @@ export function useWidgetSync() {
     balance.data,
     budget.data,
     cats.data,
+    accounts.data?.accounts,
+    guest,
+    reminders.data,
+    rules.data,
+    slots.data,
+    days,
     liveActivity,
   ]);
 
@@ -204,7 +265,7 @@ export const liveActivitiesAvailable = () =>
 
 /**
  * Opens the screen an App Intent left in the App Group (`pendingOpen`, e.g.
- * the Control Center "Add Expense" button), on launch and whenever the app
+ * the Control Center "Add Expense" / "Scan Receipt" buttons), on launch and whenever the app
  * comes to the front. Only app paths are taken.
  */
 export function usePendingOpen() {
@@ -214,7 +275,7 @@ export function usePendingOpen() {
       const path = storage.get("pendingOpen");
       if (!path) return;
       storage.remove("pendingOpen");
-      if (/^\/add(\?|$)/.test(path))
+      if (/^\/(add|scan)(\?|$)/.test(path))
         // After the navigator has mounted on a cold start.
         setTimeout(() => router.push(path as Href), 50);
     };

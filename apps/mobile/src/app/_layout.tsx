@@ -185,7 +185,7 @@ export default function RootLayout() {
   const hadToken = useRef(false);
   useEffect(() => {
     if (token === undefined) return;
-    shareSession(token);
+    shareSession(token, token === null && hadToken.current);
     if (token === null) {
       void forgetCache();
       clearOutbox();

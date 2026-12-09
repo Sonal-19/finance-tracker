@@ -76,7 +76,7 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
       >
         <SymbolView
           name={{ ios: p.icon.ios, android: p.icon.android }}
-          size={22}
+          size={(p.iconSize ?? 19) + 3}
           tintColor={p.color}
         />
       </Pressable>
