@@ -12,12 +12,12 @@ module.exports = (config) => ({
   deploymentTarget: "18.0",
   icon: "../../assets/images/icon.png",
   colors: {
-    $accent: { color: "#0f766e", darkColor: "#2dd4bf" },
-    $widgetBackground: { color: "#ffffff", darkColor: "#121a21" },
-    Income: { color: "#0f766e", darkColor: "#5eead4" },
-    Expense: { color: "#c2410c", darkColor: "#fb923c" },
-    Hero: { color: "#0f766e", darkColor: "#1c8376" },
-    HeroEnd: { color: "#0b534d", darkColor: "#145c53" },
+    $accent: { light: "#0f766e", dark: "#2dd4bf" },
+    $widgetBackground: { light: "#ffffff", dark: "#121a21" },
+    Income: { light: "#0f766e", dark: "#5eead4" },
+    Expense: { light: "#c2410c", dark: "#fb923c" },
+    Hero: { light: "#0f766e", dark: "#1c8376" },
+    HeroEnd: { light: "#0b534d", dark: "#145c53" },
   },
   frameworks: ["SwiftUI", "WidgetKit", "ActivityKit", "AppIntents"],
   entitlements: {

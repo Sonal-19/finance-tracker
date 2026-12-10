@@ -155,47 +155,114 @@ struct Focus {
   }
 }
 
+// MARK: - Colours
+
+/**
+ What the home screen widget draws with: the app's own theme (Settings →
+ Appearance, sent in the snapshot) for the appearance iOS is in. In the
+ tinted / clear Home Screen styles iOS repaints everything in its tint and
+ drops the background, so there only the primary ink and its opacities are
+ used: a colour there is just its alpha.
+ */
+struct Ink {
+  let full: Bool
+  let background: Color
+  let card: Color
+  let surface: Color
+  let text: Color
+  let muted: Color
+  let accent: Color
+  let onAccent: Color
+  let income: Color
+  let expense: Color
+  let warning: Color
+
+  init(theme: WidgetTheme?, dark: Bool, full: Bool) {
+    self.full = full
+    guard full else {
+      background = .clear
+      card = .primary.opacity(0.1)
+      surface = .primary.opacity(0.14)
+      text = .primary
+      muted = .primary.opacity(0.7)
+      accent = .primary.opacity(0.3)
+      onAccent = .primary
+      income = .primary
+      expense = .primary
+      warning = .primary
+      return
+    }
+    let t = theme ?? .standard
+    let c = dark ? t.dark : t.light
+    let std = dark ? WidgetTheme.standard.dark : WidgetTheme.standard.light
+    func hex(_ v: String, _ d: String) -> Color { Color(hex: v, fallback: Color(hex: d)) }
+    background = hex(c.card, std.card)
+    card = hex(c.background, std.background)
+    text = hex(c.foreground, std.foreground)
+    // A wash of the text colour, not the theme's own surface: on AMOLED's
+    // near-black card that one is too close to see.
+    surface = text.opacity(dark ? 0.12 : 0.07)
+    muted = hex(c.muted, std.muted)
+    accent = hex(c.primary, std.primary)
+    onAccent = hex(c.onPrimary, std.onPrimary)
+    income = hex(c.income, std.income)
+    expense = hex(c.expense, std.expense)
+    warning = hex(c.warning, std.warning)
+  }
+}
+
+private struct InkKey: EnvironmentKey {
+  static let defaultValue = Ink(theme: nil, dark: false, full: true)
+}
+
+extension EnvironmentValues {
+  var ink: Ink {
+    get { self[InkKey.self] }
+    set { self[InkKey.self] = newValue }
+  }
+}
+
 // MARK: - Pieces
 
 struct SignedOutView: View {
+  @Environment(\.ink) var ink
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Image(systemName: "indianrupeesign.circle.fill").font(.title2).foregroundStyle(.white)
-      Text("SpentOwl").font(.headline).foregroundStyle(.white)
-      Text("Open the app to start.").font(.caption).foregroundStyle(.white.opacity(0.8))
+      Image(systemName: "indianrupeesign.circle.fill").font(.title2).foregroundStyle(ink.accent)
+        .widgetAccentable()
+      Text("SpentOwl").font(.headline).foregroundStyle(ink.text)
+      Text("Open the app to start.").font(.caption).foregroundStyle(ink.muted)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 }
 
 struct BudgetBar: View {
+  @Environment(\.ink) var ink
   let progress: Double
   var body: some View {
     GeometryReader { geo in
       ZStack(alignment: .leading) {
-        Capsule().fill(.white.opacity(0.25))
-        Capsule().fill(progress >= 1 ? Color.orange : .white)
+        Capsule().fill(ink.surface)
+        Capsule().fill(progress >= 1 ? ink.warning : ink.accent)
           .frame(width: max(6, geo.size.width * progress))
+          .widgetAccentable()
       }
     }
     .frame(height: 5)
   }
 }
 
-/** A button on the hero background; `filled` is the one we want tapped
- most (Scan). */
-struct HeroButton: View {
-  @Environment(\.widgetRenderingMode) var mode
+/** Expense / Income / Scan; `filled` is the one we want tapped most
+ (Scan), in the theme's accent. */
+struct WidgetButton: View {
+  @Environment(\.ink) var ink
   let title: String?
   let symbol: String
   let url: URL
   var filled = false
 
   var body: some View {
-    // In the tinted / clear Home Screen styles every colour becomes the
-    // tint, so a white fill under Hero-coloured text is a blank pill: there
-    // the filled button is a stronger translucent fill with the tint on top.
-    let solid = filled && mode == .fullColor
     Link(destination: url) {
       HStack(spacing: 4) {
         Image(systemName: symbol).font(.caption.weight(.bold))
@@ -204,70 +271,63 @@ struct HeroButton: View {
       // Icon-only stays a small circle so the titled buttons get the width.
       .frame(maxWidth: title == nil ? 30 : .infinity)
       .padding(.vertical, 8)
-      .foregroundStyle(solid ? Color("Hero") : .white)
-      .background(
-        solid ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(filled ? 0.32 : 0.18)), in: Capsule()
-      )
+      .foregroundStyle(filled ? ink.onAccent : ink.text)
+      .background(filled ? ink.accent : ink.surface, in: Capsule())
       .widgetAccentable(filled)
     }
   }
 }
 
 struct FocusRow: View {
-  @Environment(\.widgetRenderingMode) var mode
+  @Environment(\.ink) var ink
   let focus: Focus
   var compact = false
 
   var body: some View {
-    // Orange under Hero-coloured ink only works in full colour (see HeroButton).
-    let alert = focus.tone == .alert && mode == .fullColor
+    let alert = focus.tone == .alert
     return Link(destination: focus.url) {
       HStack(spacing: 8) {
         Image(systemName: focus.symbol)
           .font(.system(size: compact ? 12 : 14, weight: .semibold))
-          .foregroundStyle(alert ? Color("Hero") : .white)
+          .foregroundStyle(alert && ink.full ? ink.background : alert ? ink.warning : ink.accent)
           .frame(width: compact ? 22 : 26, height: compact ? 22 : 26)
-          .background(alert ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
-          .widgetAccentable(focus.tone == .alert)
+          .background(alert && ink.full ? ink.warning : ink.surface, in: Circle())
+          .widgetAccentable(alert)
         VStack(alignment: .leading, spacing: 0) {
-          Text(focus.title).font(.caption.weight(.semibold)).lineLimit(1)
-          Text(focus.detail).font(.caption2).opacity(0.8).lineLimit(1)
+          Text(focus.title).font(.caption.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
+          Text(focus.detail).font(.caption2).foregroundStyle(ink.muted).lineLimit(1)
         }
         Spacer(minLength: 0)
         if let amount = focus.amount, !compact {
-          Text(amount).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
+          Text(amount).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(ink.text)
+            .lineLimit(1)
         }
       }
-      .foregroundStyle(.white)
       .padding(.horizontal, compact ? 0 : 8)
       .padding(.vertical, compact ? 0 : 6)
-      .background(compact ? AnyShapeStyle(.clear) : AnyShapeStyle(.white.opacity(0.14)), in: RoundedRectangle(cornerRadius: 12))
+      .background(compact ? .clear : ink.surface, in: RoundedRectangle(cornerRadius: 12))
     }
   }
 }
 
 /** One line per entry so the large widget fits: the category is the
- coloured letter. Outside full colour (tinted / clear styles) colours turn
- into the tint, so the amount keeps the primary ink, which never vanishes. */
+ coloured letter. */
 struct TxnLine: View {
-  @Environment(\.widgetRenderingMode) var mode
+  @Environment(\.ink) var ink
   let txn: SnapshotTxn
   var body: some View {
-    let full = mode == .fullColor
     HStack(spacing: 8) {
       RoundedRectangle(cornerRadius: 5)
-        .fill(full ? AnyShapeStyle(Color(hex: txn.color, fallback: .gray)) : AnyShapeStyle(.primary.opacity(0.2)))
+        .fill(ink.full ? Color(hex: txn.color, fallback: .gray) : ink.surface)
         .frame(width: 18, height: 18)
         .overlay(
           Text(String(txn.category.prefix(1)).uppercased()).font(.system(size: 10, weight: .bold))
-            .foregroundStyle(full ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)))
-      Text(txn.title).font(.caption.weight(.medium)).lineLimit(1)
+            .foregroundStyle(ink.full ? .white : ink.text))
+      Text(txn.title).font(.caption.weight(.medium)).foregroundStyle(ink.text).lineLimit(1)
       Spacer(minLength: 4)
       Text(Money.signed(txn.amount, type: txn.type))
         .font(.caption.weight(.semibold)).monospacedDigit()
-        .foregroundStyle(
-          full ? AnyShapeStyle(txn.type == "credit" ? Color("Income") : Color("Expense")) : AnyShapeStyle(.primary)
-        )
+        .foregroundStyle(txn.type == "credit" ? ink.income : ink.expense)
         .lineLimit(1).fixedSize()
     }
   }
@@ -296,7 +356,12 @@ struct SpendingWidget: Widget {
 struct SpendingView: View {
   @Environment(\.widgetFamily) var family
   @Environment(\.widgetRenderingMode) var mode
+  @Environment(\.colorScheme) var scheme
   let entry: SnapshotEntry
+
+  var ink: Ink {
+    Ink(theme: entry.snapshot?.theme, dark: scheme == .dark, full: mode == .fullColor)
+  }
 
   var body: some View {
     Group {
@@ -319,12 +384,13 @@ struct SpendingView: View {
         SignedOutView()
       }
     }
+    .environment(\.ink, ink)
     // Widgets don't scroll: past this size the layout runs off the edges.
     .dynamicTypeSize(...DynamicTypeSize.large)
     .widgetURL(FT.url(""))
     .containerBackground(for: .widget) {
       if family == .systemSmall || family == .systemMedium || family == .systemLarge {
-        LinearGradient(colors: [Color("Hero"), Color("HeroEnd")], startPoint: .topLeading, endPoint: .bottomTrailing)
+        ink.background
       } else {
         AccessoryWidgetBackground()
       }
@@ -364,21 +430,21 @@ struct SpendingView: View {
 
   func header(_ s: Snapshot, size: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text("Spent in \(s.month)").font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.8))
+      Text("Spent in \(s.month)").font(.caption2.weight(.medium)).foregroundStyle(ink.muted)
       Text(Money.short(s.spent))
         .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
-        .foregroundStyle(.white).minimumScaleFactor(0.5).lineLimit(1)
+        .foregroundStyle(ink.text).minimumScaleFactor(0.5).lineLimit(1)
         .contentTransition(.numericText())
     }
   }
 
   func buttons(compact: Bool) -> some View {
     HStack(spacing: 6) {
-      HeroButton(title: compact ? nil : "Expense", symbol: "minus", url: FT.addURL("debit"))
+      WidgetButton(title: compact ? nil : "Expense", symbol: "minus", url: FT.addURL("debit"))
       if !compact {
-        HeroButton(title: "Income", symbol: "plus", url: FT.addURL("credit"))
+        WidgetButton(title: "Income", symbol: "plus", url: FT.addURL("credit"))
       }
-      HeroButton(title: "Scan", symbol: "doc.text.viewfinder", url: FT.scanURL, filled: true)
+      WidgetButton(title: "Scan", symbol: "doc.text.viewfinder", url: FT.scanURL, filled: true)
     }
   }
 
@@ -399,9 +465,9 @@ struct SpendingView: View {
         header(s, size: 26)
         Spacer(minLength: 8)
         VStack(alignment: .trailing, spacing: 0) {
-          Text("Today").font(.caption2).foregroundStyle(.white.opacity(0.75))
+          Text("Today").font(.caption2).foregroundStyle(ink.muted)
           Text(Money.short(s.spentToday)).font(.subheadline.weight(.semibold)).monospacedDigit()
-            .foregroundStyle(.white)
+            .foregroundStyle(ink.text)
         }
       }
       FocusRow(focus: Focus.make(s, at: entry.date))
@@ -423,9 +489,9 @@ struct SpendingView: View {
         header(s, size: 30)
         Spacer(minLength: 8)
         VStack(alignment: .trailing, spacing: 0) {
-          Text("Today").font(.caption2).foregroundStyle(.white.opacity(0.75))
+          Text("Today").font(.caption2).foregroundStyle(ink.muted)
           Text(Money.short(s.spentToday)).font(.subheadline.weight(.semibold)).monospacedDigit()
-            .foregroundStyle(.white)
+            .foregroundStyle(ink.text)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -433,7 +499,7 @@ struct SpendingView: View {
       FocusRow(focus: focus).fixedSize(horizontal: false, vertical: true)
       VStack(alignment: .leading, spacing: 7) {
         if !next.isEmpty {
-          Text("Coming up").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+          Text("Coming up").font(.caption2.weight(.semibold)).foregroundStyle(ink.muted)
           ForEach(next, id: \.self) { item in
             Link(destination: FT.url(String(item.href.drop(while: { $0 == "/" })))) {
               HStack {
@@ -444,12 +510,13 @@ struct SpendingView: View {
                     .font(.caption.weight(.semibold)).monospacedDigit().fixedSize()
                 }
               }
+              .foregroundStyle(ink.text)
             }
           }
         }
-        Text("Recent").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        Text("Recent").font(.caption2.weight(.semibold)).foregroundStyle(ink.muted)
         if recent.isEmpty {
-          Text("Nothing logged yet").font(.caption).foregroundStyle(.secondary)
+          Text("Nothing logged yet").font(.caption).foregroundStyle(ink.muted)
         }
         ForEach(recent) { txn in
           Link(destination: FT.url("transaction/\(txn.id)")) { TxnLine(txn: txn) }
@@ -457,10 +524,7 @@ struct SpendingView: View {
       }
       .padding(10)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(
-        mode == .fullColor ? AnyShapeStyle(.background.opacity(0.94)) : AnyShapeStyle(.white.opacity(0.1)),
-        in: RoundedRectangle(cornerRadius: 14)
-      )
+      .background(ink.card, in: RoundedRectangle(cornerRadius: 14))
       .clipShape(RoundedRectangle(cornerRadius: 14))
       buttons(compact: false).fixedSize(horizontal: false, vertical: true)
     }

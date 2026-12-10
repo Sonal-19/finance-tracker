@@ -149,6 +149,46 @@ for (const name of [...names].sort()) {
   }
 }
 
+/**
+ * Widget / share colours: every `Color("Name")` in targets/ needs a colorset
+ * with real colours. apple-targets takes `{ light, dark }` (or a string) in
+ * `colors`; any other shape writes an empty colorset, and SwiftUI then draws
+ * that colour as nothing (a white widget in light mode, blank buttons).
+ */
+const TARGETS = join(import.meta.dir, "../targets");
+for (const cfg of await Array.fromAsync(
+  new Glob("*/expo-target.config.js").scan({ cwd: TARGETS, absolute: true }),
+)) {
+  const block =
+    /\bcolors:\s*\{([\s\S]*?)\n\s*\},/.exec(await Bun.file(cfg).text())?.[1] ??
+    "";
+  for (const m of block.matchAll(/^\s*(\$?\w+): \{([^}]*)\}/gm))
+    if (!/\blight:/.test(m[2] ?? ""))
+      errors.push(
+        `${relative(TARGETS, cfg)}: colour ${m[1]} needs { light, dark }`,
+      );
+}
+const colours = new Map<string, string>();
+for await (const f of new Glob("*/**/*.swift").scan({
+  cwd: TARGETS,
+  absolute: true,
+}))
+  for (const m of (await Bun.file(f).text()).matchAll(/\bColor\("(\w+)"\)/g))
+    if (m[1]) colours.set(m[1], relative(TARGETS, f));
+for (const [name, file] of colours) {
+  const dir = file.split("/")[0];
+  const set = Bun.file(
+    join(TARGETS, `${dir}/Assets.xcassets/${name}.colorset/Contents.json`),
+  );
+  const ok =
+    (await set.exists()) &&
+    ((await set.json()) as { colors?: unknown[] }).colors?.length;
+  if (!ok)
+    errors.push(
+      `targets/${file}: Color("${name}") has no colours (run ios:prepare after fixing expo-target.config.js)`,
+    );
+}
+
 if (errors.length) {
   console.error(
     `ft-native: ${errors.length} problem(s)\n${errors.map((e) => `  ✗ ${e}`).join("\n")}`,

@@ -134,6 +134,9 @@ struct Snapshot: Codable {
   var accounts: [SnapshotAccount]?
   /** Missing in snapshots saved by older builds. */
   var upcoming: [SnapshotUpcoming]?
+  /** The app's theme for light and dark (Settings → Appearance). Missing
+   in snapshots saved by older builds: then `WidgetTheme.standard`. */
+  var theme: WidgetTheme?
   var updatedAt: String
 
   static func load() -> Snapshot? {
@@ -174,7 +177,39 @@ struct Snapshot: Codable {
     upcoming: [
       .init(title: "Jio Postpaid Bill", kind: "bill", day: FT.today(), at: nil, amount: 106_500, href: "/recurring/edit?id=1")
     ],
+    theme: nil,
     updatedAt: "")
+}
+
+/** One appearance of the app's theme, as hex (`widgetColors` in
+ src/lib/shared.ts). */
+struct WidgetColors: Codable, Hashable {
+  var background: String
+  var card: String
+  var foreground: String
+  var muted: String
+  var primary: String
+  var onPrimary: String
+  var income: String
+  var expense: String
+  var warning: String
+}
+
+struct WidgetTheme: Codable, Hashable {
+  var light: WidgetColors
+  var dark: WidgetColors
+
+  /** The app's default (teal) theme, for a widget with no snapshot yet:
+   the same values as `BASE_PALETTES` in $/lib/utils/theme.ts. */
+  static let standard = WidgetTheme(
+    light: .init(
+      background: "#f5f7f9", card: "#ffffff", foreground: "#0f172a",
+      muted: "#5b6676", primary: "#0f766e", onPrimary: "#ffffff", income: "#0f766e",
+      expense: "#c2410c", warning: "#b45309"),
+    dark: .init(
+      background: "#0b1015", card: "#121a21", foreground: "#e6edf3",
+      muted: "#8b98a5", primary: "#2dd4bf", onPrimary: "#07201d", income: "#5eead4",
+      expense: "#fb923c", warning: "#fbbf24"))
 }
 
 enum Money {

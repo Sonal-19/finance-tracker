@@ -27,6 +27,7 @@ import {
   useUpcomingReminders,
 } from "./reminders";
 import { useIsGuest } from "./session";
+import { type Palette, paletteFor, useThemeStore } from "./theme";
 
 /**
  * Everything the app hands to the widget extension (targets/widget):
@@ -94,8 +95,56 @@ type Snapshot = {
     amount: number | null;
     href: string;
   }[];
+  /** The app's theme resolved for each iOS appearance (`useWidgetTheme`). */
+  theme: { light: WidgetColors; dark: WidgetColors };
   updatedAt: string;
 };
+
+/** The colours the widget draws with, as hex. Must match `WidgetColors`
+ * in Shared.swift. */
+type WidgetColors = {
+  background: string;
+  card: string;
+  foreground: string;
+  muted: string;
+  primary: string;
+  onPrimary: string;
+  income: string;
+  expense: string;
+  warning: string;
+};
+
+const widgetColors = (p: Palette): WidgetColors => ({
+  background: p.background,
+  card: p.card,
+  foreground: p.foreground,
+  muted: p.muted,
+  primary: p.primary,
+  onPrimary: p.onPrimary,
+  income: p.income,
+  expense: p.expense,
+  warning: p.warning,
+});
+
+/**
+ * The widget follows iOS's appearance, so it gets both: what the app would
+ * show in light and in dark. A fixed choice in Appearance (Light, Dark,
+ * AMOLED) is used for both, like the app itself.
+ */
+function useWidgetTheme() {
+  const mode = useThemeStore((s) => s.mode);
+  const systemDark = useThemeStore((s) => s.systemDark);
+  const admin = useThemeStore((s) => s.admin);
+  const user = useThemeStore((s) => s.user);
+  return useMemo(() => {
+    const light = mode === "system" ? "light" : mode;
+    const dark = mode === "system" ? systemDark : mode;
+    return {
+      light: widgetColors(paletteFor(light, admin, user)),
+      dark: widgetColors(paletteFor(dark, admin, user)),
+    };
+  }, [mode, systemDark, admin, user]);
+}
 
 /** yyyy-MM-dd in Asia/Kolkata. */
 export const todayIST = () =>
@@ -129,6 +178,7 @@ export function useWidgetSync() {
   const { days } = useComingUpDays();
   const recent = useTransactions();
   const liveActivity = usePrefs((s) => s.liveActivity);
+  const theme = useWidgetTheme();
   const last = useRef("");
 
   const items = useMemo(
@@ -189,6 +239,7 @@ export function useWidgetSync() {
                 amount: it.amount ?? null,
                 href: it.href,
               })),
+      theme,
       updatedAt: new Date().toISOString(),
     };
     const { updatedAt: _u, ...compare } = snapshot;
@@ -230,6 +281,7 @@ export function useWidgetSync() {
     slots.data,
     days,
     liveActivity,
+    theme,
   ]);
 
   // Coming back to the app refreshes what the widgets show.
