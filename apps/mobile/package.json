@@ -54,11 +54,12 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "scripts": {
-    "dev:ios": "expo start --ios",
-    "start": "expo start",
-    "ios": "expo run:ios",
-    "android": "expo run:android",
+    "dev:ios": "expo start --port 8300 --ios",
+    "start": "expo start --port 8300",
+    "ios": "bash scripts/ios.sh boot && expo run:ios --port 8300 --device \"iPhone 17 Pro\"",
+    "android": "expo run:android --port 8300",
     "prebuild": "expo prebuild --clean",
+    "ios:boot": "bash scripts/ios.sh boot",
     "ios:prepare": "bash scripts/ios.sh prepare",
     "ios:sim": "bash scripts/ios.sh sim",
     "typecheck": "bun check && bun scripts/check-native.ts",

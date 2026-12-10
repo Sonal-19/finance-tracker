@@ -185,12 +185,17 @@ struct BudgetBar: View {
 /** A button on the hero background; `filled` is the one we want tapped
  most (Scan). */
 struct HeroButton: View {
+  @Environment(\.widgetRenderingMode) var mode
   let title: String?
   let symbol: String
   let url: URL
   var filled = false
 
   var body: some View {
+    // In the tinted / clear Home Screen styles every colour becomes the
+    // tint, so a white fill under Hero-coloured text is a blank pill: there
+    // the filled button is a stronger translucent fill with the tint on top.
+    let solid = filled && mode == .fullColor
     Link(destination: url) {
       HStack(spacing: 4) {
         Image(systemName: symbol).font(.caption.weight(.bold))
@@ -199,24 +204,31 @@ struct HeroButton: View {
       // Icon-only stays a small circle so the titled buttons get the width.
       .frame(maxWidth: title == nil ? 30 : .infinity)
       .padding(.vertical, 8)
-      .foregroundStyle(filled ? Color("Hero") : .white)
-      .background(filled ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.18)), in: Capsule())
+      .foregroundStyle(solid ? Color("Hero") : .white)
+      .background(
+        solid ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(filled ? 0.32 : 0.18)), in: Capsule()
+      )
+      .widgetAccentable(filled)
     }
   }
 }
 
 struct FocusRow: View {
+  @Environment(\.widgetRenderingMode) var mode
   let focus: Focus
   var compact = false
 
   var body: some View {
-    Link(destination: focus.url) {
+    // Orange under Hero-coloured ink only works in full colour (see HeroButton).
+    let alert = focus.tone == .alert && mode == .fullColor
+    return Link(destination: focus.url) {
       HStack(spacing: 8) {
         Image(systemName: focus.symbol)
           .font(.system(size: compact ? 12 : 14, weight: .semibold))
-          .foregroundStyle(focus.tone == .alert ? Color("Hero") : .white)
+          .foregroundStyle(alert ? Color("Hero") : .white)
           .frame(width: compact ? 22 : 26, height: compact ? 22 : 26)
-          .background(focus.tone == .alert ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
+          .background(alert ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
+          .widgetAccentable(focus.tone == .alert)
         VStack(alignment: .leading, spacing: 0) {
           Text(focus.title).font(.caption.weight(.semibold)).lineLimit(1)
           Text(focus.detail).font(.caption2).opacity(0.8).lineLimit(1)
@@ -234,23 +246,29 @@ struct FocusRow: View {
   }
 }
 
+/** One line per entry so the large widget fits: the category is the
+ coloured letter. Outside full colour (tinted / clear styles) colours turn
+ into the tint, so the amount keeps the primary ink, which never vanishes. */
 struct TxnLine: View {
+  @Environment(\.widgetRenderingMode) var mode
   let txn: SnapshotTxn
   var body: some View {
+    let full = mode == .fullColor
     HStack(spacing: 8) {
-      RoundedRectangle(cornerRadius: 6)
-        .fill(Color(hex: txn.color, fallback: .gray))
-        .frame(width: 22, height: 22)
-        .overlay(Text(String(txn.category.prefix(1)).uppercased()).font(.caption2.bold()).foregroundStyle(.white))
-      VStack(alignment: .leading, spacing: 0) {
-        Text(txn.title).font(.caption.weight(.semibold)).lineLimit(1)
-        Text(txn.category).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-      }
+      RoundedRectangle(cornerRadius: 5)
+        .fill(full ? AnyShapeStyle(Color(hex: txn.color, fallback: .gray)) : AnyShapeStyle(.primary.opacity(0.2)))
+        .frame(width: 18, height: 18)
+        .overlay(
+          Text(String(txn.category.prefix(1)).uppercased()).font(.system(size: 10, weight: .bold))
+            .foregroundStyle(full ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)))
+      Text(txn.title).font(.caption.weight(.medium)).lineLimit(1)
       Spacer(minLength: 4)
       Text(Money.signed(txn.amount, type: txn.type))
         .font(.caption.weight(.semibold)).monospacedDigit()
-        .foregroundStyle(txn.type == "credit" ? Color("Income") : Color("Expense"))
-        .lineLimit(1).minimumScaleFactor(0.7)
+        .foregroundStyle(
+          full ? AnyShapeStyle(txn.type == "credit" ? Color("Income") : Color("Expense")) : AnyShapeStyle(.primary)
+        )
+        .lineLimit(1).fixedSize()
     }
   }
 }
@@ -277,6 +295,7 @@ struct SpendingWidget: Widget {
 
 struct SpendingView: View {
   @Environment(\.widgetFamily) var family
+  @Environment(\.widgetRenderingMode) var mode
   let entry: SnapshotEntry
 
   var body: some View {
@@ -300,6 +319,8 @@ struct SpendingView: View {
         SignedOutView()
       }
     }
+    // Widgets don't scroll: past this size the layout runs off the edges.
+    .dynamicTypeSize(...DynamicTypeSize.large)
     .widgetURL(FT.url(""))
     .containerBackground(for: .widget) {
       if family == .systemSmall || family == .systemMedium || family == .systemLarge {
@@ -390,10 +411,14 @@ struct SpendingView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
   }
 
+  /** Header, the focus line and the buttons always show; the list takes
+   what's left and is clipped, so a long list or bigger text never pushes
+   the header or the buttons off the widget. At most four rows. */
   func large(_ s: Snapshot) -> some View {
     let focus = Focus.make(s, at: entry.date)
-    let next = (s.upcoming ?? []).filter { $0.title != focus.title }.prefix(2)
-    return VStack(alignment: .leading, spacing: 10) {
+    let next = Array((s.upcoming ?? []).filter { $0.title != focus.title }.prefix(2))
+    let recent = Array(s.recent.prefix(max(2, 4 - next.count)))
+    return VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .bottom) {
         header(s, size: 30)
         Spacer(minLength: 8)
@@ -403,38 +428,43 @@ struct SpendingView: View {
             .foregroundStyle(.white)
         }
       }
+      .fixedSize(horizontal: false, vertical: true)
       if let p = s.budgetProgress { BudgetBar(progress: p) }
-      FocusRow(focus: focus)
-      VStack(alignment: .leading, spacing: 8) {
+      FocusRow(focus: focus).fixedSize(horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 7) {
         if !next.isEmpty {
           Text("Coming up").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
           ForEach(next, id: \.self) { item in
             Link(destination: FT.url(String(item.href.drop(while: { $0 == "/" })))) {
               HStack {
-                Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
-                Spacer()
+                Text(item.title).font(.caption.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 4)
                 if let amount = item.amount {
                   Text(Money.signed(amount, type: item.kind == "income" ? "credit" : "debit"))
-                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .font(.caption.weight(.semibold)).monospacedDigit().fixedSize()
                 }
               }
             }
           }
         }
         Text("Recent").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-        if s.recent.isEmpty {
+        if recent.isEmpty {
           Text("Nothing logged yet").font(.caption).foregroundStyle(.secondary)
         }
-        ForEach(s.recent.prefix(next.isEmpty ? 4 : 3)) { txn in
+        ForEach(recent) { txn in
           Link(destination: FT.url("transaction/\(txn.id)")) { TxnLine(txn: txn) }
         }
       }
       .padding(10)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(.background.opacity(0.94), in: RoundedRectangle(cornerRadius: 14))
-      Spacer(minLength: 0)
-      buttons(compact: false)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background(
+        mode == .fullColor ? AnyShapeStyle(.background.opacity(0.94)) : AnyShapeStyle(.white.opacity(0.1)),
+        in: RoundedRectangle(cornerRadius: 14)
+      )
+      .clipShape(RoundedRectangle(cornerRadius: 14))
+      buttons(compact: false).fixedSize(horizontal: false, vertical: true)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }
 

@@ -9,7 +9,8 @@ import type { SharePrefs } from "$/lib/utils/share";
  */
 type Prefs = {
   haptics: boolean;
-  /** A chime after adding income or an expense. */
+  /** A chime after adding income or an expense. Off until turned on in
+   * Settings → Sounds. */
   saveSound: boolean;
   swipe: boolean;
   /** Keep today's spending on the Lock Screen / Dynamic Island. */
@@ -23,7 +24,7 @@ export const usePrefs = create<Prefs>()(
   persist(
     (set) => ({
       haptics: true,
-      saveSound: true,
+      saveSound: false,
       swipe: true,
       liveActivity: false,
       guestShare: {},
@@ -31,6 +32,13 @@ export const usePrefs = create<Prefs>()(
     }),
     {
       name: "prefs",
+      // v1: the chime became opt-in, so phones that kept the old "on"
+      // default start quiet too.
+      version: 1,
+      migrate: (state, version) =>
+        version < 1
+          ? { ...(state as Prefs), saveSound: false }
+          : (state as Prefs),
       storage: createJSONStorage(() => ({
         getItem: (k) => SecureStore.getItemAsync(k),
         setItem: (k, v) => SecureStore.setItemAsync(k, v),

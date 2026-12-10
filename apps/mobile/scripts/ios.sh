@@ -19,11 +19,38 @@
 # prebuild when the native config changed. Source edits in targets/ and
 # modules/ need just the build.
 #
-# SIM=<name or UDID> picks the Simulator (default: the booted one).
-# The Debug app needs Metro: `bunx expo start --dev-client --port 8081`.
+#   bun ios:boot           create (if missing) and boot the iPhone 17 Pro
+#
+# SIM=<name or UDID> picks the Simulator (default: "iPhone 17 Pro", made if
+# missing; other apps on this Mac use the iPhone 18 Pro, so keep off it).
+# The Debug app needs Metro on this app's own port, 8300 (other Expo apps
+# take Expo's default 8081): `bunx expo start --dev-client --port 8300`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8
+METRO_PORT=8300
+SIM_NAME="iPhone 17 Pro"
+
+# The UDID of $SIM (a name or a UDID; default $SIM_NAME), making a Simulator
+# of that name on the newest iOS runtime when none exists, and booting it.
+boot() {
+  local want="${SIM:-$SIM_NAME}" udid
+  if [[ "$want" =~ ^[0-9A-F-]{36}$ ]]; then
+    udid="$want"
+  else
+    udid=$(xcrun simctl list devices available | grep -F "    $want (" | grep -oE '[0-9A-F-]{36}' | head -1 || true)
+    if [[ -z "$udid" ]]; then
+      local type runtime
+      type=$(xcrun simctl list devicetypes | grep -F "$want (" | grep -oE 'com\.apple\.CoreSimulator\.SimDeviceType\.[A-Za-z0-9-]+' | head -1 || true)
+      runtime=$(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+$' | tail -1 || true)
+      [[ -z "$type" || -z "$runtime" ]] && { echo "Can't make a \"$want\" Simulator." >&2; exit 1; }
+      udid=$(xcrun simctl create "$want" "$type" "$runtime")
+      echo "Made Simulator \"$want\" ($udid)." >&2
+    fi
+  fi
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  echo "$udid"
+}
 
 prepare() {
   local keep
@@ -54,6 +81,9 @@ prepare() {
 }
 
 case "${1:-sim}" in
+  boot)
+    boot >/dev/null
+    ;;
   prepare)
     prepare
     ;;
@@ -63,15 +93,9 @@ case "${1:-sim}" in
     elif ! cmp -s ios/Podfile.lock ios/Pods/Manifest.lock; then
       (cd ios && pod install)
     fi
-    SIM="${SIM:-$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)}"
-    [[ -z "$SIM" ]] && { echo "Boot a Simulator first (or set SIM=)."; exit 1; }
-    # A name ("iPhone 18 Pro") → its UDID: `-destination id=` takes only a
-    # UDID and otherwise falls back to "My Mac", which this app can't run on.
-    if [[ ! "$SIM" =~ ^[0-9A-F-]{36}$ ]]; then
-      NAME="$SIM"
-      SIM=$(xcrun simctl list devices available | grep -F "    $NAME (" | grep -oE '[0-9A-F-]{36}' | head -1)
-      [[ -z "$SIM" ]] && { echo "No Simulator named \"$NAME\"."; exit 1; }
-    fi
+    # Always a UDID: `-destination id=` takes only a UDID and otherwise
+    # falls back to "My Mac", which this app can't run on.
+    SIM=$(boot)
     LOG="${TMPDIR:-/tmp}/spentowl-xcodebuild.log"
     echo "Building for $SIM (log: $LOG)…"
     if ! xcodebuild -workspace ios/FinanceTracker.xcworkspace -scheme FinanceTracker \
@@ -85,11 +109,11 @@ case "${1:-sim}" in
     xcrun simctl bootstatus "$SIM" -b >/dev/null
     APP=$(ls -dt ~/Library/Developer/Xcode/DerivedData/FinanceTracker-*/Build/Products/Debug-iphonesimulator/FinanceTracker.app | head -1)
     xcrun simctl install "$SIM" "$APP"
-    xcrun simctl openurl "$SIM" "financetracker://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+    xcrun simctl openurl "$SIM" "financetracker://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}"
     echo "Installed $APP"
     ;;
   *)
-    echo "usage: scripts/ios.sh prepare | sim [--prebuild]"
+    echo "usage: scripts/ios.sh boot | prepare | sim [--prebuild]"
     exit 1
     ;;
 esac
