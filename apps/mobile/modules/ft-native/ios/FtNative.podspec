@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.swift_version  = '5.9'
   s.dependency 'ExpoModulesCore'
-  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security', 'Vision', 'VisionKit', 'PhotosUI', 'CoreImage', 'AudioToolbox'
+  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security', 'Vision', 'VisionKit', 'PhotosUI', 'CoreImage', 'AudioToolbox', 'Network'
   s.weak_frameworks = 'FoundationModels'
   s.source_files   = '**/*.swift'
   # The "saved" chimes (scripts/make-sounds.ts), copied into the app bundle.

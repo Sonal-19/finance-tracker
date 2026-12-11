@@ -73,7 +73,7 @@ export const USER_CONFIG = {
   },
   /** What Share on a transaction or a balance sends, so it's one tap:
    * FORMAT photo / text / both, TEMPLATE the picture's look ("theme" =
-   * the app's current mode), and AMOUNT / NOTE / CATEGORY / DATE shown or
+   * the app's current mode), QR the QR codes' style, and AMOUNT / NOTE / CATEGORY / DATE shown or
    * hidden (on the picture and in the text). The share screen can still
    * change any of them for one share. */
   SHARE: { ...SHARE_DEFAULTS } as SharePrefs,

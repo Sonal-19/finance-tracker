@@ -4,11 +4,11 @@ import { StyleSheet, Text, View } from "react-native";
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
 import { gradient } from "@/lib/gradient";
 import type { Palette } from "@/lib/theme";
-import type { ShareUpi } from "$/lib/utils/share";
+import type { QrStyle, ShareUpi } from "$/lib/utils/share";
 import { onColor, QR_COLORS } from "$/lib/utils/theme";
 import { Qr } from "./qr";
 
-const ICON = require("@/assets/icons/classic.png");
+const ICON = require("@/assets/icons/classic-thumb.png");
 
 /**
  * A share link as a picture: a QR of the link to scan and open the page,
@@ -19,16 +19,18 @@ export function QrCard({
   title,
   upi,
   c,
+  qr,
   ref,
 }: {
   url: string;
   title: string | null;
   upi: ShareUpi | null;
   c: Palette;
+  qr?: QrStyle;
   ref?: Ref<CardRef>;
 }) {
   const onHero = onColor(c.hero);
-  const big = upi ? 168 : 196;
+  const big = upi ? 188 : 220;
   return (
     <View ref={ref} collapsable={false} style={styles.frame}>
       <View style={[StyleSheet.absoluteFill, gradient([c.hero, c.heroEnd])]} />
@@ -39,7 +41,7 @@ export function QrCard({
       <View style={[styles.panel, { backgroundColor: c.card }]}>
         <Text style={[styles.label, { color: c.muted }]}>SCAN TO OPEN</Text>
         <View style={styles.qrTile}>
-          <Qr value={url} size={big} />
+          <Qr value={url} size={big} style={qr} />
         </View>
         <Text style={[styles.title, { color: c.foreground }]} numberOfLines={1}>
           {title || "Our shared bills"}
@@ -48,7 +50,7 @@ export function QrCard({
       {upi ? (
         <View style={styles.footer}>
           <View style={[styles.qrTile, styles.qrSmall]}>
-            <Qr value={upi.link} size={64} />
+            <Qr value={upi.link} size={76} style={qr} />
           </View>
           <View style={styles.payText}>
             <Text style={[styles.payLabel, { color: onHero }]}>
@@ -96,12 +98,12 @@ const styles = StyleSheet.create({
   panel: { borderRadius: 24, padding: 16, alignItems: "center" },
   label: { fontSize: 11, fontWeight: "700", letterSpacing: 1.2 },
   qrTile: {
-    marginTop: 10,
-    padding: 10,
-    borderRadius: 16,
+    marginTop: 8,
+    padding: 6,
+    borderRadius: 14,
     backgroundColor: QR_COLORS.bg,
   },
-  qrSmall: { marginTop: 0, padding: 6, borderRadius: 12 },
+  qrSmall: { marginTop: 0, padding: 4, borderRadius: 10 },
   title: { fontSize: 17, fontWeight: "800", marginTop: 10 },
   footer: {
     flexDirection: "row",

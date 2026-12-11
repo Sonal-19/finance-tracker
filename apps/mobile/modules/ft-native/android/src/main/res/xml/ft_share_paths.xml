@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- react-native-view-shot writes to the external cache when there is one. -->
+<!-- FtSnapshot writes to the app cache. -->
 <paths>
   <cache-path name="share" path="." />
   <external-cache-path name="share-ext" path="." />

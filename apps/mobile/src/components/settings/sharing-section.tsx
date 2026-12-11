@@ -3,6 +3,7 @@ import { Segmented } from "@/components/native/segmented";
 import { NativeSwitch } from "@/components/native/switch";
 import {
   FORMAT_OPTIONS,
+  QR_STYLE_OPTIONS,
   TEMPLATE_OPTIONS,
 } from "@/components/share/share-options";
 import { useSharePrefs } from "@/lib/share-prefs";
@@ -46,6 +47,15 @@ export function SharingSection() {
               value={prefs.TEMPLATE}
               options={TEMPLATE_OPTIONS}
               onChange={(TEMPLATE) => set({ TEMPLATE })}
+            />
+            <Text style={[styles.label, { color: c.foreground }]}>
+              QR code style
+            </Text>
+            <Segmented
+              style={styles.segment}
+              value={prefs.QR}
+              options={QR_STYLE_OPTIONS}
+              onChange={(QR) => set({ QR })}
             />
           </>
         ) : null}

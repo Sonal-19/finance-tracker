@@ -9,6 +9,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { db, type Executor } from "$/db";
+import { p } from "$/db/prepared";
 import {
   booksTable as B,
   categoriesTable,
@@ -25,7 +26,6 @@ import type {
   UpdateBook,
 } from "$/lib/validations/book-validations";
 
-const p = (name: string) => sql.placeholder(name);
 const DUPLICATE = "You already have a book with this name";
 const NOT_FOUND = "Book not found";
 
@@ -61,6 +61,15 @@ const summaryQuery = db
   .from(B)
   .where(and(eq(B.userId, p("userId")), eq(B.id, p("id"))))
   .prepare("book_summary");
+
+/** The default one, else the oldest active one. */
+const defaultQuery = db
+  .select({ id: B.id })
+  .from(B)
+  .where(and(eq(B.userId, p("userId")), eq(B.status, "active")))
+  .orderBy(...byDefaultFirst)
+  .limit(1)
+  .prepare("book_default");
 
 const ownedQuery = db.query.booksTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
@@ -117,12 +126,15 @@ class BookService {
 
   /** The user's default book, else their oldest active one (created if none). */
   async defaultId(userId: number, ex: Executor = db) {
-    const [row] = await ex
-      .select({ id: B.id })
-      .from(B)
-      .where(and(eq(B.userId, userId), eq(B.status, "active")))
-      .orderBy(...byDefaultFirst)
-      .limit(1);
+    const [row] =
+      ex === db
+        ? await defaultQuery.execute({ userId })
+        : await ex
+            .select({ id: B.id })
+            .from(B)
+            .where(and(eq(B.userId, userId), eq(B.status, "active")))
+            .orderBy(...byDefaultFirst)
+            .limit(1);
     return row?.id ?? (await this.seedDefaults(ex, userId))[0]!.id;
   }
 

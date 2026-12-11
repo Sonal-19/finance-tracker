@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   categoriesTable as C,
   eventsTable as E,
@@ -14,7 +15,6 @@ import type {
   UpdateEvent,
 } from "$/lib/validations/event-validations";
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Event not found";
 
 const spent = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;

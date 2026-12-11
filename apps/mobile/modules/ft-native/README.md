@@ -16,6 +16,9 @@ file, a Kotlin file and a typed JS handle with the same function names:
 | File upload | `ios/Upload/` | `android/…/upload/` | `FtUpload` |
 | Quick Settings tiles | — | `android/…/tiles/` | `FtTiles` |
 | Play in-app updates | — | `android/…/appupdate/` | `FtAppUpdate` |
+| QR codes (module grid; JS draws the style) | `ios/Qr/` | `android/…/qr/` | `FtQr` |
+| View → JPEG (share cards) | `ios/Snapshot/` | `android/…/snapshot/` | `FtSnapshot` |
+| Connection state + changes | `ios/Network/` | `android/…/network/` | `FtNetwork` |
 
 `android/…` is `android/src/main/java/lol/u4/ft/ftnative`. A handle is `null`
 where its module doesn't exist (the other platform, the web), so call it with

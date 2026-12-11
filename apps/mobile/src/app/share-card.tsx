@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
 import { LinkShare } from "@/components/share/link-share";
 import { sendShare } from "@/components/share/send";
 import { ShareOptions } from "@/components/share/share-options";
@@ -27,6 +26,7 @@ import { haptic } from "@/lib/haptics";
 import { IOS } from "@/lib/platform";
 import { useMe, useTransaction } from "@/lib/queries";
 import { useSharePrefs } from "@/lib/share-prefs";
+import { snapshot } from "@/lib/snapshot";
 import { usePeople } from "@/lib/split";
 import {
   paletteFor,
@@ -212,15 +212,7 @@ function Composer(props: {
     if (!props.subject || busy) return;
     setBusy(true);
     try {
-      const picture =
-        photo && card.current
-          ? await captureRef(card, {
-              // ~200 KB instead of a 1 MB PNG; the card has no transparency.
-              format: "jpg",
-              quality: 0.92,
-              result: "tmpfile",
-            })
-          : null;
+      const picture = photo && card.current ? await snapshot(card) : null;
       haptic("tap");
       if (await sendShare(picture, text)) router.back();
     } catch (e) {
@@ -268,6 +260,7 @@ function Composer(props: {
               ref={card}
               data={cardOf(props.subject, prefs, props.look, upi)}
               c={palette}
+              qr={prefs.QR}
             />
           </View>
         ) : null}
@@ -292,6 +285,7 @@ function Composer(props: {
       <ShareOptions
         value={prefs}
         fields={fields}
+        hasQr={!!upi}
         onChange={(patch) => setLocal((l) => ({ ...l, ...patch }))}
         onMakeDefault={
           changed

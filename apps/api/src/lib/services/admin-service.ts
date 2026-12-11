@@ -1,16 +1,7 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gt,
-  ilike,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "$/db";
+import { p, variants } from "$/db/prepared";
 import {
   type AdminActionType,
   type AdminPermission,
@@ -68,7 +59,6 @@ const PAGE_SIZE = 25;
 const MASTER_ONLY = "Only the master admin can do that";
 const NOTHING = "Nothing to change";
 const EMAIL_TAKEN = "An account with this email already exists";
-const p = (name: string) => sql.placeholder(name);
 
 /** A user's sign-up day in the app's timezone, as "yyyy-MM-dd". The zone is
  * inlined (it's server config, not input) so SELECT and GROUP BY are the
@@ -111,7 +101,7 @@ const sessionOwnerQuery = db
 
 /** A live session: active and not past its expiry. */
 const liveSession = () =>
-  and(eq(authsTable.state, "active"), gt(authsTable.expiresAt, new Date()));
+  and(eq(authsTable.state, "active"), gt(authsTable.expiresAt, sql`now()`));
 
 const sessionColumns = {
   id: authsTable.id,
@@ -155,6 +145,245 @@ const likeOf = (q?: string) => {
   const s = q?.trim();
   return s ? `%${s.replace(/[\\%_]/g, "\\$&")}%` : null;
 };
+
+/* ---------- the console's reads, prepared ---------- */
+
+const userStatsQuery = db
+  .select({
+    total: count(),
+    admins: count(sql`case when ${usersTable.role} = 'admin' then 1 end`),
+    suspended: count(
+      sql`case when ${usersTable.status} = 'suspended' then 1 end`,
+    ),
+    today: count(sql`case when ${signupDay} = ${p("today")} then 1 end`),
+    last7: count(sql`case when ${signupDay} >= ${p("weekStart")} then 1 end`),
+    last30: count(sql`case when ${signupDay} >= ${p("from")} then 1 end`),
+  })
+  .from(usersTable)
+  .prepare("admin_user_stats");
+
+const sessionStatsQuery = db
+  .select({
+    active: count(),
+    activeUsers: sql<number>`count(distinct ${authsTable.userId})::int`,
+  })
+  .from(authsTable)
+  .where(liveSession())
+  .prepare("admin_session_stats");
+
+const txnStatsQuery = db
+  .select({
+    total: count(),
+    last7: count(
+      sql`case when ${transactionsTable.createdAt} > ${p("weekAgo")} then 1 end`,
+    ),
+  })
+  .from(transactionsTable)
+  .prepare("admin_txn_stats");
+
+const splitCountQuery = db
+  .select({ total: count() })
+  .from(splitsTable)
+  .prepare("admin_split_count");
+
+const signupsPerDayQuery = db
+  .select({ date: signupDay, count: count() })
+  .from(usersTable)
+  .where(sql`${signupDay} >= ${p("from")}`)
+  .groupBy(signupDay)
+  .prepare("admin_signups_per_day");
+
+const liveDevicesQuery = db
+  .select({ details: authsTable.details })
+  .from(authsTable)
+  .where(liveSession())
+  .prepare("admin_live_devices");
+
+const signinsPerDayQuery = db
+  .select({ date: signinDay, count: count() })
+  .from(authsTable)
+  .where(sql`${signinDay} >= ${p("from")}`)
+  .groupBy(signinDay)
+  .prepare("admin_signins_per_day");
+
+/** Search (`q`), status (`s`) and role (`r`) filters, each shape its own statement. */
+const userFilter = (shape: string) =>
+  and(
+    shape.includes("q")
+      ? or(
+          ilike(usersTable.name, p("like")),
+          ilike(usersTable.email, p("like")),
+          ilike(usersTable.username, p("like")),
+        )
+      : undefined,
+    shape.includes("s") ? eq(usersTable.status, p("status")) : undefined,
+    shape.includes("r") ? eq(usersTable.role, p("role")) : undefined,
+  );
+
+const userListQuery = variants((shape: string) =>
+  db
+    .select({
+      ...profileColumns,
+      transactions: sql<number>`(select count(*)::int from ${transactionsTable} where ${transactionsTable.userId} = "users"."id")`,
+      lastLoginAt: sql<
+        string | null
+      >`(select max(${authsTable.createdAt}) from ${authsTable} where ${authsTable.userId} = "users"."id")`,
+      activeSessions: sql<number>`(select count(*)::int from ${authsTable} where ${authsTable.userId} = "users"."id" and ${authsTable.state} = 'active' and ${authsTable.expiresAt} > now())`,
+    })
+    .from(usersTable)
+    .where(userFilter(shape))
+    .orderBy(desc(usersTable.createdAt), desc(usersTable.id))
+    .limit(p("limit"))
+    .offset(p("offset"))
+    .prepare(`admin_users_${shape || "all"}`),
+);
+
+const userCountQuery = variants((shape: string) =>
+  db
+    .select({ n: count() })
+    .from(usersTable)
+    .where(userFilter(shape))
+    .prepare(`admin_user_count_${shape || "all"}`),
+);
+
+const countFor = (
+  table:
+    | typeof transactionsTable
+    | typeof splitsTable
+    | typeof accountsTable
+    | typeof booksTable
+    | typeof peopleTable
+    | typeof passkeysTable,
+  name: string,
+) =>
+  db
+    .select({ n: count() })
+    .from(table)
+    .where(eq(table.userId, p("userId")))
+    .prepare(`admin_count_${name}`);
+
+/** A user's rows per table, for their detail page. */
+const countOf = {
+  transactions: countFor(transactionsTable, "transactions"),
+  splits: countFor(splitsTable, "splits"),
+  accounts: countFor(accountsTable, "accounts"),
+  books: countFor(booksTable, "books"),
+  people: countFor(peopleTable, "people"),
+  passkeys: countFor(passkeysTable, "passkeys"),
+};
+
+const userFilesQuery = db
+  .select({
+    n: count(),
+    bytes: sql<string>`coalesce(sum(${attachmentsTable.size}), 0)`,
+  })
+  .from(attachmentsTable)
+  .where(eq(attachmentsTable.userId, p("userId")))
+  .prepare("admin_user_files");
+
+/** Live ones first, then the most recent ended ones. */
+const userSessionsQuery = db
+  .select(sessionColumns)
+  .from(authsTable)
+  .where(eq(authsTable.userId, p("userId")))
+  .orderBy(
+    sql`(${authsTable.state} = 'active' and ${authsTable.expiresAt} > now()) desc`,
+    desc(authsTable.createdAt),
+  )
+  .limit(50)
+  .prepare("admin_user_sessions");
+
+const actionAdmin = alias(usersTable, "admin");
+const actionTarget = alias(usersTable, "target");
+
+const userActionsQuery = db
+  .select({
+    id: adminActionsTable.id,
+    action: adminActionsTable.action,
+    details: adminActionsTable.details,
+    createdAt: adminActionsTable.createdAt,
+    adminName: actionAdmin.name,
+    targetName: actionTarget.name,
+  })
+  .from(adminActionsTable)
+  .leftJoin(actionAdmin, eq(actionAdmin.id, adminActionsTable.adminId))
+  .leftJoin(actionTarget, eq(actionTarget.id, adminActionsTable.targetUserId))
+  .where(eq(adminActionsTable.targetUserId, p("userId")))
+  .orderBy(desc(adminActionsTable.createdAt))
+  .limit(20)
+  .prepare("admin_user_actions");
+
+const sessionFilter = (shape: string) =>
+  and(
+    liveSession(),
+    shape === "q"
+      ? or(
+          ilike(usersTable.name, p("like")),
+          ilike(usersTable.email, p("like")),
+          ilike(usersTable.username, p("like")),
+          ilike(authsTable.device, p("like")),
+          ilike(authsTable.ip, p("like")),
+        )
+      : undefined,
+  );
+
+const liveSessionsQuery = variants((shape: string) =>
+  db
+    .select({
+      ...sessionColumns,
+      userId: usersTable.id,
+      name: usersTable.name,
+      username: usersTable.username,
+      email: usersTable.email,
+      role: usersTable.role,
+      masterSince: usersTable.masterSince,
+    })
+    .from(authsTable)
+    .innerJoin(usersTable, eq(usersTable.id, authsTable.userId))
+    .where(sessionFilter(shape))
+    .orderBy(
+      desc(sql`coalesce(${authsTable.lastSeenAt}, ${authsTable.createdAt})`),
+      desc(authsTable.id),
+    )
+    .limit(p("limit"))
+    .offset(p("offset"))
+    .prepare(`admin_live_sessions_${shape}`),
+);
+
+const liveSessionCountQuery = variants((shape: string) =>
+  db
+    .select({ n: count() })
+    .from(authsTable)
+    .innerJoin(usersTable, eq(usersTable.id, authsTable.userId))
+    .where(sessionFilter(shape))
+    .prepare(`admin_live_session_count_${shape}`),
+);
+
+const activityQuery = db
+  .select({
+    id: adminActionsTable.id,
+    action: adminActionsTable.action,
+    details: adminActionsTable.details,
+    createdAt: adminActionsTable.createdAt,
+    adminId: adminActionsTable.adminId,
+    adminName: actionAdmin.name,
+    adminUsername: actionAdmin.username,
+    targetId: adminActionsTable.targetUserId,
+    targetName: actionTarget.name,
+    targetUsername: actionTarget.username,
+  })
+  .from(adminActionsTable)
+  .leftJoin(actionAdmin, eq(actionAdmin.id, adminActionsTable.adminId))
+  .leftJoin(actionTarget, eq(actionTarget.id, adminActionsTable.targetUserId))
+  .orderBy(desc(adminActionsTable.createdAt), desc(adminActionsTable.id))
+  .limit(p("limit"))
+  .offset(p("offset"))
+  .prepare("admin_activity");
+
+const activityCountQuery = db
+  .select({ n: count() })
+  .from(adminActionsTable)
+  .prepare("admin_activity_count");
 
 const logAction = (
   adminId: number,
@@ -219,52 +448,17 @@ class AdminService {
 
     const [[users], [sessions], [txns], [splits], perDay, live, signinsPerDay] =
       await Promise.all([
-        db
-          .select({
-            total: count(),
-            admins: count(
-              sql`case when ${usersTable.role} = 'admin' then 1 end`,
-            ),
-            suspended: count(
-              sql`case when ${usersTable.status} = 'suspended' then 1 end`,
-            ),
-            today: count(sql`case when ${signupDay} = ${end} then 1 end`),
-            last7: count(
-              sql`case when ${signupDay} >= ${addDays(end, -6)} then 1 end`,
-            ),
-            last30: count(sql`case when ${signupDay} >= ${from} then 1 end`),
-          })
-          .from(usersTable),
-        db
-          .select({
-            active: count(),
-            activeUsers: sql<number>`count(distinct ${authsTable.userId})::int`,
-          })
-          .from(authsTable)
-          .where(liveSession()),
-        db
-          .select({
-            total: count(),
-            last7: count(
-              sql`case when ${transactionsTable.createdAt} > ${weekAgo} then 1 end`,
-            ),
-          })
-          .from(transactionsTable),
-        db.select({ total: count() }).from(splitsTable),
-        db
-          .select({ date: signupDay, count: count() })
-          .from(usersTable)
-          .where(sql`${signupDay} >= ${from}`)
-          .groupBy(signupDay),
-        db
-          .select({ details: authsTable.details })
-          .from(authsTable)
-          .where(liveSession()),
-        db
-          .select({ date: signinDay, count: count() })
-          .from(authsTable)
-          .where(sql`${signinDay} >= ${from}`)
-          .groupBy(signinDay),
+        userStatsQuery.execute({
+          today: end,
+          weekStart: addDays(end, -6),
+          from,
+        }),
+        sessionStatsQuery.execute(),
+        txnStatsQuery.execute({ weekAgo }),
+        splitCountQuery.execute(),
+        signupsPerDayQuery.execute({ from }),
+        liveDevicesQuery.execute(),
+        signinsPerDayQuery.execute({ from }),
       ]);
 
     const byDay = new Map(perDay.map((r) => [r.date, r.count]));
@@ -307,35 +501,17 @@ class AdminService {
     await this.#can(admin, "users.view");
     const page = query.page ?? 1;
     const like = likeOf(query.q);
-    const conds: (SQL | undefined)[] = [
-      like
-        ? or(
-            ilike(usersTable.name, like),
-            ilike(usersTable.email, like),
-            ilike(usersTable.username, like),
-          )
-        : undefined,
-      query.status ? eq(usersTable.status, query.status) : undefined,
-      query.role ? eq(usersTable.role, query.role) : undefined,
-    ];
-    const where = and(...conds);
-
+    const shape = `${like ? "q" : ""}${query.status ? "s" : ""}${query.role ? "r" : ""}`;
+    const args = {
+      like,
+      status: query.status,
+      role: query.role,
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    };
     const [rows, [total]] = await Promise.all([
-      db
-        .select({
-          ...profileColumns,
-          transactions: sql<number>`(select count(*)::int from ${transactionsTable} where ${transactionsTable.userId} = "users"."id")`,
-          lastLoginAt: sql<
-            string | null
-          >`(select max(${authsTable.createdAt}) from ${authsTable} where ${authsTable.userId} = "users"."id")`,
-          activeSessions: sql<number>`(select count(*)::int from ${authsTable} where ${authsTable.userId} = "users"."id" and ${authsTable.state} = 'active' and ${authsTable.expiresAt} > now())`,
-        })
-        .from(usersTable)
-        .where(where)
-        .orderBy(desc(usersTable.createdAt), desc(usersTable.id))
-        .limit(PAGE_SIZE)
-        .offset((page - 1) * PAGE_SIZE),
-      db.select({ n: count() }).from(usersTable).where(where),
+      userListQuery(shape).execute(args),
+      userCountQuery(shape).execute(args),
     ]);
     return { items: rows, total: total!.n, page, pageSize: PAGE_SIZE };
   }
@@ -380,23 +556,7 @@ class AdminService {
     const profile = await this.#findUser(id);
     if (!profile) throw new AppError(404, "User not found");
     const mine = await adminPermissionsOf(me);
-    const countOf = (
-      table:
-        | typeof transactionsTable
-        | typeof splitsTable
-        | typeof accountsTable
-        | typeof booksTable
-        | typeof peopleTable
-        | typeof passkeysTable,
-    ) =>
-      db
-        .select({ n: count() })
-        .from(table)
-        .where(eq(table.userId, profile.id))
-        .then(([r]) => r!.n);
-    const target = alias(usersTable, "target");
-    const admin = alias(usersTable, "admin");
-
+    const userId = profile.id;
     const [
       transactions,
       splits,
@@ -409,55 +569,21 @@ class AdminService {
       actions,
       grants,
     ] = await Promise.all([
-      countOf(transactionsTable),
-      countOf(splitsTable),
-      countOf(accountsTable),
-      countOf(booksTable),
-      countOf(peopleTable),
-      countOf(passkeysTable),
-      db
-        .select({
-          n: count(),
-          bytes: sql<string>`coalesce(sum(${attachmentsTable.size}), 0)`,
-        })
-        .from(attachmentsTable)
-        .where(eq(attachmentsTable.userId, profile.id)),
-      // Live ones first, then the most recent ended ones.
-      db
-        .select(sessionColumns)
-        .from(authsTable)
-        .where(
-          mine.includes("sessions.view")
-            ? eq(authsTable.userId, profile.id)
-            : sql`false`,
-        )
-        .orderBy(
-          sql`(${authsTable.state} = 'active' and ${authsTable.expiresAt} > now()) desc`,
-          desc(authsTable.createdAt),
-        )
-        .limit(50),
-      db
-        .select({
-          id: adminActionsTable.id,
-          action: adminActionsTable.action,
-          details: adminActionsTable.details,
-          createdAt: adminActionsTable.createdAt,
-          adminName: admin.name,
-          targetName: target.name,
-        })
-        .from(adminActionsTable)
-        .leftJoin(admin, eq(admin.id, adminActionsTable.adminId))
-        .leftJoin(target, eq(target.id, adminActionsTable.targetUserId))
-        .where(
-          mine.includes("activity.view")
-            ? eq(adminActionsTable.targetUserId, profile.id)
-            : sql`false`,
-        )
-        .orderBy(desc(adminActionsTable.createdAt))
-        .limit(20),
+      countOf.transactions.execute({ userId }).then(([r]) => r!.n),
+      countOf.splits.execute({ userId }).then(([r]) => r!.n),
+      countOf.accounts.execute({ userId }).then(([r]) => r!.n),
+      countOf.books.execute({ userId }).then(([r]) => r!.n),
+      countOf.people.execute({ userId }).then(([r]) => r!.n),
+      countOf.passkeys.execute({ userId }).then(([r]) => r!.n),
+      userFilesQuery.execute({ userId }),
+      mine.includes("sessions.view")
+        ? userSessionsQuery.execute({ userId })
+        : [],
+      mine.includes("activity.view")
+        ? userActionsQuery.execute({ userId })
+        : [],
       adminPermissionsOf(profile),
     ]);
-
     const now = new Date();
     const all = sessions.map((s) => ({
       ...serializeSession(s, token),
@@ -505,45 +631,11 @@ class AdminService {
     await this.#can(admin, "sessions.view");
     const page = query.page ?? 1;
     const like = likeOf(query.q);
-    const where = and(
-      liveSession(),
-      like
-        ? or(
-            ilike(usersTable.name, like),
-            ilike(usersTable.email, like),
-            ilike(usersTable.username, like),
-            ilike(authsTable.device, like),
-            ilike(authsTable.ip, like),
-          )
-        : undefined,
-    );
+    const shape = like ? "q" : "all";
+    const args = { like, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE };
     const [rows, [total]] = await Promise.all([
-      db
-        .select({
-          ...sessionColumns,
-          userId: usersTable.id,
-          name: usersTable.name,
-          username: usersTable.username,
-          email: usersTable.email,
-          role: usersTable.role,
-          masterSince: usersTable.masterSince,
-        })
-        .from(authsTable)
-        .innerJoin(usersTable, eq(usersTable.id, authsTable.userId))
-        .where(where)
-        .orderBy(
-          desc(
-            sql`coalesce(${authsTable.lastSeenAt}, ${authsTable.createdAt})`,
-          ),
-          desc(authsTable.id),
-        )
-        .limit(PAGE_SIZE)
-        .offset((page - 1) * PAGE_SIZE),
-      db
-        .select({ n: count() })
-        .from(authsTable)
-        .innerJoin(usersTable, eq(usersTable.id, authsTable.userId))
-        .where(where),
+      liveSessionsQuery(shape).execute(args),
+      liveSessionCountQuery(shape).execute(args),
     ]);
     return {
       items: rows.map(
@@ -624,29 +716,12 @@ class AdminService {
 
   async activity(me: SelectUser, page = 1) {
     await this.#can(me, "activity.view");
-    const target = alias(usersTable, "target");
-    const admin = alias(usersTable, "admin");
     const [rows, [total]] = await Promise.all([
-      db
-        .select({
-          id: adminActionsTable.id,
-          action: adminActionsTable.action,
-          details: adminActionsTable.details,
-          createdAt: adminActionsTable.createdAt,
-          adminId: adminActionsTable.adminId,
-          adminName: admin.name,
-          adminUsername: admin.username,
-          targetId: adminActionsTable.targetUserId,
-          targetName: target.name,
-          targetUsername: target.username,
-        })
-        .from(adminActionsTable)
-        .leftJoin(admin, eq(admin.id, adminActionsTable.adminId))
-        .leftJoin(target, eq(target.id, adminActionsTable.targetUserId))
-        .orderBy(desc(adminActionsTable.createdAt), desc(adminActionsTable.id))
-        .limit(PAGE_SIZE)
-        .offset((page - 1) * PAGE_SIZE),
-      db.select({ n: count() }).from(adminActionsTable),
+      activityQuery.execute({
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
+      }),
+      activityCountQuery.execute(),
     ]);
     return { items: rows, total: total!.n, page, pageSize: PAGE_SIZE };
   }

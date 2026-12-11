@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { emailOtpsTable, type OtpPurpose } from "$/db/schema";
 import { DEV_OTP, IS_PROD } from "$/env";
 import { mailService } from "./mail-service";
@@ -18,19 +19,37 @@ type SendResult =
   | { ok: false; reason: "cooldown"; retryInSec: number }
   | { ok: false; reason: "mail_failed" };
 
+const lastSentQuery = db
+  .select()
+  .from(emailOtpsTable)
+  .where(
+    and(
+      eq(emailOtpsTable.email, p("email")),
+      eq(emailOtpsTable.purpose, p("purpose")),
+    ),
+  )
+  .orderBy(desc(emailOtpsTable.createdAt))
+  .limit(1)
+  .prepare("otp_last_sent");
+
+/** The newest code not used yet. */
+const openCodeQuery = db
+  .select()
+  .from(emailOtpsTable)
+  .where(
+    and(
+      eq(emailOtpsTable.email, p("email")),
+      eq(emailOtpsTable.purpose, p("purpose")),
+      isNull(emailOtpsTable.consumedAt),
+    ),
+  )
+  .orderBy(desc(emailOtpsTable.createdAt))
+  .limit(1)
+  .prepare("otp_open_code");
+
 class OtpService {
   async send(email: string, purpose: OtpPurpose): Promise<SendResult> {
-    const [last] = await db
-      .select()
-      .from(emailOtpsTable)
-      .where(
-        and(
-          eq(emailOtpsTable.email, email),
-          eq(emailOtpsTable.purpose, purpose),
-        ),
-      )
-      .orderBy(desc(emailOtpsTable.createdAt))
-      .limit(1);
+    const [last] = await lastSentQuery.execute({ email, purpose });
     if (last) {
       const elapsed = Date.now() - last.createdAt.getTime();
       if (elapsed < RESEND_COOLDOWN_MS) {
@@ -66,18 +85,7 @@ class OtpService {
 
   /** Verifies and consumes the latest OTP. In dev, DEV_OTP always passes. */
   async verify(email: string, purpose: OtpPurpose, code: string) {
-    const [otp] = await db
-      .select()
-      .from(emailOtpsTable)
-      .where(
-        and(
-          eq(emailOtpsTable.email, email),
-          eq(emailOtpsTable.purpose, purpose),
-          isNull(emailOtpsTable.consumedAt),
-        ),
-      )
-      .orderBy(desc(emailOtpsTable.createdAt))
-      .limit(1);
+    const [otp] = await openCodeQuery.execute({ email, purpose });
 
     const devPass = !IS_PROD && code === DEV_OTP;
     if (!otp)

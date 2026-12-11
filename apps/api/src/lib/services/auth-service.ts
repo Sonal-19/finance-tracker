@@ -1,5 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { type SelectUser, usersTable } from "$/db/schema";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import { normalizeEmail } from "$/lib/utils";
@@ -20,8 +21,6 @@ import {
   usernameService,
   validateUsername,
 } from "./username-service";
-
-const p = (name: string) => sql.placeholder(name);
 
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;

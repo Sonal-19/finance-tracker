@@ -5,6 +5,7 @@ import type {
 import { server } from "@passwordless-id/webauthn";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { passkeysTable } from "$/db/schema";
 import { ANDROID_ORIGINS, RP_ALLOWED_ORIGINS, RP_ID } from "$/env";
 import { AppError } from "$/lib/errors";
@@ -47,6 +48,37 @@ const checkOrigin = (origin: string) =>
  * memory (single-process deployment, same as the token cache) and are
  * deleted on first use.
  */
+const countQuery = db
+  .select({ n: count() })
+  .from(passkeysTable)
+  .where(eq(passkeysTable.userId, p("userId")))
+  .prepare("passkey_count");
+
+const listQuery = db
+  .select({
+    id: passkeysTable.id,
+    title: passkeysTable.title,
+    createdAt: passkeysTable.createdAt,
+    lastUsedAt: passkeysTable.lastUsedAt,
+  })
+  .from(passkeysTable)
+  .where(eq(passkeysTable.userId, p("userId")))
+  .orderBy(desc(passkeysTable.createdAt))
+  .prepare("passkey_list");
+
+const credentialIdsQuery = db
+  .select({ credentialId: passkeysTable.credentialId })
+  .from(passkeysTable)
+  .where(eq(passkeysTable.userId, p("userId")))
+  .prepare("passkey_credential_ids");
+
+const byCredentialQuery = db
+  .select()
+  .from(passkeysTable)
+  .where(eq(passkeysTable.credentialId, p("id")))
+  .limit(1)
+  .prepare("passkey_by_credential");
+
 class PasskeyService {
   #challenges = new Map<string, ChallengeEntry>();
 
@@ -94,10 +126,7 @@ class PasskeyService {
   async #assertBelowCap(userId: number) {
     const max = this.#config.MAX_PASSKEYS_PER_USER;
     if (max <= 0) return;
-    const [row] = await db
-      .select({ n: count() })
-      .from(passkeysTable)
-      .where(eq(passkeysTable.userId, userId));
+    const [row] = await countQuery.execute({ userId });
     if ((row?.n ?? 0) >= max)
       throw new PasskeyError(
         `You can have at most ${max} passkey${max === 1 ? "" : "s"}`,
@@ -116,16 +145,7 @@ class PasskeyService {
   }
 
   #list(userId: number) {
-    return db
-      .select({
-        id: passkeysTable.id,
-        title: passkeysTable.title,
-        createdAt: passkeysTable.createdAt,
-        lastUsedAt: passkeysTable.lastUsedAt,
-      })
-      .from(passkeysTable)
-      .where(eq(passkeysTable.userId, userId))
-      .orderBy(desc(passkeysTable.createdAt));
+    return listQuery.execute({ userId });
   }
 
   /** Options for `navigator.credentials.create`. */
@@ -160,10 +180,7 @@ class PasskeyService {
   async #beginRegistration(userId: number) {
     this.#assertEnabled();
     await this.#assertBelowCap(userId);
-    const existing = await db
-      .select({ credentialId: passkeysTable.credentialId })
-      .from(passkeysTable)
-      .where(eq(passkeysTable.userId, userId));
+    const existing = await credentialIdsQuery.execute({ userId });
     return {
       ...this.#issueChallenge("register", userId),
       /** stops one authenticator being enrolled twice for the same user */
@@ -221,11 +238,7 @@ class PasskeyService {
     const assertion = credential as AuthenticationJSON;
     const failed = new PasskeyError("This passkey isn't recognised");
     if (typeof assertion?.id !== "string") throw failed;
-    const [passkey] = await db
-      .select()
-      .from(passkeysTable)
-      .where(eq(passkeysTable.credentialId, assertion.id))
-      .limit(1);
+    const [passkey] = await byCredentialQuery.execute({ id: assertion.id });
     if (!passkey) throw failed;
     try {
       const info = await server.verifyAuthentication(

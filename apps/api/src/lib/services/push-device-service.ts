@@ -1,5 +1,6 @@
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   devicePushTokensTable as D,
   pushSubscriptionsTable as P,
@@ -15,7 +16,6 @@ import { fcmService } from "./fcm-service";
 import { pushService } from "./push-service";
 import { deliver } from "./reminder-service";
 
-const p = (name: string) => sql.placeholder(name);
 const PUSH_OFF = "Notifications aren't set up on this server";
 
 const webCountQuery = db

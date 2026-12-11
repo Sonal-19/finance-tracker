@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { categoriesTable as C, recurringRulesTable as R } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
@@ -13,22 +14,8 @@ import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
 import { recurringService } from "./recurring-service";
-import {
-  acceptShare,
-  declineShare,
-  endSharesOfRule,
-  hasShares,
-  incomingShares,
-  leaveShare,
-  OWNER_FIELDS,
-  setShares,
-  shareOfCopy,
-  sharesOfRules,
-  sourcesOfCopies,
-  syncOwnerEdit,
-} from "./recurring-share-service";
+import { OWNER_FIELDS, recurringShareService } from "./recurring-share-service";
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Rule not found";
 type Owner = { id: number; name: string; username?: string | null };
 
@@ -70,15 +57,17 @@ const check = <Res extends { ok: boolean; message?: string }>(r: Res) => {
 };
 
 const shareList = async (ruleId: number) =>
-  (await sharesOfRules([ruleId])).map(({ ruleId: _r, ...x }) => x);
+  (await recurringShareService.ofRules([ruleId])).map(
+    ({ ruleId: _r, ...x }) => x,
+  );
 
 class RecurringRuleService {
   async list(userId: number) {
     const rows = await listQuery.execute({ userId });
     const ids = rows.map((r) => r.rule.id);
     const [shares, sources] = await Promise.all([
-      sharesOfRules(ids),
-      sourcesOfCopies(ids),
+      recurringShareService.ofRules(ids),
+      recurringShareService.sourcesOf(ids),
     ]);
     return rows.map(({ rule, category }) => {
       const src = sources.find((x) => x.copyRuleId === rule.id);
@@ -104,7 +93,7 @@ class RecurringRuleService {
 
   /** Rules other users shared with me, waiting for accept / decline. */
   incoming(userId: number) {
-    return incomingShares(userId);
+    return recurringShareService.incoming(userId);
   }
 
   private async owned(userId: number, id: number) {
@@ -155,7 +144,7 @@ class RecurringRuleService {
    */
   async update(user: Owner, id: number, body: UpdateRule) {
     const rule = await this.owned(user.id, id);
-    const copyOf = await shareOfCopy(rule.id);
+    const copyOf = await recurringShareService.ofCopy(rule.id);
     if (copyOf) {
       const changed = OWNER_FIELDS.some((f) => {
         const v = body[f];
@@ -171,7 +160,7 @@ class RecurringRuleService {
     } else if (
       body.type &&
       body.type !== rule.type &&
-      (await hasShares(rule.id))
+      (await recurringShareService.isShared(rule.id))
     )
       throw new AppError(
         400,
@@ -216,7 +205,7 @@ class RecurringRuleService {
       .where(and(eq(R.id, rule.id), eq(R.userId, user.id)));
     if (!copyOf) {
       const after = await ownedQuery.execute({ id: rule.id, userId: user.id });
-      if (after) await syncOwnerEdit(user, rule, after);
+      if (after) await recurringShareService.syncOwnerEdit(user, rule, after);
     }
     await recurringService.runDue(user.id);
   }
@@ -224,8 +213,8 @@ class RecurringRuleService {
   /** Shared with others: their copies pause and they're told. A copy: the owner is told this user left. */
   async remove(user: Owner, id: number) {
     const rule = await this.owned(user.id, id);
-    await endSharesOfRule(user, rule);
-    await leaveShare(user.id, rule.id);
+    await recurringShareService.endAllOf(user, rule);
+    await recurringShareService.leave(user.id, rule.id);
     const [row] = await db
       .delete(R)
       .where(and(eq(R.id, id), eq(R.userId, user.id)))
@@ -236,18 +225,18 @@ class RecurringRuleService {
   /** Who the rule is shared with, as a whole list (see `setShares`). */
   async setShares(user: Owner, id: number, { shares }: SetRuleShares) {
     const rule = await this.owned(user.id, id);
-    if (await shareOfCopy(rule.id))
+    if (await recurringShareService.ofCopy(rule.id))
       throw new AppError(
         400,
         "This entry was shared with you, so only its owner can share it",
       );
     if (rule.status === "completed" && shares.length)
       throw new AppError(400, "This rule has ended");
-    const res = check(await setShares(user, rule, shares));
+    const invited = await recurringShareService.set(user, rule, shares);
     return {
       shares: await shareList(rule.id),
-      message: res.invited
-        ? `Shared · ${res.invited} invitation${res.invited > 1 ? "s" : ""} sent`
+      message: invited
+        ? `Shared · ${invited} invitation${invited > 1 ? "s" : ""} sent`
         : shares.length
           ? "Sharing updated"
           : "No longer shared",
@@ -257,19 +246,17 @@ class RecurringRuleService {
   async accept(userId: number, shareId: number, body: AcceptRuleShare) {
     const account = check(await accountService.resolve(userId, body.accountId));
     const book = check(await bookService.resolve(userId, body.bookId));
-    const res = await acceptShare(userId, shareId, {
+    const ruleId = await recurringShareService.accept(userId, shareId, {
       categoryId: body.categoryId,
       accountId: account.id,
       bookId: book.id,
     });
-    if (!res.ok) throw new AppError(res.code, res.message);
     await recurringService.runDue(userId);
-    return res.ruleId;
+    return ruleId;
   }
 
   async decline(userId: number, shareId: number) {
-    if (!(await declineShare(userId, shareId)))
-      throw new AppError(404, "Invitation not found");
+    await recurringShareService.decline(userId, shareId);
   }
 }
 

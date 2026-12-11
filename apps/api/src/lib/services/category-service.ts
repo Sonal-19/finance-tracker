@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   categoriesTable,
   recurringRulesTable,
@@ -13,7 +14,6 @@ import type {
 } from "$/lib/validations/category-validations";
 
 const DUPLICATE = "A category with this name already exists";
-const p = (name: string) => sql.placeholder(name);
 
 const listQuery = db.query.categoriesTable
   .findMany({

@@ -1,7 +1,7 @@
 import { onlineManager } from "@tanstack/react-query";
 import { uuid } from "expo";
-import * as Network from "expo-network";
 import { AppState } from "react-native";
+import { FtNetwork } from "../../modules/ft-native";
 import { ApiError } from "./api";
 import { queryClient } from "./cache";
 import { formatAmount } from "./format";
@@ -304,14 +304,10 @@ function setOnline(online: boolean) {
   if (online) scheduleFlush(0);
 }
 
-void Network.getNetworkStateAsync()
-  .then((s) =>
-    setOnline(s.isConnected !== false && s.isInternetReachable !== false),
-  )
-  .catch(() => {});
-Network.addNetworkStateListener((s) =>
-  setOnline(s.isConnected !== false && s.isInternetReachable !== false),
-);
+if (FtNetwork) {
+  setOnline(FtNetwork.isOnline());
+  FtNetwork.addListener("change", (e) => setOnline(e.online));
+}
 AppState.addEventListener("change", (s) => {
   if (s === "active") scheduleFlush(0);
 });

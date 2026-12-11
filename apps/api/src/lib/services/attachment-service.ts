@@ -1,5 +1,6 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { anyOf, p } from "$/db/prepared";
 import { attachmentsTable as A, type SelectAttachment } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import type { UploadAttachment } from "$/lib/validations/attachment-validations";
@@ -91,8 +92,6 @@ const serialize = (a: SelectAttachment) => ({
 });
 export type AttachmentInfo = ReturnType<typeof serialize>;
 
-const p = (name: string) => sql.placeholder(name);
-
 const ownedQuery = db.query.attachmentsTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
   .prepare("attachment_owned");
@@ -127,6 +126,37 @@ const STORAGE_FULL = "Your storage is full. Remove some older files first.";
 
 /** The upload's bytes as they will be stored: the type sniffed from the
  * bytes, images re-encoded to WebP, PDFs untouched. */
+const ownedKeyQuery = db
+  .select({ id: A.id, key: A.key })
+  .from(A)
+  .where(and(eq(A.id, p("id")), eq(A.userId, p("userId"))))
+  .prepare("attachment_owned_key");
+
+const byTransactionsQuery = db
+  .select()
+  .from(A)
+  .where(anyOf(A.transactionId, "ids"))
+  .orderBy(A.id)
+  .prepare("attachment_by_transactions");
+
+const keysQuery = db
+  .select({ key: A.key })
+  .from(A)
+  .where(eq(A.userId, p("userId")))
+  .prepare("attachment_keys");
+
+const orphansQuery = db
+  .select({ id: A.id, key: A.key })
+  .from(A)
+  .where(isNull(A.transactionId))
+  .limit(500)
+  .prepare("attachment_orphans");
+
+const deleteRowsQuery = db
+  .delete(A)
+  .where(anyOf(A.id, "ids"))
+  .prepare("attachment_delete_rows");
+
 async function readUpload(file: File) {
   if (file.size > MAX_ATTACHMENT_BYTES)
     throw new AppError(413, "Files can be up to 10 MB");
@@ -158,7 +188,7 @@ async function removeRows(rows: { id: number; key: string }[]) {
       console.error(`attachment ${r.id}: storage delete failed`, error);
     }
   }
-  if (gone.length) await db.delete(A).where(inArray(A.id, gone));
+  if (gone.length) await deleteRowsQuery.execute({ ids: gone });
   return gone.length;
 }
 
@@ -283,10 +313,7 @@ class AttachmentService {
   }
 
   async remove(userId: number, id: number) {
-    const rows = await db
-      .select({ id: A.id, key: A.key })
-      .from(A)
-      .where(and(eq(A.id, id), eq(A.userId, userId)));
+    const rows = await ownedKeyQuery.execute({ id, userId });
     if (!rows.length || !(await removeRows(rows)))
       throw new AppError(404, "File not found");
   }
@@ -295,11 +322,7 @@ class AttachmentService {
   async byTransaction(transactionIds: number[]) {
     const out = new Map<number, AttachmentInfo[]>();
     if (!transactionIds.length) return out;
-    const rows = await db
-      .select()
-      .from(A)
-      .where(inArray(A.transactionId, transactionIds))
-      .orderBy(A.id);
+    const rows = await byTransactionsQuery.execute({ ids: transactionIds });
     for (const r of rows) {
       const list = out.get(r.transactionId!) ?? [];
       list.push(serialize(r));
@@ -316,10 +339,7 @@ class AttachmentService {
   /** Keys of everything a user stored, read before the account is deleted
    * (the rows cascade away with the user). */
   async keysOf(userId: number) {
-    const rows = await db
-      .select({ key: A.key })
-      .from(A)
-      .where(eq(A.userId, userId));
+    const rows = await keysQuery.execute({ userId });
     return rows.map((r) => r.key);
   }
 
@@ -337,11 +357,7 @@ class AttachmentService {
    * collects what is left.
    */
   async sweepOrphans() {
-    const rows = await db
-      .select({ id: A.id, key: A.key })
-      .from(A)
-      .where(isNull(A.transactionId))
-      .limit(500);
+    const rows = await orphansQuery.execute();
     return rows.length ? removeRows(rows) : 0;
   }
 

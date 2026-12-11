@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { type SelectUser, userBlocksTable, usersTable } from "$/db/schema";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import {
@@ -26,7 +27,6 @@ import {
   validateUsername,
 } from "./username-service";
 
-const p = (name: string) => sql.placeholder(name);
 const DAY_MS = 86_400_000;
 const NO_USER = "No user with that username";
 

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p, param, variants } from "$/db/prepared";
 import {
   booksTable,
   paymentClaimsTable as C,
@@ -158,8 +159,6 @@ export const safeFileName = (name: string) =>
 
 /* ---------- queries ---------- */
 
-const p = (name: string) => sql.placeholder(name);
-
 /** Rows a public page shows at most (newest first). */
 export const SHARE_ROW_LIMIT = 2000;
 
@@ -207,16 +206,151 @@ const fileQuery = db.query.attachmentsTable
  * what was spent and what came back; any other book only its expenses.
  * The link's period bounds the expenses on both sides, but payments only
  * from its start: one made after the period ended still pays it off. */
-const visibleCond = (share: SelectBookShare, book: SelectBook) =>
+type Visible = { from: boolean; to: boolean; separate: boolean };
+
+const visibleShape = (share: SelectBookShare, book: SelectBook) =>
+  shapeName({
+    from: !!share.fromDate,
+    to: !!share.toDate,
+    separate: book.totals === "separate",
+  });
+
+const visibleCond = ({ from, to, separate }: Visible) =>
   and(
-    eq(T.userId, share.userId),
-    eq(T.bookId, share.bookId),
-    share.fromDate ? gte(T.date, share.fromDate) : undefined,
-    share.toDate
-      ? or(lte(T.date, share.toDate), eq(T.type, "credit"))
-      : undefined,
-    book.totals === "separate" ? undefined : eq(T.type, "debit"),
+    eq(T.userId, p("userId")),
+    eq(T.bookId, p("bookId")),
+    from ? gte(T.date, p("fromDate")) : undefined,
+    to ? or(lte(T.date, p("toDate")), eq(T.type, "credit")) : undefined,
+    separate ? undefined : eq(T.type, "debit"),
   );
+
+/** One prepared statement per visibility shape of a link. */
+const perVisible = <Q>(build: (v: Visible) => Q) => {
+  const byShape = variants((shape: string) =>
+    build({
+      from: shape.includes("f"),
+      to: shape.includes("t"),
+      separate: shape.includes("s"),
+    }),
+  );
+  return (share: SelectBookShare, book: SelectBook) =>
+    byShape(visibleShape(share, book));
+};
+
+const visibleArgs = (share: SelectBookShare) => ({
+  userId: share.userId,
+  bookId: share.bookId,
+  fromDate: share.fromDate,
+  toDate: share.toDate,
+});
+
+const entryRowsQuery = perVisible((v) =>
+  db
+    .select({
+      id: T.id,
+      type: T.type,
+      amount: T.amount,
+      date: T.date,
+      note: T.note,
+      category: {
+        id: categoriesTable.id,
+        name: categoriesTable.name,
+        icon: categoriesTable.icon,
+        color: categoriesTable.color,
+      },
+    })
+    .from(T)
+    .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
+    .where(visibleCond(v))
+    .orderBy(desc(T.date), desc(T.id))
+    .limit(SHARE_ROW_LIMIT + 1)
+    .prepare(`share_entries_${shapeName(v)}`),
+);
+
+const sumsQuery = perVisible((v) =>
+  db
+    .select({
+      spent: sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`,
+      received: sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(T)
+    .where(visibleCond(v))
+    .prepare(`share_sums_${shapeName(v)}`),
+);
+
+const monthKey = sql<string>`to_char(${T.date}, 'YYYY-MM')`;
+
+/** One row per month, type and category: the whole period, not just the rows listed. */
+const monthRowsQuery = perVisible((v) =>
+  db
+    .select({
+      month: monthKey,
+      type: T.type,
+      categoryId: categoriesTable.id,
+      name: categoriesTable.name,
+      icon: categoriesTable.icon,
+      color: categoriesTable.color,
+      amount: sql<string>`sum(${T.amount})`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(T)
+    .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
+    .where(visibleCond(v))
+    .groupBy(monthKey, T.type, categoriesTable.id)
+    .prepare(`share_months_${shapeName(v)}`),
+);
+
+const showsTransactionQuery = perVisible((v) =>
+  db
+    .select({ id: T.id })
+    .from(T)
+    .where(and(visibleCond(v), eq(T.id, p("transactionId"))))
+    .limit(1)
+    .prepare(`share_shows_${shapeName(v)}`),
+);
+
+function shapeName(v: Visible) {
+  return (
+    `${v.from ? "f" : ""}${v.to ? "t" : ""}${v.separate ? "s" : ""}` || "plain"
+  );
+}
+
+const listQuery = variants((shape: "all" | "book") =>
+  db.query.bookSharesTable
+    .findMany({
+      where: {
+        userId: p("userId"),
+        ...(shape === "book" && { bookId: p("bookId") }),
+      },
+      orderBy: { id: "desc" },
+    })
+    .prepare(`share_list_${shape}`),
+);
+
+const ownerClaimsQuery = variants((shape: "all" | "book") =>
+  db.query.paymentClaimsTable
+    .findMany({
+      where: {
+        userId: p("userId"),
+        status: "pending",
+        ...(shape === "book" && { bookId: p("bookId") }),
+      },
+      orderBy: { id: "desc" },
+    })
+    .prepare(`share_owner_claims_${shape}`),
+);
+
+const recordViewQuery = db
+  .update(S)
+  .set({
+    viewCount: sql`${S.viewCount} + 1`,
+    lastViewedAt: sql`now()`,
+    // A view isn't an edit.
+    updatedAt: param<Date>("updatedAt"),
+  })
+  .where(eq(S.id, p("id")))
+  .prepare("share_record_view");
 
 type MonthRow = {
   month: string;
@@ -324,9 +458,9 @@ class ShareService {
   /* ----- the owner's side ----- */
 
   async list(userId: number, bookId?: number) {
-    const rows = await db.query.bookSharesTable.findMany({
-      where: { userId, ...(bookId && { bookId }) },
-      orderBy: { id: "desc" },
+    const rows = await listQuery(bookId ? "book" : "all").execute({
+      userId,
+      bookId,
     });
     return rows.map(serialize);
   }
@@ -371,9 +505,9 @@ class ShareService {
   }
 
   async claims(userId: number, bookId?: number) {
-    const rows = await db.query.paymentClaimsTable.findMany({
-      where: { userId, status: "pending", ...(bookId && { bookId }) },
-      orderBy: { id: "desc" },
+    const rows = await ownerClaimsQuery(bookId ? "book" : "all").execute({
+      userId,
+      bookId,
     });
     return rows.map(serializeClaim);
   }
@@ -607,56 +741,11 @@ class ShareService {
   }
 
   async #entries(share: SelectBookShare, book: SelectBook) {
-    const where = visibleCond(share, book);
+    const args = visibleArgs(share);
     const [rows, [sums], monthRows] = await Promise.all([
-      db
-        .select({
-          id: T.id,
-          type: T.type,
-          amount: T.amount,
-          date: T.date,
-          note: T.note,
-          category: {
-            id: categoriesTable.id,
-            name: categoriesTable.name,
-            icon: categoriesTable.icon,
-            color: categoriesTable.color,
-          },
-        })
-        .from(T)
-        .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
-        .where(where)
-        .orderBy(desc(T.date), desc(T.id))
-        .limit(SHARE_ROW_LIMIT + 1),
-      db
-        .select({
-          spent: sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`,
-          received: sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(T)
-        .where(where),
-      // One row per month, type and category: the whole period, not just the
-      // rows listed.
-      db
-        .select({
-          month: sql<string>`to_char(${T.date}, 'YYYY-MM')`,
-          type: T.type,
-          categoryId: categoriesTable.id,
-          name: categoriesTable.name,
-          icon: categoriesTable.icon,
-          color: categoriesTable.color,
-          amount: sql<string>`sum(${T.amount})`,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(T)
-        .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
-        .where(where)
-        .groupBy(
-          sql`to_char(${T.date}, 'YYYY-MM')`,
-          T.type,
-          categoriesTable.id,
-        ),
+      entryRowsQuery(share, book).execute(args),
+      sumsQuery(share, book).execute(args),
+      monthRowsQuery(share, book).execute(args),
     ]);
     const items = rows.slice(0, SHARE_ROW_LIMIT);
     const files =
@@ -693,23 +782,16 @@ class ShareService {
     book: SelectBook,
     transactionId: number,
   ) {
-    const [row] = await db
-      .select({ id: T.id })
-      .from(T)
-      .where(and(visibleCond(share, book), eq(T.id, transactionId)))
-      .limit(1);
+    const [row] = await showsTransactionQuery(share, book).execute({
+      ...visibleArgs(share),
+      transactionId,
+    });
     return !!row;
   }
 
   #recordView(share: SelectBookShare) {
-    db.update(S)
-      .set({
-        viewCount: sql`${S.viewCount} + 1`,
-        lastViewedAt: new Date(),
-        // A view isn't an edit.
-        updatedAt: share.updatedAt,
-      })
-      .where(eq(S.id, share.id))
+    recordViewQuery
+      .execute({ id: share.id, updatedAt: share.updatedAt })
       .catch(console.error);
   }
 }

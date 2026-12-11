@@ -42,6 +42,8 @@ async function natives(pattern: string, classRe: RegExp, pkg: boolean) {
     const fns = new Set(
       [...src.matchAll(/\b(?:Async)?Function\("(\w+)"/g)].map((m) => m[1]!),
     );
+    // A module with Events(…) is an event emitter: JS subscribes with addListener.
+    if (/\bEvents\(/.test(src)) fns.add("addListener");
     const fq = pkg ? `${/^package ([\w.]+)/m.exec(src)?.[1]}.${cls}` : cls;
     found.push({ cls: fq, name, fns, file });
   }

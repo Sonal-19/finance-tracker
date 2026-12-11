@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { captureRef } from "react-native-view-shot";
 import { Segmented } from "@/components/native/segmented";
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
 import { SheetHeader } from "@/components/ui";
@@ -18,17 +17,18 @@ import { haptic } from "@/lib/haptics";
 import { IOS } from "@/lib/platform";
 import { useMe } from "@/lib/queries";
 import { useSharePrefs } from "@/lib/share-prefs";
+import { snapshot } from "@/lib/snapshot";
 import {
   paletteFor,
   useColors,
   useThemeMode,
   useThemeStore,
 } from "@/lib/theme";
-import type { ShareTemplate } from "$/lib/utils/share";
+import type { QrStyle, ShareTemplate } from "$/lib/utils/share";
 import { upiLink } from "$/lib/utils/upi";
 import { QrCard } from "./qr-card";
 import { sendShare } from "./send";
-import { TEMPLATE_OPTIONS } from "./share-options";
+import { QR_STYLE_OPTIONS, TEMPLATE_OPTIONS } from "./share-options";
 
 /**
  * `/share-card?link=<url>&upi=<id>&message=<text>`: a book or person link
@@ -49,6 +49,8 @@ export function LinkShare(props: {
   const me = useMe().data;
   const [template, setTemplate] = useState<ShareTemplate | null>(null);
   const look = template ?? saved.prefs.TEMPLATE;
+  const [qrStyle, setQrStyle] = useState<QrStyle | null>(null);
+  const qr = qrStyle ?? saved.prefs.QR;
   const appMode = useThemeMode();
   const admin = useThemeStore((s) => s.admin);
   const user = useThemeStore((s) => s.user);
@@ -69,11 +71,7 @@ export function LinkShare(props: {
     if (busy || !card.current) return;
     setBusy(true);
     try {
-      const picture = await captureRef(card, {
-        format: "jpg",
-        quality: 0.92,
-        result: "tmpfile",
-      });
+      const picture = await snapshot(card);
       haptic("tap");
       if (await sendShare(picture, text)) router.back();
     } catch (e) {
@@ -110,6 +108,7 @@ export function LinkShare(props: {
             title={props.message}
             upi={upi}
             c={palette}
+            qr={qr}
           />
         </View>
       </View>
@@ -122,6 +121,12 @@ export function LinkShare(props: {
           value={look}
           options={TEMPLATE_OPTIONS}
           onChange={setTemplate}
+        />
+        <Segmented
+          style={styles.segment}
+          value={qr}
+          options={QR_STYLE_OPTIONS}
+          onChange={setQrStyle}
         />
       </View>
       <Pressable

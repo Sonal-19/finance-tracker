@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { goalsTable as G, goalContributionsTable as GC } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
@@ -10,7 +11,6 @@ import type {
   UpdateGoal,
 } from "$/lib/validations/goal-validations";
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Goal not found";
 
 const listQuery = db.query.goalsTable

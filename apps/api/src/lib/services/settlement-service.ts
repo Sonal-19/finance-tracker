@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { settlementsTable as ST } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { formatAmount } from "$/lib/utils/money";
@@ -12,8 +13,6 @@ import {
 } from "./chat-service";
 import { peopleService } from "./people-service";
 import { splitGroupService } from "./split-group-service";
-
-const p = (name: string) => sql.placeholder(name);
 
 const byClientIdQuery = db.query.settlementsTable
   .findFirst({

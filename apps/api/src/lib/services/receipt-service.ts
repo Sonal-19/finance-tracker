@@ -1,5 +1,6 @@
-import { and, desc, eq, ilike, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   type SelectCategory,
   type SelectUser,
@@ -23,8 +24,24 @@ import { DocumentAiError, documentAiService } from "./document-ai-service";
 import { rateLimitService } from "./rate-limit-service";
 import { systemConfigService } from "./system-config-service";
 
-const p = (name: string) => sql.placeholder(name);
 const DAY = 24 * 60 * 60 * 1000;
+
+/** The category of the user's last own entry whose note starts like the merchant. */
+const lastFromMerchantQuery = db
+  .select({ categoryId: T.categoryId })
+  .from(T)
+  .where(
+    and(
+      eq(T.userId, p("userId")),
+      eq(T.type, p("type")),
+      ilike(T.note, p("like")),
+      isNull(T.splitId),
+      isNull(T.sharedSplitId),
+    ),
+  )
+  .orderBy(desc(T.date), desc(T.id))
+  .limit(1)
+  .prepare("receipt_last_from_merchant");
 
 const categoriesQuery = db.query.categoriesTable
   .findMany({ where: { userId: p("userId") } })
@@ -45,20 +62,11 @@ async function guessCategory(
   const own = categories.filter((c) => c.type === f.type);
   if (f.merchant && f.merchant.value.length >= 3) {
     const like = `${f.merchant.value.slice(0, 40).replace(/[%_\\]/g, "\\$&")}%`;
-    const [last] = await db
-      .select({ categoryId: T.categoryId })
-      .from(T)
-      .where(
-        and(
-          eq(T.userId, userId),
-          eq(T.type, f.type),
-          ilike(T.note, like),
-          isNull(T.splitId),
-          isNull(T.sharedSplitId),
-        ),
-      )
-      .orderBy(desc(T.date), desc(T.id))
-      .limit(1);
+    const [last] = await lastFromMerchantQuery.execute({
+      userId,
+      type: f.type,
+      like,
+    });
     if (last && own.some((c) => c.id === last.categoryId))
       return {
         id: last.categoryId,

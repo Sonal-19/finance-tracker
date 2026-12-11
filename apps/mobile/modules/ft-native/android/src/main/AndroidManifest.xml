@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- FtNetwork: is there a connection. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <application>
-    <!-- Share card pictures (react-native-view-shot writes them to cache/). -->
+    <!-- Share card pictures (FtSnapshot writes them to cache/). -->
     <provider
       android:name="androidx.core.content.FileProvider"
       android:authorities="${applicationId}.ftnative.share"

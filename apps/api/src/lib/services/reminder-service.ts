@@ -1,5 +1,6 @@
 import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   accountsTable,
   categoriesTable,
@@ -30,7 +31,6 @@ import type {
 import { pushService } from "./push-service";
 
 const CHECK_EVERY_MS = 60_000;
-const p = (name: string) => sql.placeholder(name);
 const M = remindersTable;
 const R = recurringRulesTable;
 
@@ -146,6 +146,44 @@ function firstAt(r: Pick<SelectReminder, "date" | "time" | "repeat">) {
  * user's own reminders when they're due. Every send lands in the inbox;
  * browsers with push turned on also get a notification.
  */
+/** Active recurring rules with a reminder whose next run is within `horizon`. */
+const dueRecurringQuery = db
+  .select({
+    rule: recurringRulesTable,
+    category: categoriesTable.name,
+    account: accountsTable.name,
+  })
+  .from(recurringRulesTable)
+  .innerJoin(usersTable, eq(usersTable.id, recurringRulesTable.userId))
+  .innerJoin(
+    categoriesTable,
+    eq(categoriesTable.id, recurringRulesTable.categoryId),
+  )
+  .innerJoin(accountsTable, eq(accountsTable.id, recurringRulesTable.accountId))
+  .where(
+    and(
+      eq(recurringRulesTable.status, "active"),
+      ne(recurringRulesTable.reminder, "off"),
+      lte(recurringRulesTable.nextRunDate, p("horizon")),
+      eq(usersTable.status, "active"),
+      sql`(${recurringRulesTable.endDate} is null or ${recurringRulesTable.nextRunDate} <= ${recurringRulesTable.endDate})`,
+    ),
+  )
+  .prepare("reminder_due_recurring");
+
+const dueCustomQuery = db
+  .select({ r: remindersTable })
+  .from(remindersTable)
+  .innerJoin(usersTable, eq(usersTable.id, remindersTable.userId))
+  .where(
+    and(
+      eq(remindersTable.status, "active"),
+      lte(remindersTable.nextAt, p("now")),
+      eq(usersTable.status, "active"),
+    ),
+  )
+  .prepare("reminder_due_custom");
+
 class ReminderService {
   #running = false;
   #lastCleanup = 0;
@@ -281,28 +319,10 @@ class ReminderService {
   }
 
   async #recurring(now: Date) {
-    const R = recurringRulesTable;
+    const _R = recurringRulesTable;
     // Nothing reminds further ahead than MAX_DAYS_BEFORE.
     const horizon = addDaysTo(localDate(now), MAX_DAYS_BEFORE + 1);
-    const rules = await db
-      .select({
-        rule: R,
-        category: categoriesTable.name,
-        account: accountsTable.name,
-      })
-      .from(R)
-      .innerJoin(usersTable, eq(usersTable.id, R.userId))
-      .innerJoin(categoriesTable, eq(categoriesTable.id, R.categoryId))
-      .innerJoin(accountsTable, eq(accountsTable.id, R.accountId))
-      .where(
-        and(
-          eq(R.status, "active"),
-          ne(R.reminder, "off"),
-          lte(R.nextRunDate, horizon),
-          eq(usersTable.status, "active"),
-          sql`(${R.endDate} is null or ${R.nextRunDate} <= ${R.endDate})`,
-        ),
-      );
+    const rules = await dueRecurringQuery.execute({ horizon });
     for (const { rule, category, account } of rules) {
       const slot = dueSlot(recurringSlots(rule, rule.nextRunDate, APP_TZ), now);
       if (!slot) continue;
@@ -323,17 +343,7 @@ class ReminderService {
   }
 
   async #custom(now: Date) {
-    const due = await db
-      .select({ r: remindersTable })
-      .from(remindersTable)
-      .innerJoin(usersTable, eq(usersTable.id, remindersTable.userId))
-      .where(
-        and(
-          eq(remindersTable.status, "active"),
-          lte(remindersTable.nextAt, now),
-          eq(usersTable.status, "active"),
-        ),
-      );
+    const due = await dueCustomQuery.execute({ now });
     for (const { r } of due) {
       try {
         await deliver({

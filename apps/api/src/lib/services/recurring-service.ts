@@ -1,5 +1,6 @@
 import { and, eq, lte } from "drizzle-orm";
 import { db } from "$/db";
+import { p, variants } from "$/db/prepared";
 import {
   type Frequency,
   recurringRulesTable,
@@ -72,21 +73,32 @@ async function postDue(rule: SelectRecurringRule, upTo: string) {
   });
 }
 
+/** Active rules due by `now`, for one user or everyone (the daily run). */
+const dueRulesQuery = variants((shape: "all" | "user") =>
+  db
+    .select()
+    .from(recurringRulesTable)
+    .where(
+      and(
+        eq(recurringRulesTable.status, "active"),
+        lte(recurringRulesTable.nextRunDate, p("now")),
+        shape === "user"
+          ? eq(recurringRulesTable.userId, p("userId"))
+          : undefined,
+      ),
+    )
+    .prepare(`recurring_due_${shape}`),
+);
+
 class RecurringService {
   #timer: ReturnType<typeof setInterval> | null = null;
 
   async runDue(userId?: number) {
     const now = today();
-    const rules = await db
-      .select()
-      .from(recurringRulesTable)
-      .where(
-        and(
-          eq(recurringRulesTable.status, "active"),
-          lte(recurringRulesTable.nextRunDate, now),
-          userId ? eq(recurringRulesTable.userId, userId) : undefined,
-        ),
-      );
+    const rules = await dueRulesQuery(userId ? "user" : "all").execute({
+      now,
+      userId,
+    });
     let total = 0;
     for (const rule of rules) {
       try {

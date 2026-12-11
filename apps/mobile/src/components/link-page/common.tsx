@@ -249,7 +249,7 @@ export function PayCard({
       </Text>
       <View style={s.qrWrap}>
         <View style={[s.qr, { backgroundColor: QR_COLORS.bg }]}>
-          <Qr value={link} size={180} />
+          <Qr value={link} size={204} />
         </View>
       </View>
       <Input
@@ -470,7 +470,7 @@ export const s = StyleSheet.create({
   },
   qrWrap: { alignItems: "center" },
   // QR codes need dark on light to scan, whatever the theme (Qr draws it).
-  qr: { padding: 12, borderRadius: 16, overflow: "hidden" },
+  qr: { padding: 8, borderRadius: 14, overflow: "hidden" },
   copy: {
     flexDirection: "row",
     alignItems: "center",

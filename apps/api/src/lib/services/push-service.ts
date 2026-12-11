@@ -1,6 +1,7 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import webpush, { WebPushError } from "web-push";
 import { db } from "$/db";
+import { anyOf, p } from "$/db/prepared";
 import {
   type ApnsEnvironment,
   devicePushTokensTable,
@@ -41,6 +42,40 @@ const CONCURRENCY = 50;
  * (fcm-service.ts), tokens in `device_push_tokens`. The app opens `url`
  * (same path as the web) on tap.
  */
+const deviceTokensQuery = db
+  .select()
+  .from(D)
+  .where(eq(D.userId, p("userId")))
+  .prepare("push_device_tokens");
+
+const webSubsQuery = db
+  .select()
+  .from(P)
+  .where(eq(P.userId, p("userId")))
+  .prepare("push_web_subscriptions");
+
+const dropSubsQuery = db
+  .delete(P)
+  .where(anyOf(P.id, "ids"))
+  .prepare("push_drop_web_subscriptions");
+
+const subsSentQuery = db
+  .update(P)
+  .set({ lastSuccessAt: sql`now()` })
+  .where(anyOf(P.id, "ids"))
+  .prepare("push_web_sent");
+
+const dropDevicesQuery = db
+  .delete(D)
+  .where(anyOf(D.id, "ids"))
+  .prepare("push_drop_devices");
+
+const deviceSentQuery = db
+  .update(D)
+  .set({ lastSuccessAt: sql`now()` })
+  .where(anyOf(D.id, "ids"))
+  .prepare("push_device_sent");
+
 class PushService {
   readonly enabled = !!(VAPID.publicKey && VAPID.privateKey);
 
@@ -71,7 +106,7 @@ class PushService {
   async #sendNative(userId: number, payloads: PushPayload[]) {
     if (!apnsService.enabled && !fcmService.enabled)
       return { sent: 0, devices: 0 };
-    const tokens = await db.select().from(D).where(eq(D.userId, userId));
+    const tokens = await deviceTokensQuery.execute({ userId });
     const dead = new Set<number>();
     const sent = new Set<number>();
     /** APNs tokens that turned out to belong to the other Apple server. */
@@ -86,21 +121,17 @@ class PushService {
         }),
       );
     }
-    if (dead.size) await db.delete(D).where(inArray(D.id, [...dead]));
+    if (dead.size) await dropDevicesQuery.execute({ ids: [...dead] });
     for (const [id, environment] of moved)
       if (!dead.has(id))
         await db.update(D).set({ environment }).where(eq(D.id, id));
-    if (sent.size)
-      await db
-        .update(D)
-        .set({ lastSuccessAt: new Date() })
-        .where(inArray(D.id, [...sent]));
+    if (sent.size) await deviceSentQuery.execute({ ids: [...sent] });
     return { sent: sent.size, devices: tokens.length - dead.size };
   }
 
   async #sendWeb(userId: number, payloads: PushPayload[]) {
     if (!this.enabled) return { sent: 0, devices: 0 };
-    const subs = await db.select().from(P).where(eq(P.userId, userId));
+    const subs = await webSubsQuery.execute({ userId });
     const dead: number[] = [];
     const sent: number[] = [];
     const jobs = subs.flatMap((s) => payloads.map((p) => ({ s, p })));
@@ -132,13 +163,8 @@ class PushService {
         }),
       );
     }
-    if (dead.length)
-      await db.delete(P).where(inArray(P.id, [...new Set(dead)]));
-    if (sent.length)
-      await db
-        .update(P)
-        .set({ lastSuccessAt: new Date() })
-        .where(inArray(P.id, [...new Set(sent)]));
+    if (dead.length) await dropSubsQuery.execute({ ids: [...new Set(dead)] });
+    if (sent.length) await subsSentQuery.execute({ ids: [...new Set(sent)] });
     return { sent: sent.length, devices: subs.length - new Set(dead).size };
   }
 }

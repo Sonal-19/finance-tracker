@@ -14,6 +14,17 @@ export type ShareFormat = (typeof SHARE_FORMATS)[number];
 export const SHARE_TEMPLATES = ["theme", "light", "dark", "amoled"] as const;
 export type ShareTemplate = (typeof SHARE_TEMPLATES)[number];
 
+/** How QR codes on a shared picture are drawn; every style keeps the owl in the middle. */
+export const SHARE_QR_STYLES = ["dots", "smooth", "square"] as const;
+export type QrStyle = (typeof SHARE_QR_STYLES)[number];
+export const DEFAULT_QR_STYLE: QrStyle = "dots";
+
+export const QR_STYLE_LABEL: Record<QrStyle, string> = {
+  dots: "Dots",
+  smooth: "Smooth",
+  square: "Classic",
+};
+
 export const SHARE_VISIBILITY = ["shown", "hidden"] as const;
 export type ShareVisibility = (typeof SHARE_VISIBILITY)[number];
 
@@ -39,12 +50,14 @@ export const SHARE_FIELD_LABEL: Record<ShareField, string> = {
 export type SharePrefs = {
   FORMAT: ShareFormat;
   TEMPLATE: ShareTemplate;
+  QR: QrStyle;
 } & Record<ShareField, ShareVisibility>;
 
 /** Ready to go without touching anything: the picture, everything on it. */
 export const SHARE_DEFAULTS: SharePrefs = {
   FORMAT: "photo",
   TEMPLATE: "theme",
+  QR: DEFAULT_QR_STYLE,
   AMOUNT: "shown",
   NOTE: "shown",
   CATEGORY: "shown",

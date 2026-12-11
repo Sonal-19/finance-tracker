@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   type AdminPermission,
   adminGrantsTable,
@@ -12,16 +13,19 @@ type Person = Pick<SelectUser, "id" | "role" | "masterSince">;
 export const isMaster = (u: Pick<SelectUser, "masterSince">) =>
   u.masterSince !== null;
 
+const grantsQuery = db
+  .select({ permission: adminGrantsTable.permission })
+  .from(adminGrantsTable)
+  .where(eq(adminGrantsTable.userId, p("userId")))
+  .prepare("admin_grants");
+
 /** What an admin may do: everything for the master, else their grants. */
 export async function adminPermissionsOf(
   user: Person,
 ): Promise<AdminPermission[]> {
   if (isMaster(user)) return [...adminPermissions];
   if (user.role !== "admin") return [];
-  const rows = await db
-    .select({ permission: adminGrantsTable.permission })
-    .from(adminGrantsTable)
-    .where(eq(adminGrantsTable.userId, user.id));
+  const rows = await grantsQuery.execute({ userId: user.id });
   return rows.map((r) => r.permission);
 }
 

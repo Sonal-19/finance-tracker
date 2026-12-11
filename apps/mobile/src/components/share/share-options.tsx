@@ -4,7 +4,10 @@ import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 import {
+  QR_STYLE_LABEL,
+  type QrStyle,
   SHARE_FIELD_LABEL,
+  SHARE_QR_STYLES,
   type ShareField,
   type ShareFormat,
   type SharePrefs,
@@ -25,6 +28,9 @@ export const TEMPLATE_OPTIONS: { value: ShareTemplate; label: string }[] = [
   { value: "amoled", label: "AMOLED" },
 ];
 
+export const QR_STYLE_OPTIONS: { value: QrStyle; label: string }[] =
+  SHARE_QR_STYLES.map((value) => ({ value, label: QR_STYLE_LABEL[value] }));
+
 /**
  * The share screen's choices for this one share, starting from the saved
  * defaults: what to send, the picture's look, and the parts to include.
@@ -35,6 +41,8 @@ export function ShareOptions(props: {
   value: SharePrefs;
   onChange: (patch: Partial<SharePrefs>) => void;
   fields: readonly ShareField[];
+  /** The picture has a QR code, so its style can be picked. */
+  hasQr?: boolean;
   /** Shown when the choices differ from the saved defaults. */
   onMakeDefault?: () => void;
 }) {
@@ -54,6 +62,14 @@ export function ShareOptions(props: {
           value={v.TEMPLATE}
           options={TEMPLATE_OPTIONS}
           onChange={(TEMPLATE) => props.onChange({ TEMPLATE })}
+        />
+      ) : null}
+      {sendsPhoto(v.FORMAT) && props.hasQr ? (
+        <Segmented
+          style={styles.segment}
+          value={v.QR}
+          options={QR_STYLE_OPTIONS}
+          onChange={(QR) => props.onChange({ QR })}
         />
       ) : null}
       <View style={styles.chips}>

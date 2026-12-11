@@ -1,5 +1,6 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { anyOf, p } from "$/db/prepared";
 import {
   splitGroupsTable as G,
   splitGroupMembersTable as GM,
@@ -16,7 +17,6 @@ import { peopleService } from "./people-service";
 import { splitBalanceService } from "./split-balance-service";
 import { splitService } from "./split-service";
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Group not found";
 
 const listQuery = db
@@ -45,14 +45,17 @@ const splitsQuery = db
   .orderBy(desc(splitsTable.date), desc(splitsTable.id))
   .prepare("split_group_splits");
 
+const membersQuery = db
+  .select({ groupId: GM.groupId, person: peopleTable })
+  .from(GM)
+  .innerJoin(peopleTable, eq(peopleTable.id, GM.personId))
+  .where(anyOf(GM.groupId, "ids"))
+  .orderBy(peopleTable.name)
+  .prepare("split_group_members");
+
 function members(groupIds: number[]) {
   if (!groupIds.length) return Promise.resolve([]);
-  return db
-    .select({ groupId: GM.groupId, person: peopleTable })
-    .from(GM)
-    .innerJoin(peopleTable, eq(peopleTable.id, GM.personId))
-    .where(inArray(GM.groupId, groupIds))
-    .orderBy(peopleTable.name);
+  return membersQuery.execute({ ids: groupIds });
 }
 
 /** Replaces the member list with the user's own people among `memberIds`. */

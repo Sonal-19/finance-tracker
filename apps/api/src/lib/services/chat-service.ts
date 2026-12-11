@@ -1,35 +1,17 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import {
   type ChatMessageKind,
   type ChatMeta,
-  categoriesTable,
-  chatMessageHidesTable,
   chatMessagesTable,
-  chatReadsTable,
   chatRoomsTable,
   type DisputeStatus,
   peopleTable,
   type SelectChatMessage,
   type SelectChatRoom,
   settlementsTable,
-  splitDisputesTable,
-  splitGroupMembersTable,
-  splitGroupsTable,
-  splitSharesTable,
-  splitsTable,
-  userBlocksTable,
-  usersTable,
+  type splitGroupsTable,
+  type splitsTable,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
@@ -37,11 +19,60 @@ import type {
   MessagesQuery,
   SendMessage,
 } from "$/lib/validations/chat-validations";
+import {
+  bumpRoomQuery,
+  cardDisputesQuery,
+  cardSharesQuery,
+  cardSplitsQuery,
+  deleteForEveryoneQuery,
+  directRoomQuery,
+  directSettlementsQuery,
+  directSplitsQuery,
+  groupLinkedUsersQuery,
+  groupMemberPeopleQuery,
+  groupNameQuery,
+  groupQuery,
+  groupRoomQuery,
+  groupSettlementsQuery,
+  groupSplitsQuery,
+  groupsByIdsQuery,
+  hideQuery,
+  inRoomQuery,
+  lastMessagesQuery,
+  latestMessagesQuery,
+  linkedPersonQuery,
+  markReadQuery,
+  messageByClientIdQuery,
+  messageDateQuery,
+  messageRoomQuery,
+  messagesAfterQuery,
+  messagesBeforeQuery,
+  messagesByIdsQuery,
+  ownedSplitQuery,
+  PAGE,
+  pairBlockQuery,
+  pairLinkQuery,
+  pairPersonsQuery,
+  personPartyQuery,
+  readUpToQuery,
+  roomQuery,
+  roomsByIdsQuery,
+  roomsOfUserQuery,
+  senderNamesQuery,
+  settlementQuery,
+  splitCardInRoomQuery,
+  splitForParticipantQuery,
+  splitLinkedUsersQuery,
+  unhideQuery,
+  unreadCountsQuery,
+  userCardQuery,
+  userNameQuery,
+  usersByIdsQuery,
+} from "./chat/queries";
 import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
 import {
   announceOnline,
   markDelivered,
-  notHiddenFor,
   onlineSet,
   presenceOf,
   receipts,
@@ -51,6 +82,8 @@ import {
 import { pushService } from "./push-service";
 import { rateLimitService } from "./rate-limit-service";
 import { splitBalanceService } from "./split-balance-service";
+
+export { PAGE };
 
 /* ============================ room keys ============================ */
 
@@ -78,22 +111,9 @@ export const keyFor = (room: SelectChatRoom, viewerId: number) =>
 
 /** A group's owner and every member person linked to a platform user. */
 export async function groupInfo(groupId: number) {
-  const [group] = await db
-    .select()
-    .from(splitGroupsTable)
-    .where(eq(splitGroupsTable.id, groupId))
-    .limit(1);
+  const [group] = await groupQuery.execute({ groupId });
   if (!group) return null;
-  const linked = await db
-    .select({ userId: peopleTable.linkedUserId })
-    .from(splitGroupMembersTable)
-    .innerJoin(peopleTable, eq(peopleTable.id, splitGroupMembersTable.personId))
-    .where(
-      and(
-        eq(splitGroupMembersTable.groupId, groupId),
-        isNotNull(peopleTable.linkedUserId),
-      ),
-    );
+  const linked = await groupLinkedUsersQuery.execute({ groupId });
   const memberIds = [
     ...new Set([group.userId, ...linked.map((l) => l.userId!)]),
   ];
@@ -104,33 +124,9 @@ export async function groupInfo(groupId: number) {
  * and neither has blocked the other. */
 async function canDirect(a: number, b: number) {
   if (a === b) return false;
-  const [link] = await db
-    .select({ id: peopleTable.id })
-    .from(peopleTable)
-    .where(
-      or(
-        and(eq(peopleTable.userId, a), eq(peopleTable.linkedUserId, b)),
-        and(eq(peopleTable.userId, b), eq(peopleTable.linkedUserId, a)),
-      ),
-    )
-    .limit(1);
+  const [link] = await pairLinkQuery.execute({ a, b });
   if (!link) return false;
-  const [block] = await db
-    .select({ id: userBlocksTable.userId })
-    .from(userBlocksTable)
-    .where(
-      or(
-        and(
-          eq(userBlocksTable.userId, a),
-          eq(userBlocksTable.blockedUserId, b),
-        ),
-        and(
-          eq(userBlocksTable.userId, b),
-          eq(userBlocksTable.blockedUserId, a),
-        ),
-      ),
-    )
-    .limit(1);
+  const [block] = await pairBlockQuery.execute({ a, b });
   return !block;
 }
 
@@ -143,20 +139,12 @@ export async function roomMembers(room: SelectChatRoom) {
 
 async function findDirect(a: number, b: number) {
   const [lo, hi] = a < b ? [a, b] : [b, a];
-  const [room] = await db
-    .select()
-    .from(chatRoomsTable)
-    .where(and(eq(chatRoomsTable.userLo, lo), eq(chatRoomsTable.userHi, hi)))
-    .limit(1);
+  const [room] = await directRoomQuery.execute({ lo, hi });
   return room ?? null;
 }
 
 async function findGroup(groupId: number) {
-  const [room] = await db
-    .select()
-    .from(chatRoomsTable)
-    .where(eq(chatRoomsTable.groupId, groupId))
-    .limit(1);
+  const [room] = await groupRoomQuery.execute({ groupId });
   return room ?? null;
 }
 
@@ -209,21 +197,10 @@ type Who = { userId: number | null; name: string };
 
 /** Who paid whom for a settlement, in plain names. */
 async function settlementParties(s: typeof settlementsTable.$inferSelect) {
-  const [row] = await db
-    .select({
-      personName: peopleTable.name,
-      linked: peopleTable.linkedUserId,
-      linkedName: usersTable.name,
-    })
-    .from(peopleTable)
-    .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
-    .where(eq(peopleTable.id, s.personId))
-    .limit(1);
-  const [owner] = await db
-    .select({ name: usersTable.name })
-    .from(usersTable)
-    .where(eq(usersTable.id, s.userId))
-    .limit(1);
+  const [[row], [owner]] = await Promise.all([
+    personPartyQuery.execute({ personId: s.personId }),
+    userNameQuery.execute({ id: s.userId }),
+  ]);
   const person: Who = {
     userId: row?.linked ?? null,
     name: row?.linkedName ?? row?.personName ?? "Someone",
@@ -237,56 +214,17 @@ async function settlementParties(s: typeof settlementsTable.$inferSelect) {
 /** Puts every split and payment two users (or a group) already share into
  * a room the first time it is made, dated when each happened. */
 async function backfill(room: SelectChatRoom) {
-  const S = splitsTable;
-  const linkedIn = (ownerCol: number, other: number) =>
-    and(
-      eq(S.userId, ownerCol),
-      isNull(S.groupId),
-      or(
-        sql`exists (select 1 from ${splitSharesTable} ss join ${peopleTable} p on p.id = ss.person_id where ss.split_id = ${S.id} and p.linked_user_id = ${other})`,
-        sql`exists (select 1 from ${peopleTable} p where p.id = ${S.paidByPersonId} and p.linked_user_id = ${other})`,
-      ),
-    );
-  const splitWhere =
+  const pair = { lo: room.userLo!, hi: room.userHi! };
+  const [splits, settlements] =
     room.kind === "group"
-      ? eq(S.groupId, room.groupId!)
-      : or(
-          linkedIn(room.userLo!, room.userHi!),
-          linkedIn(room.userHi!, room.userLo!),
-        );
-  const splits = await db
-    .select({
-      id: S.id,
-      userId: S.userId,
-      description: S.description,
-      total: S.total,
-      createdAt: S.createdAt,
-    })
-    .from(S)
-    .where(splitWhere)
-    .orderBy(desc(S.createdAt))
-    .limit(200);
-
-  const ST = settlementsTable;
-  const paidBetween = (owner: number, other: number) =>
-    and(
-      eq(ST.userId, owner),
-      isNull(ST.groupId),
-      sql`exists (select 1 from ${peopleTable} p where p.id = ${ST.personId} and p.linked_user_id = ${other})`,
-    );
-  const settlements = await db
-    .select()
-    .from(ST)
-    .where(
-      room.kind === "group"
-        ? eq(ST.groupId, room.groupId!)
-        : or(
-            paidBetween(room.userLo!, room.userHi!),
-            paidBetween(room.userHi!, room.userLo!),
-          ),
-    )
-    .orderBy(desc(ST.createdAt))
-    .limit(200);
+      ? await Promise.all([
+          groupSplitsQuery.execute({ groupId: room.groupId! }),
+          groupSettlementsQuery.execute({ groupId: room.groupId! }),
+        ])
+      : await Promise.all([
+          directSplitsQuery.execute(pair),
+          directSettlementsQuery.execute(pair),
+        ]);
 
   const rows: (typeof chatMessagesTable.$inferInsert)[] = splits.map((s) => ({
     roomId: room.id,
@@ -328,35 +266,17 @@ async function backfill(room: SelectChatRoom) {
 /** The rooms a split's card belongs in: its group's, else one per linked
  * person on it (sharing or paying) with the owner. */
 export async function splitRooms(ownerId: number, splitId: number) {
-  const [split] = await db
-    .select({ groupId: splitsTable.groupId, payer: splitsTable.paidByPersonId })
-    .from(splitsTable)
-    .where(and(eq(splitsTable.id, splitId), eq(splitsTable.userId, ownerId)))
-    .limit(1);
+  const [split] = await ownedSplitQuery.execute({ splitId, ownerId });
   if (!split) return [];
   if (split.groupId) {
     const info = await groupInfo(split.groupId);
     if (!info || info.memberIds.length < 2) return [];
     return [await ensureGroup(split.groupId)];
   }
-  const linked = await db
-    .selectDistinct({ userId: peopleTable.linkedUserId })
-    .from(peopleTable)
-    .where(
-      and(
-        isNotNull(peopleTable.linkedUserId),
-        or(
-          inArray(
-            peopleTable.id,
-            db
-              .select({ id: sql<number>`${splitSharesTable.personId}` })
-              .from(splitSharesTable)
-              .where(eq(splitSharesTable.splitId, splitId)),
-          ),
-          split.payer ? eq(peopleTable.id, split.payer) : undefined,
-        ),
-      ),
-    );
+  const linked = await splitLinkedUsersQuery.execute({
+    splitId,
+    payer: split.payer,
+  });
   const rooms: SelectChatRoom[] = [];
   for (const l of linked)
     if (l.userId && l.userId !== ownerId)
@@ -377,16 +297,10 @@ export async function postSplitCard(
   for (const room of targets) {
     if (action === "created") {
       // The room may have just been made, with this split backfilled.
-      const [had] = await db
-        .select({ id: chatMessagesTable.id })
-        .from(chatMessagesTable)
-        .where(
-          and(
-            eq(chatMessagesTable.roomId, room.id),
-            eq(chatMessagesTable.splitId, splitId),
-          ),
-        )
-        .limit(1);
+      const [had] = await splitCardInRoomQuery.execute({
+        roomId: room.id,
+        splitId,
+      });
       if (had) continue;
     }
     await postMessage(room, {
@@ -401,11 +315,7 @@ export async function postSplitCard(
 }
 
 export async function postSettlementCard(settlementId: number) {
-  const [s] = await db
-    .select()
-    .from(settlementsTable)
-    .where(eq(settlementsTable.id, settlementId))
-    .limit(1);
+  const [s] = await settlementQuery.execute({ id: settlementId });
   if (!s) return;
   const p = await settlementParties(s);
   const room = s.groupId
@@ -456,10 +366,7 @@ export async function markSettlementCardsRemoved(
     .returning({ roomId: M.roomId });
   const ids = [...new Set(rows.map((r) => r.roomId))];
   if (!ids.length) return;
-  const rooms = await db
-    .select()
-    .from(chatRoomsTable)
-    .where(inArray(chatRoomsTable.id, ids));
+  const rooms = await roomsByIdsQuery.execute({ ids });
   for (const room of rooms) await broadcast(room, { t: "refresh" });
 }
 
@@ -528,22 +435,13 @@ export async function postMessage(
     .returning();
   if (!row) {
     // The same clientId came in twice: answer with the first.
-    const [again] = await db
-      .select()
-      .from(chatMessagesTable)
-      .where(
-        and(
-          eq(chatMessagesTable.senderId, values.senderId!),
-          eq(chatMessagesTable.clientId, values.clientId!),
-        ),
-      )
-      .limit(1);
+    const [again] = await messageByClientIdQuery.execute({
+      senderId: values.senderId,
+      clientId: values.clientId,
+    });
     return again!;
   }
-  await db
-    .update(chatRoomsTable)
-    .set({ lastMessageAt: row.createdAt })
-    .where(eq(chatRoomsTable.id, room.id));
+  await bumpRoomQuery.execute({ id: room.id, at: row.createdAt });
   if (values.senderId)
     await markRead(room.id, values.senderId, row.id).catch(() => {});
 
@@ -574,23 +472,10 @@ async function pushOffline(
 ) {
   const away = members.filter((m) => m !== row.senderId && !chatHub.online(m));
   if (!away.length) return;
-  const [sender] = row.senderId
-    ? await db
-        .select({ name: usersTable.name })
-        .from(usersTable)
-        .where(eq(usersTable.id, row.senderId))
-        .limit(1)
-    : [];
-  const group =
-    room.kind === "group"
-      ? (
-          await db
-            .select({ name: splitGroupsTable.name })
-            .from(splitGroupsTable)
-            .where(eq(splitGroupsTable.id, room.groupId!))
-            .limit(1)
-        )[0]
-      : null;
+  const [[sender], [group]] = await Promise.all([
+    row.senderId ? userNameQuery.execute({ id: row.senderId }) : [],
+    room.kind === "group" ? groupNameQuery.execute({ id: room.groupId! }) : [],
+  ]);
   const text = previewOf(row, sender?.name ?? null).slice(0, 180);
   for (const m of away) {
     const key = keyFor(room, m);
@@ -611,27 +496,9 @@ async function pushOffline(
  * with new ids, so the read mark is the highest id at or before `id` in
  * display order, not `id` itself. */
 export async function markRead(roomId: number, userId: number, id: number) {
-  const M = chatMessagesTable;
-  const [row] = await db
-    .select({ upTo: sql<number | null>`max(${M.id})` })
-    .from(M)
-    .where(
-      and(
-        eq(M.roomId, roomId),
-        sql`(${M.createdAt}, ${M.id}) <= (select m2.created_at, m2.id from ${M} m2 where m2.id = ${id} and m2.room_id = ${roomId})`,
-      ),
-    );
+  const [row] = await readUpToQuery.execute({ roomId, id });
   const upTo = Math.max(id, Number(row?.upTo ?? 0));
-  await db
-    .insert(chatReadsTable)
-    .values({ roomId, userId, lastReadId: upTo })
-    .onConflictDoUpdate({
-      target: [chatReadsTable.roomId, chatReadsTable.userId],
-      set: {
-        lastReadId: sql`greatest(${chatReadsTable.lastReadId}, ${upTo})`,
-        readAt: new Date(),
-      },
-    });
+  await markReadQuery.execute({ roomId, userId, upTo });
 }
 
 /** user:key → the room and who hears typing there. Typing repeats every
@@ -685,67 +552,18 @@ export async function relayTyping(
 
 /* ============================ reading ============================ */
 
-export const PAGE = 40;
-
 /** Rooms this user is in, newest first, with the last message and unread count. */
 export async function roomsFor(userId: number) {
-  const R = chatRoomsTable;
-  const rooms = await db
-    .select()
-    .from(R)
-    .where(
-      or(
-        eq(R.userLo, userId),
-        eq(R.userHi, userId),
-        sql`${R.groupId} in (select g.id from ${splitGroupsTable} g where g.user_id = ${userId}
-            union select m.group_id from ${splitGroupMembersTable} m join ${peopleTable} p on p.id = m.person_id where p.linked_user_id = ${userId})`,
-      ),
-    )
-    .orderBy(desc(R.lastMessageAt));
+  const rooms = await roomsOfUserQuery.execute({ userId });
   if (!rooms.length) return [];
   const ids = rooms.map((r) => r.id);
 
   const [lasts, unread, groups] = await Promise.all([
-    db
-      .selectDistinctOn([chatMessagesTable.roomId])
-      .from(chatMessagesTable)
-      .where(and(inArray(chatMessagesTable.roomId, ids), notHiddenFor(userId)))
-      .orderBy(
-        chatMessagesTable.roomId,
-        desc(chatMessagesTable.createdAt),
-        desc(chatMessagesTable.id),
-      ),
-    db
-      .select({
-        roomId: chatMessagesTable.roomId,
-        n: sql<number>`count(*)::int`,
-      })
-      .from(chatMessagesTable)
-      .leftJoin(
-        chatReadsTable,
-        and(
-          eq(chatReadsTable.roomId, chatMessagesTable.roomId),
-          eq(chatReadsTable.userId, userId),
-        ),
-      )
-      .where(
-        and(
-          inArray(chatMessagesTable.roomId, ids),
-          sql`${chatMessagesTable.id} > coalesce(${chatReadsTable.lastReadId}, 0)`,
-          sql`${chatMessagesTable.senderId} is distinct from ${userId}`,
-          notHiddenFor(userId),
-        ),
-      )
-      .groupBy(chatMessagesTable.roomId),
-    db
-      .select()
-      .from(splitGroupsTable)
-      .where(
-        inArray(
-          splitGroupsTable.id,
-          rooms.filter((r) => r.groupId).map((r) => r.groupId!),
-        ),
-      ),
+    lastMessagesQuery.execute({ ids, viewerId: userId }),
+    unreadCountsQuery.execute({ ids, viewerId: userId }),
+    groupsByIdsQuery.execute({
+      ids: rooms.filter((r) => r.groupId).map((r) => r.groupId!),
+    }),
   ]);
   const otherIds = [
     ...new Set([
@@ -756,14 +574,7 @@ export async function roomsFor(userId: number) {
     ]),
   ];
   const users = otherIds.length
-    ? await db
-        .select({
-          id: usersTable.id,
-          name: usersTable.name,
-          username: usersTable.username,
-        })
-        .from(usersTable)
-        .where(inArray(usersTable.id, otherIds))
+    ? await usersByIdsQuery.execute({ ids: otherIds })
     : [];
   const userById = new Map(users.map((u) => [u.id, u]));
   const online = await onlineSet(
@@ -850,32 +661,24 @@ export async function roomMessages(
   viewerId: number,
   page: { before?: number; after?: number },
 ) {
-  const M = chatMessagesTable;
-  const visible = notHiddenFor(viewerId);
-  if (page.after !== undefined) {
-    return db
-      .select()
-      .from(M)
-      .where(and(eq(M.roomId, roomId), sql`${M.id} > ${page.after}`, visible))
-      .orderBy(asc(M.createdAt), asc(M.id))
-      .limit(200);
-  }
-  let cursor = sql`true`;
-  if (page.before !== undefined) {
-    const [ref] = await db
-      .select({ createdAt: M.createdAt })
-      .from(M)
-      .where(and(eq(M.roomId, roomId), eq(M.id, page.before)))
-      .limit(1);
-    if (ref)
-      cursor = sql`(${M.createdAt}, ${M.id}) < (${ref.createdAt.toISOString()}::timestamptz, ${page.before})`;
-  }
-  const rows = await db
-    .select()
-    .from(M)
-    .where(and(eq(M.roomId, roomId), cursor, visible))
-    .orderBy(desc(M.createdAt), desc(M.id))
-    .limit(PAGE + 1);
+  if (page.after !== undefined)
+    return messagesAfterQuery.execute({
+      roomId,
+      after: page.after,
+      viewerId,
+    });
+  const [ref] =
+    page.before !== undefined
+      ? await messageDateQuery.execute({ roomId, id: page.before })
+      : [];
+  const rows = ref
+    ? await messagesBeforeQuery.execute({
+        roomId,
+        viewerId,
+        beforeAt: ref.createdAt.toISOString(),
+        beforeId: page.before,
+      })
+    : await latestMessagesQuery.execute({ roomId, viewerId });
   return rows.reverse();
 }
 
@@ -901,10 +704,7 @@ export async function hydrateMessages(
     ...new Set(rows.map((r) => r.replyToId).filter((x): x is number => !!x)),
   ];
   const quoted = replyIds.length
-    ? await db
-        .select()
-        .from(chatMessagesTable)
-        .where(inArray(chatMessagesTable.id, replyIds))
+    ? await messagesByIdsQuery.execute({ ids: replyIds })
     : [];
   const senderIds = [
     ...new Set(
@@ -917,12 +717,7 @@ export async function hydrateMessages(
     ...new Set(rows.map((r) => r.splitId).filter((x): x is number => !!x)),
   ];
   const [senders, cards] = await Promise.all([
-    senderIds.length
-      ? db
-          .select({ id: usersTable.id, name: usersTable.name })
-          .from(usersTable)
-          .where(inArray(usersTable.id, senderIds))
-      : [],
+    senderIds.length ? senderNamesQuery.execute({ ids: senderIds }) : [],
     splitCards(viewerId, splitIds),
   ]);
   const nameOf = (id: number | null) =>
@@ -965,52 +760,10 @@ export type ChatMessageView = Awaited<
 async function splitCards(viewerId: number, ids: number[]) {
   const out = new Map<number, ReturnType<typeof card>>();
   if (!ids.length) return out;
-  const linkedUser = usersTable;
   const [splits, shares, disputes] = await Promise.all([
-    db
-      .select({
-        split: splitsTable,
-        ownerName: usersTable.name,
-        category: {
-          name: categoriesTable.name,
-          icon: categoriesTable.icon,
-          color: categoriesTable.color,
-        },
-        payerName: peopleTable.name,
-        payerLinked: peopleTable.linkedUserId,
-      })
-      .from(splitsTable)
-      .innerJoin(usersTable, eq(usersTable.id, splitsTable.userId))
-      .leftJoin(categoriesTable, eq(categoriesTable.id, splitsTable.categoryId))
-      .leftJoin(peopleTable, eq(peopleTable.id, splitsTable.paidByPersonId))
-      .where(inArray(splitsTable.id, ids)),
-    db
-      .select({
-        splitId: splitSharesTable.splitId,
-        personId: splitSharesTable.personId,
-        amount: splitSharesTable.amount,
-        name: peopleTable.name,
-        linked: peopleTable.linkedUserId,
-        linkedName: linkedUser.name,
-      })
-      .from(splitSharesTable)
-      .leftJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-      .leftJoin(linkedUser, eq(linkedUser.id, peopleTable.linkedUserId))
-      .where(inArray(splitSharesTable.splitId, ids))
-      .orderBy(splitSharesTable.id),
-    db
-      .select({
-        splitId: splitDisputesTable.splitId,
-        userId: splitDisputesTable.userId,
-        name: usersTable.name,
-        status: splitDisputesTable.status,
-        reason: splitDisputesTable.reason,
-        createdAt: splitDisputesTable.createdAt,
-        decidedAt: splitDisputesTable.decidedAt,
-      })
-      .from(splitDisputesTable)
-      .innerJoin(usersTable, eq(usersTable.id, splitDisputesTable.userId))
-      .where(inArray(splitDisputesTable.splitId, ids)),
+    cardSplitsQuery.execute({ ids }),
+    cardSharesQuery.execute({ ids }),
+    cardDisputesQuery.execute({ ids }),
   ]);
 
   function card(s: (typeof splits)[number]) {
@@ -1075,21 +828,7 @@ async function splitCards(viewerId: number, ids: number[]) {
  * `splitBalanceService.combined` gives each of them for the other). + `otherId` owes the
  * viewer, − the viewer owes them. */
 async function pairBalance(viewerId: number, otherId: number) {
-  const persons = await db
-    .select({ id: peopleTable.id, userId: peopleTable.userId })
-    .from(peopleTable)
-    .where(
-      or(
-        and(
-          eq(peopleTable.userId, viewerId),
-          eq(peopleTable.linkedUserId, otherId),
-        ),
-        and(
-          eq(peopleTable.userId, otherId),
-          eq(peopleTable.linkedUserId, viewerId),
-        ),
-      ),
-    );
+  const persons = await pairPersonsQuery.execute({ a: viewerId, b: otherId });
   const myPerson = persons.find((p) => p.userId === viewerId) ?? null;
   const theirPerson = persons.find((p) => p.userId === otherId) ?? null;
   const [mine, theirs] = await Promise.all([
@@ -1107,18 +846,8 @@ async function pairBalance(viewerId: number, otherId: number) {
   return { mine, theirs, myPersonId: myPerson?.id ?? null };
 }
 
-const userCard = (id: number) =>
-  db
-    .select({
-      id: usersTable.id,
-      name: usersTable.name,
-      username: usersTable.username,
-      upiId: usersTable.upiId,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, id))
-    .limit(1)
-    .then((r) => r[0]!);
+const userCard = async (id: number) =>
+  (await userCardQuery.execute({ id }))[0]!;
 
 /** What the viewer and the room's other side owe each other right now, with
  * the UPI IDs needed to pay. Every number is the overall balance between two
@@ -1168,20 +897,7 @@ export async function roomBalance(
   const g = group!;
   const [owner, people, balances] = await Promise.all([
     userCard(g.userId),
-    db
-      .select({
-        id: peopleTable.id,
-        name: peopleTable.name,
-        linked: peopleTable.linkedUserId,
-        linkedName: usersTable.name,
-      })
-      .from(splitGroupMembersTable)
-      .innerJoin(
-        peopleTable,
-        eq(peopleTable.id, splitGroupMembersTable.personId),
-      )
-      .leftJoin(usersTable, eq(usersTable.id, peopleTable.linkedUserId))
-      .where(eq(splitGroupMembersTable.groupId, g.id)),
+    groupMemberPeopleQuery.execute({ groupId: g.id }),
     splitBalanceService.combined(g.userId),
   ]);
   const members: Member[] = people.map((p) => ({
@@ -1205,29 +921,14 @@ export async function roomBalance(
 /** Members of a room with names (for the header and "who's typing"). */
 export async function memberProfiles(ids: number[]) {
   if (!ids.length) return [];
-  return db
-    .select({
-      id: usersTable.id,
-      name: usersTable.name,
-      username: usersTable.username,
-    })
-    .from(usersTable)
-    .where(inArray(usersTable.id, ids));
+  return usersByIdsQuery.execute({ ids });
 }
 
 /* ============================ disputes ============================ */
 
 /** The split as a tagged user on it sees it (null = they aren't on it). */
 export async function splitForParticipant(userId: number, splitId: number) {
-  const [row] = await db
-    .select({ split: splitsTable })
-    .from(splitsTable)
-    .innerJoin(splitSharesTable, eq(splitSharesTable.splitId, splitsTable.id))
-    .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-    .where(
-      and(eq(splitsTable.id, splitId), eq(peopleTable.linkedUserId, userId)),
-    )
-    .limit(1);
+  const [row] = await splitForParticipantQuery.execute({ splitId, userId });
   return row?.split ?? null;
 }
 
@@ -1245,31 +946,8 @@ export async function disputeRooms(
 
 /* ============================ the chat screens ============================ */
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Chat not found";
 const MESSAGE_NOT_FOUND = "Message not found";
-
-const messageRoomQuery = db
-  .select({ room: chatRoomsTable })
-  .from(chatMessagesTable)
-  .innerJoin(chatRoomsTable, eq(chatRoomsTable.id, chatMessagesTable.roomId))
-  .where(eq(chatMessagesTable.id, p("id")))
-  .limit(1)
-  .prepare("chat_message_room");
-
-const inRoomQuery = db.query.chatMessagesTable
-  .findFirst({
-    where: { id: p("id"), roomId: p("roomId") },
-    columns: { id: true },
-  })
-  .prepare("chat_message_in_room");
-
-const linkedPersonQuery = db.query.peopleTable
-  .findFirst({
-    where: { userId: p("userId"), linkedUserId: p("linkedUserId") },
-    columns: { id: true },
-  })
-  .prepare("chat_linked_person");
 
 /** Tells every member's open chat (and this user's other devices) to reload. */
 function refreshRoom(room: SelectChatRoom, memberIds: number[]) {
@@ -1424,10 +1102,7 @@ class ChatService {
       linkedUserId: otherId,
     });
     if (found) return found.id;
-    const other = await db.query.usersTable.findFirst({
-      where: { id: otherId },
-      columns: { name: true },
-    });
+    const [other] = await userNameQuery.execute({ id: otherId });
     const [made] = await db
       .insert(peopleTable)
       .values({ userId, name: other?.name ?? "Friend", linkedUserId: otherId })
@@ -1438,21 +1113,9 @@ class ChatService {
 
   /** Delete for everyone: the sender's own text messages only. */
   async deleteMessage(userId: number, id: number) {
-    const [row] = await db
-      .update(chatMessagesTable)
-      .set({ deletedAt: new Date(), body: "" })
-      .where(
-        and(
-          eq(chatMessagesTable.id, id),
-          eq(chatMessagesTable.senderId, userId),
-          eq(chatMessagesTable.kind, "text"),
-        ),
-      )
-      .returning({ roomId: chatMessagesTable.roomId });
+    const [row] = await deleteForEveryoneQuery.execute({ id, userId });
     if (!row) throw new AppError(404, MESSAGE_NOT_FOUND);
-    const room = await db.query.chatRoomsTable.findFirst({
-      where: { id: row.roomId },
-    });
+    const [room] = await roomQuery.execute({ id: row.roomId });
     if (room) refreshRoom(room, await roomMembers(room));
   }
 
@@ -1461,24 +1124,14 @@ class ChatService {
    * balances; hiding never touches money. */
   async hide(userId: number, id: number) {
     const room = await this.#memberRoomOf(userId, id);
-    await db
-      .insert(chatMessageHidesTable)
-      .values({ messageId: id, userId })
-      .onConflictDoNothing();
+    await hideQuery.execute({ id, userId });
     this.#refreshOwn(userId, room);
   }
 
   /** Undo of "delete for me". */
   async unhide(userId: number, id: number) {
     const room = await this.#memberRoomOf(userId, id);
-    await db
-      .delete(chatMessageHidesTable)
-      .where(
-        and(
-          eq(chatMessageHidesTable.messageId, id),
-          eq(chatMessageHidesTable.userId, userId),
-        ),
-      );
+    await unhideQuery.execute({ id, userId });
     this.#refreshOwn(userId, room);
   }
 

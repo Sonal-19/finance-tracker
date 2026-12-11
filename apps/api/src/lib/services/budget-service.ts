@@ -1,5 +1,6 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   budgetsTable as BU,
   categoriesTable as C,
@@ -13,8 +14,6 @@ import type {
   SaveBudget,
 } from "$/lib/validations/budget-validations";
 import { bookService } from "./book-service";
-
-const p = (name: string) => sql.placeholder(name);
 
 const spentBy = (bookId?: ReturnType<typeof p>) =>
   db

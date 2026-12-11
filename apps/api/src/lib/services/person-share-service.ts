@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { anyOf, p, param, variants } from "$/db/prepared";
 import {
   settlementClaimsTable as C,
   categoriesTable,
@@ -42,8 +43,6 @@ import {
 } from "./share-service";
 import { splitBalanceService } from "./split-balance-service";
 import { userCacheService } from "./user-cache-service";
-
-const p = (name: string) => sql.placeholder(name);
 
 /** Bills and payments a person's page lists at most (newest first). */
 export const PERSON_SHARE_ROW_LIMIT = 2000;
@@ -92,6 +91,110 @@ const serializeClaim = (c: SelectSettlementClaim) => ({
   createdAt: c.createdAt,
 });
 
+const billsQuery = db
+  .select({
+    split: splitsTable,
+    group: {
+      id: splitGroupsTable.id,
+      name: splitGroupsTable.name,
+      icon: splitGroupsTable.icon,
+      color: splitGroupsTable.color,
+    },
+    category: {
+      name: categoriesTable.name,
+      icon: categoriesTable.icon,
+      color: categoriesTable.color,
+    },
+  })
+  .from(splitsTable)
+  .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
+  .leftJoin(categoriesTable, eq(categoriesTable.id, splitsTable.categoryId))
+  .where(
+    and(
+      eq(splitsTable.userId, p("userId")),
+      or(
+        eq(splitsTable.paidByPersonId, p("personId")),
+        inArray(
+          splitsTable.id,
+          db
+            .select({ id: splitSharesTable.splitId })
+            .from(splitSharesTable)
+            .where(eq(splitSharesTable.personId, p("personId"))),
+        ),
+      ),
+    ),
+  )
+  .orderBy(desc(splitsTable.date), desc(splitsTable.id))
+  .limit(PERSON_SHARE_ROW_LIMIT)
+  .prepare("person_share_bills");
+
+const paymentsQuery = db
+  .select()
+  .from(settlementsTable)
+  .where(
+    and(
+      eq(settlementsTable.userId, p("userId")),
+      eq(settlementsTable.personId, p("personId")),
+    ),
+  )
+  .orderBy(desc(settlementsTable.date), desc(settlementsTable.id))
+  .limit(PERSON_SHARE_ROW_LIMIT)
+  .prepare("person_share_payments");
+
+const billSharesQuery = db
+  .select({
+    splitId: splitSharesTable.splitId,
+    personId: splitSharesTable.personId,
+    amount: splitSharesTable.amount,
+    name: peopleTable.name,
+  })
+  .from(splitSharesTable)
+  .leftJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
+  .where(anyOf(splitSharesTable.splitId, "ids"))
+  .orderBy(splitSharesTable.id)
+  .prepare("person_share_bill_shares");
+
+const payersQuery = db
+  .select({ id: peopleTable.id, name: peopleTable.name })
+  .from(peopleTable)
+  .where(and(eq(peopleTable.userId, p("userId")), anyOf(peopleTable.id, "ids")))
+  .prepare("person_share_payers");
+
+const listQuery = variants((shape: "all" | "person") =>
+  db.query.personSharesTable
+    .findMany({
+      where: {
+        userId: p("userId"),
+        ...(shape === "person" && { personId: p("personId") }),
+      },
+      orderBy: { id: "desc" },
+    })
+    .prepare(`person_share_list_${shape}`),
+);
+
+const ownerClaimsQuery = variants((shape: "all" | "person") =>
+  db.query.settlementClaimsTable
+    .findMany({
+      where: {
+        userId: p("userId"),
+        status: "pending",
+        ...(shape === "person" && { personId: p("personId") }),
+      },
+      orderBy: { id: "desc" },
+    })
+    .prepare(`person_share_owner_claims_${shape}`),
+);
+
+const recordViewQuery = db
+  .update(P)
+  .set({
+    viewCount: sql`${P.viewCount} + 1`,
+    lastViewedAt: sql`now()`,
+    updatedAt: param<Date>("updatedAt"),
+  })
+  .where(eq(P.id, p("id")))
+  .prepare("person_share_record_view");
+
 async function values(body: PersonShareBody) {
   return {
     ...(await linkValues(body)),
@@ -109,67 +212,15 @@ async function values(body: PersonShareBody) {
 async function entries(share: SelectPersonShare, ownerName: string) {
   const userId = share.userId;
   const personId = share.personId;
-  const onBill = db
-    .select({ id: splitSharesTable.splitId })
-    .from(splitSharesTable)
-    .where(eq(splitSharesTable.personId, personId));
   const [balances, splitRows, settlementRows] = await Promise.all([
     splitBalanceService.ofPeople(userId),
-    db
-      .select({
-        split: splitsTable,
-        group: {
-          id: splitGroupsTable.id,
-          name: splitGroupsTable.name,
-          icon: splitGroupsTable.icon,
-          color: splitGroupsTable.color,
-        },
-        category: {
-          name: categoriesTable.name,
-          icon: categoriesTable.icon,
-          color: categoriesTable.color,
-        },
-      })
-      .from(splitsTable)
-      .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
-      .leftJoin(categoriesTable, eq(categoriesTable.id, splitsTable.categoryId))
-      .where(
-        and(
-          eq(splitsTable.userId, userId),
-          or(
-            eq(splitsTable.paidByPersonId, personId),
-            inArray(splitsTable.id, onBill),
-          ),
-        ),
-      )
-      .orderBy(desc(splitsTable.date), desc(splitsTable.id))
-      .limit(PERSON_SHARE_ROW_LIMIT),
-    db
-      .select()
-      .from(settlementsTable)
-      .where(
-        and(
-          eq(settlementsTable.userId, userId),
-          eq(settlementsTable.personId, personId),
-        ),
-      )
-      .orderBy(desc(settlementsTable.date), desc(settlementsTable.id))
-      .limit(PERSON_SHARE_ROW_LIMIT),
+    billsQuery.execute({ userId, personId }),
+    paymentsQuery.execute({ userId, personId }),
   ]);
 
   const splitIds = splitRows.map((r) => r.split.id);
   const shareRows = splitIds.length
-    ? await db
-        .select({
-          splitId: splitSharesTable.splitId,
-          personId: splitSharesTable.personId,
-          amount: splitSharesTable.amount,
-          name: peopleTable.name,
-        })
-        .from(splitSharesTable)
-        .leftJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-        .where(inArray(splitSharesTable.splitId, splitIds))
-        .orderBy(splitSharesTable.id)
+    ? await billSharesQuery.execute({ ids: splitIds })
     : [];
   const payerIds = [
     ...new Set(
@@ -179,15 +230,7 @@ async function entries(share: SelectPersonShare, ownerName: string) {
     ),
   ];
   const payers = payerIds.length
-    ? await db
-        .select({ id: peopleTable.id, name: peopleTable.name })
-        .from(peopleTable)
-        .where(
-          and(
-            eq(peopleTable.userId, userId),
-            inArray(peopleTable.id, payerIds),
-          ),
-        )
+    ? await payersQuery.execute({ userId, ids: payerIds })
     : [];
   const showOthers = share.participants === "shown";
 
@@ -307,9 +350,9 @@ class PersonShareService {
   /* ----- the owner's side ----- */
 
   async list(userId: number, personId?: number) {
-    const rows = await db.query.personSharesTable.findMany({
-      where: { userId, ...(personId && { personId }) },
-      orderBy: { id: "desc" },
+    const rows = await listQuery(personId ? "person" : "all").execute({
+      userId,
+      personId,
     });
     return rows.map(serialize);
   }
@@ -352,9 +395,9 @@ class PersonShareService {
   }
 
   async claims(userId: number, personId?: number) {
-    const rows = await db.query.settlementClaimsTable.findMany({
-      where: { userId, status: "pending", ...(personId && { personId }) },
-      orderBy: { id: "desc" },
+    const rows = await ownerClaimsQuery(personId ? "person" : "all").execute({
+      userId,
+      personId,
     });
     return rows.map(serializeClaim);
   }
@@ -551,13 +594,8 @@ class PersonShareService {
   }
 
   #recordView(share: SelectPersonShare) {
-    db.update(P)
-      .set({
-        viewCount: sql`${P.viewCount} + 1`,
-        lastViewedAt: new Date(),
-        updatedAt: share.updatedAt,
-      })
-      .where(eq(P.id, share.id))
+    recordViewQuery
+      .execute({ id: share.id, updatedAt: share.updatedAt })
       .catch(console.error);
   }
 }

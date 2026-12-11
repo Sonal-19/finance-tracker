@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   accountsTable,
   attachmentsTable,
@@ -39,7 +40,6 @@ import { categoryService } from "./category-service";
 import { eventService } from "./event-service";
 import { fxService } from "./fx-service";
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Transaction not found";
 
 export type TxnFilters = Omit<TxnFilterQuery, "categoryIds"> & {

@@ -318,7 +318,15 @@ process.stdout.write(
 
 const MOBILE = join(OUT, "../apps/mobile");
 const ASSETS = join(MOBILE, "assets");
+
+/** Every PNG that ships inside an app or the web build; `optimize` shrinks them at the end. */
+const shipped: string[] = [];
+const ship = (from: string, to: string) => {
+  copyFileSync(from, to);
+  shipped.push(to);
+};
 const render = (src: string, dst: string, w: number, h = w) => {
+  shipped.push(dst);
   const r = Bun.spawnSync([
     "inkscape",
     src,
@@ -397,10 +405,7 @@ writeFileSync(
  * plugin `plugins/with-alternate-icons.js` turns these into asset-catalog icon sets. */
 mkdirSync(join(ASSETS, "icons"), { recursive: true });
 for (const v of VARIANTS) {
-  copyFileSync(
-    join(OUT, `png/icons/${v.id}.png`),
-    join(ASSETS, `icons/${v.id}.png`),
-  );
+  ship(join(OUT, `png/icons/${v.id}.png`), join(ASSETS, `icons/${v.id}.png`));
   render(
     join(OUT, `svg/icons/${v.id}.svg`),
     join(ASSETS, `icons/${v.id}-thumb.png`),
@@ -522,3 +527,43 @@ render(
   512,
 );
 process.stdout.write("wrote apps/web/public (favicons, PWA icons, owl.svg)\n");
+
+/* ── Shrink what ships ─────────────────────────────────────────────────────── */
+
+/**
+ * Opaque images lose their alpha channel (App Store icons must not have one), then pngquant
+ * picks a palette only if it stays visually lossless (else the file is kept as rendered), then
+ * oxipng recompresses losslessly. Icons are gradients, so this takes ~65% off each.
+ */
+const run = (cmd: string[], okCodes = [0]) => {
+  const r = Bun.spawnSync(cmd);
+  if (!okCodes.includes(r.exitCode ?? -1))
+    throw new Error(`${cmd[0]} failed: ${r.stderr.toString()}`);
+  return r.stdout.toString().trim();
+};
+const sizeOf = (paths: string[]) =>
+  paths.reduce((n, p) => n + Bun.file(p).size, 0);
+const before = sizeOf(shipped);
+for (const png of shipped) {
+  if (run(["magick", "identify", "-format", "%[opaque]", png]) === "True")
+    run(["magick", png, "-alpha", "off", png]);
+  // 98: quality floor not reached, 99: no smaller result; both keep the file as it is.
+  run(
+    [
+      "pngquant",
+      "--quality=90-100",
+      "--speed=1",
+      "--strip",
+      "--skip-if-larger",
+      "-f",
+      "--ext",
+      ".png",
+      png,
+    ],
+    [0, 98, 99],
+  );
+  run(["oxipng", "-o", "max", "--strip", "safe", "-q", png]);
+}
+process.stdout.write(
+  `optimized ${shipped.length} png: ${Math.round(before / 1024)} KB → ${Math.round(sizeOf(shipped) / 1024)} KB\n`,
+);

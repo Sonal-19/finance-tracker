@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import {
   splitDisputesTable as D,
   type SelectSplit,
@@ -9,7 +10,6 @@ import {
 import { AppError } from "$/lib/errors";
 import { disputeRooms, postMessage, splitForParticipant } from "./chat-service";
 
-const p = (name: string) => sql.placeholder(name);
 const SPLIT_NOT_FOUND = "Split not found";
 const NO_OPEN = "No open dispute";
 

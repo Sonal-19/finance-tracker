@@ -1,9 +1,9 @@
 import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { notificationsTable as N } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 
-const p = (name: string) => sql.placeholder(name);
 const INBOX_SIZE = 50;
 
 const inboxQuery = db

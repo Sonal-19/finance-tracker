@@ -6,11 +6,11 @@ import { formatAmount, formatDay } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import { symbolFor } from "@/lib/icons";
 import type { Palette } from "@/lib/theme";
-import type { ShareUpi } from "$/lib/utils/share";
+import type { QrStyle, ShareUpi } from "$/lib/utils/share";
 import { onColor, QR_COLORS } from "$/lib/utils/theme";
 import { Qr } from "./share/qr";
 
-const ICON = require("@/assets/icons/classic.png");
+const ICON = require("@/assets/icons/classic-thumb.png");
 const OWL = require("@/assets/images/splash-icon.png");
 
 /** What a share card shows. Only what the sharer chose to send: no payment
@@ -50,25 +50,27 @@ export type CardData = { upi?: ShareUpi | null } & (
 export const CARD_W = 360;
 export const CARD_H = 450;
 
-/** The QR's side on the card (×3 when captured: ~250 px, easy to scan). */
-const QR = 84;
+/** The QR's side on the card (×3 when captured: ~290 px, easy to scan with the owl in it). */
+const QR = 96;
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**
  * A shareable picture in the user's theme: the hero gradient with the owl,
  * a summary panel in the chosen palette, and spentowl.com at the foot.
- * `ref` is what `captureRef` snapshots, so keep it one plain view.
+ * `ref` is what `snapshot` draws, so keep it one plain view.
  */
 export type CardRef = ComponentRef<typeof View>;
 
 export function ShareCard({
   data,
   c,
+  qr,
   ref,
 }: {
   data: CardData;
   c: Palette;
+  qr?: QrStyle;
   ref?: Ref<CardRef>;
 }) {
   const onHero = onColor(c.hero);
@@ -94,7 +96,7 @@ export function ShareCard({
       {data.upi ? (
         <View style={styles.footer}>
           <View style={styles.qrTile}>
-            <Qr value={data.upi.link} size={QR} />
+            <Qr value={data.upi.link} size={QR} style={qr} />
           </View>
           <View style={styles.qrText}>
             <Text style={[styles.scanLabel, { color: onHero }]}>
@@ -341,8 +343,8 @@ const styles = StyleSheet.create({
   pill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillText: { fontSize: 14, fontWeight: "800" },
   qrTile: {
-    padding: 7,
-    borderRadius: 14,
+    padding: 5,
+    borderRadius: 12,
     backgroundColor: QR_COLORS.bg,
   },
   qrText: { flex: 1, marginLeft: 14, gap: 2, alignItems: "flex-start" },

@@ -1,5 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "$/db";
+import { p } from "$/db/prepared";
 import { peopleTable, splitSharesTable, splitsTable } from "$/db/schema";
 import { formatAmount } from "$/lib/utils/money";
 import { dateText } from "./recurring-share-service";
@@ -18,35 +19,40 @@ type Owner = { name: string; username?: string | null };
 
 const URL = "/split?tab=shared";
 
+const snapshotSplitQuery = db
+  .select({
+    id: splitsTable.id,
+    description: splitsTable.description,
+    date: splitsTable.date,
+    total: splitsTable.total,
+  })
+  .from(splitsTable)
+  .where(
+    and(eq(splitsTable.id, p("splitId")), eq(splitsTable.userId, p("ownerId"))),
+  )
+  .limit(1)
+  .prepare("split_snapshot");
+
+const snapshotSharesQuery = db
+  .select({ userId: peopleTable.linkedUserId, amount: splitSharesTable.amount })
+  .from(splitSharesTable)
+  .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
+  .where(
+    and(
+      eq(splitSharesTable.splitId, p("splitId")),
+      isNotNull(peopleTable.linkedUserId),
+    ),
+  )
+  .prepare("split_snapshot_shares");
+
 /** Reads what tagged users currently see of a split (null = gone). */
 export async function splitSnapshot(
   ownerId: number,
   splitId: number,
 ): Promise<SplitSnapshot | null> {
-  const [split] = await db
-    .select({
-      id: splitsTable.id,
-      description: splitsTable.description,
-      date: splitsTable.date,
-      total: splitsTable.total,
-    })
-    .from(splitsTable)
-    .where(and(eq(splitsTable.id, splitId), eq(splitsTable.userId, ownerId)))
-    .limit(1);
+  const [split] = await snapshotSplitQuery.execute({ splitId, ownerId });
   if (!split) return null;
-  const rows = await db
-    .select({
-      userId: peopleTable.linkedUserId,
-      amount: splitSharesTable.amount,
-    })
-    .from(splitSharesTable)
-    .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-    .where(
-      and(
-        eq(splitSharesTable.splitId, splitId),
-        isNotNull(peopleTable.linkedUserId),
-      ),
-    );
+  const rows = await snapshotSharesQuery.execute({ splitId });
   return {
     ...split,
     shares: new Map(rows.map((r) => [r.userId!, r.amount])),

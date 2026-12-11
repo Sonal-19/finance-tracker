@@ -5,10 +5,13 @@
       "FtAppIconModule",
       "FtClipboardModule",
       "FtLiveActivityModule",
+      "FtNetworkModule",
+      "FtQrModule",
       "FtReceiptAIModule",
       "FtReceiptsModule",
       "FtSessionModule",
       "FtShareModule",
+      "FtSnapshotModule",
       "FtSoundsModule",
       "FtUploadModule"
     ]
@@ -17,8 +20,11 @@
     "modules": [
       "lol.u4.ft.ftnative.appupdate.FtAppUpdateModule",
       "lol.u4.ft.ftnative.clipboard.FtClipboardModule",
+      "lol.u4.ft.ftnative.network.FtNetworkModule",
+      "lol.u4.ft.ftnative.qr.FtQrModule",
       "lol.u4.ft.ftnative.receipts.FtReceiptsModule",
       "lol.u4.ft.ftnative.share.FtShareModule",
+      "lol.u4.ft.ftnative.snapshot.FtSnapshotModule",
       "lol.u4.ft.ftnative.sounds.FtSoundsModule",
       "lol.u4.ft.ftnative.tiles.FtTilesModule",
       "lol.u4.ft.ftnative.upload.FtUploadModule"

@@ -1,5 +1,6 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, type TX } from "$/db";
+import { anyOf, p } from "$/db/prepared";
 import {
   categoriesTable,
   peopleTable,
@@ -9,6 +10,7 @@ import {
   type SelectRecurringShare,
   usersTable,
 } from "$/db/schema";
+import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
 import { categoryService } from "./category-service";
 import { recurringService } from "./recurring-service";
@@ -33,34 +35,158 @@ export const dateText = (date: string) =>
     timeZone: "UTC",
   });
 
+/** Fields the owner controls on a copy; the tagged user can't edit them. */
+export const OWNER_FIELDS = [
+  "type",
+  "amount",
+  "frequency",
+  "startDate",
+  "endDate",
+  "note",
+] as const;
+
 type Owner = { id: number; name: string; username?: string | null };
+type ShareItem = { personId: number; amount: number; reinvite?: boolean };
+type EndReason = "stopped sharing" | "deleted the rule" | "untagged you";
+type PersonShares = Awaited<ReturnType<typeof sharesOfPersonQuery.execute>>;
+
+const INVITATION_NOT_FOUND = "Invitation not found";
+
+const userQuery = db
+  .select({
+    id: usersTable.id,
+    name: usersTable.name,
+    username: usersTable.username,
+  })
+  .from(usersTable)
+  .where(eq(usersTable.id, p("id")))
+  .limit(1)
+  .prepare("rshare_user");
+
+const categoryNameQuery = db
+  .select({ name: categoriesTable.name })
+  .from(categoriesTable)
+  .where(eq(categoriesTable.id, p("id")))
+  .limit(1)
+  .prepare("rshare_category_name");
+
+const ruleQuery = db
+  .select()
+  .from(R)
+  .where(eq(R.id, p("id")))
+  .limit(1)
+  .prepare("rshare_rule");
+
+const sharesOfRuleQuery = db
+  .select()
+  .from(S)
+  .where(eq(S.ruleId, p("ruleId")))
+  .prepare("rshare_of_rule");
+
+const liveSharesOfRuleQuery = db
+  .select()
+  .from(S)
+  .where(and(eq(S.ruleId, p("ruleId")), ne(S.status, "declined")))
+  .prepare("rshare_live_of_rule");
+
+const shareOfCopyQuery = db
+  .select()
+  .from(S)
+  .where(eq(S.copyRuleId, p("copyRuleId")))
+  .limit(1)
+  .prepare("rshare_of_copy");
+
+const hasSharesQuery = db
+  .select({ id: S.id })
+  .from(S)
+  .where(eq(S.ruleId, p("ruleId")))
+  .limit(1)
+  .prepare("rshare_has");
+
+const sharesOfPersonQuery = db
+  .select({ share: S, rule: R })
+  .from(S)
+  .innerJoin(R, eq(R.id, S.ruleId))
+  .where(and(eq(S.ownerId, p("ownerId")), eq(S.personId, p("personId"))))
+  .prepare("rshare_of_person");
+
+const invitationQuery = db
+  .select({ share: S, rule: R })
+  .from(S)
+  .innerJoin(R, eq(R.id, S.ruleId))
+  .where(and(eq(S.id, p("id")), eq(S.userId, p("userId"))))
+  .limit(1)
+  .prepare("rshare_invitation");
+
+const incomingQuery = db
+  .select({
+    share: S,
+    rule: R,
+    ownerName: usersTable.name,
+    ownerUsername: usersTable.username,
+    category: {
+      id: categoriesTable.id,
+      name: categoriesTable.name,
+      icon: categoriesTable.icon,
+      color: categoriesTable.color,
+    },
+  })
+  .from(S)
+  .innerJoin(R, eq(R.id, S.ruleId))
+  .innerJoin(usersTable, eq(usersTable.id, S.ownerId))
+  .innerJoin(categoriesTable, eq(categoriesTable.id, R.categoryId))
+  .where(
+    and(
+      eq(S.userId, p("userId")),
+      eq(S.status, "pending"),
+      ne(R.status, "completed"),
+    ),
+  )
+  .orderBy(S.createdAt)
+  .prepare("rshare_incoming");
+
+const sharesOfRulesQuery = db
+  .select({ share: S, name: peopleTable.name, username: usersTable.username })
+  .from(S)
+  .innerJoin(peopleTable, eq(peopleTable.id, S.personId))
+  .innerJoin(usersTable, eq(usersTable.id, S.userId))
+  .where(anyOf(S.ruleId, "ids"))
+  .orderBy(peopleTable.name)
+  .prepare("rshare_of_rules");
+
+const sourcesQuery = db
+  .select({
+    shareId: S.id,
+    copyRuleId: S.copyRuleId,
+    ownerName: usersTable.name,
+    ownerUsername: usersTable.username,
+    ownerAmount: R.amount,
+  })
+  .from(S)
+  .innerJoin(usersTable, eq(usersTable.id, S.ownerId))
+  .innerJoin(R, eq(R.id, S.ruleId))
+  .where(anyOf(S.copyRuleId, "ids"))
+  .prepare("rshare_sources");
+
+const ownedPeopleQuery = db
+  .select()
+  .from(peopleTable)
+  .where(and(eq(peopleTable.userId, p("userId")), anyOf(peopleTable.id, "ids")))
+  .prepare("rshare_owned_people");
 
 const ownerLabel = (o: Owner) =>
   o.username ? `${o.name} (@${o.username})` : o.name;
 
-async function userById(id: number): Promise<Owner | undefined> {
-  const [u] = await db
-    .select({
-      id: usersTable.id,
-      name: usersTable.name,
-      username: usersTable.username,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, id))
-    .limit(1);
-  return u;
-}
+const someone = async (userId: number) => {
+  const [u] = await userQuery.execute({ id: userId });
+  return u ? ownerLabel(u) : "Someone";
+};
 
-/** "Rent" / the category's name when the rule has no label. */
 async function ruleTitle(
   rule: Pick<SelectRecurringRule, "note" | "categoryId">,
 ) {
   if (rule.note?.trim()) return rule.note.trim();
-  const [c] = await db
-    .select({ name: categoriesTable.name })
-    .from(categoriesTable)
-    .where(eq(categoriesTable.id, rule.categoryId))
-    .limit(1);
+  const [c] = await categoryNameQuery.execute({ id: rule.categoryId });
   return c?.name ?? "Recurring entry";
 }
 
@@ -70,237 +196,187 @@ const notify = (
   event: string,
   title: string,
   body: string,
-  url = "/recurring",
 ) =>
   deliver({
     userId,
     kind: "shared",
-    url,
+    url: "/recurring",
     dedupeKey: `rshare:${shareId}:${event}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`,
     title,
     body,
   }).catch((err) => console.error("[RecurringShare] notify failed", err));
 
-/** Who a rule is shared with (owner's view). */
-export async function sharesOfRules(ruleIds: number[]) {
-  if (!ruleIds.length) return [];
-  const rows = await db
-    .select({
-      share: S,
-      name: peopleTable.name,
-      username: usersTable.username,
-    })
-    .from(S)
-    .innerJoin(peopleTable, eq(peopleTable.id, S.personId))
-    .innerJoin(usersTable, eq(usersTable.id, S.userId))
-    .where(inArray(S.ruleId, ruleIds))
-    .orderBy(peopleTable.name);
-  return rows.map(({ share, name, username }) => ({
-    id: share.id,
-    ruleId: share.ruleId,
-    personId: share.personId,
-    name,
-    username,
-    amount: amountOf(share.amount),
-    status: share.status,
-    decidedAt: share.decidedAt,
-  }));
+const scaledShare = (share: number, before: number, after: number) =>
+  Math.max(1, Math.round((share * after) / Math.max(1, before)));
+
+function ownerEditLines(
+  before: SelectRecurringRule,
+  after: SelectRecurringRule,
+) {
+  const lines: string[] = [];
+  if (after.frequency !== before.frequency)
+    lines.push(
+      `Repeats ${FREQ_TEXT[before.frequency]} → ${FREQ_TEXT[after.frequency]}`,
+    );
+  if (after.startDate !== before.startDate)
+    lines.push(`Restarts from ${dateText(after.startDate)}`);
+  if (after.endDate !== before.endDate)
+    lines.push(
+      after.endDate
+        ? `Ends on ${dateText(after.endDate)}`
+        : "No end date any more",
+    );
+  if ((after.note ?? "") !== (before.note ?? ""))
+    lines.push(after.note ? `Renamed to "${after.note}"` : "Label removed");
+  if (after.status !== before.status && after.status !== "completed")
+    lines.push(
+      after.status === "paused"
+        ? "Paused: nothing is added until it's resumed"
+        : "Resumed",
+    );
+  return lines;
 }
 
-/** For rules that are someone else's shared rule: who shares it (copy view). */
-export async function sourcesOfCopies(copyIds: number[]) {
-  if (!copyIds.length) return [];
-  return db
-    .select({
-      shareId: S.id,
-      copyRuleId: S.copyRuleId,
-      ownerName: usersTable.name,
-      ownerUsername: usersTable.username,
-      ownerAmount: R.amount,
-    })
-    .from(S)
-    .innerJoin(usersTable, eq(usersTable.id, S.ownerId))
-    .innerJoin(R, eq(R.id, S.ruleId))
-    .where(inArray(S.copyRuleId, copyIds));
-}
-
-/** The share behind a rule that is a tagged user's copy, if it is one. */
-export async function shareOfCopy(copyRuleId: number) {
-  const [s] = await db
-    .select()
-    .from(S)
-    .where(eq(S.copyRuleId, copyRuleId))
-    .limit(1);
-  return s;
-}
-
-export async function hasShares(ruleId: number) {
-  const [s] = await db
-    .select({ id: S.id })
-    .from(S)
-    .where(eq(S.ruleId, ruleId))
-    .limit(1);
-  return !!s;
-}
-
-/** Invitations waiting for the user, with the category their copy would get. */
-export async function incomingShares(userId: number) {
-  const rows = await db
-    .select({
-      share: S,
-      rule: R,
-      ownerName: usersTable.name,
-      ownerUsername: usersTable.username,
-      category: {
-        id: categoriesTable.id,
-        name: categoriesTable.name,
-        icon: categoriesTable.icon,
-        color: categoriesTable.color,
-      },
-    })
-    .from(S)
-    .innerJoin(R, eq(R.id, S.ruleId))
-    .innerJoin(usersTable, eq(usersTable.id, S.ownerId))
-    .innerJoin(categoriesTable, eq(categoriesTable.id, R.categoryId))
-    .where(
-      and(
-        eq(S.userId, userId),
-        eq(S.status, "pending"),
-        ne(R.status, "completed"),
-      ),
-    )
-    .orderBy(S.createdAt);
-  const out = [];
-  for (const r of rows) {
-    const match =
-      r.rule.type === "debit"
-        ? await splitTaggingService.matchCategory(db, userId, r.rule.categoryId)
-        : null;
-    out.push({
-      id: r.share.id,
-      amount: amountOf(r.share.amount),
-      ownerName: r.ownerName,
-      ownerUsername: r.ownerUsername,
-      createdAt: r.share.createdAt,
-      rule: {
-        type: r.rule.type,
-        amount: amountOf(r.rule.amount),
-        note: r.rule.note,
-        frequency: r.rule.frequency,
-        startDate: r.rule.startDate,
-        endDate: r.rule.endDate,
-        nextRunDate: r.rule.nextRunDate,
-        status: r.rule.status,
-      },
-      /** The owner's category (for display and matching). */
-      category: r.category,
-      suggestedCategoryId: match?.categoryId ?? null,
-    });
+class RecurringShareService {
+  /** Who each rule is shared with (owner's view). */
+  async ofRules(ruleIds: number[]) {
+    if (!ruleIds.length) return [];
+    const rows = await sharesOfRulesQuery.execute({ ids: ruleIds });
+    return rows.map(({ share, name, username }) => ({
+      id: share.id,
+      ruleId: share.ruleId,
+      personId: share.personId,
+      name,
+      username,
+      amount: amountOf(share.amount),
+      status: share.status,
+      decidedAt: share.decidedAt,
+    }));
   }
-  return out;
-}
 
-type ShareItem = { personId: number; amount: number; reinvite?: boolean };
-
-/**
- * Replaces who a rule is shared with: new people are invited, removed ones
- * lose the share (their copy is paused, see `endShare`), changed amounts
- * reach their copy. Declined people stay declined unless `reinvite`.
- */
-export async function setShares(
-  owner: Owner,
-  rule: SelectRecurringRule,
-  items: ShareItem[],
-): Promise<{ ok: true; invited: number } | { ok: false; message: string }> {
-  const ids = [...new Set(items.map((i) => i.personId))];
-  if (ids.length !== items.length)
-    return { ok: false, message: "A person is listed twice" };
-  const people = ids.length
-    ? await db
-        .select()
-        .from(peopleTable)
-        .where(
-          and(eq(peopleTable.userId, owner.id), inArray(peopleTable.id, ids)),
-        )
-    : [];
-  if (people.length !== ids.length)
-    return { ok: false, message: "Person not found" };
-  for (const p of people) {
-    if (!p.linkedUserId || p.linkedUserId === owner.id)
-      return {
-        ok: false,
-        message: `${p.name} isn't tagged with a username yet. Tag them on their page first.`,
-      };
+  /** Who shares each of these copies with the user (copy view). */
+  sourcesOf(copyIds: number[]) {
+    if (!copyIds.length) return Promise.resolve([]);
+    return sourcesQuery.execute({ ids: copyIds });
   }
-  const blocking = new Set(
-    await splitTaggingService.blockedBy(
-      owner.id,
-      people.map((p) => p.linkedUserId!),
-    ),
-  );
-  const blocked = people.find((p) => blocking.has(p.linkedUserId!));
-  if (blocked)
-    return { ok: false, message: `${blocked.name} can't be shared with` };
 
-  const existing = await db.select().from(S).where(eq(S.ruleId, rule.id));
-  const title = await ruleTitle(rule);
-  const who = ownerLabel(owner);
-  const kind = rule.type === "credit" ? "income" : "expense";
-  const sched = `${FREQ_TEXT[rule.frequency]}, next on ${dateText(rule.nextRunDate)}`;
-  let invited = 0;
+  async ofCopy(copyRuleId: number) {
+    const [share] = await shareOfCopyQuery.execute({ copyRuleId });
+    return share;
+  }
 
-  for (const s of existing)
-    if (!ids.includes(s.personId))
-      await endShare(s, owner, title, "stopped sharing");
+  async isShared(ruleId: number) {
+    return (await hasSharesQuery.execute({ ruleId })).length > 0;
+  }
 
-  for (const item of items) {
-    const person = people.find((p) => p.id === item.personId)!;
-    const s = existing.find((e) => e.personId === item.personId);
-    const invite = (id: number) =>
-      notify(
-        person.linkedUserId!,
-        id,
-        "invite",
-        `${who} shared "${title}" with you`,
-        `Recurring ${kind} · your share ${formatAmount(item.amount)} ${sched}. Accept to add it to your recurring entries.`,
-      );
-    if (!s) {
-      const [row] = await db
-        .insert(S)
-        .values({
-          ruleId: rule.id,
-          ownerId: owner.id,
-          personId: person.id,
-          userId: person.linkedUserId!,
-          amount: item.amount,
-        })
-        .returning();
-      invited++;
-      await invite(row!.id);
-      continue;
-    }
-    if (s.status === "declined") {
-      if (!item.reinvite) {
-        if (s.amount !== item.amount)
-          await db.update(S).set({ amount: item.amount }).where(eq(S.id, s.id));
+  /** Invitations waiting for the user, with the category their copy would get. */
+  async incoming(userId: number) {
+    const rows = await incomingQuery.execute({ userId });
+    return Promise.all(
+      rows.map(async (r) => {
+        const match =
+          r.rule.type === "debit"
+            ? await splitTaggingService.matchCategory(
+                db,
+                userId,
+                r.rule.categoryId,
+              )
+            : null;
+        return {
+          id: r.share.id,
+          amount: amountOf(r.share.amount),
+          ownerName: r.ownerName,
+          ownerUsername: r.ownerUsername,
+          createdAt: r.share.createdAt,
+          rule: {
+            type: r.rule.type,
+            amount: amountOf(r.rule.amount),
+            note: r.rule.note,
+            frequency: r.rule.frequency,
+            startDate: r.rule.startDate,
+            endDate: r.rule.endDate,
+            nextRunDate: r.rule.nextRunDate,
+            status: r.rule.status,
+          },
+          category: r.category,
+          suggestedCategoryId: match?.categoryId ?? null,
+        };
+      }),
+    );
+  }
+
+  /**
+   * Replaces who a rule is shared with: new people are invited, removed ones
+   * lose the share (their copy pauses), changed amounts reach their copy.
+   * Declined people stay declined unless `reinvite`. Returns how many were invited.
+   */
+  async set(owner: Owner, rule: SelectRecurringRule, items: ShareItem[]) {
+    const ids = [...new Set(items.map((i) => i.personId))];
+    if (ids.length !== items.length)
+      throw new AppError(400, "A person is listed twice");
+    const people = await this.#taggedPeople(owner, ids);
+
+    const existing = await sharesOfRuleQuery.execute({ ruleId: rule.id });
+    const title = await ruleTitle(rule);
+    const who = ownerLabel(owner);
+    const kind = rule.type === "credit" ? "income" : "expense";
+    const sched = `${FREQ_TEXT[rule.frequency]}, next on ${dateText(rule.nextRunDate)}`;
+    let invited = 0;
+
+    for (const s of existing)
+      if (!ids.includes(s.personId))
+        await this.#end(s, owner, title, "stopped sharing");
+
+    for (const item of items) {
+      const person = people.find((x) => x.id === item.personId)!;
+      const s = existing.find((e) => e.personId === item.personId);
+      const invite = (shareId: number) =>
+        notify(
+          person.linkedUserId!,
+          shareId,
+          "invite",
+          `${who} shared "${title}" with you`,
+          `Recurring ${kind} · your share ${formatAmount(item.amount)} ${sched}. Accept to add it to your recurring entries.`,
+        );
+
+      if (!s) {
+        const [row] = await db
+          .insert(S)
+          .values({
+            ruleId: rule.id,
+            ownerId: owner.id,
+            personId: person.id,
+            userId: person.linkedUserId!,
+            amount: item.amount,
+          })
+          .returning({ id: S.id });
+        invited++;
+        await invite(row!.id);
         continue;
       }
-      await db
-        .update(S)
-        .set({
-          status: "pending",
-          amount: item.amount,
-          decidedAt: null,
-          copyRuleId: null,
-        })
-        .where(eq(S.id, s.id));
-      invited++;
-      await invite(s.id);
-      continue;
-    }
-    if (s.amount === item.amount) continue;
-    await db.update(S).set({ amount: item.amount }).where(eq(S.id, s.id));
-    if (s.status === "accepted" && s.copyRuleId) {
+
+      if (s.status === "declined") {
+        if (item.reinvite) {
+          await db
+            .update(S)
+            .set({
+              status: "pending",
+              amount: item.amount,
+              decidedAt: null,
+              copyRuleId: null,
+            })
+            .where(eq(S.id, s.id));
+          invited++;
+          await invite(s.id);
+        } else if (s.amount !== item.amount) {
+          await db.update(S).set({ amount: item.amount }).where(eq(S.id, s.id));
+        }
+        continue;
+      }
+
+      if (s.amount === item.amount) continue;
+      await db.update(S).set({ amount: item.amount }).where(eq(S.id, s.id));
+      if (s.status !== "accepted" || !s.copyRuleId) continue;
       await db
         .update(R)
         .set({ amount: item.amount })
@@ -313,281 +389,282 @@ export async function setShares(
         `Your share: ${formatAmount(s.amount)} → ${formatAmount(item.amount)} ${FREQ_TEXT[rule.frequency]}, from ${dateText(rule.nextRunDate)}.`,
       );
     }
+    return invited;
   }
-  return { ok: true, invited };
-}
 
-/** Ends one share: a running copy is paused (it stays in the tagged user's
- * recurring list, theirs to resume or delete) and they're told why. */
-async function endShare(
-  s: SelectRecurringShare,
-  owner: Owner,
-  title: string,
-  why: "stopped sharing" | "deleted the rule" | "untagged you",
-) {
-  await db.transaction(async (tx) => {
-    if (s.copyRuleId)
+  /** Before the owner deletes a rule: every share ends. */
+  async endAllOf(owner: Owner, rule: SelectRecurringRule) {
+    const shares = await sharesOfRuleQuery.execute({ ruleId: rule.id });
+    if (!shares.length) return;
+    const title = await ruleTitle(rule);
+    for (const s of shares)
+      await this.#end(s, owner, title, "deleted the rule");
+  }
+
+  /** A person's shares, read before they're untagged or removed. */
+  ofPerson(ownerId: number, personId: number) {
+    return sharesOfPersonQuery.execute({ ownerId, personId });
+  }
+
+  /** Ends shares read with `ofPerson`. */
+  async endOfPerson(owner: Owner, rows: PersonShares) {
+    for (const { share, rule } of rows)
+      await this.#end(share, owner, await ruleTitle(rule), "untagged you");
+  }
+
+  /** The tagged user accepts: their own rule is created for their share. */
+  async accept(
+    userId: number,
+    shareId: number,
+    pick: { categoryId?: number; accountId: number; bookId: number },
+  ) {
+    const [row] = await invitationQuery.execute({ id: shareId, userId });
+    if (row?.share.status !== "pending")
+      throw new AppError(404, INVITATION_NOT_FOUND);
+    const { share, rule } = row;
+    if (rule.status === "completed")
+      throw new AppError(400, "This recurring entry has ended");
+
+    const categoryId = await this.#copyCategory(userId, rule, pick.categoryId);
+    const copyId = await db.transaction(async (tx: TX) => {
+      const [fresh] = await tx
+        .select({ status: S.status })
+        .from(S)
+        .where(eq(S.id, share.id))
+        .for("update");
+      if (fresh?.status !== "pending") return null;
+      const [copy] = await tx
+        .insert(R)
+        .values({
+          userId,
+          type: rule.type,
+          amount: share.amount,
+          categoryId,
+          accountId: pick.accountId,
+          bookId: pick.bookId,
+          note: rule.note,
+          frequency: rule.frequency,
+          startDate: rule.startDate,
+          endDate: rule.endDate,
+          // From the owner's next one on: nothing already past is posted.
+          nextRunDate: rule.nextRunDate,
+          status: rule.status,
+          pausedAt: rule.status === "paused" ? new Date() : null,
+        })
+        .returning({ id: R.id });
       await tx
-        .update(R)
-        .set({ status: "paused", pausedAt: new Date() })
-        .where(and(eq(R.id, s.copyRuleId), eq(R.status, "active")));
-    await tx.delete(S).where(eq(S.id, s.id));
-  });
-  if (s.status === "declined") return;
-  const who = ownerLabel(owner);
-  await notify(
-    s.userId,
-    s.id,
-    "ended",
-    `${who} ${why === "deleted the rule" ? "deleted" : "stopped sharing"} "${title}"`,
-    s.status === "accepted"
-      ? "Your copy is paused and nothing more will be added. Resume or delete it in Recurring."
-      : "The invitation was withdrawn.",
-  );
-}
+        .update(S)
+        .set({
+          status: "accepted",
+          copyRuleId: copy!.id,
+          decidedAt: new Date(),
+        })
+        .where(eq(S.id, share.id));
+      return copy!.id;
+    });
+    if (!copyId) throw new AppError(404, INVITATION_NOT_FOUND);
 
-/** Before the owner deletes a rule: every share ends. */
-export async function endSharesOfRule(owner: Owner, rule: SelectRecurringRule) {
-  const shares = await db.select().from(S).where(eq(S.ruleId, rule.id));
-  if (!shares.length) return;
-  const title = await ruleTitle(rule);
-  for (const s of shares) await endShare(s, owner, title, "deleted the rule");
-}
-
-/** A person's shares, read before they're untagged or removed. */
-export function sharesOfPerson(ownerId: number, personId: number) {
-  return db
-    .select({ share: S, rule: R })
-    .from(S)
-    .innerJoin(R, eq(R.id, S.ruleId))
-    .where(and(eq(S.ownerId, ownerId), eq(S.personId, personId)));
-}
-
-/** Ends shares read with `sharesOfPerson` (copies pause, users are told). */
-export async function endSharesOf(
-  owner: Owner,
-  rows: Awaited<ReturnType<typeof sharesOfPerson>>,
-) {
-  for (const { share, rule } of rows)
-    await endShare(share, owner, await ruleTitle(rule), "untagged you");
-}
-
-/** The tagged user accepts: their own rule is created for their share. */
-export async function acceptShare(
-  userId: number,
-  shareId: number,
-  pick: { categoryId?: number; accountId: number; bookId: number },
-): Promise<
-  { ok: true; ruleId: number } | { ok: false; code: 400 | 404; message: string }
-> {
-  const [row] = await db
-    .select({ share: S, rule: R })
-    .from(S)
-    .innerJoin(R, eq(R.id, S.ruleId))
-    .where(and(eq(S.id, shareId), eq(S.userId, userId)))
-    .limit(1);
-  if (row?.share.status !== "pending")
-    return { ok: false, code: 404, message: "Invitation not found" };
-  const { share, rule } = row;
-  if (rule.status === "completed")
-    return { ok: false, code: 400, message: "This recurring entry has ended" };
-
-  let categoryId = pick.categoryId;
-  if (categoryId) {
-    const cat = await categoryService.ofType(userId, categoryId, rule.type);
-    if (!cat.ok) return { ok: false, code: 400, message: cat.message };
-  } else if (rule.type === "debit") {
-    categoryId =
-      (await splitTaggingService.matchCategory(db, userId, rule.categoryId))
-        ?.categoryId ??
-      (await db.transaction((tx) =>
-        splitTaggingService.sharedCategoryId(tx, userId),
-      ));
-  } else return { ok: false, code: 400, message: "Pick a category" };
-
-  const copyId = await db.transaction(async (tx: TX) => {
-    const [fresh] = await tx
-      .select()
-      .from(S)
-      .where(eq(S.id, share.id))
-      .for("update");
-    if (fresh?.status !== "pending") return null;
-    const [copy] = await tx
-      .insert(R)
-      .values({
-        userId,
-        type: rule.type,
-        amount: share.amount,
-        categoryId: categoryId!,
-        accountId: pick.accountId,
-        bookId: pick.bookId,
-        note: rule.note,
-        frequency: rule.frequency,
-        startDate: rule.startDate,
-        endDate: rule.endDate,
-        // From the owner's next one on: nothing already past is posted.
-        nextRunDate: rule.nextRunDate,
-        status: rule.status,
-        pausedAt: rule.status === "paused" ? new Date() : null,
-      })
-      .returning({ id: R.id });
-    await tx
-      .update(S)
-      .set({ status: "accepted", copyRuleId: copy!.id, decidedAt: new Date() })
-      .where(eq(S.id, share.id));
-    return copy!.id;
-  });
-  if (!copyId) return { ok: false, code: 404, message: "Invitation not found" };
-
-  const me = await userById(userId);
-  await notify(
-    share.ownerId,
-    share.id,
-    "accepted",
-    `${me ? ownerLabel(me) : "Someone"} accepted "${await ruleTitle(rule)}"`,
-    `Their share of ${formatAmount(share.amount)} now repeats ${FREQ_TEXT[rule.frequency]} in their own account.`,
-  );
-  return { ok: true, ruleId: copyId };
-}
-
-export async function declineShare(userId: number, shareId: number) {
-  const [row] = await db
-    .update(S)
-    .set({ status: "declined", decidedAt: new Date() })
-    .where(
-      and(eq(S.id, shareId), eq(S.userId, userId), eq(S.status, "pending")),
-    )
-    .returning();
-  if (!row) return false;
-  const [rule] = await db.select().from(R).where(eq(R.id, row.ruleId)).limit(1);
-  const me = await userById(userId);
-  if (rule)
     await notify(
-      row.ownerId,
-      row.id,
-      "declined",
-      `${me ? ownerLabel(me) : "Someone"} declined "${await ruleTitle(rule)}"`,
-      `They won't get your shared recurring entry. You can invite them again from Recurring → Share.`,
+      share.ownerId,
+      share.id,
+      "accepted",
+      `${await someone(userId)} accepted "${await ruleTitle(rule)}"`,
+      `Their share of ${formatAmount(share.amount)} now repeats ${FREQ_TEXT[rule.frequency]} in their own account.`,
     );
-  return true;
-}
+    return copyId;
+  }
 
-/** The tagged user deletes their copy: the share becomes declined. */
-export async function leaveShare(userId: number, copyRuleId: number) {
-  const [row] = await db
-    .update(S)
-    .set({ status: "declined", decidedAt: new Date(), copyRuleId: null })
-    .where(and(eq(S.copyRuleId, copyRuleId), eq(S.userId, userId)))
-    .returning();
-  if (!row) return;
-  const [rule] = await db.select().from(R).where(eq(R.id, row.ruleId)).limit(1);
-  const me = await userById(userId);
-  if (rule)
-    await notify(
-      row.ownerId,
-      row.id,
+  async decline(userId: number, shareId: number) {
+    const [row] = await db
+      .update(S)
+      .set({ status: "declined", decidedAt: new Date() })
+      .where(
+        and(eq(S.id, shareId), eq(S.userId, userId), eq(S.status, "pending")),
+      )
+      .returning();
+    if (!row) throw new AppError(404, INVITATION_NOT_FOUND);
+    await this.#tellOwner(
+      row,
+      userId,
+      "declined",
+      "They won't get your shared recurring entry. You can invite them again from Recurring → Share.",
+    );
+  }
+
+  /** The tagged user deletes their copy: the share becomes declined. */
+  async leave(userId: number, copyRuleId: number) {
+    const [row] = await db
+      .update(S)
+      .set({ status: "declined", decidedAt: new Date(), copyRuleId: null })
+      .where(and(eq(S.copyRuleId, copyRuleId), eq(S.userId, userId)))
+      .returning();
+    if (!row) return;
+    await this.#tellOwner(
+      row,
+      userId,
       "left",
-      `${me ? ownerLabel(me) : "Someone"} left "${await ruleTitle(rule)}"`,
       "They deleted their copy of your shared recurring entry.",
     );
-}
+  }
 
-/** Fields the owner controls on a copy; the tagged user can't edit them. */
-export const OWNER_FIELDS = [
-  "type",
-  "amount",
-  "frequency",
-  "startDate",
-  "endDate",
-  "note",
-] as const;
+  /**
+   * After the owner edited a rule: every accepted copy follows (schedule,
+   * label, pause/resume, share scaled with the amount) and its user is told
+   * what changed.
+   */
+  async syncOwnerEdit(
+    owner: Owner,
+    before: SelectRecurringRule,
+    after: SelectRecurringRule,
+  ) {
+    const shares = await liveSharesOfRuleQuery.execute({ ruleId: after.id });
+    if (!shares.length) return;
+    const restart = after.startDate !== before.startDate;
+    const statusChanged =
+      after.status !== before.status && after.status !== "completed";
+    const lines = ownerEditLines(before, after);
+    const title = await ruleTitle(before);
+    const who = ownerLabel(owner);
 
-/**
- * After the owner edited a rule: the change reaches every copy (schedule,
- * label, pause/resume, and shares scaled with the amount) and each tagged
- * user who accepted is told exactly what changed.
- */
-export async function syncOwnerEdit(
-  owner: Owner,
-  before: SelectRecurringRule,
-  after: SelectRecurringRule,
-) {
-  const shares = await db
-    .select()
-    .from(S)
-    .where(and(eq(S.ruleId, after.id), ne(S.status, "declined")));
-  if (!shares.length) return;
-  const restart = after.startDate !== before.startDate;
-  const statusChanged =
-    after.status !== before.status && after.status !== "completed";
-  const amountChanged = after.amount !== before.amount;
-  const lines: string[] = [];
-  if (after.frequency !== before.frequency)
-    lines.push(
-      `Repeats ${FREQ_TEXT[before.frequency]} → ${FREQ_TEXT[after.frequency]}`,
-    );
-  if (restart) lines.push(`Restarts from ${dateText(after.startDate)}`);
-  if (after.endDate !== before.endDate)
-    lines.push(
-      after.endDate
-        ? `Ends on ${dateText(after.endDate)}`
-        : "No end date any more",
-    );
-  if ((after.note ?? "") !== (before.note ?? ""))
-    lines.push(after.note ? `Renamed to "${after.note}"` : "Label removed");
-  if (statusChanged)
-    lines.push(
-      after.status === "paused"
-        ? "Paused: nothing is added until it's resumed"
-        : "Resumed",
-    );
+    for (const s of shares) {
+      const amount =
+        after.amount !== before.amount
+          ? scaledShare(s.amount, before.amount, after.amount)
+          : s.amount;
+      if (amount !== s.amount)
+        await db.update(S).set({ amount }).where(eq(S.id, s.id));
+      if (s.status !== "accepted" || !s.copyRuleId) continue;
+      await db
+        .update(R)
+        .set({
+          amount,
+          frequency: after.frequency,
+          endDate: after.endDate,
+          note: after.note,
+          ...(restart && {
+            startDate: after.startDate,
+            nextRunDate: after.startDate,
+          }),
+          ...(statusChanged && {
+            status: after.status,
+            pausedAt: after.status === "paused" ? new Date() : null,
+          }),
+        })
+        .where(and(eq(R.id, s.copyRuleId), eq(R.userId, s.userId)));
+      // A copy resumed after a pause catches up on what it missed.
+      if (statusChanged && after.status === "active")
+        await recurringService.runDue(s.userId);
+      const all =
+        amount !== s.amount
+          ? [
+              `Your share ${formatAmount(s.amount)} → ${formatAmount(amount)} (total ${formatAmount(before.amount)} → ${formatAmount(after.amount)})`,
+              ...lines,
+            ]
+          : lines;
+      if (all.length)
+        await notify(
+          s.userId,
+          s.id,
+          "edit",
+          `${who} changed "${title}"`,
+          `${all.join(". ")}.`,
+        );
+    }
+  }
 
-  const title = await ruleTitle(before);
-  const who = ownerLabel(owner);
-  for (const s of shares) {
-    const amount = amountChanged
-      ? Math.max(
-          1,
-          Math.round((s.amount * after.amount) / Math.max(1, before.amount)),
-        )
-      : s.amount;
-    if (amount !== s.amount)
-      await db.update(S).set({ amount }).where(eq(S.id, s.id));
-    if (s.status !== "accepted" || !s.copyRuleId) continue;
-    await db
-      .update(R)
-      .set({
-        amount,
-        frequency: after.frequency,
-        endDate: after.endDate,
-        note: after.note,
-        ...(restart && {
-          startDate: after.startDate,
-          nextRunDate: after.startDate,
-        }),
-        ...(statusChanged && {
-          status: after.status,
-          pausedAt: after.status === "paused" ? new Date() : null,
-        }),
-      })
-      .where(and(eq(R.id, s.copyRuleId), eq(R.userId, s.userId)));
-    const mine =
-      amount !== s.amount
-        ? [
-            `Your share ${formatAmount(s.amount)} → ${formatAmount(amount)} (total ${formatAmount(before.amount)} → ${formatAmount(after.amount)})`,
-          ]
-        : [];
-    // A copy resumed after a pause catches up on what it missed.
-    if (statusChanged && after.status === "active")
-      await recurringService.runDue(s.userId);
-    const all = [...mine, ...lines];
-    if (all.length)
-      await notify(
-        s.userId,
-        s.id,
-        "edit",
-        `${who} changed "${title}"`,
-        `${all.join(". ")}.`,
+  async #taggedPeople(owner: Owner, ids: number[]) {
+    const people = ids.length
+      ? await ownedPeopleQuery.execute({ userId: owner.id, ids })
+      : [];
+    if (people.length !== ids.length)
+      throw new AppError(400, "Person not found");
+    const untagged = people.find(
+      (x) => !x.linkedUserId || x.linkedUserId === owner.id,
+    );
+    if (untagged)
+      throw new AppError(
+        400,
+        `${untagged.name} isn't tagged with a username yet. Tag them on their page first.`,
       );
+    const blocking = new Set(
+      await splitTaggingService.blockedBy(
+        owner.id,
+        people.map((x) => x.linkedUserId!),
+      ),
+    );
+    const blocked = people.find((x) => blocking.has(x.linkedUserId!));
+    if (blocked)
+      throw new AppError(400, `${blocked.name} can't be shared with`);
+    return people;
+  }
+
+  async #copyCategory(
+    userId: number,
+    rule: SelectRecurringRule,
+    picked?: number,
+  ) {
+    if (picked) {
+      const cat = await categoryService.ofType(userId, picked, rule.type);
+      if (!cat.ok) throw new AppError(400, cat.message);
+      return picked;
+    }
+    if (rule.type !== "debit") throw new AppError(400, "Pick a category");
+    const match = await splitTaggingService.matchCategory(
+      db,
+      userId,
+      rule.categoryId,
+    );
+    return (
+      match?.categoryId ??
+      (await db.transaction((tx) =>
+        splitTaggingService.sharedCategoryId(tx, userId),
+      ))
+    );
+  }
+
+  /** Ends one share: a running copy pauses (theirs to resume or delete) and they're told why. */
+  async #end(
+    s: SelectRecurringShare,
+    owner: Owner,
+    title: string,
+    why: EndReason,
+  ) {
+    await db.transaction(async (tx) => {
+      if (s.copyRuleId)
+        await tx
+          .update(R)
+          .set({ status: "paused", pausedAt: new Date() })
+          .where(and(eq(R.id, s.copyRuleId), eq(R.status, "active")));
+      await tx.delete(S).where(eq(S.id, s.id));
+    });
+    if (s.status === "declined") return;
+    await notify(
+      s.userId,
+      s.id,
+      "ended",
+      `${ownerLabel(owner)} ${why === "deleted the rule" ? "deleted" : "stopped sharing"} "${title}"`,
+      s.status === "accepted"
+        ? "Your copy is paused and nothing more will be added. Resume or delete it in Recurring."
+        : "The invitation was withdrawn.",
+    );
+  }
+
+  async #tellOwner(
+    share: SelectRecurringShare,
+    userId: number,
+    event: "declined" | "left",
+    body: string,
+  ) {
+    const [rule] = await ruleQuery.execute({ id: share.ruleId });
+    if (!rule) return;
+    await notify(
+      share.ownerId,
+      share.id,
+      event,
+      `${await someone(userId)} ${event} "${await ruleTitle(rule)}"`,
+      body,
+    );
   }
 }
+
+export const recurringShareService = new RecurringShareService();

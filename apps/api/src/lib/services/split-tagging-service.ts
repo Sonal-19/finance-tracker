@@ -1,6 +1,7 @@
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type Executor, type TX } from "$/db";
+import { anyOf, p } from "$/db/prepared";
 import {
   categoriesTable as C,
   sharedSplitPrefsTable as PREFS,
@@ -19,8 +20,6 @@ import type { SplitDecision } from "$/lib/validations/split-validations";
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
-
-const p = (name: string) => sql.placeholder(name);
 
 export const SHARED_CATEGORY = {
   name: "Shared expenses",
@@ -99,6 +98,18 @@ const sharedWithQuery = db
   .where(eq(peopleTable.linkedUserId, p("userId")))
   .orderBy(desc(splitsTable.date), desc(splitsTable.id))
   .prepare("tagging_shared_with");
+
+/** Which of these users blocked the owner. */
+const blockedByQuery = db
+  .select({ id: userBlocksTable.userId })
+  .from(userBlocksTable)
+  .where(
+    and(
+      eq(userBlocksTable.blockedUserId, p("ownerId")),
+      anyOf(userBlocksTable.userId, "ids"),
+    ),
+  )
+  .prepare("tagging_blocked_by");
 
 /** A split this user is tagged on. */
 const taggedSplitQuery = db
@@ -238,15 +249,7 @@ class SplitTaggingService {
   /** Which of `linkedIds` have blocked `ownerId` from tagging them. */
   async blockedBy(ownerId: number, linkedIds: number[]) {
     if (!linkedIds.length) return [];
-    const rows = await db
-      .select({ id: userBlocksTable.userId })
-      .from(userBlocksTable)
-      .where(
-        and(
-          eq(userBlocksTable.blockedUserId, ownerId),
-          inArray(userBlocksTable.userId, linkedIds),
-        ),
-      );
+    const rows = await blockedByQuery.execute({ ownerId, ids: linkedIds });
     return rows.map((r) => r.id);
   }
 

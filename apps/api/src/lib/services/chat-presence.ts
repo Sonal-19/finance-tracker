@@ -1,5 +1,6 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, or, type Placeholder, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { anyOf, p, param } from "$/db/prepared";
 import {
   chatMessageHidesTable,
   chatMessagesTable,
@@ -20,6 +21,47 @@ import { userConfigService } from "./user-config-service";
 // privacy switches work both ways, like WhatsApp: whoever hides theirs
 // doesn't see anyone else's either.
 
+const saveLastSeenQuery = db
+  .insert(chatPresenceTable)
+  .values({ userId: param<number>("userId"), lastSeenAt: param<Date>("at") })
+  .onConflictDoUpdate({
+    target: chatPresenceTable.userId,
+    set: { lastSeenAt: sql`excluded.last_seen_at` },
+  })
+  .prepare("chat_save_last_seen");
+
+const directRoomsQuery = db
+  .select({ lo: chatRoomsTable.userLo, hi: chatRoomsTable.userHi })
+  .from(chatRoomsTable)
+  .where(
+    or(
+      eq(chatRoomsTable.userLo, p("userId")),
+      eq(chatRoomsTable.userHi, p("userId")),
+    ),
+  )
+  .prepare("chat_direct_rooms");
+
+const lastSeenQuery = db
+  .select()
+  .from(chatPresenceTable)
+  .where(anyOf(chatPresenceTable.userId, "ids"))
+  .prepare("chat_last_seen");
+
+const readsQuery = db
+  .select({
+    userId: chatReadsTable.userId,
+    read: chatReadsTable.lastReadId,
+    delivered: chatReadsTable.deliveredId,
+  })
+  .from(chatReadsTable)
+  .where(
+    and(
+      eq(chatReadsTable.roomId, p("roomId")),
+      anyOf(chatReadsTable.userId, "ids"),
+    ),
+  )
+  .prepare("chat_reads");
+
 const SAVE_EVERY_MS = 60_000;
 const saved = new Map<number, number>();
 
@@ -27,14 +69,7 @@ async function saveLastSeen(userId: number, force = false) {
   const now = Date.now();
   if (!force && now - (saved.get(userId) ?? 0) < SAVE_EVERY_MS) return;
   saved.set(userId, now);
-  const at = new Date(now);
-  await db
-    .insert(chatPresenceTable)
-    .values({ userId, lastSeenAt: at })
-    .onConflictDoUpdate({
-      target: chatPresenceTable.userId,
-      set: { lastSeenAt: at },
-    });
+  await saveLastSeenQuery.execute({ userId, at: new Date(now) });
 }
 
 const showsPresence = async (userId: number) =>
@@ -56,12 +91,7 @@ export function socketClosed(userId: number) {
 
 /** Everyone with a direct chat with this user. */
 async function directPartners(userId: number) {
-  const rows = await db
-    .select({ lo: chatRoomsTable.userLo, hi: chatRoomsTable.userHi })
-    .from(chatRoomsTable)
-    .where(
-      or(eq(chatRoomsTable.userLo, userId), eq(chatRoomsTable.userHi, userId)),
-    );
+  const rows = await directRoomsQuery.execute({ userId });
   return rows.map((r) => (r.lo === userId ? r.hi! : r.lo!));
 }
 
@@ -88,12 +118,7 @@ export async function presenceOf(
   for (const id of others) if (await showsPresence(id)) visible.push(id);
   if (!visible.length) return [];
   const away = visible.filter((id) => !chatHub.present(id));
-  const seen = away.length
-    ? await db
-        .select()
-        .from(chatPresenceTable)
-        .where(inArray(chatPresenceTable.userId, away))
-    : [];
+  const seen = away.length ? await lastSeenQuery.execute({ ids: away }) : [];
   return visible.map((id) => {
     const online = chatHub.present(id);
     return {
@@ -129,19 +154,7 @@ export async function receipts(
 ) {
   const others = memberIds.filter((m) => m !== viewerId);
   if (!others.length) return { delivered: 0, seen: 0 };
-  const rows = await db
-    .select({
-      userId: chatReadsTable.userId,
-      read: chatReadsTable.lastReadId,
-      delivered: chatReadsTable.deliveredId,
-    })
-    .from(chatReadsTable)
-    .where(
-      and(
-        eq(chatReadsTable.roomId, roomId),
-        inArray(chatReadsTable.userId, others),
-      ),
-    );
+  const rows = await readsQuery.execute({ roomId, ids: others });
   const of = (id: number) => rows.find((r) => r.userId === id);
   const delivered = Math.min(
     ...others.map((id) => {
@@ -189,46 +202,52 @@ export async function markDelivered(
 
 /* ============================ unread ============================ */
 
-/** Rooms with messages this user hasn't read, newest first: the floating
- * "new messages" button. Cheap enough to run every minute per open tab. */
 /** Messages `viewerId` hasn't deleted for themselves ("delete for me").
  * Spelled with the table name: drizzle drops the prefix inside sql`` in a
  * single-table select, which would bind the subquery's own column. */
-export const notHiddenFor = (viewerId: number) =>
+export const notHiddenFor = (viewerId: number | Placeholder) =>
   sql`not exists (select 1 from ${chatMessageHidesTable} h where h.message_id = "chat_messages"."id" and h.user_id = ${viewerId})`;
 
+/** Rooms with messages this user hasn't read, newest first: the floating
+ * "new messages" button. Cheap enough to run every minute per open tab. */
 export async function unreadSummary(userId: number) {
-  const R = chatRoomsTable;
-  const M = chatMessagesTable;
-  const C = chatReadsTable;
-  const rows = await db
-    .select({
-      room: R,
-      n: sql<number>`count(*)::int`,
-      maxId: sql<number>`max(${M.id})`,
-      lastAt: sql<string>`max(${M.createdAt})`,
-    })
-    .from(R)
-    .innerJoin(M, eq(M.roomId, R.id))
-    .leftJoin(C, and(eq(C.roomId, R.id), eq(C.userId, userId)))
-    .where(
-      and(
-        or(
-          eq(R.userLo, userId),
-          eq(R.userHi, userId),
-          sql`${R.groupId} in (select g.id from ${splitGroupsTable} g where g.user_id = ${userId}
-            union select m.group_id from ${splitGroupMembersTable} m join ${peopleTable} p on p.id = m.person_id where p.linked_user_id = ${userId})`,
-        ),
-        sql`${M.id} > coalesce(${C.lastReadId}, 0)`,
-        sql`${M.senderId} is distinct from ${userId}`,
-        notHiddenFor(userId),
-      ),
-    )
-    .groupBy(R.id)
-    .orderBy(sql`max(${M.createdAt}) desc`);
+  const rows = await unreadQuery.execute({ userId });
   return rows.map((r) => ({
     room: r.room as SelectChatRoom,
     n: r.n,
     maxId: Number(r.maxId),
   }));
 }
+
+const unreadQuery = db
+  .select({
+    room: chatRoomsTable,
+    n: sql<number>`count(*)::int`,
+    maxId: sql<number>`max(${chatMessagesTable.id})`,
+    lastAt: sql<string>`max(${chatMessagesTable.createdAt})`,
+  })
+  .from(chatRoomsTable)
+  .innerJoin(chatMessagesTable, eq(chatMessagesTable.roomId, chatRoomsTable.id))
+  .leftJoin(
+    chatReadsTable,
+    and(
+      eq(chatReadsTable.roomId, chatRoomsTable.id),
+      eq(chatReadsTable.userId, p("userId")),
+    ),
+  )
+  .where(
+    and(
+      or(
+        eq(chatRoomsTable.userLo, p("userId")),
+        eq(chatRoomsTable.userHi, p("userId")),
+        sql`${chatRoomsTable.groupId} in (select g.id from ${splitGroupsTable} g where g.user_id = ${p("userId")}
+          union select m.group_id from ${splitGroupMembersTable} m join ${peopleTable} p on p.id = m.person_id where p.linked_user_id = ${p("userId")})`,
+      ),
+      sql`${chatMessagesTable.id} > coalesce(${chatReadsTable.lastReadId}, 0)`,
+      sql`${chatMessagesTable.senderId} is distinct from ${p("userId")}`,
+      notHiddenFor(p("userId")),
+    ),
+  )
+  .groupBy(chatRoomsTable.id)
+  .orderBy(sql`max(${chatMessagesTable.createdAt}) desc`)
+  .prepare("chat_unread_summary");

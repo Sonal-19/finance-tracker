@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, type Executor } from "$/db";
+import { p } from "$/db/prepared";
 import {
   accountsTable as A,
   recurringRulesTable as R,
@@ -14,7 +15,6 @@ import type {
   UpdateAccount,
 } from "$/lib/validations/account-validations";
 
-const p = (name: string) => sql.placeholder(name);
 const DUPLICATE = "You already have an account with this name";
 const NOT_FOUND = "Account not found";
 
@@ -66,6 +66,15 @@ const totalBalanceQuery = db
   .where(and(eq(A.userId, p("userId")), eq(A.status, "active")))
   .prepare("account_total_balance");
 
+/** The default one, else the oldest active one. */
+const defaultQuery = db
+  .select({ id: A.id })
+  .from(A)
+  .where(and(eq(A.userId, p("userId")), eq(A.status, "active")))
+  .orderBy(...byDefaultFirst)
+  .limit(1)
+  .prepare("account_default");
+
 const ownedQuery = db.query.accountsTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
   .prepare("account_owned");
@@ -106,12 +115,15 @@ class AccountService {
 
   /** The user's default account, else their oldest active one (defaults created if none). */
   async defaultId(userId: number, ex: Executor = db) {
-    const [row] = await ex
-      .select({ id: A.id })
-      .from(A)
-      .where(and(eq(A.userId, userId), eq(A.status, "active")))
-      .orderBy(...byDefaultFirst)
-      .limit(1);
+    const [row] =
+      ex === db
+        ? await defaultQuery.execute({ userId })
+        : await ex
+            .select({ id: A.id })
+            .from(A)
+            .where(and(eq(A.userId, userId), eq(A.status, "active")))
+            .orderBy(...byDefaultFirst)
+            .limit(1);
     return row?.id ?? (await this.seedDefaults(ex, userId))[0]!.id;
   }
 

@@ -10,6 +10,7 @@ import { USERNAME_PATTERN } from "$/lib/services/username-service";
 import { tEnum } from "$/lib/utils/schema";
 import {
   SHARE_FORMATS,
+  SHARE_QR_STYLES,
   SHARE_TEMPLATES,
   SHARE_VISIBILITY,
 } from "$/lib/utils/share";
@@ -84,6 +85,7 @@ export const UpdateUserConfigSchema = t.Object({
       t.Object({
         FORMAT: tEnum(SHARE_FORMATS),
         TEMPLATE: tEnum(SHARE_TEMPLATES),
+        QR: tEnum(SHARE_QR_STYLES),
         AMOUNT: tEnum(SHARE_VISIBILITY),
         NOTE: tEnum(SHARE_VISIBILITY),
         CATEGORY: tEnum(SHARE_VISIBILITY),

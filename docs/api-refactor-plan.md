@@ -31,7 +31,7 @@ Order: smallest and hottest first, so the pattern settles before the big ones.
 1. ~~books, accounts + transfers, budgets, goals, events~~
 2. ~~transactions~~ (filtered listing stays built per call: too many filter shapes to prepare; get / clientId lookups are prepared)
 3. ~~reports, recurring, reminders + notifications~~
-4. ~~splits~~; shared recurring (`recurring-share-service.ts`, still plain functions)
+4. ~~splits~~; ~~shared recurring~~ (`recurringShareService`, see `docs/optimization-plan.md`)
 5. ~~shares + person shares (public), chat, attachments, receipts~~
 6. ~~auth, profile, passkeys, push, admin, system config~~
 

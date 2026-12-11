@@ -2,8 +2,10 @@ import { SectionCard } from "@/components/app/section-card";
 import { Segmented } from "@/components/common/segmented";
 import { useSaveUserConfig, useUserConfig } from "@/hooks/use-user-config";
 import {
+  QR_STYLE_LABEL,
   SHARE_FIELD_LABEL,
   SHARE_FIELDS,
+  SHARE_QR_STYLES,
   type ShareFormat,
   type ShareTemplate,
   sendsPhoto,
@@ -20,6 +22,10 @@ const TEMPLATES: { value: ShareTemplate; label: string }[] = [
   { value: "dark", label: "Dark" },
   { value: "amoled", label: "AMOLED" },
 ];
+const QR_STYLES = SHARE_QR_STYLES.map((value) => ({
+  value,
+  label: QR_STYLE_LABEL[value],
+}));
 const SHOWN = [
   { value: "shown" as const, label: "Show" },
   { value: "hidden" as const, label: "Hide" },
@@ -59,6 +65,19 @@ export function SharingCard() {
               value={s.TEMPLATE}
               onChange={(v) => save.mutate({ SHARE: { TEMPLATE: v } })}
               options={TEMPLATES}
+            />
+          </Choice>
+        ) : null}
+        {sendsPhoto(s.FORMAT) ? (
+          <Choice
+            title="QR code style"
+            sub="How QR codes on the picture are drawn, with the owl in the middle."
+          >
+            <Segmented
+              size="sm"
+              value={s.QR ?? "dots"}
+              onChange={(v) => save.mutate({ SHARE: { QR: v } })}
+              options={QR_STYLES}
             />
           </Choice>
         ) : null}

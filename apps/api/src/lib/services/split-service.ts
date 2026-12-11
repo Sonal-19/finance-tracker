@@ -1,5 +1,6 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, type TX } from "$/db";
+import { anyOf, p, variants } from "$/db/prepared";
 import {
   attachmentsTable,
   categoriesTable,
@@ -122,7 +123,6 @@ export function computeShares(
   };
 }
 
-const p = (name: string) => sql.placeholder(name);
 const NOT_FOUND = "Split not found";
 
 const getQuery = db.query.splitsTable
@@ -136,6 +136,64 @@ const byClientIdQuery = db.query.splitsTable
 const sourceTxnQuery = db.query.transactionsTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
   .prepare("split_source_txn");
+
+const listQuery = variants((shape: "all" | "group") =>
+  db
+    .select()
+    .from(S)
+    .where(
+      and(
+        eq(S.userId, p("userId")),
+        shape === "group" ? eq(S.groupId, p("groupId")) : undefined,
+      ),
+    )
+    .orderBy(desc(S.date), desc(S.id))
+    .limit(p("limit"))
+    .prepare(`split_list_${shape}`),
+);
+
+const sharesQuery = db
+  .select({
+    splitId: SS.splitId,
+    personId: SS.personId,
+    amount: SS.amount,
+    value: SS.value,
+    name: peopleTable.name,
+  })
+  .from(SS)
+  .leftJoin(peopleTable, eq(peopleTable.id, SS.personId))
+  .where(anyOf(SS.splitId, "ids"))
+  .orderBy(SS.id)
+  .prepare("split_shares");
+
+const groupsQuery = db
+  .select()
+  .from(splitGroupsTable)
+  .where(anyOf(splitGroupsTable.id, "ids"))
+  .prepare("split_groups_by_ids");
+
+const categoriesQuery = db
+  .select()
+  .from(categoriesTable)
+  .where(anyOf(categoriesTable.id, "ids"))
+  .prepare("split_categories_by_ids");
+
+const openDisputesQuery = db
+  .select({
+    splitId: splitDisputesTable.splitId,
+    userId: splitDisputesTable.userId,
+    name: usersTable.name,
+    reason: splitDisputesTable.reason,
+  })
+  .from(splitDisputesTable)
+  .innerJoin(usersTable, eq(usersTable.id, splitDisputesTable.userId))
+  .where(
+    and(
+      anyOf(splitDisputesTable.splitId, "ids"),
+      eq(splitDisputesTable.status, "open"),
+    ),
+  )
+  .prepare("split_open_disputes");
 
 const unique = <V>(xs: (V | null | undefined)[]) => [
   ...new Set(xs.filter((x): x is V => x != null)),
@@ -203,46 +261,11 @@ class SplitService {
     const groupIds = unique(rows.map((r) => r.groupId));
     const catIds = unique(rows.map((r) => r.categoryId));
     const [shares, payers, groups, cats, disputes] = await Promise.all([
-      db
-        .select({
-          splitId: SS.splitId,
-          personId: SS.personId,
-          amount: SS.amount,
-          value: SS.value,
-          name: peopleTable.name,
-        })
-        .from(SS)
-        .leftJoin(peopleTable, eq(peopleTable.id, SS.personId))
-        .where(inArray(SS.splitId, ids))
-        .orderBy(SS.id),
+      sharesQuery.execute({ ids }),
       peopleService.owned(userId, unique(rows.map((r) => r.paidByPersonId))),
-      groupIds.length
-        ? db
-            .select()
-            .from(splitGroupsTable)
-            .where(inArray(splitGroupsTable.id, groupIds))
-        : [],
-      catIds.length
-        ? db
-            .select()
-            .from(categoriesTable)
-            .where(inArray(categoriesTable.id, catIds))
-        : [],
-      db
-        .select({
-          splitId: splitDisputesTable.splitId,
-          userId: splitDisputesTable.userId,
-          name: usersTable.name,
-          reason: splitDisputesTable.reason,
-        })
-        .from(splitDisputesTable)
-        .innerJoin(usersTable, eq(usersTable.id, splitDisputesTable.userId))
-        .where(
-          and(
-            inArray(splitDisputesTable.splitId, ids),
-            eq(splitDisputesTable.status, "open"),
-          ),
-        ),
+      groupIds.length ? groupsQuery.execute({ ids: groupIds }) : [],
+      catIds.length ? categoriesQuery.execute({ ids: catIds }) : [],
+      openDisputesQuery.execute({ ids }),
     ]);
 
     return rows.map((r) => {
@@ -321,14 +344,11 @@ class SplitService {
   }
 
   async list(userId: number, { groupId, limit = 50 }: ListSplitsQuery) {
-    const rows = await db
-      .select()
-      .from(S)
-      .where(
-        and(eq(S.userId, userId), groupId ? eq(S.groupId, groupId) : undefined),
-      )
-      .orderBy(desc(S.date), desc(S.id))
-      .limit(limit);
+    const rows = await listQuery(groupId ? "group" : "all").execute({
+      userId,
+      groupId,
+      limit,
+    });
     return this.hydrate(userId, rows);
   }
 

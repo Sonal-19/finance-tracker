@@ -1,5 +1,6 @@
-import { and, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
+import { p, variants } from "$/db/prepared";
 import {
   peopleTable as P,
   splitsTable as S,
@@ -7,8 +8,6 @@ import {
   settlementsTable as ST,
 } from "$/db/schema";
 import { amountOf } from "$/lib/utils/money";
-
-const p = (name: string) => sql.placeholder(name);
 
 export type Balance = {
   owedToMe: number;
@@ -79,50 +78,70 @@ const linkedPeopleQuery = db
   .where(and(eq(P.userId, p("userId")), isNotNull(P.linkedUserId)))
   .prepare("balance_linked_people");
 
+type GroupShape = "all" | "group";
+const inGroup = (
+  shape: GroupShape,
+  col: typeof S.groupId | typeof ST.groupId,
+) => (shape === "group" ? eq(col, p("groupId")) : undefined);
+
+/** The user paid: each person's share is owed to the user. */
+const owedToUserQuery = variants((shape: GroupShape) =>
+  db
+    .select({ personId: SS.personId, total: sum })
+    .from(SS)
+    .innerJoin(S, eq(S.id, SS.splitId))
+    .where(
+      and(
+        eq(S.userId, p("userId")),
+        isNull(S.paidByPersonId),
+        isNotNull(SS.personId),
+        inGroup(shape, S.groupId),
+      ),
+    )
+    .groupBy(SS.personId)
+    .prepare(`balance_owed_to_user_${shape}`),
+);
+
+/** A person paid: the user's own share is owed to them. */
+const owedByUserQuery = variants((shape: GroupShape) =>
+  db
+    .select({ personId: S.paidByPersonId, total: sum })
+    .from(SS)
+    .innerJoin(S, eq(S.id, SS.splitId))
+    .where(
+      and(
+        eq(S.userId, p("userId")),
+        isNotNull(S.paidByPersonId),
+        isNull(SS.personId),
+        inGroup(shape, S.groupId),
+      ),
+    )
+    .groupBy(S.paidByPersonId)
+    .prepare(`balance_owed_by_user_${shape}`),
+);
+
+const settledQuery = variants((shape: GroupShape) =>
+  db
+    .select({
+      personId: ST.personId,
+      direction: ST.direction,
+      total: sql<string>`sum(${ST.amount})`,
+    })
+    .from(ST)
+    .where(and(eq(ST.userId, p("userId")), inGroup(shape, ST.groupId)))
+    .groupBy(ST.personId, ST.direction)
+    .prepare(`balance_settled_${shape}`),
+);
+
 class SplitBalanceService {
   /** Per-person balances between the user and each person, optionally within one group. */
   async ofPeople(userId: number, groupId?: number) {
-    const inGroup = (
-      col: typeof S.groupId | typeof ST.groupId,
-    ): SQL | undefined => (groupId ? eq(col, groupId) : undefined);
+    const shape = groupId ? "group" : "all";
+    const args = { userId, groupId };
     const [owed, owe, settled] = await Promise.all([
-      // User paid → each person's share is owed to the user.
-      db
-        .select({ personId: SS.personId, total: sum })
-        .from(SS)
-        .innerJoin(S, eq(S.id, SS.splitId))
-        .where(
-          and(
-            eq(S.userId, userId),
-            isNull(S.paidByPersonId),
-            isNotNull(SS.personId),
-            inGroup(S.groupId),
-          ),
-        )
-        .groupBy(SS.personId),
-      // A person paid → the user's own share is owed to them.
-      db
-        .select({ personId: S.paidByPersonId, total: sum })
-        .from(SS)
-        .innerJoin(S, eq(S.id, SS.splitId))
-        .where(
-          and(
-            eq(S.userId, userId),
-            isNotNull(S.paidByPersonId),
-            isNull(SS.personId),
-            inGroup(S.groupId),
-          ),
-        )
-        .groupBy(S.paidByPersonId),
-      db
-        .select({
-          personId: ST.personId,
-          direction: ST.direction,
-          total: sql<string>`sum(${ST.amount})`,
-        })
-        .from(ST)
-        .where(and(eq(ST.userId, userId), inGroup(ST.groupId)))
-        .groupBy(ST.personId, ST.direction),
+      owedToUserQuery(shape).execute(args),
+      owedByUserQuery(shape).execute(args),
+      settledQuery(shape).execute(args),
     ]);
     const { map, get } = tally();
     for (const r of owed)
