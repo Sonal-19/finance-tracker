@@ -6,6 +6,7 @@ import { ALLOWED_ORIGIN_HOSTS, IS_PROD, PORT } from "./env";
 import { errorHandler } from "./lib/errors";
 import { attachmentService } from "./lib/services/attachment-service";
 import { coreAuthService } from "./lib/services/core-auth-service";
+import { mailService } from "./lib/services/mail-service";
 import { recurringService } from "./lib/services/recurring-service";
 import { reminderService } from "./lib/services/reminder-service";
 import { systemConfigService } from "./lib/services/system-config-service";
@@ -40,6 +41,7 @@ connectionTest().then(async (res) => {
     recurringService.startSchedule();
     reminderService.start();
     attachmentService.startSweep();
+    void mailService.verify();
     app.listen(PORT);
     console.info(`ENV is ${process.env.NODE_ENV}`);
     console.info(

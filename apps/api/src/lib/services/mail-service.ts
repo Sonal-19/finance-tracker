@@ -15,6 +15,20 @@ class MailService {
     return !!this.#transport;
   }
 
+  /** Startup check: logs whether the SMTP login works, never throws. */
+  async verify() {
+    if (!this.#transport) {
+      if (IS_PROD) console.error("[mail] SMTP is not configured; emails off");
+      return;
+    }
+    try {
+      await this.#transport.verify();
+      console.info(`[mail] SMTP ready (${SMTP.host}:${SMTP.port})`);
+    } catch (error) {
+      console.error("[mail] SMTP login failed", error);
+    }
+  }
+
   /** Returns false when the email could not be sent. In dev without SMTP it logs instead. */
   async send(to: string, subject: string, text: string, html?: string) {
     if (!this.#transport) {
