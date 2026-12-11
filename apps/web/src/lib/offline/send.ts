@@ -73,13 +73,18 @@ export async function send(op: Op): Promise<OpData | null> {
         call(api.transactions({ id: target(op.id) }).delete()),
       );
       return null;
-    case "txn.files": {
+    case "txn.files":
+    case "settlement.files": {
       const id = target(op.id);
       const left = [...op.files];
       while (left.length) {
         try {
           await call(
-            api.attachments.post({ transactionId: id, file: left[0]! }),
+            api.attachments.post(
+              op.kind === "txn.files"
+                ? { transactionId: id, file: left[0]! }
+                : { settlementId: id, file: left[0]! },
+            ),
           );
         } catch (e) {
           if (e instanceof ApiError && e.isNetwork) {
@@ -150,7 +155,9 @@ export async function send(op: Op): Promise<OpData | null> {
         api.settlements.post({ ...op.body, clientId: op.opId }),
       );
       if (data?.id) mapId(op.tempId, data.id);
-      return null;
+      return data?.id && op.files?.length
+        ? { kind: "settlement.files", id: data.id, files: op.files }
+        : null;
     }
     case "settlement.delete":
       await ignore404(() =>

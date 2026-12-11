@@ -1,6 +1,7 @@
 import { HandCoins, Receipt, Trash2 } from "lucide-react";
 import { ActionRow } from "@/components/common/action-row";
 import { Button } from "@/components/ui/button";
+import { attachmentUrl } from "@/hooks/use-attachments";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -21,12 +22,14 @@ export function SettlementRow({
     amount: number;
     note: string | null;
     recordedBy: "me" | "them";
+    attachments?: { id: number; v: string }[];
   };
   onDelete: () => void;
 }) {
   const title =
     st.direction === "received" ? `${first} paid you` : `You paid ${first}`;
   const mine = st.recordedBy === "me";
+  const shot = st.attachments?.[0];
   return (
     <ActionRow
       title={title}
@@ -57,6 +60,21 @@ export function SettlementRow({
               .join(" · ")}
           </p>
         </div>
+        {shot && (
+          <a
+            href={attachmentUrl(shot.id, shot.v)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open payment screenshot"
+            className="shrink-0"
+          >
+            <img
+              src={attachmentUrl(shot.id, shot.v)}
+              alt=""
+              className="size-10 rounded-md border object-cover"
+            />
+          </a>
+        )}
         <span className="tabular font-semibold">{formatAmount(st.amount)}</span>
         {mine && (
           <Button

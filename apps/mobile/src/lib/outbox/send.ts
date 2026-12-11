@@ -115,8 +115,8 @@ export async function send(op: Op): Promise<number | null> {
  * which the server keeps (a PDF stored as `<uuid>--<name>.pdf` goes up
  * under its real name). */
 async function upload(
-  transactionId: number,
-  op: { uri: string; name: string; type: string },
+  targetId: number,
+  op: { uri: string; name: string; type: string; settlement?: true },
 ) {
   if (!FtUpload) throw new ApiError("Attachments need the phone app", 400);
   const token = currentToken();
@@ -128,7 +128,9 @@ async function upload(
         ...APP_HEADERS,
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      { transactionId: String(transactionId) },
+      op.settlement
+        ? { settlementId: String(targetId) }
+        : { transactionId: String(targetId) },
       op.uri,
       op.name,
       op.type,
@@ -137,7 +139,7 @@ async function upload(
     throw new ApiError("You're offline. This needs a connection.", 0);
   }
   if (res.status >= 200 && res.status < 300) return;
-  // The transaction is gone: nothing to attach to, drop the photo.
+  // The transaction (or payment) is gone: nothing to attach to, drop the photo.
   if (res.status === 404) {
     FtReceipts?.removeReceiptImage(op.uri);
     return;

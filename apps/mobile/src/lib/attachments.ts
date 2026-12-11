@@ -46,7 +46,7 @@ export function usePendingAttachments(txnId: number) {
   return useMemo(
     () =>
       ops.flatMap((o) =>
-        o.kind === "attach.add" && o.txnId === txnId
+        o.kind === "attach.add" && !o.settlement && o.txnId === txnId
           ? [{ opId: o.opId, uri: o.uri, status: o.status }]
           : [],
       ),

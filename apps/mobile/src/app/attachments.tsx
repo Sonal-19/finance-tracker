@@ -53,15 +53,21 @@ function Page({ a, w, h }: { a: Attachment; w: number; h: number }) {
 
 /**
  * A transaction's photos, full screen on black: swipe between them, pinch
- * to zoom, remove. Params: `txnId`, `start` (index among the photos).
+ * to zoom, remove. Params: `txnId`, `start` (index among the photos); or
+ * `photo` (one attachment as JSON, e.g. a payment screenshot), view only.
  */
 export default function AttachmentsViewer() {
-  const p = useLocalSearchParams<{ txnId: string; start?: string }>();
-  const txnId = Number(p.txnId);
+  const p = useLocalSearchParams<{
+    txnId?: string;
+    start?: string;
+    photo?: string;
+  }>();
+  const single = p.photo ? (JSON.parse(p.photo) as Attachment) : null;
+  const txnId = single ? 0 : Number(p.txnId);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const q = useAttachments(txnId);
-  const photos = (q.data ?? []).filter(isImage);
+  const photos = single ? [single] : (q.data ?? []).filter(isImage);
   const [index, setIndex] = useState(Number(p.start) || 0);
   const del = useDeleteAttachment(txnId);
   const current = photos[Math.min(index, photos.length - 1)];
@@ -99,7 +105,7 @@ export default function AttachmentsViewer() {
         <Text style={styles.counter}>
           {photos.length > 1 ? `${index + 1} of ${photos.length}` : ""}
         </Text>
-        {current ? (
+        {current && !single ? (
           <View style={styles.actions}>
             {canCrop ? (
               <Pressable
@@ -129,7 +135,8 @@ export default function AttachmentsViewer() {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.round} />
+          // Keeps the counter centred; nothing to press here.
+          <View style={[styles.round, { backgroundColor: "transparent" }]} />
         )}
       </View>
       {current ? (

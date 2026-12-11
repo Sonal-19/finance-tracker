@@ -1,5 +1,7 @@
 import { useSelector } from "@tanstack/react-form";
-import { useState } from "react";
+import { ImagePlus, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   isSettleReady,
   type SettleFormValues,
@@ -10,6 +12,8 @@ import {
 } from "@/_definitions/settlement.z";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
+import { Button } from "@/components/ui/button";
+import { MAX_ATTACHMENT_BYTES } from "@/hooks/use-attachments";
 import { useAddSettlement } from "@/hooks/use-splits";
 import { formatAmount, fromAmount, todayStr } from "@/lib/format";
 import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
@@ -75,6 +79,7 @@ function SettleForm({
   onClose: () => void;
 }) {
   const add = useAddSettlement();
+  const [shot, setShot] = useState<File | null>(null);
   const form = useAppForm({
     defaultValues: {
       direction: target.net < 0 ? "paid" : "received",
@@ -87,7 +92,10 @@ function SettleForm({
     } as SettleFormValues,
     onSubmit: async ({ value }) => {
       try {
-        await add.mutateAsync(toSettlementPayload(value, target));
+        await add.mutateAsync({
+          ...toSettlementPayload(value, target),
+          files: shot ? [shot] : [],
+        });
       } catch {
         return; // the mutation's onError already told the user
       }
@@ -145,6 +153,7 @@ function SettleForm({
           />
         )}
       </form.AppField>
+      <ScreenshotField file={shot} onChange={setShot} />
       <form.AppForm>
         <form.SubmitButton
           size="lg"
@@ -156,5 +165,75 @@ function SettleForm({
         </form.SubmitButton>
       </form.AppForm>
     </form>
+  );
+}
+
+/** Screenshots are images; the server re-encodes them to WebP. */
+const SHOT_ACCEPT = "image/jpeg,image/png,image/webp";
+
+/** Optional proof of the payment (a UPI app's screenshot), uploaded with it. */
+function ScreenshotField({
+  file,
+  onChange,
+}: {
+  file: File | null;
+  onChange: (f: File | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Payment screenshot (optional)</p>
+      <input
+        ref={input}
+        type="file"
+        accept={SHOT_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          if (f.size > MAX_ATTACHMENT_BYTES)
+            return void toast.error("Files can be up to 10 MB");
+          onChange(f);
+        }}
+      />
+      {file && preview ? (
+        <div className="flex items-center gap-3 rounded-xl border bg-card p-2">
+          <img
+            src={preview}
+            alt="Payment screenshot"
+            className="size-14 rounded-lg object-cover"
+          />
+          <p className="min-w-0 flex-1 truncate text-sm">{file.name}</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Remove screenshot"
+            onClick={() => onChange(null)}
+          >
+            <X />
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full border-dashed"
+          onClick={() => input.current?.click()}
+        >
+          <ImagePlus />
+          Add screenshot
+        </Button>
+      )}
+    </div>
   );
 }

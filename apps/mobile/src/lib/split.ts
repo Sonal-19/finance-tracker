@@ -125,6 +125,19 @@ export function useDeletePerson() {
   });
 }
 
+/** Removes a payment the user recorded (needs a connection). */
+export function useDeleteSettlement() {
+  const refetch = useRefetchSplits();
+  return useMutation({
+    mutationFn: (id: number) => call(api.settlements({ id }).delete()),
+    onSuccess: () => {
+      haptic("success");
+      return refetch();
+    },
+    onError: onError("Couldn't remove the payment"),
+  });
+}
+
 /** "Owes you ₹500" / "You owe ₹200" / "Settled up". */
 export function balanceText(net: number) {
   if (Math.abs(net) < 1) return "Settled up";

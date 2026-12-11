@@ -1,8 +1,10 @@
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, Text, View } from "react-native";
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
+import { SymbolView } from "@/components/symbol";
 import { Card, Field, SheetHeader, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
@@ -12,8 +14,10 @@ import {
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSettlement } from "@/lib/outbox";
+import { useIsGuest } from "@/lib/session";
 import { balanceText, usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { FtReceipts } from "../../modules/ft-native";
 
 /**
  * Record a payment with one person: they paid you, or you paid them.
@@ -31,6 +35,41 @@ export default function SettleScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [filled, setFilled] = useState(false);
+  // Files need an account (they are uploaded to it).
+  const guest = useIsGuest();
+  /** A picked screenshot of the payment (a local JPEG), optional. */
+  const [shot, setShotState] = useState<string | null>(null);
+  /** The same file for the unmount cleanup (state there is stale). */
+  const shotRef = useRef<string | null>(null);
+  const setShot = (uri: string | null) => {
+    shotRef.current = uri;
+    setShotState(uri);
+  };
+  const saved = useRef(false);
+  // Dismissed without saving: the picked copy isn't needed any more.
+  useEffect(
+    () => () => {
+      if (!saved.current && shotRef.current)
+        FtReceipts?.removeReceiptImage(shotRef.current);
+    },
+    [],
+  );
+  const pickShot = async () => {
+    if (!FtReceipts) return Alert.alert("Screenshots need the phone app");
+    haptic("tap");
+    try {
+      const img = await FtReceipts.pickPhoto();
+      if (!img) return;
+      if (shot) FtReceipts.removeReceiptImage(shot);
+      setShot(img.uri);
+    } catch (e) {
+      Alert.alert("Couldn't add the screenshot", (e as Error).message);
+    }
+  };
+  const dropShot = () => {
+    if (shot) FtReceipts?.removeReceiptImage(shot);
+    setShot(null);
+  };
 
   // Start from what's owed, whichever way (once, during render).
   if (person && !filled) {
@@ -53,7 +92,9 @@ export default function SettleScreen() {
         note: note.trim() || null,
       },
       person.name,
+      shot,
     );
+    saved.current = true;
     haptic("success");
     router.back();
   };
@@ -112,6 +153,78 @@ export default function SettleScreen() {
           maxLength={200}
         />
       </Card>
+      {guest ? null : (
+        <Card>
+          <Pressable
+            onPress={shot ? undefined : pickShot}
+            accessibilityRole="button"
+            accessibilityLabel={
+              shot ? "Payment screenshot" : "Add payment screenshot"
+            }
+            style={({ pressed }) => [
+              {
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                minHeight: 52,
+              },
+              pressed && { backgroundColor: c.border },
+            ]}
+          >
+            {shot ? (
+              <Image
+                source={{ uri: shot }}
+                style={{ width: 44, height: 44, borderRadius: 8 }}
+                contentFit="cover"
+              />
+            ) : (
+              <SymbolView
+                name="photo.badge.plus"
+                size={22}
+                tintColor={c.primary}
+              />
+            )}
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: c.foreground, fontSize: 16 }}>
+                {shot ? "Payment screenshot" : "Add payment screenshot"}
+              </Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>
+                {shot ? "Added" : "Optional, e.g. from your UPI app"}
+              </Text>
+            </View>
+            {shot ? (
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                <Pressable
+                  hitSlop={8}
+                  onPress={pickShot}
+                  accessibilityLabel="Change screenshot"
+                  style={{ padding: 6 }}
+                >
+                  <SymbolView
+                    name="arrow.triangle.2.circlepath"
+                    size={18}
+                    tintColor={c.muted}
+                  />
+                </Pressable>
+                <Pressable
+                  hitSlop={8}
+                  onPress={dropShot}
+                  accessibilityLabel="Remove screenshot"
+                  style={{ padding: 6 }}
+                >
+                  <SymbolView
+                    name="xmark.circle.fill"
+                    size={20}
+                    tintColor={c.muted}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
+          </Pressable>
+        </Card>
+      )}
       {paise > 0 && person ? (
         <Text style={{ color: c.muted, fontSize: 14, textAlign: "center" }}>
           After this:{" "}

@@ -17,6 +17,7 @@ import type {
   CreatePerson,
   UpdatePerson,
 } from "$/lib/validations/people-validations";
+import { type AttachmentInfo, attachmentService } from "./attachment-service";
 import { rateLimitService } from "./rate-limit-service";
 import { recurringShareService } from "./recurring-share-service";
 import { splitBalanceService } from "./split-balance-service";
@@ -205,7 +206,10 @@ class PeopleService {
           ? this.counterpartActivity(userId, person.linkedUserId)
           : [],
       ]);
-    const splits = await splitService.hydrate(userId, splitRows);
+    const [splits, files] = await Promise.all([
+      splitService.hydrate(userId, splitRows),
+      attachmentService.bySettlement(settlements.map((st) => st.id)),
+    ]);
     const activity = [
       ...splits.map((s) => {
         const theirShare =
@@ -236,6 +240,8 @@ class PeopleService {
           ...st,
           amount: amountOf(st.amount),
           recordedBy: "me" as "me" | "them",
+          /** The payment screenshot, if one was added (owner's only). */
+          attachments: files.get(st.id) ?? [],
         },
       })),
       // What they recorded about the user in their own books: it counts in the balance, so it's listed (read-only).
@@ -312,6 +318,8 @@ class PeopleService {
             | "received",
           amount: amountOf(st.amount),
           recordedBy: "them" as "me" | "them",
+          // Their file: only its owner may open it.
+          attachments: [] as AttachmentInfo[],
         },
       })),
     ];

@@ -51,8 +51,10 @@ export type OpData =
   | { kind: "settlement.create"; tempId: number; body: SettlementBody }
   | {
       kind: "attach.add";
-      /** The transaction (temp id until its create has gone out). */
+      /** The transaction (temp id until its create has gone out), or the
+       * settlement when `settlement` is set (its payment screenshot). */
       txnId: number;
+      settlement?: true;
       /** A local file (the scanned receipt under Documents/receipts). */
       uri: string;
       name: string;

@@ -132,7 +132,8 @@ export function queueDeleteTxn(id: number) {
     setOps((ops) =>
       ops.filter(
         (o) =>
-          targetOf(o) !== id && !(o.kind === "attach.add" && o.txnId === id),
+          targetOf(o) !== id &&
+          !(o.kind === "attach.add" && !o.settlement && o.txnId === id),
       ),
     );
     return;
@@ -151,13 +152,31 @@ export const queueSplit = (body: SplitBody) =>
     `Bill ${formatAmount(body.total)} · ${body.description}`,
   );
 
-export const queueSettlement = (body: SettlementBody, name: string) =>
-  push(
-    { kind: "settlement.create", tempId: newTempId(), body },
+/** `screenshot`: a local photo of the payment, uploaded once it's saved. */
+export function queueSettlement(
+  body: SettlementBody,
+  name: string,
+  screenshot?: string | null,
+) {
+  const tempId = newTempId();
+  const label =
     body.direction === "received"
       ? `${formatAmount(body.amount)} from ${name}`
-      : `${formatAmount(body.amount)} paid to ${name}`,
-  );
+      : `${formatAmount(body.amount)} paid to ${name}`;
+  push({ kind: "settlement.create", tempId, body }, label);
+  if (screenshot)
+    push(
+      {
+        kind: "attach.add",
+        txnId: tempId,
+        settlement: true,
+        uri: screenshot,
+        name: "payment.jpg",
+        type: "image/jpeg",
+      },
+      `Screenshot: ${label}`,
+    );
+}
 
 /** A file for a transaction (a local JPEG, or a shared PDF, under
  * Documents/receipts), uploaded after the transaction is saved. */

@@ -8,6 +8,8 @@ import { storageService } from "./storage-service";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
+/** A settlement keeps one payment screenshot. */
+const MAX_ATTACHMENTS_PER_SETTLEMENT = 1;
 /** Everything one user may keep in storage. */
 const USER_STORAGE_QUOTA_BYTES = 500 * 1024 * 1024;
 
@@ -73,12 +75,12 @@ function cleanFileName(name: string, type: AttachmentType) {
   return `${base}.${TYPES[type]}`;
 }
 
+/** `folder` is the transaction id, or `s<id>` for a settlement. */
 const newAttachmentKey = (
   userId: number,
-  transactionId: number,
+  folder: number | string,
   type: AttachmentType,
-) =>
-  `attachments/${userId}/${transactionId}/${crypto.randomUUID()}.${TYPES[type]}`;
+) => `attachments/${userId}/${folder}/${crypto.randomUUID()}.${TYPES[type]}`;
 
 /** What the web needs to list a file; the storage key never leaves the API. */
 const serialize = (a: SelectAttachment) => ({
@@ -116,6 +118,26 @@ const countQuery = db
   .where(eq(A.transactionId, p("transactionId")))
   .prepare("attachment_count");
 
+const ownedSettlementQuery = db.query.settlementsTable
+  .findFirst({
+    where: { id: p("id"), userId: p("userId") },
+    columns: { id: true },
+  })
+  .prepare("attachment_owned_settlement");
+
+const settlementCountQuery = db
+  .select({ n: sql<number>`count(*)::int` })
+  .from(A)
+  .where(eq(A.settlementId, p("settlementId")))
+  .prepare("attachment_settlement_count");
+
+const bySettlementsQuery = db
+  .select()
+  .from(A)
+  .where(anyOf(A.settlementId, "ids"))
+  .orderBy(A.id)
+  .prepare("attachment_by_settlements");
+
 const usedQuery = db
   .select({ bytes: sql<string>`coalesce(sum(${A.size}), 0)` })
   .from(A)
@@ -148,7 +170,7 @@ const keysQuery = db
 const orphansQuery = db
   .select({ id: A.id, key: A.key })
   .from(A)
-  .where(isNull(A.transactionId))
+  .where(and(isNull(A.transactionId), isNull(A.settlementId)))
   .limit(500)
   .prepare("attachment_orphans");
 
@@ -201,27 +223,51 @@ class AttachmentService {
     return rows.map(serialize);
   }
 
-  async upload(userId: number, body: UploadAttachment) {
+  /** What an upload is for: the user's transaction or settlement. */
+  async #target(userId: number, body: UploadAttachment) {
+    if (!body.transactionId === !body.settlementId)
+      throw new AppError(400, "Attach the file to a transaction or a payment");
+    if (body.settlementId) {
+      const row = await ownedSettlementQuery.execute({
+        id: body.settlementId,
+        userId,
+      });
+      if (!row) throw new AppError(404, "Payment not found");
+      return {
+        columns: { settlementId: row.id },
+        folder: `s${row.id}`,
+        count: () => settlementCountQuery.execute({ settlementId: row.id }),
+        max: MAX_ATTACHMENTS_PER_SETTLEMENT,
+        tooMany: "A payment can have one screenshot",
+      };
+    }
     const txn = await ownedTransactionQuery.execute({
-      id: body.transactionId,
+      id: body.transactionId!,
       userId,
     });
     if (!txn) throw new AppError(404, "Transaction not found");
+    return {
+      columns: { transactionId: txn.id },
+      folder: txn.id,
+      count: () => countQuery.execute({ transactionId: txn.id }),
+      max: MAX_ATTACHMENTS_PER_TRANSACTION,
+      tooMany: `A transaction can have up to ${MAX_ATTACHMENTS_PER_TRANSACTION} files`,
+    };
+  }
+
+  async upload(userId: number, body: UploadAttachment) {
+    const target = await this.#target(userId, body);
     const { file } = body;
     const { data, type } = await readUpload(file);
     const [[count], used] = await Promise.all([
-      countQuery.execute({ transactionId: txn.id }),
+      target.count(),
       this.storageUsed(userId),
     ]);
-    if ((count?.n ?? 0) >= MAX_ATTACHMENTS_PER_TRANSACTION)
-      throw new AppError(
-        400,
-        `A transaction can have up to ${MAX_ATTACHMENTS_PER_TRANSACTION} files`,
-      );
+    if ((count?.n ?? 0) >= target.max) throw new AppError(400, target.tooMany);
     if (used + data.length > USER_STORAGE_QUOTA_BYTES)
       throw new AppError(413, STORAGE_FULL);
 
-    const key = newAttachmentKey(userId, txn.id, type);
+    const key = newAttachmentKey(userId, target.folder, type);
     const fileName = cleanFileName(file.name, type);
     await storageService.put(key, data, { contentType: type, fileName });
     try {
@@ -229,7 +275,7 @@ class AttachmentService {
         .insert(A)
         .values({
           userId,
-          transactionId: txn.id,
+          ...target.columns,
           key,
           fileName,
           contentType: type,
@@ -238,7 +284,7 @@ class AttachmentService {
         .returning();
       return serialize(row!);
     } catch (e) {
-      // e.g. the transaction was deleted meanwhile: don't leave the file behind.
+      // e.g. the transaction or payment was deleted meanwhile: don't leave the file behind.
       await storageService.delete(key).catch(() => {});
       throw e;
     }
@@ -331,6 +377,19 @@ class AttachmentService {
     return out;
   }
 
+  /** Screenshots of the given settlements, grouped by settlement id. */
+  async bySettlement(settlementIds: number[]) {
+    const out = new Map<number, AttachmentInfo[]>();
+    if (!settlementIds.length) return out;
+    const rows = await bySettlementsQuery.execute({ ids: settlementIds });
+    for (const r of rows) {
+      const list = out.get(r.settlementId!) ?? [];
+      list.push(serialize(r));
+      out.set(r.settlementId!, list);
+    }
+    return out;
+  }
+
   async storageUsed(userId: number) {
     const [row] = await usedQuery.execute({ userId });
     return Number(row?.bytes ?? 0);
@@ -351,7 +410,7 @@ class AttachmentService {
   }
 
   /**
-   * Removes files whose transaction was deleted. Transactions are deleted from
+   * Removes files whose transaction (or settlement) was deleted. Transactions are deleted from
    * many places (directly, with a split, with a recurring cleanup), so instead
    * of hooking each one the foreign key nulls `transaction_id` and this
    * collects what is left.

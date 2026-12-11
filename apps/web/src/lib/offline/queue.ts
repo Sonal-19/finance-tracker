@@ -249,9 +249,18 @@ export function queueDeleteSplit(id: number) {
 
 /* ---- settlements ---- */
 
-export function queueAddSettlement(body: SettlementInput, personName?: string) {
+export function queueAddSettlement(
+  body: SettlementInput,
+  personName?: string,
+  files: File[] = [],
+) {
   push(
-    { kind: "settlement.create", tempId: newTempId(), body },
+    {
+      kind: "settlement.create",
+      tempId: newTempId(),
+      body,
+      ...(files.length ? { files } : {}),
+    },
     body.direction === "received"
       ? `${formatAmount(body.amount)} received${personName ? ` from ${personName}` : ""}`
       : `${formatAmount(body.amount)} paid${personName ? ` to ${personName}` : ""}`,

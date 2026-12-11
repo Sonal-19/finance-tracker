@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import {
   Alert,
@@ -19,6 +20,7 @@ import {
   SectionLabel,
   ui,
 } from "@/components/ui";
+import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import {
@@ -126,6 +128,7 @@ export default function PersonScreen() {
     );
     if (a.kind === "settlement") {
       const s = a.settlement;
+      const shot = s.attachments?.[0];
       return (
         <ListRow
           key={a.key}
@@ -147,7 +150,41 @@ export default function PersonScreen() {
           ]
             .filter(Boolean)
             .join(" · ")}
-          right={amount}
+          right={
+            shot ? (
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+              >
+                {amount}
+                {/* Its own target: the row opens the payment, this the photo. */}
+                <Pressable
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel="Open payment screenshot"
+                  hitSlop={6}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/attachments",
+                      params: { photo: JSON.stringify(shot) },
+                    })
+                  }
+                >
+                  <Image
+                    source={imageSource(shot)}
+                    style={{ width: 36, height: 36, borderRadius: 6 }}
+                    contentFit="cover"
+                  />
+                </Pressable>
+              </View>
+            ) : (
+              amount
+            )
+          }
+          onPress={() =>
+            router.push({
+              pathname: "/payment",
+              params: { personId: String(id), key: a.key },
+            })
+          }
         />
       );
     }

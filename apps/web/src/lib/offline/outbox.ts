@@ -34,7 +34,14 @@ export type OpData =
   | { kind: "split.create"; tempId: number; body: SplitInput }
   | { kind: "split.update"; id: number; body: SplitInput; prev: Split | null }
   | { kind: "split.delete"; id: number; prev: Split | null }
-  | { kind: "settlement.create"; tempId: number; body: SettlementInput }
+  | {
+      kind: "settlement.create";
+      tempId: number;
+      body: SettlementInput;
+      /** The payment screenshot, uploaded once the payment is saved. */
+      files?: File[];
+    }
+  | { kind: "settlement.files"; id: number; files: File[] }
   | { kind: "settlement.delete"; id: number };
 
 export type Op = OpData & {

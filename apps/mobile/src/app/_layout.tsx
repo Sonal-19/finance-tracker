@@ -284,6 +284,7 @@ export default function RootLayout() {
               <Stack.Screen name="events/edit" options={sheet} />
               <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
+              <Stack.Screen name="payment" options={sheet} />
               <Stack.Screen
                 name="attachments"
                 options={{

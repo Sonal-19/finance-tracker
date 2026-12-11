@@ -202,11 +202,14 @@ export type SettlementInput = {
 export function useAddSettlement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: SettlementInput) => {
+    mutationFn: async ({
+      files,
+      ...body
+    }: SettlementInput & { files?: File[] }) => {
       const name = qc
         .getQueryData<Person[]>(qk.people.all)
         ?.find((p) => p.id === body.personId)?.name;
-      queueAddSettlement(body, name);
+      queueAddSettlement(body, name, files);
       return name;
     },
     onSuccess: (name) =>
