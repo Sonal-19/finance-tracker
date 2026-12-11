@@ -27,9 +27,12 @@ import { copyLink, periodLabel } from "./share-utils";
 export function ShareLinks({
   bookId,
   bookName,
+  outstanding,
 }: {
   bookId: number;
   bookName: string;
+  /** Still to get back for the whole book (separate books), else null. */
+  outstanding: number | null;
 }) {
   const { data: all = [] } = useShares();
   const del = useDeleteShare();
@@ -160,6 +163,8 @@ export function ShareLinks({
         message={qrFor?.message ?? null}
         upiId={qrFor?.upiId}
         payeeName={qrFor?.payeeName}
+        // A link limited to dates owes its own range's total: left off.
+        due={qrFor && !qrFor.fromDate && !qrFor.toDate ? outstanding : null}
       />
     </SectionCard>
   );

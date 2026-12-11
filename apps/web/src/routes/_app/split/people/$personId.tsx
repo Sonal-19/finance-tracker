@@ -201,7 +201,7 @@ function PersonPage() {
         name={person.name}
         username={person.username}
       />
-      <PersonLinks personId={person.id} name={person.name} />
+      <PersonLinks personId={person.id} name={person.name} net={net} />
 
       <section className="space-y-2">
         <h2 className="font-semibold">History</h2>

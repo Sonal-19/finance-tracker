@@ -33,14 +33,14 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
       >
         <DropdownMenuPopup expanded={open} onDismissRequest={close}>
           <DropdownMenuGroup>
-            {p.options.map((o) => (
+            {p.options?.map((o) => (
               <SelectableDropdownMenuItem
                 colors={selected}
                 key={o.value}
                 selected={o.value === p.value}
                 onClick={() => {
                   close();
-                  p.onChange(o.value);
+                  p.onChange?.(o.value);
                 }}
               >
                 <SelectableDropdownMenuItem.Text>

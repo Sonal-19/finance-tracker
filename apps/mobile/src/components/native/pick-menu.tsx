@@ -24,10 +24,11 @@ export type PickMenuProps<T extends string> = {
   /** Spoken label of the button. */
   label: string;
   /** Heading over the choices (iOS shows it as a submenu title). */
-  title: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
+  title?: string;
+  /** The pick-one list; leave it out for a menu of `actions` only. */
+  value?: T;
+  options?: readonly { value: T; label: string }[];
+  onChange?: (value: T) => void;
   actions?: readonly {
     label: string;
     icon?: { ios: SFSymbol; android: AndroidSymbol };
@@ -57,17 +58,19 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
           frame({ width: p.size, height: p.size }),
         ]}
       >
-        <Picker
-          label={p.title}
-          selection={p.value}
-          onSelectionChange={(v) => p.onChange(v as T)}
-        >
-          {p.options.map((o) => (
-            <Text key={o.value} modifiers={[tag(o.value)]}>
-              {o.label}
-            </Text>
-          ))}
-        </Picker>
+        {p.options?.length ? (
+          <Picker
+            label={p.title ?? ""}
+            selection={p.value}
+            onSelectionChange={(v) => p.onChange?.(v as T)}
+          >
+            {p.options.map((o) => (
+              <Text key={o.value} modifiers={[tag(o.value)]}>
+                {o.label}
+              </Text>
+            ))}
+          </Picker>
+        ) : null}
         {p.actions?.map((a) => (
           <Button
             key={a.label}

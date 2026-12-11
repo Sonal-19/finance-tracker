@@ -30,9 +30,12 @@ import { copyPersonLink } from "./person-link-utils";
 export function PersonLinks({
   personId,
   name,
+  net,
 }: {
   personId: number;
   name: string;
+  /** The balance (+ they owe you); what they owe goes on the QR picture. */
+  net: number;
 }) {
   const { data: links = [] } = usePersonShares(personId);
   // Start a new link with the UPI details of any earlier link.
@@ -166,6 +169,7 @@ export function PersonLinks({
         message={qrFor?.message ?? null}
         upiId={qrFor?.upiId}
         payeeName={qrFor?.payeeName}
+        due={net > 0 ? net : null}
       />
     </SectionCard>
   );

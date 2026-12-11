@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "@/components/menu-link";
+import { PickMenu } from "@/components/native/pick-menu";
 import { SymbolView } from "@/components/symbol";
 import { Card, Empty, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
@@ -47,6 +48,9 @@ export function LinkList(props: {
   newHref: string;
   onDelete: (id: number) => void;
   intro: string;
+  /** What they still owe (paise) for a link over everything; shown on the
+   * QR picture. A date-limited link owes its own range's total: left off. */
+  due?: number | null;
 }) {
   const c = useColors();
   // A link without its own UPI ID uses the profile's.
@@ -55,7 +59,8 @@ export function LinkList(props: {
     url: string,
     message: string | null,
     upiId: string | null,
-    payeeName?: string | null,
+    payeeName: string | null | undefined,
+    due: number | null,
   ) => {
     const own = upiId?.trim();
     router.push({
@@ -65,6 +70,7 @@ export function LinkList(props: {
         upi: own || profileUpi || "",
         payee: (own && payeeName?.trim()) || "",
         message: message ?? "",
+        amount: due && due > 0 ? String(due) : "",
       },
     });
   };
@@ -103,82 +109,110 @@ export function LinkList(props: {
             ]
               .filter(Boolean)
               .join(" · ");
+            const actions = [
+              {
+                label: "Share",
+                icon: { ios: "square.and.arrow.up", android: "share" },
+                onPress: () => void shareLink(url, l.message),
+              },
+              {
+                label: "Share with QR code",
+                icon: { ios: "qrcode", android: "qr_code_2" },
+                onPress: () =>
+                  shareWithQr(
+                    url,
+                    l.message,
+                    l.upiId,
+                    l.payeeName,
+                    l.fromDate || l.toDate ? null : (props.due ?? null),
+                  ),
+              },
+              {
+                label: "Copy link",
+                icon: { ios: "doc.on.doc", android: "content_copy" },
+                onPress: () => copyLink(url),
+              },
+              {
+                label: "Delete",
+                icon: { ios: "trash", android: "delete" },
+                destructive: true,
+                onPress: () => props.onDelete(l.id),
+              },
+            ] as const;
             return (
-              <Link key={l.id} href={props.editHref(l.id) as never} asChild>
-                <Link.Trigger>
-                  {/* Layout on an inner view: Link can't carry a style function. */}
-                  <Pressable onPressIn={() => haptic("select")}>
-                    {({ pressed }) => (
-                      <View
-                        style={[
-                          styles.row,
-                          i > 0 && {
-                            borderTopWidth: StyleSheet.hairlineWidth,
-                            borderTopColor: c.border,
-                          },
-                          pressed && { backgroundColor: c.border },
-                          l.expired && { opacity: 0.55 },
-                        ]}
-                      >
-                        <SymbolView
-                          name={
-                            l.protection === "password" ? "lock.fill" : "link"
-                          }
-                          size={20}
-                          tintColor={c.primary}
-                        />
-                        <View style={styles.rowText}>
-                          <Text
-                            style={{ color: c.foreground, fontSize: 16 }}
-                            numberOfLines={1}
-                          >
-                            {l.title ||
-                              l.message ||
-                              `Link from ${day(l.createdAt)}`}
-                          </Text>
-                          <Text
-                            style={{ color: c.muted, fontSize: 13 }}
-                            numberOfLines={2}
-                          >
-                            {sub}
-                          </Text>
+              <View
+                key={l.id}
+                style={[
+                  i > 0 && {
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: c.border,
+                  },
+                ]}
+              >
+                <Link href={props.editHref(l.id) as never} asChild>
+                  <Link.Trigger>
+                    {/* Layout on an inner view: Link can't carry a style function. */}
+                    <Pressable onPressIn={() => haptic("select")}>
+                      {({ pressed }) => (
+                        <View
+                          style={[
+                            styles.row,
+                            pressed && { backgroundColor: c.border },
+                            l.expired && { opacity: 0.55 },
+                          ]}
+                        >
+                          <SymbolView
+                            name={
+                              l.protection === "password" ? "lock.fill" : "link"
+                            }
+                            size={20}
+                            tintColor={c.primary}
+                          />
+                          <View style={styles.rowText}>
+                            <Text
+                              style={{ color: c.foreground, fontSize: 16 }}
+                              numberOfLines={1}
+                            >
+                              {l.title ||
+                                l.message ||
+                                `Link from ${day(l.createdAt)}`}
+                            </Text>
+                            <Text
+                              style={{ color: c.muted, fontSize: 13 }}
+                              numberOfLines={2}
+                            >
+                              {sub}
+                            </Text>
+                          </View>
                         </View>
-                        <SymbolView
-                          name="chevron.right"
-                          size={14}
-                          tintColor={c.muted}
-                        />
-                      </View>
-                    )}
-                  </Pressable>
-                </Link.Trigger>
-                {/* Touch and hold: the native menu. A tap edits. */}
-                <Link.Menu>
-                  <Link.MenuAction
-                    title="Share"
-                    icon="square.and.arrow.up"
-                    onPress={() => void shareLink(url, l.message)}
-                  />
-                  <Link.MenuAction
-                    title="Share with QR code"
-                    icon="qrcode"
-                    onPress={() =>
-                      shareWithQr(url, l.message, l.upiId, l.payeeName)
-                    }
-                  />
-                  <Link.MenuAction
-                    title="Copy link"
-                    icon="doc.on.doc"
-                    onPress={() => copyLink(url)}
-                  />
-                  <Link.MenuAction
-                    title="Delete"
-                    icon="trash"
-                    destructive
-                    onPress={() => props.onDelete(l.id)}
-                  />
-                </Link.Menu>
-              </Link>
+                      )}
+                    </Pressable>
+                  </Link.Trigger>
+                  {/* Touch and hold: the same actions as the ••• button. */}
+                  <Link.Menu>
+                    {actions.map((a) => (
+                      <Link.MenuAction
+                        key={a.label}
+                        title={a.label}
+                        icon={a.icon.ios}
+                        destructive={"destructive" in a}
+                        onPress={a.onPress}
+                      />
+                    ))}
+                  </Link.Menu>
+                </Link>
+                {/* Outside the row's Pressable, which would take the tap
+                    on iOS; a tap anywhere else on the row edits. */}
+                <PickMenu
+                  icon={{ ios: "ellipsis", android: "more_vert" }}
+                  label="Link actions"
+                  actions={actions}
+                  color={c.muted}
+                  size={44}
+                  iconSize={17}
+                  style={styles.more}
+                />
+              </View>
             );
           })}
         </Card>
@@ -293,6 +327,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   rowText: { flex: 1, gap: 2 },
+  more: { position: "absolute", right: 6, top: "50%", marginTop: -22 },
   claim: {
     flexDirection: "row",
     alignItems: "center",

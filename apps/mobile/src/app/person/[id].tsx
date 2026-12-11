@@ -314,6 +314,7 @@ export default function PersonScreen() {
           newHref={`/person/link?personId=${id}`}
           editHref={(lid) => `/person/link?personId=${id}&id=${lid}`}
           onDelete={delLink}
+          due={net > 0 ? net : null}
           intro={
             links.isPending
               ? "Loading…"

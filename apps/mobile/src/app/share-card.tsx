@@ -62,6 +62,7 @@ export default function ShareCardScreen() {
     upi?: string;
     payee?: string;
     message?: string;
+    amount?: string;
   }>();
   if (params.link)
     return (
@@ -70,6 +71,7 @@ export default function ShareCardScreen() {
         upiId={params.upi || null}
         payeeName={params.payee || null}
         message={params.message || null}
+        due={Number(params.amount) || null}
       />
     );
   return params.person ? (

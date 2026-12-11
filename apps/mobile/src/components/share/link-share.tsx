@@ -42,6 +42,8 @@ export function LinkShare(props: {
   /** The link's "Name on UPI"; else the profile name. */
   payeeName: string | null;
   message: string | null;
+  /** What they still owe (paise), shown big on the picture. */
+  due: number | null;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -107,6 +109,7 @@ export function LinkShare(props: {
             url={props.url}
             title={props.message}
             upi={upi}
+            due={props.due}
             c={palette}
             qr={qr}
           />

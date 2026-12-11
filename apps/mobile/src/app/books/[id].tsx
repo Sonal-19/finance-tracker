@@ -133,6 +133,7 @@ export default function BookScreen() {
               newHref={`/books/link?bookId=${id}`}
               editHref={(lid) => `/books/link?bookId=${id}&id=${lid}`}
               onDelete={del}
+              due={separate ? book?.outstanding : null}
               intro={
                 links.isPending
                   ? "Loading…"
