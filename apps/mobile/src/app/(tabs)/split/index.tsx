@@ -122,34 +122,36 @@ function SplitScreenSigned() {
                 <Link key={p.id} href={`/person/${p.id}`} asChild>
                   <Link.Trigger>
                     {/* The Link drives this Pressable; ListRow only draws. */}
-                    <Pressable onPressIn={() => haptic("select")}>
-                      <ListRow
-                        first={i === 0}
-                        left={
-                          <Avatar name={p.name} linked={!!p.linkedUserId} />
-                        }
-                        title={p.name}
-                        subtitle={p.username ? `@${p.username}` : null}
-                        right={
-                          <Text
-                            style={{
-                              fontSize: 14,
-                              fontWeight: "600",
-                              color:
-                                Math.abs(p.balance.net) < 1
-                                  ? c.muted
-                                  : p.balance.net > 0
-                                    ? c.income
-                                    : c.expense,
-                            }}
-                          >
-                            {Math.abs(p.balance.net) < 1
-                              ? "Settled"
-                              : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
-                          </Text>
-                        }
-                      />
-                    </Pressable>
+                    <Link.AppleZoom>
+                      <Pressable onPressIn={() => haptic("select")}>
+                        <ListRow
+                          first={i === 0}
+                          left={
+                            <Avatar name={p.name} linked={!!p.linkedUserId} />
+                          }
+                          title={p.name}
+                          subtitle={p.username ? `@${p.username}` : null}
+                          right={
+                            <Text
+                              style={{
+                                fontSize: 14,
+                                fontWeight: "600",
+                                color:
+                                  Math.abs(p.balance.net) < 1
+                                    ? c.muted
+                                    : p.balance.net > 0
+                                      ? c.income
+                                      : c.expense,
+                              }}
+                            >
+                              {Math.abs(p.balance.net) < 1
+                                ? "Settled"
+                                : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
+                            </Text>
+                          }
+                        />
+                      </Pressable>
+                    </Link.AppleZoom>
                   </Link.Trigger>
                   {/* Touch and hold: a peek at the person + the native menu. */}
                   <Link.Preview />
@@ -212,15 +214,17 @@ function SplitScreenSigned() {
                 <Link key={g.id} href={`/group/${g.id}`} asChild>
                   <Link.Trigger>
                     {/* The Link drives this Pressable; ListRow only draws. */}
-                    <Pressable onPressIn={() => haptic("select")}>
-                      <ListRow
-                        first={i === 0}
-                        left={<EntityIcon icon={g.icon} color={g.color} />}
-                        title={g.name}
-                        subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
-                        href
-                      />
-                    </Pressable>
+                    <Link.AppleZoom>
+                      <Pressable onPressIn={() => haptic("select")}>
+                        <ListRow
+                          first={i === 0}
+                          left={<EntityIcon icon={g.icon} color={g.color} />}
+                          title={g.name}
+                          subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
+                          href
+                        />
+                      </Pressable>
+                    </Link.AppleZoom>
                   </Link.Trigger>
                   <Link.Preview />
                   <Link.Menu>

@@ -1,5 +1,5 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openScan } from "@/components/account-needed";
@@ -37,36 +37,42 @@ export function AddFab() {
       pointerEvents="box-none"
       style={[styles.stack, { bottom: insets.bottom + GAP }]}
     >
-      <Pressable
-        onPress={() => add("debit")}
-        onLongPress={() => {
-          if (!scan) return add("credit");
-          haptic("heavy");
-          openScan({ source: "camera" });
-        }}
-        delayLongPress={350}
-        accessibilityRole="button"
-        accessibilityLabel="Add expense"
-        accessibilityHint={
-          scan
-            ? "Long press to scan a bill with the camera"
-            : "Long press to add income"
-        }
-      >
-        <Shell
-          {...(glass
-            ? { glassEffectStyle: "regular" as const, isInteractive: true }
-            : {})}
-          style={[styles.fab, !glass && { backgroundColor: c.primary }]}
-        >
-          <SymbolView
-            name="plus"
-            size={26}
-            tintColor={glass ? c.primary : c.onPrimary}
-            weight="bold"
-          />
-        </Shell>
-      </Pressable>
+      {/* A Link so that on iOS the add sheet grows out of this button and
+          shrinks back into it (zoom transition). */}
+      <Link href={{ pathname: "/add", params: { type: "debit" } }} asChild>
+        <Link.AppleZoom>
+          <Pressable
+            onPressIn={() => haptic("medium")}
+            onLongPress={() => {
+              if (!scan) return add("credit");
+              haptic("heavy");
+              openScan({ source: "camera" });
+            }}
+            delayLongPress={350}
+            accessibilityRole="button"
+            accessibilityLabel="Add expense"
+            accessibilityHint={
+              scan
+                ? "Long press to scan a bill with the camera"
+                : "Long press to add income"
+            }
+          >
+            <Shell
+              {...(glass
+                ? { glassEffectStyle: "regular" as const, isInteractive: true }
+                : {})}
+              style={[styles.fab, !glass && { backgroundColor: c.primary }]}
+            >
+              <SymbolView
+                name="plus"
+                size={26}
+                tintColor={glass ? c.primary : c.onPrimary}
+                weight="bold"
+              />
+            </Shell>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link>
     </View>
   );
 }

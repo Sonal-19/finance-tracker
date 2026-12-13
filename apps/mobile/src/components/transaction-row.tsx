@@ -151,12 +151,16 @@ export function TransactionRow({ txn }: { txn: Txn }) {
   const link = (
     <Link href={`/transaction/${txn.id}`} asChild>
       <Link.Trigger>
-        <Pressable
-          onPressIn={() => haptic("select")}
-          style={({ pressed }) => [styles.full, pressed && styles.pressed]}
-        >
-          <Body txn={txn} />
-        </Pressable>
+        {/* iOS: the detail screen grows out of this row and shrinks back
+            into it (zoom transition); a plain push elsewhere. */}
+        <Link.AppleZoom>
+          <Pressable
+            onPressIn={() => haptic("select")}
+            style={({ pressed }) => [styles.full, pressed && styles.pressed]}
+          >
+            <Body txn={txn} />
+          </Pressable>
+        </Link.AppleZoom>
       </Link.Trigger>
       <Link.Preview />
       <Link.Menu>

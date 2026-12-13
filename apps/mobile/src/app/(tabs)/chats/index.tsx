@@ -56,67 +56,71 @@ function Row({ room }: { room: ChatRoomItem }) {
       <Link.Trigger>
         {/* Layout on an inner view: Link passes props through and
             can't carry a style function. */}
-        <Pressable onPressIn={() => haptic("select")}>
-          {({ pressed }) => (
-            <View
-              style={[styles.row, pressed && { backgroundColor: c.border }]}
-            >
-              <View>
-                {room.kind === "group" ? (
-                  <EntityIcon
-                    icon={room.icon ?? "users"}
-                    color={room.color ?? c.primary}
-                    size={48}
-                  />
-                ) : (
-                  <Avatar name={room.title} linked size={48} />
-                )}
-                {room.online ? (
-                  <View style={[styles.dot, { borderColor: c.background }]} />
-                ) : null}
-              </View>
-              <View style={styles.middle}>
-                <View style={styles.top}>
-                  <Text
-                    style={[styles.title, { color: c.foreground }]}
-                    numberOfLines={1}
-                  >
-                    {room.title}
-                  </Text>
-                  <Text
-                    style={{
-                      color: room.unread ? c.primary : c.muted,
-                      fontSize: 13,
-                    }}
-                  >
-                    {last ? when(room.lastMessageAt) : ""}
-                  </Text>
-                </View>
-                <View style={styles.top}>
-                  <Text
-                    style={{
-                      flex: 1,
-                      color: typing.length ? c.primary : c.muted,
-                      fontSize: 15,
-                    }}
-                    numberOfLines={2}
-                  >
-                    {preview}
-                  </Text>
-                  {room.unread ? (
-                    <View
-                      style={[styles.badge, { backgroundColor: c.primary }]}
-                    >
-                      <Text style={[styles.badgeText, { color: c.onPrimary }]}>
-                        {room.unread > 99 ? "99+" : room.unread}
-                      </Text>
-                    </View>
+        <Link.AppleZoom>
+          <Pressable onPressIn={() => haptic("select")}>
+            {({ pressed }) => (
+              <View
+                style={[styles.row, pressed && { backgroundColor: c.border }]}
+              >
+                <View>
+                  {room.kind === "group" ? (
+                    <EntityIcon
+                      icon={room.icon ?? "users"}
+                      color={room.color ?? c.primary}
+                      size={48}
+                    />
+                  ) : (
+                    <Avatar name={room.title} linked size={48} />
+                  )}
+                  {room.online ? (
+                    <View style={[styles.dot, { borderColor: c.background }]} />
                   ) : null}
                 </View>
+                <View style={styles.middle}>
+                  <View style={styles.top}>
+                    <Text
+                      style={[styles.title, { color: c.foreground }]}
+                      numberOfLines={1}
+                    >
+                      {room.title}
+                    </Text>
+                    <Text
+                      style={{
+                        color: room.unread ? c.primary : c.muted,
+                        fontSize: 13,
+                      }}
+                    >
+                      {last ? when(room.lastMessageAt) : ""}
+                    </Text>
+                  </View>
+                  <View style={styles.top}>
+                    <Text
+                      style={{
+                        flex: 1,
+                        color: typing.length ? c.primary : c.muted,
+                        fontSize: 15,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {preview}
+                    </Text>
+                    {room.unread ? (
+                      <View
+                        style={[styles.badge, { backgroundColor: c.primary }]}
+                      >
+                        <Text
+                          style={[styles.badgeText, { color: c.onPrimary }]}
+                        >
+                          {room.unread > 99 ? "99+" : room.unread}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
               </View>
-            </View>
-          )}
-        </Pressable>
+            )}
+          </Pressable>
+        </Link.AppleZoom>
       </Link.Trigger>
       {/* Touch and hold: peek at the chat (not marked read) + actions. */}
       <Link.Preview />
