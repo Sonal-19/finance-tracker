@@ -64,7 +64,7 @@ export default function GroupScreen() {
                   title={m.name}
                   subtitle={balanceText(m.balance.net)}
                   href
-                  onPress={() => router.push(`/person/${m.id}`)}
+                  zoomHref={`/person/${m.id}`}
                 />
               ))}
             </Card>
@@ -90,7 +90,7 @@ export default function GroupScreen() {
                         {formatAmount(s.total)}
                       </Text>
                     }
-                    onPress={() => router.push(`/bill?id=${s.id}`)}
+                    zoomHref={`/bill?id=${s.id}`}
                   />
                 ))}
               </Card>

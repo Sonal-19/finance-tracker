@@ -103,7 +103,7 @@ export default function BooksScreen() {
               : formatAmount(b.spent)}
           </Text>
         }
-        onPress={() => router.push(`/books/${b.id}`)}
+        zoomHref={`/books/${b.id}`}
         href
         onLongPress={() => menu(b)}
         dim={b.status === "archived"}

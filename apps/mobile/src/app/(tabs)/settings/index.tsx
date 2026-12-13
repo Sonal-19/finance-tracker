@@ -1,5 +1,4 @@
 import * as Application from "expo-application";
-import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { AppIconPicker } from "@/components/app-icon-picker";
@@ -75,43 +74,35 @@ export default function SettingsScreen() {
           symbol="creditcard.fill"
           title="Payment methods"
           subtitle="Bank, cash, cards and wallets, with balances"
-          onPress={() => router.push("/accounts")}
+          zoomHref="/accounts"
         />
-        <Row
-          symbol="tag.fill"
-          title="Categories"
-          onPress={() => router.push("/categories")}
-        />
+        <Row symbol="tag.fill" title="Categories" zoomHref="/categories" />
         <Row
           symbol="book.closed.fill"
           title="Books"
           subtitle="Personal, Family, Office…"
-          onPress={() => router.push("/books")}
+          zoomHref="/books"
         />
-        <Row
-          symbol="chart.pie.fill"
-          title="Budgets"
-          onPress={() => router.push("/budgets")}
-        />
+        <Row symbol="chart.pie.fill" title="Budgets" zoomHref="/budgets" />
         {guest ? null : (
           <Row
             symbol="party.popper.fill"
             title="Events"
             subtitle="Trips, weddings, festivals: spending grouped together"
-            onPress={() => router.push("/events")}
+            zoomHref="/events"
           />
         )}
         <Row
           symbol="arrow.triangle.2.circlepath"
           title="Recurring"
           subtitle="Rent, subscriptions, salary: added on their date"
-          onPress={() => router.push("/recurring")}
+          zoomHref="/recurring"
         />
         <Row
           symbol="bell.badge.fill"
           title="Reminders"
           subtitle="Your own, and before recurring bills are due"
-          onPress={() => router.push("/reminders")}
+          zoomHref="/reminders"
         />
       </Section>
 

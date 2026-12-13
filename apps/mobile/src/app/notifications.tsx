@@ -10,6 +10,7 @@ import {
 import { PullRefresh } from "@/components/pull-refresh";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { Empty } from "@/components/ui";
+import { ZoomLink } from "@/components/zoom-link";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
@@ -54,11 +55,14 @@ export default function NotificationsScreen() {
   const items = q.data?.items ?? [];
   const unread = q.data?.unread ?? 0;
 
-  const open = (n: Notice) => {
+  // Read on tap; the screen it points to opens with the zoom from the row.
+  const markRead = (n: Notice) => {
     haptic("tap");
     if (!n.readAt) change.mutate({ kind: "read", ids: [n.id] });
+  };
+  const target = (n: Notice) => {
     const path = appPathFor(n.url);
-    if (path && path !== "/notifications") router.push(path as Href);
+    return path && path !== "/notifications" ? (path as Href) : undefined;
   };
 
   const menu = (n: Notice) => {
@@ -140,61 +144,65 @@ export default function NotificationsScreen() {
           <View style={[styles.sep, { backgroundColor: c.border }]} />
         )}
         renderItem={({ item: n }) => (
-          <Pressable
-            onPress={() => open(n)}
-            onLongPress={() => menu(n)}
-            delayLongPress={300}
-          >
-            {({ pressed }) => (
-              <View
-                style={[
-                  styles.row,
-                  { backgroundColor: pressed ? c.border : c.background },
-                ]}
-              >
+          <ZoomLink href={target(n)} onPress={() => markRead(n)}>
+            <Pressable
+              onPress={target(n) ? undefined : () => markRead(n)}
+              onLongPress={() => menu(n)}
+              delayLongPress={300}
+            >
+              {({ pressed }) => (
                 <View
                   style={[
-                    styles.icon,
-                    { backgroundColor: n.readAt ? c.card : c.primary },
+                    styles.row,
+                    { backgroundColor: pressed ? c.border : c.background },
                   ]}
                 >
-                  <SymbolView
-                    name={ICON[n.kind] ?? "bell.fill"}
-                    size={18}
-                    tintColor={n.readAt ? c.muted : c.onPrimary}
-                  />
-                </View>
-                <View style={styles.text}>
-                  <View style={styles.top}>
+                  <View
+                    style={[
+                      styles.icon,
+                      { backgroundColor: n.readAt ? c.card : c.primary },
+                    ]}
+                  >
+                    <SymbolView
+                      name={ICON[n.kind] ?? "bell.fill"}
+                      size={18}
+                      tintColor={n.readAt ? c.muted : c.onPrimary}
+                    />
+                  </View>
+                  <View style={styles.text}>
+                    <View style={styles.top}>
+                      <Text
+                        style={[
+                          styles.title,
+                          {
+                            color: c.foreground,
+                            fontWeight: n.readAt ? "500" : "700",
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {n.title}
+                      </Text>
+                      <Text style={{ color: c.muted, fontSize: 13 }}>
+                        {ago(n.createdAt)}
+                      </Text>
+                    </View>
                     <Text
-                      style={[
-                        styles.title,
-                        {
-                          color: c.foreground,
-                          fontWeight: n.readAt ? "500" : "700",
-                        },
-                      ]}
-                      numberOfLines={1}
+                      style={{ color: c.muted, fontSize: 14 }}
+                      numberOfLines={3}
                     >
-                      {n.title}
-                    </Text>
-                    <Text style={{ color: c.muted, fontSize: 13 }}>
-                      {ago(n.createdAt)}
+                      {n.body}
                     </Text>
                   </View>
-                  <Text
-                    style={{ color: c.muted, fontSize: 14 }}
-                    numberOfLines={3}
-                  >
-                    {n.body}
-                  </Text>
+                  {n.readAt ? null : (
+                    <View
+                      style={[styles.dot, { backgroundColor: c.primary }]}
+                    />
+                  )}
                 </View>
-                {n.readAt ? null : (
-                  <View style={[styles.dot, { backgroundColor: c.primary }]} />
-                )}
-              </View>
-            )}
-          </Pressable>
+              )}
+            </Pressable>
+          </ZoomLink>
         )}
         ListEmptyComponent={
           q.isPending ? (

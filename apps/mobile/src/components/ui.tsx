@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import {
   type ComponentRef,
   type ReactNode,
@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SelectMenu } from "@/components/native/select-menu";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { ZoomLink } from "@/components/zoom-link";
 import { haptic } from "@/lib/haptics";
 import { COLORS, hasSymbol, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { ANDROID } from "@/lib/platform";
@@ -125,6 +126,8 @@ export function ListRow(props: {
   /** Shows a chevron. */
   href?: boolean;
   onPress?: () => void;
+  /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
+  zoomHref?: Href;
   onLongPress?: () => void;
   first?: boolean;
   destructive?: boolean;
@@ -132,63 +135,65 @@ export function ListRow(props: {
 }) {
   const c = useColors();
   return (
-    <Pressable
-      onPress={props.onPress}
-      onLongPress={
-        props.onLongPress &&
-        (() => {
-          haptic("medium");
-          props.onLongPress?.();
-        })
-      }
-      disabled={!props.onPress && !props.onLongPress}
-    >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.row,
-            !props.first && {
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: c.border,
-            },
-            pressed && { backgroundColor: c.border },
-            props.dim && { opacity: 0.55 },
-          ]}
-        >
-          {props.left ??
-            (props.symbol ? (
-              <SymbolView
-                name={props.symbol}
-                size={22}
-                tintColor={props.destructive ? c.expense : c.primary}
-              />
-            ) : null)}
-          <View style={styles.rowText}>
-            <Text
-              style={[
-                styles.rowTitle,
-                { color: props.destructive ? c.expense : c.foreground },
-              ]}
-              numberOfLines={1}
-            >
-              {props.title}
-            </Text>
-            {props.subtitle ? (
+    <ZoomLink href={props.zoomHref} onPress={props.onPress}>
+      <Pressable
+        onPress={props.zoomHref ? undefined : props.onPress}
+        onLongPress={
+          props.onLongPress &&
+          (() => {
+            haptic("medium");
+            props.onLongPress?.();
+          })
+        }
+        disabled={!props.onPress && !props.onLongPress && !props.zoomHref}
+      >
+        {({ pressed }) => (
+          <View
+            style={[
+              styles.row,
+              !props.first && {
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: c.border,
+              },
+              pressed && { backgroundColor: c.border },
+              props.dim && { opacity: 0.55 },
+            ]}
+          >
+            {props.left ??
+              (props.symbol ? (
+                <SymbolView
+                  name={props.symbol}
+                  size={22}
+                  tintColor={props.destructive ? c.expense : c.primary}
+                />
+              ) : null)}
+            <View style={styles.rowText}>
               <Text
-                style={[styles.rowSub, { color: c.muted }]}
-                numberOfLines={2}
+                style={[
+                  styles.rowTitle,
+                  { color: props.destructive ? c.expense : c.foreground },
+                ]}
+                numberOfLines={1}
               >
-                {props.subtitle}
+                {props.title}
               </Text>
+              {props.subtitle ? (
+                <Text
+                  style={[styles.rowSub, { color: c.muted }]}
+                  numberOfLines={2}
+                >
+                  {props.subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {props.right}
+            {props.href ? (
+              <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
             ) : null}
           </View>
-          {props.right}
-          {props.href ? (
-            <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
-          ) : null}
-        </View>
-      )}
-    </Pressable>
+        )}
+      </Pressable>
+    </ZoomLink>
   );
 }
 

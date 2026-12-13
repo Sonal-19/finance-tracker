@@ -210,7 +210,7 @@ export default function PersonScreen() {
         title={s.description}
         subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · ${s.paidBy ? `${s.paidBy.name} paid` : "You paid"}`}
         right={amount}
-        onPress={() => router.push(`/bill?id=${s.id}`)}
+        zoomHref={`/bill?id=${s.id}`}
       />
     );
   };

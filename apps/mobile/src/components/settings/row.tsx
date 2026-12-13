@@ -1,6 +1,8 @@
+import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { ZoomLink } from "@/components/zoom-link";
 import { useColors } from "@/lib/theme";
 
 /** One settings row: icon, title, optional subtitle and a control. */
@@ -10,35 +12,44 @@ export function Row(props: {
   subtitle?: string;
   right?: ReactNode;
   onPress?: () => void;
+  /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
+  zoomHref?: Href;
   first?: boolean;
 }) {
   const c = useColors();
   return (
-    <Pressable
-      onPress={props.onPress}
-      disabled={!props.onPress}
-      style={({ pressed }) => [
-        styles.row,
-        !props.first && {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: c.border,
-        },
-        pressed && { opacity: 0.6 },
-      ]}
-    >
-      <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
-      <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, { color: c.foreground }]}>
-          {props.title}
-        </Text>
-        {props.subtitle ? (
-          <Text style={[styles.rowSub, { color: c.muted }]}>
-            {props.subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {props.right}
-    </Pressable>
+    <ZoomLink href={props.zoomHref} onPress={props.onPress}>
+      <Pressable
+        onPress={props.zoomHref ? undefined : props.onPress}
+        disabled={!props.onPress && !props.zoomHref}
+      >
+        {({ pressed }) => (
+          <View
+            style={[
+              styles.row,
+              !props.first && {
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: c.border,
+              },
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
+            <View style={styles.rowText}>
+              <Text style={[styles.rowTitle, { color: c.foreground }]}>
+                {props.title}
+              </Text>
+              {props.subtitle ? (
+                <Text style={[styles.rowSub, { color: c.muted }]}>
+                  {props.subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {props.right}
+          </View>
+        )}
+      </Pressable>
+    </ZoomLink>
   );
 }
 

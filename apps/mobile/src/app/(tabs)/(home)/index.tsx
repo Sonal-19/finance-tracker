@@ -2,15 +2,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { askForAccount } from "@/components/account-needed";
-import { AddFab } from "@/components/add-fab";
+import { AddFab, useFabDock } from "@/components/add-fab";
 import { useBookMenu } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
+import { ActionButton } from "@/components/native/action-button";
 import { NativeSwitch } from "@/components/native/switch";
 import { PullRefresh } from "@/components/pull-refresh";
 import { useScanButton } from "@/components/scan-button";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
 import { TransactionRow } from "@/components/transaction-row";
 import { useBookScope } from "@/lib/book-scope";
@@ -33,34 +34,9 @@ import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-function QuickButton(props: {
-  label: string;
-  symbol: SFSymbol;
-  color: string;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic("medium");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.quick,
-        { backgroundColor: c.card, transform: [{ scale: pressed ? 0.96 : 1 }] },
-      ]}
-    >
-      <SymbolView name={props.symbol} size={22} tintColor={props.color} />
-      <Text style={[styles.quickText, { color: c.foreground }]}>
-        {props.label}
-      </Text>
-    </Pressable>
-  );
-}
-
 export default function HomeScreen() {
   const c = useColors();
+  const fab = useFabDock();
   const qc = useQueryClient();
   const me = useMe();
   const { bookId } = useBookScope();
@@ -124,6 +100,8 @@ export default function HomeScreen() {
           (large title collapse, scroll-edge glass). */}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
@@ -210,17 +188,17 @@ export default function HomeScreen() {
         </Pressable>
 
         <View style={styles.quickRow}>
-          <QuickButton
+          <ActionButton
             label="Expense"
-            symbol="arrow.up.right.circle.fill"
+            symbol="arrow.up.right"
             color={c.expense}
             onPress={() =>
               router.push({ pathname: "/add", params: { type: "debit" } })
             }
           />
-          <QuickButton
+          <ActionButton
             label="Income"
-            symbol="arrow.down.left.circle.fill"
+            symbol="arrow.down.left"
             color={c.income}
             onPress={() =>
               router.push({ pathname: "/add", params: { type: "credit" } })
@@ -282,7 +260,7 @@ export default function HomeScreen() {
           Swipe a row for Edit / Delete, press and hold for a preview.
         </Text>
       </ScrollView>
-      <AddFab />
+      <AddFab dock={fab.dock} />
     </>
   );
 }
@@ -328,16 +306,6 @@ const styles = StyleSheet.create({
   },
   alignEnd: { alignItems: "flex-end" },
   quickRow: { flexDirection: "row", gap: 12 },
-  quick: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 16,
-    paddingVertical: 14,
-  },
-  quickText: { fontSize: 16, fontWeight: "600" },
   live: {
     flexDirection: "row",
     alignItems: "center",

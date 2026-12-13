@@ -5,7 +5,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { AddFab } from "@/components/add-fab";
+import { AddFab, useFabDock } from "@/components/add-fab";
 import { EmptyAction } from "@/components/empty-action";
 import { OwlLoader } from "@/components/owl";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -29,6 +29,7 @@ import { useColors } from "@/lib/theme";
  */
 export default function TransactionsScreen() {
   const c = useColors();
+  const fab = useFabDock();
   const v = useTxnPeriod();
   const { today, list, summary, sections, dayTotals, filtered, title } = v;
   const header = <TxnsHeader v={v} />;
@@ -39,6 +40,8 @@ export default function TransactionsScreen() {
       {/* First view of the screen, so the nav bar tracks its scrolling. */}
       <SectionList
         contentInsetAdjustmentBehavior="automatic"
+        onScroll={fab.onScroll}
+        scrollEventThrottle={16}
         style={{ backgroundColor: c.background }}
         sections={sections}
         keyExtractor={(t) => String(t.id)}
@@ -129,7 +132,7 @@ export default function TransactionsScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}
       />
-      <AddFab />
+      <AddFab dock={fab.dock} />
     </>
   );
 }
