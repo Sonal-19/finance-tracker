@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -6,6 +7,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
 } from "react-native-reanimated";
+import type { SearchBarCommands } from "react-native-screens";
 import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
 import { useScanButton } from "@/components/scan-button";
@@ -21,17 +23,26 @@ import { PeriodDial } from "@/components/txns/period-dial";
 import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
+import { IOS } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 import { big, MODES, type TxnPeriod } from "./use-txn-period";
 
 /**
- * The nav bar's buttons: book, search and Show (everything / expenses /
- * income, plus Clear filters while any is on; the icon fills then).
+ * The nav bar: book, Show (everything / expenses / income, plus Clear
+ * filters while any is on; the icon fills then) and the AI scan. Search:
+ * iPhone, the system search bar under the large title; Android, a search button that opens the field in `TxnsHeader`.
  */
 export function TxnsToolbar({ v }: { v: TxnPeriod }) {
   const c = useColors();
-  const { type, setType, setCats, searching, setSearching, setTyped } = v;
+  const { type, setType, setCats, searching, setSearching, typed, setTyped } =
+    v;
+  // Clearing from elsewhere (the search chip, Clear filters) empties the
+  // native field too.
+  const search = useRef<SearchBarCommands>(null);
+  useEffect(() => {
+    if (!typed) search.current?.clearText();
+  }, [typed]);
   const bookMenu = useBookMenu();
   const scanButton = useScanButton();
   const tb_search = useToolbarIcon(searching ? "xmark" : "magnifyingglass");
@@ -45,55 +56,72 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
     setType(t);
   };
   return (
-    <Stack.Toolbar placement="right">
-      {bookMenu}
-      <Stack.Toolbar.Button
-        icon={tb_search}
-        tintColor={c.foreground}
-        accessibilityLabel={searching ? "Close search" : "Search"}
-        onPress={() => {
-          haptic("tap");
-          setSearching((s) => !s);
-          if (searching) setTyped("");
-        }}
-      />
-      <Stack.Toolbar.Menu
-        icon={tb_filter}
-        tintColor={v.filtered ? c.primary : c.foreground}
-        title="Show"
-        accessibilityLabel="Filter"
-      >
-        <Stack.Toolbar.MenuAction isOn={!type} onPress={() => show(undefined)}>
-          Everything
-        </Stack.Toolbar.MenuAction>
-        <Stack.Toolbar.MenuAction
-          isOn={type === "debit"}
-          onPress={() => show("debit")}
-        >
-          Expenses
-        </Stack.Toolbar.MenuAction>
-        <Stack.Toolbar.MenuAction
-          isOn={type === "credit"}
-          onPress={() => show("credit")}
-        >
-          Income
-        </Stack.Toolbar.MenuAction>
-        <Stack.Toolbar.MenuAction
-          icon="xmark.circle"
-          destructive
-          hidden={!v.filtered}
+    <>
+      {IOS ? (
+        <Stack.SearchBar
+          ref={search}
+          placement="stacked"
+          placeholder="Note or category"
+          autoCapitalize="none"
+          hideWhenScrolling={false}
+          onChangeText={(e) => setTyped(e.nativeEvent.text)}
+          onCancelButtonPress={() => setTyped("")}
+        />
+      ) : null}
+      <Stack.Toolbar placement="right">
+        {bookMenu}
+        <Stack.Toolbar.Button
+          hidden={IOS}
+          icon={tb_search}
+          tintColor={c.foreground}
+          accessibilityLabel={searching ? "Close search" : "Search"}
           onPress={() => {
-            setType(undefined);
-            setCats([]);
-            setTyped("");
-            setSearching(false);
+            haptic("tap");
+            setSearching((s) => !s);
+            if (searching) setTyped("");
           }}
+        />
+        <Stack.Toolbar.Menu
+          icon={tb_filter}
+          tintColor={v.filtered ? c.primary : c.foreground}
+          title="Show"
+          accessibilityLabel="Filter"
         >
-          Clear filters
-        </Stack.Toolbar.MenuAction>
-      </Stack.Toolbar.Menu>
-      {scanButton}
-    </Stack.Toolbar>
+          <Stack.Toolbar.MenuAction
+            isOn={!type}
+            onPress={() => show(undefined)}
+          >
+            Everything
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            isOn={type === "debit"}
+            onPress={() => show("debit")}
+          >
+            Expenses
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            isOn={type === "credit"}
+            onPress={() => show("credit")}
+          >
+            Income
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="xmark.circle"
+            destructive
+            hidden={!v.filtered}
+            onPress={() => {
+              setType(undefined);
+              setCats([]);
+              setTyped("");
+              setSearching(false);
+            }}
+          >
+            Clear filters
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+        {scanButton}
+      </Stack.Toolbar>
+    </>
   );
 }
 

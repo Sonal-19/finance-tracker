@@ -1,3 +1,4 @@
+import { Stack } from "expo-router";
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
@@ -21,6 +22,7 @@ import {
   useChatRooms,
 } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
+import { IOS } from "@/lib/platform";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
@@ -192,21 +194,27 @@ function ChatsScreenSigned() {
     <View style={styles.header}>
       {rooms.length ? (
         <>
-          <View style={[styles.search, { backgroundColor: c.card }]}>
-            <SymbolView name="magnifyingglass" size={16} tintColor={c.muted} />
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder="Search"
-              placeholderTextColor={c.muted}
-              style={[styles.searchInput, { color: c.foreground }]}
-              clearButtonMode="while-editing"
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              accessibilityLabel="Search chats"
-            />
-          </View>
+          {IOS ? null : (
+            <View style={[styles.search, { backgroundColor: c.card }]}>
+              <SymbolView
+                name="magnifyingglass"
+                size={16}
+                tintColor={c.muted}
+              />
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder="Search"
+                placeholderTextColor={c.muted}
+                style={[styles.searchInput, { color: c.foreground }]}
+                clearButtonMode="while-editing"
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+                accessibilityLabel="Search chats"
+              />
+            </View>
+          )}
           {hasGroups && hasPeople ? (
             <Segmented
               style={styles.segment}
@@ -238,42 +246,55 @@ function ChatsScreenSigned() {
   );
 
   return (
-    <FlatList
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: c.background }}
-      data={shown}
-      keyExtractor={(r) => r.key}
-      renderItem={({ item }) => <Row room={item} />}
-      ItemSeparatorComponent={() => (
-        <View style={[styles.sep, { backgroundColor: c.border }]} />
-      )}
-      ListHeaderComponent={header}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      ListEmptyComponent={
-        <Empty>
-          {q.isPending
-            ? "Loading…"
-            : (q.error?.message ??
-              (rooms.length
-                ? query.trim()
-                  ? `No chats match “${query.trim()}”.`
-                  : filter === "unread"
-                    ? "You're all caught up."
-                    : filter === "groups"
-                      ? "No group chats yet."
-                      : "No chats here yet."
-                : "Chats open with people you've tagged by @username and with your groups."))}
-        </Empty>
-      }
-      ListFooterComponent={
-        !q.isPending && !rooms.length ? (
-          <EmptyAction label="Add someone" href="/person/new" />
-        ) : undefined
-      }
-      refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
-      contentContainerStyle={{ paddingBottom: 140 }}
-    />
+    <>
+      {/* iPhone: the system search bar under the large title. */}
+      {IOS ? (
+        <Stack.SearchBar
+          placement="stacked"
+          placeholder="Search"
+          autoCapitalize="none"
+          hideWhenScrolling={false}
+          onChangeText={(e) => setText(e.nativeEvent.text)}
+          onCancelButtonPress={() => setText("")}
+        />
+      ) : null}
+      <FlatList
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: c.background }}
+        data={shown}
+        keyExtractor={(r) => r.key}
+        renderItem={({ item }) => <Row room={item} />}
+        ItemSeparatorComponent={() => (
+          <View style={[styles.sep, { backgroundColor: c.border }]} />
+        )}
+        ListHeaderComponent={header}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <Empty>
+            {q.isPending
+              ? "Loading…"
+              : (q.error?.message ??
+                (rooms.length
+                  ? query.trim()
+                    ? `No chats match “${query.trim()}”.`
+                    : filter === "unread"
+                      ? "You're all caught up."
+                      : filter === "groups"
+                        ? "No group chats yet."
+                        : "No chats here yet."
+                  : "Chats open with people you've tagged by @username and with your groups."))}
+          </Empty>
+        }
+        ListFooterComponent={
+          !q.isPending && !rooms.length ? (
+            <EmptyAction label="Add someone" href="/person/new" />
+          ) : undefined
+        }
+        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
+        contentContainerStyle={{ paddingBottom: 140 }}
+      />
+    </>
   );
 }
 
