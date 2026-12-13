@@ -14,6 +14,7 @@
     "db:make-admin": "bun src/db/scripts/make-admin.ts",
     "db:create-admin": "bun src/db/scripts/create-admin.ts",
     "db:move-user-config": "bun src/db/scripts/move-user-config.ts",
+    "db:split-shared-recurring": "bun src/db/scripts/split-shared-recurring.ts",
     "db:studio": "drizzle-kit studio --port 5577"
   },
   "dependencies": {
