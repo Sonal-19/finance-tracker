@@ -19,6 +19,7 @@ import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BalanceStrip } from "@/components/chat/balance-strip";
 import { Composer, type Quote } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -66,8 +67,13 @@ export default function ChatRoomScreen() {
   /** How much of the list's bottom the floating composer covers. */
   const [dock, setDock] = useState(60);
   const swipe = usePrefs((s) => s.swipe);
+  const insets = useSafeAreaInsets();
   const kb = useAnimatedKeyboard();
-  const lift = useAnimatedStyle(() => ({ paddingBottom: kb.height.value }));
+  // The keyboard's height, or the home indicator's while it's down: the
+  // composer sits on whichever is higher, frame by frame.
+  const lift = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(kb.height.value, insets.bottom),
+  }));
   const d = q.data;
 
   // Newest at the bottom; the list is inverted.
@@ -287,63 +293,66 @@ export default function ChatRoomScreen() {
         }}
       />
       {/* Follows the keyboard frame by frame (and always lets go when it
-          hides, unlike KeyboardAvoidingView under a sheet). */}
+          hides, unlike KeyboardAvoidingView under a sheet). The padding
+          shrinks the inner view, which is what the floating composer is
+          placed in: an absolute child ignores its parent's padding, so on
+          the outer view it stayed under the keyboard. */}
       <Animated.View style={[{ flex: 1, backgroundColor: c.background }, lift]}>
-        {d ? (
-          <BalanceStrip
-            d={d}
-            open={open}
-            setOpen={setOpen}
-            onAddBill={() => void addBill()}
-            onSettle={(pid) => void settle(pid)}
-          />
-        ) : null}
-        <FlatList
-          inverted
-          data={items}
-          keyExtractor={(m) => String(m.id)}
-          extraData={picked}
-          renderItem={render}
-          // Inverted: the top padding is the bottom, under the composer.
-          contentContainerStyle={{
-            padding: 12,
-            paddingTop: dock + 8 + (typing.length ? 22 : 0),
-            gap: 6,
-          }}
-          scrollIndicatorInsets={{ top: dock }}
-          onEndReached={() => void fetchOlder(key).catch(() => {})}
-          onEndReachedThreshold={0.3}
-          ListEmptyComponent={
-            <Text
-              style={[
-                styles.system,
-                { color: c.muted, transform: [{ scaleY: -1 }] },
-              ]}
-            >
-              {q.isPending ? "Loading…" : (q.error?.message ?? "Say hi 👋")}
-            </Text>
-          }
-          keyboardDismissMode="interactive"
-        />
-        {typing.length ? (
-          <Text
-            style={{
-              position: "absolute",
-              bottom: dock + 2,
-              color: c.muted,
-              fontSize: 13,
-              paddingHorizontal: 16,
+        <View style={{ flex: 1 }}>
+          {d ? (
+            <BalanceStrip
+              d={d}
+              open={open}
+              setOpen={setOpen}
+              onAddBill={() => void addBill()}
+              onSettle={(pid) => void settle(pid)}
+            />
+          ) : null}
+          <FlatList
+            inverted
+            data={items}
+            keyExtractor={(m) => String(m.id)}
+            extraData={picked}
+            renderItem={render}
+            // Inverted: the top padding is the bottom, under the composer.
+            contentContainerStyle={{
+              padding: 12,
+              paddingTop: dock + 8 + (typing.length ? 22 : 0),
+              gap: 6,
             }}
-          >
-            {typing.map((n) => n.split(" ")[0]).join(", ")} typing…
-          </Text>
-        ) : null}
-        <Composer
-          roomKey={key}
-          reply={reply}
-          onClearReply={() => setReply(null)}
-          onHeight={setDock}
-        />
+            scrollIndicatorInsets={{ top: dock }}
+            onEndReached={() => void fetchOlder(key).catch(() => {})}
+            onEndReachedThreshold={0.3}
+            ListEmptyComponent={
+              // The list already turns the empty state the right way up
+              // (scaleY on iOS, scale on Android); flipping it again mirrored
+              // it on Android.
+              <Text style={[styles.system, { color: c.muted }]}>
+                {q.isPending ? "Loading…" : (q.error?.message ?? "Say hi 👋")}
+              </Text>
+            }
+            keyboardDismissMode="interactive"
+          />
+          {typing.length ? (
+            <Text
+              style={{
+                position: "absolute",
+                bottom: dock + 2,
+                color: c.muted,
+                fontSize: 13,
+                paddingHorizontal: 16,
+              }}
+            >
+              {typing.map((n) => n.split(" ")[0]).join(", ")} typing…
+            </Text>
+          ) : null}
+          <Composer
+            roomKey={key}
+            reply={reply}
+            onClearReply={() => setReply(null)}
+            onHeight={setDock}
+          />
+        </View>
       </Animated.View>
     </>
   );

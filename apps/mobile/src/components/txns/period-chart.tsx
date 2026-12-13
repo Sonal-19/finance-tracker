@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -6,12 +6,12 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
@@ -203,14 +203,17 @@ function BarView(props: {
 }) {
   const { i, n, selected } = props;
   const height = useSharedValue(0);
+  const grown = useRef(false);
   useEffect(() => {
-    height.value = withDelay(
-      Math.min(i, 40) * (n > 20 ? 9 : 22),
-      withSpring(Math.max(props.h, props.h > 0 ? 3 : 0), {
-        damping: 17,
-        stiffness: 170,
-      }),
-    );
+    const to = Math.max(props.h, props.h > 0 ? 3 : 0);
+    // Ease in place, no spring: the first time the bars rise left to
+    // right in one short sweep; after that (another period, new data)
+    // they all glide to their new heights together.
+    const ease = withTiming(to, EASE);
+    height.value = grown.current
+      ? ease
+      : withDelay(Math.min(i, 40) * Math.min(6, 160 / n), ease);
+    grown.current = true;
   }, [props.h, height, i, n]);
   const style = useAnimatedStyle(() => ({
     height: height.value,

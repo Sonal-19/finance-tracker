@@ -1,11 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { AreaRow, Footnote, TextRow } from "@/components/form-rows";
 import { DateField } from "@/components/native/date-field";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, MenuRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
-import { haptic } from "@/lib/haptics";
+import {
+  Card,
+  ListRow,
+  MenuRow,
+  SectionLabel,
+  SheetHeader,
+  ui,
+} from "@/components/ui";
 import { PHONE } from "@/lib/platform";
 import {
   REPEATS,
@@ -147,51 +153,41 @@ export default function ReminderEditSheet() {
           : `Goes off ${whenLabel(when)} as a notification on this ${PHONE} and in your inbox.`}
       </Footnote>
 
+      {/* Actions as grouped rows, like the transaction screen. */}
+      {existing && existing.status !== "done" ? (
+        <Card>
+          <ListRow
+            first
+            symbol={
+              existing.status === "paused"
+                ? "play.circle.fill"
+                : "pause.circle.fill"
+            }
+            title={existing.status === "paused" ? "Resume" : "Pause"}
+            onPress={() =>
+              status.mutate(
+                {
+                  id,
+                  status: existing.status === "paused" ? "active" : "paused",
+                },
+                { onSuccess: () => router.back() },
+              )
+            }
+          />
+        </Card>
+      ) : null}
       {existing ? (
-        <View style={styles.actions}>
-          {existing.status === "done" ? null : (
-            <Action
-              label={existing.status === "paused" ? "Resume" : "Pause"}
-              color={c.primary}
-              onPress={() =>
-                status.mutate(
-                  {
-                    id,
-                    status: existing.status === "paused" ? "active" : "paused",
-                  },
-                  { onSuccess: () => router.back() },
-                )
-              }
-            />
-          )}
-          <Action
-            label="Delete"
-            color={c.destructive}
+        <Card>
+          <ListRow
+            first
+            symbol="trash"
+            title="Delete"
+            destructive
             onPress={() => remove(id, () => router.back())}
           />
-        </View>
+        </Card>
       ) : null}
     </SheetScrollView>
-  );
-}
-
-function Action(props: { label: string; color: string; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text style={{ color: props.color, fontSize: 15, fontWeight: "600" }}>
-        {props.label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -205,11 +201,4 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sep: { borderTopWidth: StyleSheet.hairlineWidth },
-  actions: { flexDirection: "row", gap: 10, marginTop: 8 },
-  action: {
-    flex: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
 });

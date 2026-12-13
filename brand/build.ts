@@ -490,6 +490,36 @@ for (const img of contents.images) {
     px,
   );
 }
+/** The owl for the Live Activity (Dynamic Island, lock screen): the Midnight owl, drawn for a
+ * black background, as `Image("Owl")`. 24 pt wide at 1x/2x/3x; Live Activity images must stay
+ * small, so no 1024 PNG here. */
+const OWL_SET = join(MOBILE, "targets/widget/Assets.xcassets/Owl.imageset");
+rmSync(OWL_SET, { recursive: true, force: true });
+mkdirSync(OWL_SET, { recursive: true });
+const midnight = VARIANTS.find((v) => v.id === "midnight") ?? classic;
+const owlSrc = tmp("widget-owl", glyph(midnight));
+for (const scale of [1, 2, 3])
+  render(
+    owlSrc,
+    join(OWL_SET, `owl@${scale}x.png`),
+    24 * scale,
+    Math.round(((24 * 690) / 644) * scale),
+  );
+writeFileSync(
+  join(OWL_SET, "Contents.json"),
+  `${JSON.stringify(
+    {
+      images: [1, 2, 3].map((s) => ({
+        filename: `owl@${s}x.png`,
+        idiom: "universal",
+        scale: `${s}x`,
+      })),
+      info: { author: "xcode", version: 1 },
+    },
+    null,
+    2,
+  )}\n`,
+);
 process.stdout.write(
   "wrote apps/mobile/assets (spentowl.icon, icons/, images/) and the widget icon set\n",
 );

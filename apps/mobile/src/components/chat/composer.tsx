@@ -1,7 +1,6 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  Keyboard,
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
@@ -9,7 +8,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChatAttachButton } from "@/components/chat/attach-button";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
@@ -27,7 +25,7 @@ const glass = isLiquidGlassAvailable();
  * The message box, iMessage style: a "+" for a photo or file (a native menu,
  * `attach-button`), then a Liquid Glass capsule floating over the
  * bottom of the messages (they scroll under it), the reply being written
- * on top of the field, and beside the capsule its own native prominent ↑
+ * on top of the field, and beside the capsule its own native prominent paper-plane
  * circle that only lights up with something to send. Before iOS 26 and on Android the
  * capsule is a card-coloured field. It sits absolutely at the bottom of the
  * room; `onHeight` tells the room how much of the list it covers. Sends go
@@ -42,22 +40,7 @@ export function Composer(props: {
   const c = useColors();
   const key = props.roomKey;
   const reply = props.reply;
-  const insets = useSafeAreaInsets();
   const [text, setText] = useState("");
-  // The home-indicator inset only matters while the keyboard is down.
-  const [keyboard, setKeyboard] = useState(false);
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardWillShow", () =>
-      setKeyboard(true),
-    );
-    const hide = Keyboard.addListener("keyboardWillHide", () =>
-      setKeyboard(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
 
   const ready = !!text.trim();
   const send = () => {
@@ -86,10 +69,7 @@ export function Composer(props: {
       onLayout={(e: LayoutChangeEvent) =>
         props.onHeight(e.nativeEvent.layout.height)
       }
-      style={[
-        styles.dock,
-        { paddingBottom: keyboard ? 8 : Math.max(insets.bottom, 8) },
-      ]}
+      style={styles.dock}
     >
       <View style={styles.row} pointerEvents="box-none">
         <ChatAttachButton onPick={(s) => void attach(s)} />
@@ -152,7 +132,7 @@ export function Composer(props: {
         </Shell>
         <NativeButton
           label="Send"
-          symbol="arrow.up"
+          symbol="paperplane.fill"
           iconOnly
           size="large"
           disabled={!ready}
@@ -171,6 +151,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: 12,
     paddingTop: 8,
+    paddingBottom: 8,
   },
   row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   capsule: { flex: 1, borderRadius: 22, overflow: "hidden" },

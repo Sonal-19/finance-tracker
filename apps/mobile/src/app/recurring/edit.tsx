@@ -1,12 +1,19 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
 import { Footnote, OptionalDateRow, TextRow } from "@/components/form-rows";
 import { DateField } from "@/components/native/date-field";
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, MenuRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import {
+  Card,
+  ListRow,
+  MenuRow,
+  SectionLabel,
+  SheetHeader,
+  ui,
+} from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
   formatAmount,
@@ -371,55 +378,47 @@ export default function RecurringEditSheet() {
         pick a time.
       </Footnote>
 
-      {rule ? (
-        <View style={styles.actions}>
-          {ended ? null : (
-            <Action
-              label={paused ? "Resume" : "Pause"}
-              color={c.primary}
-              onPress={() =>
-                status.mutate(
-                  { id, status: paused ? "active" : "paused" },
-                  { onSuccess: () => router.back() },
-                )
+      {/* Actions as grouped rows, like the transaction screen. */}
+      {rule && !ended ? (
+        <Card>
+          <ListRow
+            first
+            symbol={paused ? "play.circle.fill" : "pause.circle.fill"}
+            title={paused ? "Resume" : "Pause"}
+            onPress={() =>
+              status.mutate(
+                { id, status: paused ? "active" : "paused" },
+                { onSuccess: () => router.back() },
+              )
+            }
+          />
+          {copy ? null : (
+            <ListRow
+              symbol="person.2.fill"
+              title="Share"
+              subtitle={
+                rule.shares.length
+                  ? `Shared with ${rule.shares.length} ${rule.shares.length === 1 ? "person" : "people"}`
+                  : null
               }
-            />
-          )}
-          {copy || ended ? null : (
-            <Action
-              label={rule.shares.length ? "Sharing" : "Share"}
-              color={c.primary}
+              href
               onPress={() => router.push(`/recurring/share?id=${id}`)}
             />
           )}
-          <Action
-            label="Delete"
-            color={c.destructive}
+        </Card>
+      ) : null}
+      {rule ? (
+        <Card>
+          <ListRow
+            first
+            symbol="trash"
+            title="Delete"
+            destructive
             onPress={() => remove(rule, () => router.back())}
           />
-        </View>
+        </Card>
       ) : null}
     </SheetScrollView>
-  );
-}
-
-function Action(props: { label: string; color: string; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text style={{ color: props.color, fontSize: 15, fontWeight: "600" }}>
-        {props.label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -448,11 +447,4 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   sep: { borderTopWidth: StyleSheet.hairlineWidth },
-  actions: { flexDirection: "row", gap: 10, marginTop: 8 },
-  action: {
-    flex: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
 });

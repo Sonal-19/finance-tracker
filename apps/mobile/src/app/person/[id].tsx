@@ -8,10 +8,8 @@ import {
   Text,
   View,
 } from "react-native";
-import { EmptyAction } from "@/components/empty-action";
 import { ClaimList, LinkList } from "@/components/link-list";
 import { PullRefresh } from "@/components/pull-refresh";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
 import {
   Avatar,
   Card,
@@ -43,35 +41,11 @@ import {
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-function Action(props: {
-  symbol: SFSymbol;
-  label: string;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
-      <Text style={{ color: c.foreground, fontSize: 13, fontWeight: "500" }}>
-        {props.label}
-      </Text>
-    </Pressable>
-  );
-}
-
 /** One person: the balance, every bill and payment between you, actions. */
 export default function PersonScreen() {
   const c = useColors();
   const tb_ellipsis = useToolbarIcon("ellipsis");
+  const tb_share = useToolbarIcon("square.and.arrow.up");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = usePerson(id);
   // The list's balance already counts payments still waiting to sync.
@@ -220,18 +194,20 @@ export default function PersonScreen() {
       <Stack.Screen options={{ title: person?.name ?? "" }} />
       {/* The native pull-down menu, no action sheet. */}
       <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={tb_share}
+          accessibilityLabel="Share balance"
+          onPress={() => {
+            haptic("tap");
+            router.push(`/share-card?person=${id}`);
+          }}
+        />
         <Stack.Toolbar.Menu icon={tb_ellipsis} accessibilityLabel="More">
           <Stack.Toolbar.MenuAction
             icon="pencil"
             onPress={() => router.push(`/person/new?id=${id}`)}
           >
             Edit
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            icon="square.and.arrow.up"
-            onPress={() => router.push(`/share-card?person=${id}`)}
-          >
-            Share balance
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
             icon="trash"
@@ -281,34 +257,37 @@ export default function PersonScreen() {
           </Text>
         </View>
 
-        <View style={styles.actions}>
-          <Action
+        {/* Actions as grouped rows, like the transaction screen. */}
+        <Card>
+          <ListRow
+            first
             symbol="plus.circle.fill"
-            label="Add bill"
+            title="Add bill"
             onPress={() => router.push(`/bill?personId=${id}`)}
           />
-          <Action
+          <ListRow
             symbol="checkmark.circle.fill"
-            label="Settle up"
+            title="Settle up"
             onPress={() => router.push(`/settle?personId=${id}`)}
           />
           {net >= 1 && person ? (
-            <Action
+            <ListRow
               symbol="bell.fill"
-              label="Remind"
+              title="Remind"
+              subtitle={`Ask for ${formatAmount(net)}`}
               onPress={() =>
                 void sendReminder(person, net, me.data?.name ?? "")
               }
             />
           ) : null}
           {key ? (
-            <Action
+            <ListRow
               symbol="bubble.left.and.bubble.right.fill"
-              label="Chat"
+              title="Chat"
               onPress={() => router.push(`/chat/${key}`)}
             />
           ) : null}
-        </View>
+        </Card>
 
         {pending.length ? (
           <>
@@ -341,9 +320,6 @@ export default function PersonScreen() {
               : (q.error?.message ?? "No bills or payments yet.")}
           </Empty>
         )}
-        {!q.isPending && !q.error && !q.data?.activity.length ? (
-          <EmptyAction label="Add a bill" href={`/bill?personId=${id}`} />
-        ) : null}
 
         <LinkList
           links={(links.data ?? []).filter((l) => l.personId === id)}
@@ -365,12 +341,4 @@ export default function PersonScreen() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: "center", gap: 6, paddingVertical: 8 },
-  actions: { flexDirection: "row", gap: 10 },
-  action: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
 });

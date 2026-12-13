@@ -2,8 +2,8 @@ import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
 import { Link } from "@/components/menu-link";
+import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
-import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
 import {
   Avatar,
@@ -44,8 +44,13 @@ function SplitScreenSigned() {
   );
 
   // The overlay counts queued payments; the summary refreshes after sync.
-  const owed = list.reduce((s, p) => s + Math.max(0, p.balance.net), 0);
-  const owe = list.reduce((s, p) => s + Math.max(0, -p.balance.net), 0);
+  const owed = people.data
+    ? list.reduce((s, p) => s + Math.max(0, p.balance.net), 0)
+    : (summary.data?.owedToYou ?? 0);
+  const owe = people.data
+    ? list.reduce((s, p) => s + Math.max(0, -p.balance.net), 0)
+    : (summary.data?.youOwe ?? 0);
+  const net = owed - owe;
 
   const tb_addPerson = useToolbarIcon("person.badge.plus");
   const refresh = () =>
@@ -70,46 +75,61 @@ function SplitScreenSigned() {
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
       >
-        <View style={styles.cards}>
-          <View style={[styles.stat, { backgroundColor: c.card }]}>
-            <Text style={[styles.statLabel, { color: c.muted }]}>
-              Owed to you
-            </Text>
-            <Text
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              style={[styles.statValue, { color: c.income }]}
-            >
-              {formatAmount(people.data ? owed : summary.data?.owedToYou)}
-            </Text>
-          </View>
-          <View style={[styles.stat, { backgroundColor: c.card }]}>
-            <Text style={[styles.statLabel, { color: c.muted }]}>You owe</Text>
-            <Text
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              style={[styles.statValue, { color: c.expense }]}
-            >
-              {formatAmount(people.data ? owe : summary.data?.youOwe)}
-            </Text>
-          </View>
-        </View>
-
-        <Pressable
-          onPress={() => {
-            haptic("medium");
-            router.push("/bill");
-          }}
-          style={({ pressed }) => [
-            styles.addBill,
-            { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
-          ]}
-        >
-          <SymbolView name="plus" size={18} tintColor={c.onPrimary} />
-          <Text style={[styles.addBillText, { color: c.onPrimary }]}>
-            Add a bill
+        {/* Like the transaction screen: the figure up top, the details in a
+            grouped card, then the native button for the main action. */}
+        <View style={styles.hero}>
+          <Text style={[styles.heroLabel, { color: c.muted }]}>
+            {Math.abs(net) < 1
+              ? "Overall"
+              : net > 0
+                ? "Overall, you're owed"
+                : "Overall, you owe"}
           </Text>
-        </Pressable>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[
+              styles.heroAmount,
+              {
+                color:
+                  Math.abs(net) < 1
+                    ? c.foreground
+                    : net > 0
+                      ? c.income
+                      : c.expense,
+              },
+            ]}
+          >
+            {Math.abs(net) < 1 ? "All settled" : formatAmount(Math.abs(net))}
+          </Text>
+        </View>
+        <Card>
+          <ListRow
+            first
+            symbol="arrow.down.circle.fill"
+            title="Owed to you"
+            right={
+              <Text style={[styles.figure, { color: c.income }]}>
+                {formatAmount(owed)}
+              </Text>
+            }
+          />
+          <ListRow
+            symbol="arrow.up.circle.fill"
+            title="You owe"
+            right={
+              <Text style={[styles.figure, { color: c.expense }]}>
+                {formatAmount(owe)}
+              </Text>
+            }
+          />
+        </Card>
+        <NativeButton
+          label="Add a bill"
+          symbol="plus"
+          wide
+          onPress={() => router.push("/bill")}
+        />
 
         <SyncBanner />
 
@@ -200,9 +220,10 @@ function SplitScreenSigned() {
           </Card>
         ) : (
           <Empty>
-            people.isPending ? "Loading…" : (people.error?.message ?? "Add the
-            people you split bills with. Tag friends on SpentOwl by @username so
-            they see the bills too.")
+            {people.isPending
+              ? "Loading…"
+              : (people.error?.message ??
+                "Add the people you split bills with. Tag friends on SpentOwl by @username so they see the bills too.")}
           </Empty>
         )}
 
@@ -255,19 +276,14 @@ function SplitScreenSigned() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, gap: 10, paddingBottom: 140 },
-  cards: { flexDirection: "row", gap: 10 },
-  stat: { flex: 1, borderRadius: 16, padding: 14, gap: 4 },
-  statLabel: { fontSize: 13, fontWeight: "600" },
-  statValue: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  addBill: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 14,
-    paddingVertical: 14,
+  hero: { alignItems: "center", gap: 2, paddingTop: 4, paddingBottom: 6 },
+  heroLabel: { fontSize: 15, fontWeight: "500" },
+  heroAmount: {
+    fontSize: 40,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
-  addBillText: { color: "#fff", fontSize: 17, fontWeight: "700" },
+  figure: { fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
   hint: { fontSize: 13, textAlign: "center", marginTop: 4 },
 });
 

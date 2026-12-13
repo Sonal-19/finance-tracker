@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { onColor } from "$/lib/utils/theme";
+import { onColor, withAlpha } from "$/lib/utils/theme";
 import type { NativeButtonProps } from "./button";
 
 /** Material 3 Filled / Tonal / Text button, with the same props as iOS. */
@@ -22,6 +22,10 @@ export function NativeButton(p: NativeButtonProps) {
         ? "white"
         : tone);
   const off = !!p.disabled || !!p.busy;
+  // Material 3 disabled: an onSurface 12% container and 38% content, so a
+  // disabled button reads as off rather than as a faded accent.
+  const dead = !!p.disabled && !p.busy;
+  const label = dead ? withAlpha(c.foreground, 0.38) : ink;
   const height = p.size === "small" ? 36 : p.size === "regular" ? 40 : 48;
   return (
     <Pressable
@@ -45,14 +49,15 @@ export function NativeButton(p: NativeButtonProps) {
           paddingHorizontal: p.iconOnly ? 0 : variant === "plain" ? 12 : 24,
           alignSelf: p.wide ? "stretch" : "flex-start",
           backgroundColor:
-            variant === "prominent"
-              ? tone
-              : variant === "glass"
-                ? p.scheme === "dark"
-                  ? "rgba(255,255,255,0.16)"
-                  : c.surface
-                : "transparent",
-          opacity: p.disabled ? 0.38 : 1,
+            variant === "plain"
+              ? "transparent"
+              : dead
+                ? withAlpha(c.foreground, 0.12)
+                : variant === "prominent"
+                  ? tone
+                  : p.scheme === "dark"
+                    ? "rgba(255,255,255,0.16)"
+                    : c.surface,
         },
         p.style,
       ]}
@@ -62,10 +67,10 @@ export function NativeButton(p: NativeButtonProps) {
       ) : (
         <>
           {p.symbol ? (
-            <SymbolView name={p.symbol} size={18} tintColor={ink} />
+            <SymbolView name={p.symbol} size={18} tintColor={label} />
           ) : null}
           {p.iconOnly ? null : (
-            <Text style={[styles.text, { color: ink }]}>{p.label}</Text>
+            <Text style={[styles.text, { color: label }]}>{p.label}</Text>
           )}
         </>
       )}

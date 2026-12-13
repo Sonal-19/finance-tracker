@@ -79,18 +79,13 @@ export function LinkList(props: {
     <>
       <View style={styles.head}>
         <SectionLabel>SHARE WITH A LINK</SectionLabel>
-        <Link href={props.newHref as never} asChild>
-          <Pressable hitSlop={10} onPressIn={() => haptic("tap")}>
-            <View style={styles.add}>
-              <SymbolView name="plus" size={14} tintColor={c.primary} />
-              <Text
-                style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}
-              >
-                New link
-              </Text>
-            </View>
-          </Pressable>
-        </Link>
+        <NativeButton
+          variant="plain"
+          size="small"
+          symbol="plus"
+          label="New link"
+          onPress={() => router.push(props.newHref as never)}
+        />
       </View>
       {props.links.length ? (
         <Card>
@@ -307,7 +302,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingRight: 4,
   },
-  add: { flexDirection: "row", alignItems: "center", gap: 4 },
   intro: { fontSize: 13, marginHorizontal: 4 },
   row: {
     flexDirection: "row",

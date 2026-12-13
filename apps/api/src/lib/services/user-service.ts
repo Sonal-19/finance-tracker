@@ -1,6 +1,13 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { type DB, db, type TX } from "$/db";
-import { type UserRole, usersTable } from "$/db/schema";
+import {
+  chatRoomsTable,
+  settlementsTable,
+  splitGroupsTable,
+  splitsTable,
+  type UserRole,
+  usersTable,
+} from "$/db/schema";
 import { accountService } from "./account-service";
 import { attachmentService } from "./attachment-service";
 import { bookService } from "./book-service";
@@ -54,10 +61,39 @@ export async function createUser(
  * forgets them in every cache. Shared by self-deletion and the admin console.
  */
 export async function deleteUser(user: { id: number; username: string }) {
-  await coreAuthService.revokeAllForUser(user.id);
   // The attachment rows cascade away with the user, so note their files first.
   const storedKeys = await attachmentService.keysOf(user.id);
-  await db.delete(usersTable).where(eq(usersTable.id, user.id));
+  // One cascade from `users` can't do it all, so some rows go first, in the
+  // same transaction:
+  // - splits (and their shares) and settlements point at the user's people
+  //   with RESTRICT, which Postgres checks before the cascade reaches them;
+  // - the user's chat rooms (direct, and their groups') would be cascaded
+  //   while the same delete sets `sender_id` null on those rooms' messages,
+  //   and that update then fails its own `room_id` check.
+  await db.transaction(async (t) => {
+    await t.delete(splitsTable).where(eq(splitsTable.userId, user.id));
+    await t
+      .delete(settlementsTable)
+      .where(eq(settlementsTable.userId, user.id));
+    await t
+      .delete(chatRoomsTable)
+      .where(
+        or(
+          eq(chatRoomsTable.userLo, user.id),
+          eq(chatRoomsTable.userHi, user.id),
+          inArray(
+            chatRoomsTable.groupId,
+            t
+              .select({ id: splitGroupsTable.id })
+              .from(splitGroupsTable)
+              .where(eq(splitGroupsTable.userId, user.id)),
+          ),
+        ),
+      );
+    await t.delete(usersTable).where(eq(usersTable.id, user.id));
+  });
+  // Only now: if the delete fails the user stays signed in.
+  await coreAuthService.revokeAllForUser(user.id);
   userCacheService.invalidate(user.id);
   userConfigService.invalidate(user.id);
   usernameService.remove(user.username);

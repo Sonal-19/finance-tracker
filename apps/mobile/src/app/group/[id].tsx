@@ -12,8 +12,10 @@ import {
   ui,
 } from "@/components/ui";
 import { formatAmount, formatDay } from "@/lib/format";
+import { haptic } from "@/lib/haptics";
 import { balanceText, useSplitGroup } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /** A split group: what it cost, each member's balance with you, its bills. */
 export default function GroupScreen() {
@@ -21,23 +23,21 @@ export default function GroupScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = useSplitGroup(id);
   const d = q.data;
+  const tb_add = useToolbarIcon("plus");
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: d?.group.name ?? "",
-          headerRight: () => (
-            <Text
-              onPress={() => router.push(`/bill?groupId=${id}`)}
-              style={{ color: c.primary, fontSize: 17, fontWeight: "600" }}
-              accessibilityRole="button"
-            >
-              Add bill
-            </Text>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: d?.group.name ?? "" }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={tb_add}
+          accessibilityLabel="Add bill"
+          onPress={() => {
+            haptic("tap");
+            router.push(`/bill?groupId=${id}`);
+          }}
+        />
+      </Stack.Toolbar>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}

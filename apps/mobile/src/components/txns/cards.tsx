@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Donut } from "@/components/native/donut";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { EASE, easeLayout } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 import { onColor, withAlpha } from "$/lib/utils/theme";
 
@@ -19,7 +20,7 @@ export function Module(props: {
   const c = useColors();
   return (
     <Animated.View
-      layout={LinearTransition.springify().damping(20)}
+      layout={easeLayout}
       style={[styles.module, { backgroundColor: c.card }, props.style]}
     >
       <View style={styles.moduleHead}>
@@ -162,8 +163,8 @@ export function CategoriesModule(props: {
               </View>
               <View style={[styles.track, { backgroundColor: c.border }]}>
                 <Animated.View
-                  entering={FadeIn}
-                  layout={LinearTransition.springify().damping(18)}
+                  entering={FadeIn.duration(EASE.duration)}
+                  layout={easeLayout}
                   style={[
                     styles.fill,
                     {

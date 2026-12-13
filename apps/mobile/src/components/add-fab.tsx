@@ -3,7 +3,6 @@ import { Link } from "expo-router";
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
-  Easing,
   makeMutable,
   useAnimatedStyle,
   withTiming,
@@ -11,6 +10,8 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+// Moving with the bar: ease-in-out over about the bar's own morph time.
+import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 import { FtTabBar } from "../../modules/ft-native";
 
@@ -21,9 +22,6 @@ const SIZE = 60;
 /** Half the tab bar's height: its middle is this far under the inset line,
  * and the minimized bar's button sits on that same line. */
 const BAR_HALF = 31;
-/** Moving with the bar: UIKit's ease-in-out over about the bar's own
- * morph time, so it glides with no bounce or overshoot. */
-const EASE = { duration: 380, easing: Easing.bezier(0.42, 0, 0.58, 1) };
 /** Docked, the "+" shrinks to the minimized bar button's size. */
 const DOCKED_SCALE = 0.82;
 

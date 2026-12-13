@@ -113,6 +113,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   magnifyingglass: "search",
   "mic.fill": "mic",
   "music.note": "music_note",
+  "paperplane.fill": "send",
   "photo.badge.plus": "add_photo_alternate",
   "party.popper.fill": "celebration",
   "pause.fill": "pause",

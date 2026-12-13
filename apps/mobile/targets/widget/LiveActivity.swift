@@ -92,16 +92,31 @@ struct SpendingLiveActivity: Widget {
           }
         }
       } compactLeading: {
-        Image(systemName: "indianrupeesign.circle.fill").foregroundStyle(Color("Income"))
+        OwlMark(height: 22)
       } compactTrailing: {
         Text(Money.short(state.spentToday)).font(.caption.weight(.semibold)).monospacedDigit()
           .contentTransition(.numericText())
       } minimal: {
-        Image(systemName: "indianrupeesign.circle.fill").foregroundStyle(Color("Income"))
+        OwlMark(height: 22)
       }
       .widgetURL(FT.url(""))
       .keylineTint(Color("Income"))
     }
+  }
+}
+
+/// The app's owl (`Owl.imageset`, made by `bun brand/build.ts`; the Midnight owl, drawn for
+/// a black background) in place of a generic symbol.
+struct OwlMark: View {
+  let height: CGFloat
+
+  var body: some View {
+    Image("Owl")
+      .resizable()
+      .interpolation(.high)
+      .scaledToFit()
+      .frame(height: height)
+      .accessibilityLabel("SpentOwl")
   }
 }
 
@@ -113,8 +128,12 @@ struct LockScreenActivityView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(alignment: .firstTextBaseline) {
-        Label(title, systemImage: "indianrupeesign.circle.fill")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
+        Label {
+          Text(title)
+        } icon: {
+          OwlMark(height: 20)
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
         Spacer()
         Text("\(state.count) today").font(.caption).foregroundStyle(.white.opacity(0.75))
       }

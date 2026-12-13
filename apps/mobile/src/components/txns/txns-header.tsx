@@ -1,12 +1,7 @@
 import { Stack } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  LinearTransition,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import type { SearchBarCommands } from "react-native-screens";
 import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
@@ -18,6 +13,7 @@ import { CategoriesModule, Tiles } from "@/components/txns/cards";
 import { PeriodChart } from "@/components/txns/period-chart";
 import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { easeLayout } from "@/lib/motion";
 import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
 import { IOS } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
@@ -304,7 +300,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
       ) : null}
 
       {s ? (
-        <Animated.View layout={LinearTransition} style={styles.modules}>
+        <Animated.View layout={easeLayout} style={styles.modules}>
           <Tiles
             items={(
               [

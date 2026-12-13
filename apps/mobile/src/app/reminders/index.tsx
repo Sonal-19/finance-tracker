@@ -1,6 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
+import { EmptyAction } from "@/components/empty-action";
 import { Footnote } from "@/components/form-rows";
 import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -176,22 +177,10 @@ function RemindersSigned() {
         ) : q.isPending ? (
           <Empty>Loading…</Empty>
         ) : (
-          <Pressable
-            onPress={() => router.push("/reminders/edit")}
-            style={({ pressed }) => [
-              styles.add,
-              { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <SymbolView
-              name="plus.circle.fill"
-              size={22}
-              tintColor={c.primary}
-            />
-            <Text style={{ color: c.primary, fontSize: 16, fontWeight: "600" }}>
-              Add a reminder
-            </Text>
-          </Pressable>
+          <>
+            <Empty>No reminders yet.</Empty>
+            <EmptyAction label="Add a reminder" href="/reminders/edit" />
+          </>
         )}
 
         {recurring.length ? (

@@ -254,7 +254,18 @@ export default function HomeScreen() {
           </View>
         ) : (
           // The screen already pads 16 either side.
-          <TxnList groups={[{ key: "recent", txns: latest }]} inset={0} />
+          <>
+            <TxnList groups={[{ key: "recent", txns: latest }]} inset={0} />
+            {/* Where the recent list ends, the way on to all of them. */}
+            <NativeButton
+              variant="glass"
+              size="regular"
+              symbol="list.bullet"
+              label="More transactions"
+              onPress={() => router.push("/transactions")}
+              style={styles.more}
+            />
+          </>
         )}
         <Text style={[styles.hint, { color: c.muted }]}>
           Swipe a row for Edit / Delete, press and hold for a preview.
@@ -276,6 +287,7 @@ const styles = StyleSheet.create({
   nudgeTitle: { fontSize: 15, fontWeight: "600" },
   nudgeText: { fontSize: 13, marginTop: 2 },
   flex: { flex: 1 },
+  more: { alignSelf: "center" },
   content: { padding: 16, gap: 16, paddingBottom: 160 },
   hero: { borderRadius: 24, padding: 20, gap: 8 },
   heroLabel: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
