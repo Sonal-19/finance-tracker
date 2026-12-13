@@ -1,4 +1,11 @@
-import { type Column, Param, type SQL, sql } from "drizzle-orm";
+import {
+  type Column,
+  getColumns,
+  Param,
+  type SQL,
+  sql,
+  type Table,
+} from "drizzle-orm";
 
 /** A named parameter of a prepared statement. */
 export const p = (name: string) => sql.placeholder(name);
@@ -43,4 +50,26 @@ export function variants<K extends string, Q>(build: (shape: K) => Q) {
     }
     return q;
   };
+}
+
+/**
+ * A table's columns minus the owner (`userId`) and `createdAt`: what a
+ * create/update hands back to the client, which already knows who it is.
+ * Use with `.returning(clientColumns(T))`.
+ */
+export function clientColumns<T extends Table>(table: T) {
+  const {
+    userId: _u,
+    createdAt: _c,
+    ...rest
+  } = getColumns(table) as Record<string, Column>;
+  return rest as Omit<T["_"]["columns"], "userId" | "createdAt">;
+}
+
+/** A fetched row without `userId` / `createdAt` (see `clientColumns`). */
+export function omitOwner<R extends { userId: number; createdAt: Date }>(
+  row: R,
+) {
+  const { userId: _u, createdAt: _c, ...rest } = row;
+  return rest;
 }

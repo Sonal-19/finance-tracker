@@ -9,7 +9,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { db, type Executor } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   booksTable as B,
   categoriesTable,
@@ -204,7 +204,7 @@ class BookService {
             note: body.note?.trim() || null,
             userId,
           })
-          .returning(),
+          .returning(clientColumns(B)),
       DUPLICATE,
     );
     return row!;

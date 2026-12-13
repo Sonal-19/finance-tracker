@@ -2,6 +2,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import type { Account, Transfer } from "@/hooks/use-accounts";
 import type { Txn, TxnSummary } from "@/hooks/use-transactions";
 import { qk } from "@/lib/query-keys";
+import { byDateDesc, type DayTotal } from "$/lib/utils/day-totals";
 
 // Pure functions that put a local change into the cached server responses,
 // so lists, totals and balances update the moment the user saves. The same
@@ -19,7 +20,7 @@ export type TxnPage = {
   items: Txn[];
   hasMore: boolean;
   totals: { count: number; income: number; expense: number };
-  dayTotals: Record<string, { income: number; expense: number }>;
+  dayTotals: DayTotal[];
 };
 
 export type Infinite<T> = { pages: T[]; pageParams: unknown[] };
@@ -77,20 +78,22 @@ function before(a: Txn, b: Txn) {
 }
 
 function addDay(
-  days: Record<string, { income: number; expense: number }>,
+  days: DayTotal[],
   t: Txn | null,
   sign: number,
   onlyExisting: boolean,
 ) {
   if (!t) return days;
-  const day = String(t.date).slice(0, 10);
-  if (onlyExisting && !days[day]) return days;
-  const d = days[day] ?? { income: 0, expense: 0 };
+  const date = String(t.date).slice(0, 10);
+  const d = days.find((x) => x.date === date);
+  if (onlyExisting && !d) return days;
   const s = sides(t, sign);
-  return {
-    ...days,
-    [day]: { income: d.income + s.income, expense: d.expense + s.expense },
+  const next = {
+    date,
+    income: (d?.income ?? 0) + s.income,
+    expense: (d?.expense ?? 0) + s.expense,
   };
+  return [...days.filter((x) => x.date !== date), next].sort(byDateDesc);
 }
 
 /** Moves one row from `prev` to `next` inside one page of a list (either

@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, type Executor } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   accountsTable as A,
   recurringRulesTable as R,
@@ -177,7 +177,7 @@ class AccountService {
         db
           .insert(A)
           .values({ ...body, name: body.name.trim(), userId })
-          .returning(),
+          .returning(clientColumns(A)),
       DUPLICATE,
     );
     return row!;

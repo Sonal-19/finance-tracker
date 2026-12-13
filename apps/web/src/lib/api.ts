@@ -55,14 +55,10 @@ export async function call<R extends { data: unknown; error: unknown }>(
     throw new ApiError(OFFLINE_MESSAGE, 0);
   }
   if (res.error) {
-    const v = res.error.value as
-      | { message?: string; summary?: string; data?: unknown }
-      | string;
+    const v = res.error.value as { message?: string; data?: unknown } | string;
     const status = res.error.status ?? 0;
     const message =
-      typeof v === "string"
-        ? v
-        : (v?.message ?? v?.summary ?? `Request failed (${status})`);
+      typeof v === "string" ? v : (v?.message ?? `Request failed (${status})`);
     throw new ApiError(
       status === 0
         ? OFFLINE_MESSAGE

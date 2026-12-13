@@ -34,6 +34,7 @@ import {
 } from "@/lib/txn-period";
 import { parseTxnSearch, type TxnSearch } from "@/lib/txn-search";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/transactions")({
   validateSearch: parseTxnSearch,
@@ -244,7 +245,7 @@ function TransactionsPage() {
       ) : (
         <GroupedTransactions
           items={items}
-          dayTotals={query.data?.dayTotals ?? {}}
+          dayTotals={dayTotalsByDate([query.data])}
         />
       )}
 

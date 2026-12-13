@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { anyOf, p } from "$/db/prepared";
+import { anyOf, clientColumns, omitOwner, p } from "$/db/prepared";
 import {
   peopleTable as P,
   settlementClaimsTable,
@@ -61,7 +61,7 @@ const pendingClaimsQuery = db
   .prepare("people_pending_claims");
 
 const settlementsQuery = db
-  .select()
+  .select(clientColumns(settlementsTable))
   .from(settlementsTable)
   .where(
     and(
@@ -154,8 +154,15 @@ const theirSharesQuery = db
   )
   .prepare("people_their_shares");
 
+/** Only what the person page shows: their person/group/client ids stay theirs. */
 const theirSettlementsQuery = db
-  .select()
+  .select({
+    id: settlementsTable.id,
+    direction: settlementsTable.direction,
+    amount: settlementsTable.amount,
+    date: settlementsTable.date,
+    note: settlementsTable.note,
+  })
   .from(settlementsTable)
   .where(
     and(
@@ -248,7 +255,10 @@ class PeopleService {
       ...theirs,
     ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     return {
-      person: { ...person, username: linked?.username ?? null },
+      person: {
+        ...omitOwner(person),
+        username: linked?.username ?? null,
+      },
       balance: splitBalanceService.toRupees(balances.get(person.id)),
       activity,
     };
@@ -335,7 +345,7 @@ class PeopleService {
         email: body.email?.trim() || null,
         userId,
       })
-      .returning();
+      .returning(clientColumns(P));
     return { ...row!, balance: splitBalanceService.toRupees(undefined) };
   }
 
@@ -349,7 +359,7 @@ class PeopleService {
         ...(body.email !== undefined && { email: body.email?.trim() || null }),
       })
       .where(and(eq(P.id, id), eq(P.userId, userId)))
-      .returning();
+      .returning(clientColumns(P));
     if (!row) throw new AppError(404, NOT_FOUND);
     return row;
   }

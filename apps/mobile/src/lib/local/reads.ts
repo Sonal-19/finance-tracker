@@ -177,9 +177,10 @@ export const localApi = {
       .sort(newestFirst);
     const items = all.slice(offset, offset + limit);
     const { income, expense } = sums(all);
-    const dayTotals: Record<string, { income: number; expense: number }> = {};
-    for (const d of new Set(items.map((i) => i.date)))
-      dayTotals[d] = sums(all.filter((t) => t.date === d));
+    const dayTotals = [...new Set(items.map((i) => i.date))].map((date) => ({
+      date,
+      ...sums(all.filter((t) => t.date === date)),
+    }));
     return {
       items: items.map(txnView),
       hasMore: all.length > offset + limit,
@@ -193,9 +194,10 @@ export const localApi = {
     const all = filterTxns(f).sort(newestFirst);
     const items = all.slice(offset, offset + limit);
     const { income, expense } = sums(all);
-    const dayTotals: Record<string, { income: number; expense: number }> = {};
-    for (const d of new Set(items.map((i) => i.date)))
-      dayTotals[d] = sums(all.filter((t) => t.date === d));
+    const dayTotals = [...new Set(items.map((i) => i.date))].map((date) => ({
+      date,
+      ...sums(all.filter((t) => t.date === date)),
+    }));
     return {
       items: items.map(txnView),
       hasMore: all.length > offset + limit,

@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import { goalsTable as G, goalContributionsTable as GC } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
@@ -60,7 +60,7 @@ class GoalService {
     const [row] = await db
       .insert(G)
       .values({ ...body, name: body.name.trim(), userId })
-      .returning();
+      .returning(clientColumns(G));
     return { ...row!, saved: 0 };
   }
 

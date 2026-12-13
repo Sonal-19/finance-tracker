@@ -1,6 +1,6 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   budgetsTable as BU,
   categoriesTable as C,
@@ -95,7 +95,7 @@ class BudgetService {
         target: [BU.userId, BU.categoryId],
         set: { amount },
       })
-      .returning();
+      .returning(clientColumns(BU));
     return row!;
   }
 

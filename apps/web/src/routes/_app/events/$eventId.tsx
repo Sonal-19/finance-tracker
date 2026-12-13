@@ -21,6 +21,7 @@ import { dateRangeLabel } from "@/lib/accounts";
 import { dayLabel, formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/events/$eventId")({
   component: EventPage,
@@ -42,7 +43,7 @@ function EventPage() {
   const range = dateRangeLabel(e.startDate, e.endDate, shortDate);
   const pages = txns.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);
-  const dayTotals = Object.assign({}, ...pages.map((p) => p.dayTotals));
+  const dayTotals = dayTotalsByDate(pages);
 
   return (
     <div className="space-y-5">

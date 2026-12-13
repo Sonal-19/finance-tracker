@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   categoriesTable,
   recurringRulesTable,
@@ -81,7 +81,7 @@ class CategoryService {
         db
           .insert(categoriesTable)
           .values({ ...body, name: body.name.trim(), userId })
-          .returning(),
+          .returning(clientColumns(categoriesTable)),
       DUPLICATE,
     );
     return { ...row!, txnCount: 0 };
@@ -94,7 +94,7 @@ class CategoryService {
           .update(categoriesTable)
           .set({ ...body, ...(body.name && { name: body.name.trim() }) })
           .where(owned(userId, id))
-          .returning(),
+          .returning(clientColumns(categoriesTable)),
       DUPLICATE,
     );
     if (!row) throw new AppError(404, "Category not found");

@@ -1,6 +1,6 @@
 import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   accountsTable,
   categoriesTable,
@@ -205,7 +205,7 @@ class ReminderService {
         userId,
         nextAt,
       })
-      .returning();
+      .returning(clientColumns(M));
     return row!;
   }
 
@@ -242,7 +242,7 @@ class ReminderService {
         }),
       })
       .where(and(eq(M.id, r.id), eq(M.userId, userId)))
-      .returning();
+      .returning(clientColumns(M));
     return {
       reminder: row!,
       message:

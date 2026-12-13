@@ -40,6 +40,7 @@ import { accountTypeLabel } from "@/lib/accounts";
 import { formatAmount, shortDate, todayStr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/accounts/$accountId")({
   component: AccountPage,
@@ -89,7 +90,7 @@ function AccountPage() {
   const isCard = a.type === "credit_card";
   const pages = txns.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);
-  const dayTotals = Object.assign({}, ...pages.map((p) => p.dayTotals));
+  const dayTotals = dayTotalsByDate(pages);
   const m = month.data?.current;
 
   return (

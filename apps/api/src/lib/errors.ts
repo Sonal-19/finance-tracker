@@ -1,4 +1,4 @@
-import Elysia from "elysia";
+import Elysia, { type ValidationError } from "elysia";
 import { fail } from "$/lib/utils";
 
 /** Expected failure: becomes `status(code, fail(message, data))`. */
@@ -59,15 +59,43 @@ export async function unique<T>(fn: () => Promise<T>, message: string) {
   }
 }
 
+/** The one line a person can act on: the schema's own `error`, else the
+ * first problem Elysia found. `field` is its JSON pointer (`/email`). */
+function validationFailure(error: ValidationError) {
+  const first = error.all[0];
+  const field = first && "path" in first ? first.path : null;
+  const custom =
+    typeof error.customError === "string" ? error.customError : null;
+  // "/paidBy/0/amount" → "Amount"
+  const name = field?.split("/").filter(Boolean).at(-1);
+  const label = name
+    ? name
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/^./, (c) => c.toUpperCase())
+    : null;
+  const missing = first && "value" in first && first.value === undefined;
+  return {
+    ...fail(
+      custom ??
+        (label && missing ? `${label} is required` : null) ??
+        first?.summary ??
+        "Check the details and try again",
+    ),
+    data: { field },
+  };
+}
+
 /** One error path for every route: services throw, controllers stay thin.
- * Elysia's own validation / not-found responses pass through untouched. */
+ * Validation failures become `fail()` like every other error; Elysia's own
+ * not-found / parse responses pass through untouched. */
 export const errorHandler = new Elysia({ name: "error_handler" }).onError(
   { as: "global" },
   ({ error, code, path, request, status }) => {
     if (error instanceof AppError)
       return status(error.status, { ...fail(error.message), data: error.data });
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE")
-      return;
+    if (code === "VALIDATION")
+      return status(422, validationFailure(error as ValidationError));
+    if (code === "NOT_FOUND" || code === "PARSE") return;
     console.error(`${request.method} ${path}`, error);
     return status(500, fail("Something went wrong. Please try again."));
   },

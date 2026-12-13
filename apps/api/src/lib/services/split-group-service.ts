@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { anyOf, p } from "$/db/prepared";
+import { anyOf, clientColumns, p } from "$/db/prepared";
 import {
   splitGroupsTable as G,
   splitGroupMembersTable as GM,
@@ -132,7 +132,7 @@ class SplitGroupService {
         color: body.color,
         userId,
       })
-      .returning();
+      .returning(clientColumns(G));
     await setMembers(userId, group!.id, memberIds);
     return group!;
   }

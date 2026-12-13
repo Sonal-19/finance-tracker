@@ -23,6 +23,7 @@ import {
 } from "$/db/schema";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import { csvEscape } from "$/lib/utils";
+import { byDateDesc } from "$/lib/utils/day-totals";
 import { amountOf } from "$/lib/utils/money";
 import { editVerdict, staleEdit } from "$/lib/utils/sync";
 import type {
@@ -229,7 +230,6 @@ class TransactionService {
       aggregate(f, { count, income, expense }).where(where),
     ]);
     const items = rows.slice(0, pageSize);
-    // Whole-day totals for the days on this page.
     const dates = [...new Set(items.map((i) => i.date))];
     const dayRows = dates.length
       ? await aggregate(f, { date: dayKey, income, expense })
@@ -244,12 +244,14 @@ class TransactionService {
         income: amountOf(totals?.income),
         expense: amountOf(totals?.expense),
       },
-      dayTotals: Object.fromEntries(
-        dayRows.map((d) => [
-          d.date,
-          { income: amountOf(d.income), expense: amountOf(d.expense) },
-        ]),
-      ),
+      /** Whole-day totals for the days on this page, newest first. */
+      dayTotals: dayRows
+        .map((d) => ({
+          date: d.date,
+          income: amountOf(d.income),
+          expense: amountOf(d.expense),
+        }))
+        .sort(byDateDesc),
     };
   }
 

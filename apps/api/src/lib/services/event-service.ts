@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "$/db";
-import { p } from "$/db/prepared";
+import { clientColumns, p } from "$/db/prepared";
 import {
   categoriesTable as C,
   eventsTable as E,
@@ -187,7 +187,7 @@ class EventService {
         budget: budget || null,
         userId,
       })
-      .returning();
+      .returning(clientColumns(E));
     const active = activation === "active";
     const activeSince = active ? await this.activate(userId, row!.id) : null;
     return {

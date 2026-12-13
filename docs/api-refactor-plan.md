@@ -41,9 +41,18 @@ Caching: keep the in-process pattern (`userCacheService`). Candidates: categorie
 
 Schema follow-ups (index only, safe under `db:push`): `budgets.category_id` has no index of its own (rule: every FK has one).
 
-## Phase 2: API contract (deferred until the iOS build is approved)
+## Phase 2: API contract (shipped with iOS/Android 1.1.0, 13 Dec 2026)
 
-Not started on purpose: every item changes what the API returns, and the iOS build in review reads today's shapes. Do it in one release with the iOS/Android clients bumped, and the web's `_definitions` updated in the same change.
+Done in one release with the clients (the 1.0 review was withdrawn, so no store build reads the old shapes):
+
+- Validation failures are `fail()` like every other error: status 422, `message` = the schema's own `error`, else "<Field> is required" / Elysia's first summary, `data.field` = its JSON pointer (`errorHandler` in `lib/errors.ts`). Clients read only `message`.
+- `transactions` list `dayTotals` is a newest-first array of `{ date, income, expense }`; clients look it up with `dayTotalsByDate` (`$/lib/utils/day-totals`).
+- Creates/updates return `clientColumns(T)` (no `userId` / `createdAt`; `db/prepared.ts`): categories, accounts, books, budgets, events, goals, groups, people, reminders. Person page: `person` without them, own settlements without them, the other side's settlements only id/direction/amount/date/note.
+- Checked, nothing to do: the dashboard is already `/reports/summary` + `/calendar` + `/balance`; split detail and admin user detail already select their columns.
+
+Still open: the person page reads every person's balance (`splitBalanceService.combined`) to show one; lists (`/people`, …) still return whole rows.
+
+Original list:
 
 - Return only the columns a screen uses (e.g. category create/patch drop `userId`, `createdAt`; admin user detail; split detail).
 - Split heavy endpoints into smaller routes where a screen needs only part (dashboard, split detail, person page).

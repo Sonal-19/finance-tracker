@@ -26,6 +26,7 @@ import {
   useTxnList,
   useTxnSummary,
 } from "@/lib/queries";
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const MODES: { value: Mode; label: string }[] = [
   { value: "day", label: "D" },
@@ -180,10 +181,7 @@ export function useTxnPeriod() {
 
   // ── list, by day ───────────────────────────────────────────────────────
   const pages = useMemo(() => list.data?.pages ?? [], [list.data]);
-  const dayTotals = Object.assign(
-    {},
-    ...pages.map((p) => p?.dayTotals ?? {}),
-  ) as Record<string, { income: number; expense: number }>;
+  const dayTotals = useMemo(() => dayTotalsByDate(pages), [pages]);
   const sections = useMemo(() => {
     const out: { date: string; data: Txn[] }[] = [];
     for (const t of pages.flatMap((p) => p?.items ?? [])) {

@@ -30,6 +30,7 @@ import {
 import { useTransactions } from "@/hooks/use-transactions";
 import { formatAmount } from "@/lib/format";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/books/$bookId")({
   component: BookPage,
@@ -55,7 +56,7 @@ function BookPage() {
   const settled = separate && b.spent > 0 && b.outstanding <= 0;
   const pages = txns.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);
-  const dayTotals = Object.assign({}, ...pages.map((p) => p.dayTotals));
+  const dayTotals = dayTotalsByDate(pages);
 
   return (
     <div className="space-y-5">
