@@ -63,6 +63,94 @@ function Body({ txn }: { txn: Txn }) {
   );
 }
 
+/** Height of a `ListBody` row (the iPhone's native list). The system's
+ * swipe buttons are circles only from about this height; shorter rows get
+ * squashed pills. */
+export const LIST_ROW_H = 88;
+
+/**
+ * The iPhone list's row, laid out like a Notes row: title and amount,
+ * then date · category, then the payment method with its marks (bill
+ * photos, split). A hairline under the text separates it from the next
+ * row, as in a system inset list.
+ */
+function ListBody({
+  txn,
+  first,
+  last,
+}: {
+  txn: Txn;
+  first: boolean;
+  last: boolean;
+}) {
+  const c = useColors();
+  const credit = txn.type === "credit";
+  const files = txn.attachmentCount ?? 0;
+  return (
+    <View
+      style={[
+        styles.listRow,
+        { backgroundColor: c.card },
+        first && styles.top,
+        last && styles.bottom,
+      ]}
+    >
+      <EntityIcon
+        icon={txn.category.icon}
+        name={txn.category.name}
+        color={txn.category.color ?? c.border}
+        size={44}
+      />
+      <View
+        style={[
+          styles.listText,
+          !last && {
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: c.separator,
+          },
+        ]}
+      >
+        <View style={styles.line}>
+          <Text
+            style={[styles.title, styles.grow, { color: c.foreground }]}
+            numberOfLines={1}
+          >
+            {txn.note || txn.category.name}
+          </Text>
+          <Text
+            style={[styles.amount, { color: credit ? c.income : c.expense }]}
+            numberOfLines={1}
+          >
+            {formatSignedAmount(txn.amount, txn.type)}
+          </Text>
+        </View>
+        <Text style={[styles.meta, { color: c.muted }]} numberOfLines={1}>
+          {(txn as { _sync?: string })._sync ? "Waiting to sync · " : ""}
+          {formatDay(txn.date)} · {txn.category.name}
+        </Text>
+        <View style={styles.line}>
+          <SymbolView name="creditcard" size={12} tintColor={c.muted} />
+          <Text
+            style={[styles.small, styles.grow, { color: c.muted }]}
+            numberOfLines={1}
+          >
+            {txn.account.name}
+          </Text>
+          {txn.splitId || txn.sharedSplitId ? (
+            <SymbolView name="person.2.fill" size={12} tintColor={c.muted} />
+          ) : null}
+          {files ? (
+            <>
+              <SymbolView name="paperclip" size={12} tintColor={c.muted} />
+              <Text style={[styles.small, { color: c.muted }]}>{files}</Text>
+            </>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 /** A swipe button that grows in as the row slides. */
 function SwipeAction(props: {
   label: string;
@@ -97,37 +185,10 @@ function SwipeAction(props: {
   );
 }
 
-/**
- * A transaction in a list.
- * - Tap: opens it.
- * - Long press: native preview of the transaction + menu (iOS context menu).
- * - Swipe left: Delete; swipe right: Edit / Duplicate. A swipe only reveals
- *   the buttons (with a tick of haptics), it never acts by itself — same
- *   rule as the web's ActionRow.
- */
-export function TransactionRow({ txn }: { txn: Txn }) {
-  const c = useColors();
-  const swipe = usePrefs((s) => s.swipe);
+/** What a transaction row can do, shared by the swipe, the menu and the
+ * native list (`components/txns/txn-list.tsx`). */
+export function useTxnActions(txn: Txn) {
   const del = useDeleteTransaction();
-  const ref = useRef<SwipeableMethods>(null);
-  const hint = useHint("txn-swipe", swipe);
-
-  // First time on this phone: the first row shows what a swipe does by
-  // sliding open each way and back, with a caption.
-  useEffect(() => {
-    if (!hint.show) return;
-    const steps: [number, () => void][] = [
-      [700, () => ref.current?.openLeft()],
-      [1900, () => ref.current?.close()],
-      [2500, () => ref.current?.openRight()],
-      [3700, () => ref.current?.close()],
-      [4600, hint.done],
-    ];
-    const timers = steps.map(([ms, fn]) => setTimeout(fn, ms));
-    return () => timers.forEach(clearTimeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hint.show]);
-
   const edit = () =>
     txn.splitId
       ? router.push(`/bill?id=${txn.splitId}`)
@@ -140,23 +201,55 @@ export function TransactionRow({ txn }: { txn: Txn }) {
   // A split's own share goes with the bill: open it instead.
   const remove = () =>
     txn.splitId ? edit() : confirmDelete(txn.id, (id) => del.mutate(id));
-  const after = (fn: () => void) => () => {
-    haptic("tap");
-    ref.current?.close();
-    fn();
+  const share = () => router.push(`/share-card?txn=${txn.id}`);
+  const copyAmount = () => {
+    copyText((txn.amount / 100).toFixed(2));
+    haptic("success");
   };
+  return { edit, duplicate, remove, share, copyAmount, canSplit };
+}
 
-  const link = (
+/**
+ * The row itself: tap opens the transaction (on iOS it grows out of the
+ * row, zoom transition), touch and hold shows its preview and menu.
+ */
+export function TxnLink({
+  txn,
+  list,
+}: {
+  txn: Txn;
+  /** In the iPhone's native list: the taller Notes-style row. `first` /
+   * `last` round its group's corners; `last` leaves off the separator. */
+  list?: { first: boolean; last: boolean };
+}) {
+  const { edit, duplicate, remove, share, copyAmount, canSplit } =
+    useTxnActions(txn);
+  // In the iPhone's native list a swipe belongs to the list, but React
+  // Native still sees the lift as a tap: a finger that went sideways
+  // doesn't open the transaction (the link skips a prevented press).
+  const downX = useRef(0);
+  return (
     <Link href={`/transaction/${txn.id}`} asChild>
       <Link.Trigger>
         {/* iOS: the detail screen grows out of this row and shrinks back
             into it (zoom transition); a plain push elsewhere. */}
         <Link.AppleZoom>
           <Pressable
-            onPressIn={() => haptic("select")}
+            onPressIn={(e) => {
+              downX.current = e.nativeEvent.pageX;
+              haptic("select");
+            }}
+            onPress={(e) => {
+              if (Math.abs(e.nativeEvent.pageX - downX.current) > 10)
+                e.preventDefault();
+            }}
             style={({ pressed }) => [styles.full, pressed && styles.pressed]}
           >
-            <Body txn={txn} />
+            {list ? (
+              <ListBody txn={txn} first={list.first} last={list.last} />
+            ) : (
+              <Body txn={txn} />
+            )}
           </Pressable>
         </Link.AppleZoom>
       </Link.Trigger>
@@ -182,15 +275,12 @@ export function TransactionRow({ txn }: { txn: Txn }) {
         <Link.MenuAction
           title="Copy amount"
           icon="doc.on.doc"
-          onPress={() => {
-            copyText((txn.amount / 100).toFixed(2));
-            haptic("success");
-          }}
+          onPress={copyAmount}
         />
         <Link.MenuAction
           title="Share"
           icon="square.and.arrow.up"
-          onPress={() => router.push(`/share-card?txn=${txn.id}`)}
+          onPress={share}
         />
         {txn.splitId ? null : (
           <Link.MenuAction
@@ -203,6 +293,46 @@ export function TransactionRow({ txn }: { txn: Txn }) {
       </Link.Menu>
     </Link>
   );
+}
+
+/**
+ * A transaction in a list.
+ * - Tap: opens it.
+ * - Long press: native preview of the transaction + menu (iOS context menu).
+ * - Swipe left: Delete; swipe right: Edit / Duplicate. A swipe only reveals
+ *   the buttons (with a tick of haptics), it never acts by itself — same
+ *   rule as the web's ActionRow.
+ */
+export function TransactionRow({ txn }: { txn: Txn }) {
+  const c = useColors();
+  const swipe = usePrefs((s) => s.swipe);
+  const ref = useRef<SwipeableMethods>(null);
+  const hint = useHint("txn-swipe", swipe);
+
+  // First time on this phone: the first row shows what a swipe does by
+  // sliding open each way and back, with a caption.
+  useEffect(() => {
+    if (!hint.show) return;
+    const steps: [number, () => void][] = [
+      [700, () => ref.current?.openLeft()],
+      [1900, () => ref.current?.close()],
+      [2500, () => ref.current?.openRight()],
+      [3700, () => ref.current?.close()],
+      [4600, hint.done],
+    ];
+    const timers = steps.map(([ms, fn]) => setTimeout(fn, ms));
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hint.show]);
+
+  const { edit, duplicate, remove } = useTxnActions(txn);
+  const after = (fn: () => void) => () => {
+    haptic("tap");
+    ref.current?.close();
+    fn();
+  };
+
+  const link = <TxnLink txn={txn} />;
 
   if (!swipe) return link;
 
@@ -274,6 +404,27 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13 },
   amount: { fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
   clip: { overflow: "hidden" },
+  listRow: {
+    height: LIST_ROW_H,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingLeft: 16,
+  },
+  listText: {
+    flex: 1,
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: 3,
+    // A margin, not padding: the separator (this view's bottom border)
+    // stops short of the card's right edge, as in Notes.
+    marginRight: 16,
+  },
+  line: { flexDirection: "row", alignItems: "center", gap: 5 },
+  grow: { flex: 1 },
+  top: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  bottom: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  small: { fontSize: 13 },
   actions: { flexDirection: "row" },
   action: {
     flex: 1,

@@ -11,10 +11,13 @@ import { chatRoomsTable } from "./chat-rooms.sql";
 import { settlementsTable } from "./settlements.sql";
 import { splitsTable } from "./splits.sql";
 
-/** `text` = typed by a member; the others are cards the app posts for a
- * split, a payment, a dispute step or a note (`system`). */
+/** `text` = typed by a member, `attachment` = a photo or PDF a member sent
+ * (the file is the `attachments` row with this `chat_message_id`); the
+ * others are cards the app posts for a split, a payment, a dispute step or
+ * a note (`system`). */
 export const chatMessageKinds = [
   "text",
+  "attachment",
   "split",
   "settlement",
   "dispute",
@@ -42,6 +45,9 @@ export type ChatMeta = {
   /** settlement cards: the payment was deleted afterwards (it no longer
    * counts; the card stays so the history makes sense). */
   removed?: boolean;
+  /** attachment messages: what was sent, kept for previews and pushes
+   * (and for the placeholder once the file is gone). */
+  file?: { name: string; type: string; size: number };
 };
 
 export const chatMessagesTable = snakeCase.table(

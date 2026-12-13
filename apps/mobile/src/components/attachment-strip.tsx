@@ -138,7 +138,7 @@ export function AttachmentStrip(props: {
         </ScrollView>
       ) : null}
       {showRow && canAdd ? (
-        <View style={[styles.rule, { backgroundColor: c.border }]} />
+        <View style={[styles.rule, { backgroundColor: c.separator }]} />
       ) : null}
       {canAdd ? (
         <AttachMenu

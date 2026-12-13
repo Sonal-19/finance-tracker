@@ -169,9 +169,13 @@ export function attachSources(): AttachSource[] {
 
 /**
  * Opens one source and returns the file saved on the device (a photo
- * already upright, or a PDF from Files); null when cancelled.
+ * already upright, or a PDF from Files); null when cancelled. `upright:
+ * false` keeps a photo as taken (a chat photo isn't a bill to read).
  */
-export async function attachFrom(source: AttachSource): Promise<string | null> {
+export async function attachFrom(
+  source: AttachSource,
+  { upright = true }: { upright?: boolean } = {},
+): Promise<string | null> {
   if (!FtReceipts) {
     Alert.alert("Attachments need the phone app");
     return null;
@@ -184,7 +188,9 @@ export async function attachFrom(source: AttachSource): Promise<string | null> {
           ? await FtReceipts.pickPhoto()
           : await FtReceipts.pickFile();
     if (!file) return null;
-    return isLocalPdf(file.uri) ? file.uri : await autoUpright(file.uri);
+    return isLocalPdf(file.uri) || !upright
+      ? file.uri
+      : await autoUpright(file.uri);
   } catch (e) {
     Alert.alert("Couldn't add the file", (e as Error).message);
     return null;

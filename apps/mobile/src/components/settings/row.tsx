@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
 import { useColors } from "@/lib/theme";
@@ -17,6 +18,7 @@ export function Row(props: {
   first?: boolean;
 }) {
   const c = useColors();
+  const inset = useTextInset();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
@@ -24,18 +26,10 @@ export function Row(props: {
         disabled={!props.onPress && !props.zoomHref}
       >
         {({ pressed }) => (
-          <View
-            style={[
-              styles.row,
-              !props.first && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: c.border,
-              },
-              pressed && { opacity: 0.6 },
-            ]}
-          >
+          <View style={[styles.row, pressed && { opacity: 0.6 }]}>
+            {props.first ? null : <RowDivider left={inset.left} />}
             <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
-            <View style={styles.rowText}>
+            <View style={styles.rowText} onLayout={inset.onLayout}>
               <Text style={[styles.rowTitle, { color: c.foreground }]}>
                 {props.title}
               </Text>

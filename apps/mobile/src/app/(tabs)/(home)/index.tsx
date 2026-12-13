@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { askForAccount } from "@/components/account-needed";
-import { AddFab, useFabDock } from "@/components/add-fab";
+import { AddFab } from "@/components/add-fab";
 import { useBookMenu } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
@@ -14,7 +14,7 @@ import { PullRefresh } from "@/components/pull-refresh";
 import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
-import { TransactionRow } from "@/components/transaction-row";
+import { TxnList } from "@/components/txns/txn-list";
 import { useBookScope } from "@/lib/book-scope";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
@@ -37,7 +37,6 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 export default function HomeScreen() {
   const c = useColors();
-  const fab = useFabDock();
   const qc = useQueryClient();
   const me = useMe();
   const { bookId } = useBookScope();
@@ -101,8 +100,6 @@ export default function HomeScreen() {
           (large title collapse, scroll-edge glass). */}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        onScroll={fab.onScroll}
-        scrollEventThrottle={16}
         style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
@@ -243,28 +240,27 @@ export default function HomeScreen() {
             onPress={() => router.push("/transactions")}
           />
         </View>
-        <View style={[styles.card, { borderColor: c.border }]}>
-          {latest.length === 0 ? (
-            <>
-              <Text style={[styles.empty, { color: c.muted }]}>
-                {recent.isPending ? "Loading…" : "No transactions yet"}
-              </Text>
-              {recent.isPending ? null : (
-                <EmptyAction
-                  label="Add your first expense"
-                  href="/add?type=debit"
-                />
-              )}
-            </>
-          ) : (
-            latest.map((t) => <TransactionRow key={t.id} txn={t} />)
-          )}
-        </View>
+        {latest.length === 0 ? (
+          <View style={[styles.card, { borderColor: c.border }]}>
+            <Text style={[styles.empty, { color: c.muted }]}>
+              {recent.isPending ? "Loading…" : "No transactions yet"}
+            </Text>
+            {recent.isPending ? null : (
+              <EmptyAction
+                label="Add your first expense"
+                href="/add?type=debit"
+              />
+            )}
+          </View>
+        ) : (
+          // The screen already pads 16 either side.
+          <TxnList groups={[{ key: "recent", txns: latest }]} inset={0} />
+        )}
         <Text style={[styles.hint, { color: c.muted }]}>
           Swipe a row for Edit / Delete, press and hold for a preview.
         </Text>
       </ScrollView>
-      <AddFab dock={fab.dock} />
+      <AddFab />
     </>
   );
 }

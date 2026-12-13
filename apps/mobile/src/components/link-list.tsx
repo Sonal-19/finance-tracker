@@ -146,7 +146,7 @@ export function LinkList(props: {
                 style={[
                   i > 0 && {
                     borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: c.border,
+                    borderTopColor: c.separator,
                   },
                 ]}
               >
@@ -254,7 +254,7 @@ export function ClaimList(props: {
               styles.claim,
               i > 0 && {
                 borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: c.border,
+                borderTopColor: c.separator,
               },
             ]}
           >

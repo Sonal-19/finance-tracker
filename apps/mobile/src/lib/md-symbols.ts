@@ -7,6 +7,7 @@ import type { AndroidSymbol } from "expo-symbols";
  * Every value must exist in `expo-symbols/build/android/symbols.json`.
  */
 export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
+  "doc.text.fill": "description",
   "arrow.counterclockwise": "undo",
   "arrow.down.circle.fill": "arrow_circle_down",
   "arrow.down.left.circle.fill": "south_west",

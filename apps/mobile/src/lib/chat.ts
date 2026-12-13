@@ -72,6 +72,8 @@ export const useChatUnread = () => {
 export type ShownMessage = ChatMessage & {
   _sync?: "pending" | "failed";
   _error?: string;
+  /** A queued photo or PDF, still on this phone. */
+  _local?: { uri: string; type: string; name: string };
 };
 
 /** The room with this device's unsent messages at the bottom. */
@@ -101,7 +103,24 @@ export function useChatRoom(key: string) {
                 _error: o.error,
               } as unknown as ShownMessage,
             ]
-          : [],
+          : o.kind === "chat.file" && o.key === key
+            ? [
+                {
+                  id: o.tempId,
+                  kind: "attachment",
+                  body: "",
+                  mine: true,
+                  createdAt: o.at,
+                  senderName: null,
+                  replyTo: null,
+                  attachment: null,
+                  meta: {},
+                  _local: { uri: o.uri, type: o.type, name: o.name },
+                  _sync: o.status,
+                  _error: o.error,
+                } as unknown as ShownMessage,
+              ]
+            : [],
       ),
     [ops, key],
   );

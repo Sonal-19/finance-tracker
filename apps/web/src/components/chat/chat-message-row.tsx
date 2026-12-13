@@ -4,6 +4,7 @@ import {
   Check,
   CheckCheck,
   Clock,
+  FileText,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -19,6 +20,42 @@ import {
 } from "./chat-cards";
 import type { Pending } from "./chat-timeline";
 import { HoverMenu, QuoteBlock } from "./message-bars";
+
+/** A photo or PDF sent from the phone app. The API lets every member of the
+ * room read it (`/api/attachments/:id/file` redirects to a signed link). */
+function ChatFile({ msg }: { msg: ChatMessage }) {
+  const a = msg.attachment;
+  const name = a?.fileName ?? msg.meta.file?.name ?? "File";
+  if (!a)
+    return (
+      <span className="italic opacity-70">{name} is no longer available</span>
+    );
+  const href = `/api/attachments/${a.id}/file`;
+  return a.contentType.startsWith("image/") ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="-mx-1.5 -mt-0.5 mb-1 block"
+    >
+      <img
+        src={href}
+        alt="Photo"
+        loading="lazy"
+        className="max-h-80 w-full max-w-xs rounded-2xl object-cover"
+      />
+    </a>
+  ) : (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-2 font-medium underline"
+    >
+      <FileText className="size-4 shrink-0" /> {name}
+    </a>
+  );
+}
 
 export const time = (d: string | Date) => format(new Date(d), "h:mm a");
 
@@ -111,6 +148,11 @@ export function MessageRow({
           <span className="italic opacity-70">
             {msg.mine ? "You deleted this message" : "This message was deleted"}
           </span>
+        ) : msg.kind === "attachment" ? (
+          <>
+            <ChatFile msg={msg} />
+            {msg.body}
+          </>
         ) : (
           msg.body
         )}

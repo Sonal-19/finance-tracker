@@ -505,9 +505,13 @@ export const deleteForEveryoneQuery = db
   .update(M)
   .set({ deletedAt: sql`now()`, body: "" })
   .where(
-    and(eq(M.id, p("id")), eq(M.senderId, p("userId")), eq(M.kind, "text")),
+    and(
+      eq(M.id, p("id")),
+      eq(M.senderId, p("userId")),
+      sql`${M.kind} in ('text', 'attachment')`,
+    ),
   )
-  .returning({ roomId: M.roomId })
+  .returning({ roomId: M.roomId, kind: M.kind })
   .prepare("chat_delete_for_everyone");
 
 export const hideQuery = db

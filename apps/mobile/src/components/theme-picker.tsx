@@ -112,7 +112,7 @@ export function ThemePicker() {
       </View>
 
       {mode === "system" ? (
-        <View style={[styles.line, { borderTopColor: c.border }]}>
+        <View style={[styles.line, { borderTopColor: c.separator }]}>
           <Text style={[styles.lineLabel, { color: c.foreground }]}>
             When {PHONE} is dark
           </Text>
@@ -145,7 +145,7 @@ export function ThemePicker() {
         </View>
       ) : null}
 
-      <View style={[styles.accentBox, { borderTopColor: c.border }]}>
+      <View style={[styles.accentBox, { borderTopColor: c.separator }]}>
         <Text style={[styles.lineLabel, { color: c.foreground }]}>Accent</Text>
         <View style={styles.swatches}>
           {materialYouAvailable ? (

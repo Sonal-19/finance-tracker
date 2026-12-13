@@ -1,9 +1,15 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, p } from "$/db/prepared";
-import { attachmentsTable as A, type SelectAttachment } from "$/db/schema";
+import {
+  attachmentsTable as A,
+  chatMessagesTable as M,
+  type SelectAttachment,
+} from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import type { UploadAttachment } from "$/lib/validations/attachment-validations";
+import { roomQuery } from "./chat/queries";
+import { roomMembers } from "./chat-service";
 import { storageService } from "./storage-service";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -75,7 +81,8 @@ function cleanFileName(name: string, type: AttachmentType) {
   return `${base}.${TYPES[type]}`;
 }
 
-/** `folder` is the transaction id, or `s<id>` for a settlement. */
+/** `folder` is the transaction id, `s<id>` for a settlement, `chat` for a
+ * file sent in a chat. */
 const newAttachmentKey = (
   userId: number,
   folder: number | string,
@@ -170,9 +177,37 @@ const keysQuery = db
 const orphansQuery = db
   .select({ id: A.id, key: A.key })
   .from(A)
-  .where(and(isNull(A.transactionId), isNull(A.settlementId)))
+  .where(
+    and(
+      isNull(A.transactionId),
+      isNull(A.settlementId),
+      isNull(A.chatMessageId),
+    ),
+  )
   .limit(500)
   .prepare("attachment_orphans");
+
+/** A chat file with the room of its message (any member may read it). */
+const chatFileQuery = db
+  .select({ file: A, roomId: M.roomId, deletedAt: M.deletedAt })
+  .from(A)
+  .innerJoin(M, eq(M.id, A.chatMessageId))
+  .where(eq(A.id, p("id")))
+  .limit(1)
+  .prepare("attachment_chat_file");
+
+const byMessagesQuery = db
+  .select()
+  .from(A)
+  .where(anyOf(A.chatMessageId, "ids"))
+  .orderBy(A.id)
+  .prepare("attachment_by_messages");
+
+const ofMessageQuery = db
+  .select({ id: A.id, key: A.key })
+  .from(A)
+  .where(eq(A.chatMessageId, p("messageId")))
+  .prepare("attachment_of_message");
 
 const deleteRowsQuery = db
   .delete(A)
@@ -290,10 +325,17 @@ class AttachmentService {
     }
   }
 
-  async #owned(userId: number, id: number, notFound = "File not found") {
-    const row = await ownedQuery.execute({ id, userId });
-    if (!row) throw new AppError(404, notFound);
-    return row;
+  /** The user's own file, or a chat file in a room they're a member of
+   * (while its message isn't deleted). */
+  async #readable(userId: number, id: number) {
+    const own = await ownedQuery.execute({ id, userId });
+    if (own) return own;
+    const [row] = await chatFileQuery.execute({ id });
+    if (row && !row.deletedAt) {
+      const [room] = await roomQuery.execute({ id: row.roomId });
+      if (room && (await roomMembers(room)).includes(userId)) return row.file;
+    }
+    throw new AppError(404, "File not found");
   }
 
   async #ownedImage(userId: number, id: number) {
@@ -305,20 +347,20 @@ class AttachmentService {
 
   /** The file itself (a redirect to a short-lived signed URL on R2). */
   async file(userId: number, id: number) {
-    const row = await this.#owned(userId, id);
+    const row = await this.#readable(userId, id);
     return storageService.serve(row.key, row);
   }
 
   /** A short-lived signed link; null when files are kept on local disk. */
   async url(userId: number, id: number) {
-    const row = await this.#owned(userId, id);
+    const row = await this.#readable(userId, id);
     return storageService.signedUrl(row.key);
   }
 
   /** An image's bytes from this origin, so a device can crop it on a canvas. */
   async bytes(userId: number, id: number) {
-    const row = await ownedQuery.execute({ id, userId });
-    if (!row?.contentType.startsWith("image/"))
+    const row = await this.#readable(userId, id);
+    if (!row.contentType.startsWith("image/"))
       throw new AppError(404, "Image not found");
     return new Response(await storageService.read(row.key), {
       headers: {
@@ -375,6 +417,56 @@ class AttachmentService {
       out.set(r.transactionId!, list);
     }
     return out;
+  }
+
+  /**
+   * A file sent in a chat, stored before its message is saved (checked,
+   * re-encoded and counted against the sender's quota like any upload).
+   * `link` then ties it to the message; `discard` drops it when the
+   * message couldn't be saved.
+   */
+  async storeForChat(userId: number, file: File) {
+    const { data, type } = await readUpload(file);
+    if (
+      (await this.storageUsed(userId)) + data.length >
+      USER_STORAGE_QUOTA_BYTES
+    )
+      throw new AppError(413, STORAGE_FULL);
+    const key = newAttachmentKey(userId, "chat", type);
+    const fileName = cleanFileName(file.name, type);
+    await storageService.put(key, data, { contentType: type, fileName });
+    return {
+      userId,
+      key,
+      fileName,
+      contentType: type,
+      size: data.length,
+      discard: () => storageService.delete(key).catch(() => {}),
+      link: (chatMessageId: number) =>
+        db.insert(A).values({
+          userId,
+          chatMessageId,
+          key,
+          fileName,
+          contentType: type,
+          size: data.length,
+        }),
+    };
+  }
+
+  /** Files of the given chat messages, by message id (one each). */
+  async byMessage(messageIds: number[]) {
+    const out = new Map<number, AttachmentInfo>();
+    if (!messageIds.length) return out;
+    const rows = await byMessagesQuery.execute({ ids: messageIds });
+    for (const r of rows) out.set(r.chatMessageId!, serialize(r));
+    return out;
+  }
+
+  /** A chat message deleted for everyone: its file goes now. */
+  async removeForMessage(messageId: number) {
+    const rows = await ofMessageQuery.execute({ messageId });
+    if (rows.length) await removeRows(rows);
   }
 
   /** Screenshots of the given settlements, grouped by settlement id. */

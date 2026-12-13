@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
+import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
 import { haptic } from "@/lib/haptics";
@@ -134,6 +135,7 @@ export function ListRow(props: {
   dim?: boolean;
 }) {
   const c = useColors();
+  const inset = useTextInset();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
@@ -151,14 +153,11 @@ export function ListRow(props: {
           <View
             style={[
               styles.row,
-              !props.first && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: c.border,
-              },
               pressed && { backgroundColor: c.border },
               props.dim && { opacity: 0.55 },
             ]}
           >
+            {props.first ? null : <RowDivider left={inset.left} />}
             {props.left ??
               (props.symbol ? (
                 <SymbolView
@@ -167,7 +166,7 @@ export function ListRow(props: {
                   tintColor={props.destructive ? c.expense : c.primary}
                 />
               ) : null)}
-            <View style={styles.rowText}>
+            <View style={styles.rowText} onLayout={inset.onLayout}>
               <Text
                 style={[
                   styles.rowTitle,

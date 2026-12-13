@@ -1,10 +1,12 @@
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeButton } from "@/components/native/button";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { PHONE } from "@/lib/platform";
+import { canUseCamera, pickReceiptPhoto, scanWithCamera } from "@/lib/receipt";
+import { handOffPhoto } from "@/lib/scan-store";
 import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
@@ -21,17 +23,39 @@ export const SCAN_REASON =
   "Scan receipts with AI and keep the photo with each entry.";
 
 /**
- * Opens the receipt scanner, or for someone without an account the same
- * sign-up sheet as the other account-only features.
+ * The receipt scan: the camera (or Photos) opens right over the current
+ * screen, and the scan screen comes up only with a photo to read, so
+ * cancelling leaves things as they were. Without a camera (the Simulator)
+ * it's Photos. Someone without an account gets the sign-up sheet instead.
+ * `replace` swaps the current screen (the add sheet) for the scan.
  */
-export function openScan(
-  params?: { source?: "camera" | "photos" },
+let picking = false;
+export async function openScan(
+  params: { source: "camera" | "photos" },
   how: "push" | "replace" = "push",
 ) {
   if (isGuest()) return askForAccount(SCAN_REASON);
-  const href = { pathname: "/scan" as const, params: params ?? {} };
-  if (how === "replace") router.replace(href);
-  else router.push(href);
+  if (picking) return;
+  const from =
+    params.source === "camera" && canUseCamera() ? "camera" : "photos";
+  picking = true;
+  try {
+    const image = await (from === "camera"
+      ? scanWithCamera()
+      : pickReceiptPhoto());
+    if (!image) return;
+    handOffPhoto(image, from);
+    const href = { pathname: "/scan" as const, params: { source: "handed" } };
+    if (how === "replace") router.replace(href);
+    else router.push(href);
+  } catch (e) {
+    Alert.alert(
+      from === "camera" ? "Couldn't open the camera" : "Couldn't open Photos",
+      e instanceof Error ? e.message : undefined,
+    );
+  } finally {
+    picking = false;
+  }
 }
 
 /**

@@ -7,6 +7,7 @@ import { materialYouAvailable, materialYouColors } from "@/lib/material-you";
 import {
   type DarkStyle,
   DEFAULT_PRESET,
+  mix,
   resolvePalette,
   type ThemeChoice,
   type ThemeColors,
@@ -80,6 +81,9 @@ export type Palette = {
   accentText: string;
   muted: string;
   border: string;
+  /** Row dividers in grouped lists: the border nudged toward the text so
+   * it reads on the card (Notes-like), never louder than a hairline. */
+  separator: string;
   income: string;
   expense: string;
   chartIncome: string;
@@ -122,6 +126,7 @@ export function paletteFor(
     accentText: css["--accent-foreground"]!,
     muted: p.mutedText,
     border: p.border,
+    separator: mix(p.border, p.foreground, mode === "light" ? 0.1 : 0.14),
     income: p.income,
     expense: p.expense,
     chartIncome: p.chartIncome,

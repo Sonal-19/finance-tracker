@@ -31,7 +31,7 @@ export function DeleteSheet({
       onOpenChange={(o) => !o && onClose()}
       title={n === 1 ? "Delete message?" : `Delete ${n} messages?`}
       description={
-        msgs?.some((m) => m.kind !== "text")
+        msgs?.some((m) => m.kind !== "text" && m.kind !== "attachment")
           ? "Hiding a bill or payment card never changes any balance."
           : undefined
       }

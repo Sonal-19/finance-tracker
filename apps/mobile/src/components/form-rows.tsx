@@ -25,7 +25,7 @@ function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
         props.tall && styles.tall,
         !props.first && {
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: c.border,
+          borderTopColor: c.separator,
         },
       ]}
     >

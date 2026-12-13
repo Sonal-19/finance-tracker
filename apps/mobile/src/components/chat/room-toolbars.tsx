@@ -34,7 +34,10 @@ export function RoomToolbars(props: {
   const canCopy = chosen.length > 0 && texts.length === chosen.length;
   const canUnsend =
     chosen.length > 0 &&
-    chosen.every((m) => m.mine && m.kind === "text" && !m.deleted);
+    chosen.every(
+      (m) =>
+        m.mine && (m.kind === "text" || m.kind === "attachment") && !m.deleted,
+    );
   return selecting ? (
     <Stack.Toolbar placement="right">
       {picked.length === 1 ? (

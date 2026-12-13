@@ -153,3 +153,17 @@ export const useScanStore = create<ScanState>()((set) => ({
       categoryId: patch.category?.id ?? s.categoryId,
     })),
 }));
+
+/**
+ * A photo taken before the scan screen opened (`openScan` picks first, so
+ * cancelling leaves you where you were). The screen takes it once.
+ */
+let handed: { image: ReceiptImage; from: "camera" | "photos" } | null = null;
+export function handOffPhoto(image: ReceiptImage, from: "camera" | "photos") {
+  handed = { image, from };
+}
+export function takeHandedPhoto() {
+  const h = handed;
+  handed = null;
+  return h;
+}

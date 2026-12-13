@@ -66,6 +66,17 @@ export type OpData =
       key: string;
       body: string;
       replyToId?: number;
+    }
+  | {
+      /** A photo or PDF sent in a chat (its own message). */
+      kind: "chat.file";
+      tempId: number;
+      key: string;
+      /** A local file under Documents/receipts. */
+      uri: string;
+      name: string;
+      type: string;
+      replyToId?: number;
     };
 
 export type Op = OpData & {

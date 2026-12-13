@@ -107,6 +107,23 @@ export async function send(op: Op): Promise<number | null> {
       chatSent?.(op.key, msg);
       return msg.id;
     }
+    case "chat.file": {
+      const msg = JSON.parse(
+        await uploadTo(
+          `/api/chat/rooms/${op.key}/attachments`,
+          {
+            clientId: op.opId,
+            ...(op.replyToId && op.replyToId > 0
+              ? { replyToId: String(op.replyToId) }
+              : {}),
+          },
+          op,
+        ),
+      ).data as { id: number };
+      FtReceipts?.removeReceiptImage(op.uri);
+      chatSent?.(op.key, msg);
+      return msg.id;
+    }
   }
 }
 
@@ -118,19 +135,38 @@ async function upload(
   targetId: number,
   op: { uri: string; name: string; type: string; settlement?: true },
 ) {
+  try {
+    await uploadTo(
+      "/api/attachments",
+      op.settlement
+        ? { settlementId: String(targetId) }
+        : { transactionId: String(targetId) },
+      op,
+    );
+  } catch (e) {
+    // The transaction (or payment) is gone: nothing to attach to, drop the photo.
+    if (!(e instanceof ApiError && e.status === 404)) throw e;
+    FtReceipts?.removeReceiptImage(op.uri);
+  }
+}
+
+/** Posts the file with these form fields; the response body on success. */
+async function uploadTo(
+  path: string,
+  fields: Record<string, string>,
+  op: { uri: string; name: string; type: string },
+) {
   if (!FtUpload) throw new ApiError("Attachments need the phone app", 400);
   const token = currentToken();
   let res: { status: number; body: string };
   try {
     res = await FtUpload.uploadFile(
-      `${API_URL}/api/attachments`,
+      `${API_URL}${path}`,
       {
         ...APP_HEADERS,
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      op.settlement
-        ? { settlementId: String(targetId) }
-        : { transactionId: String(targetId) },
+      fields,
       op.uri,
       op.name,
       op.type,
@@ -138,12 +174,7 @@ async function upload(
   } catch {
     throw new ApiError("You're offline. This needs a connection.", 0);
   }
-  if (res.status >= 200 && res.status < 300) return;
-  // The transaction (or payment) is gone: nothing to attach to, drop the photo.
-  if (res.status === 404) {
-    FtReceipts?.removeReceiptImage(op.uri);
-    return;
-  }
+  if (res.status >= 200 && res.status < 300) return res.body;
   let message = `Upload failed (${res.status})`;
   try {
     message = (JSON.parse(res.body) as { message?: string }).message ?? message;

@@ -78,6 +78,10 @@ export function quoteOf(m: ChatMessage): ChatQuote {
   else if (m.kind === "settlement")
     preview = `${meta.from?.name} paid ${meta.to?.name} ${formatAmount(meta.amount)}`;
   else if (m.kind === "dispute") preview = `Dispute on “${meta.description}”`;
+  else if (m.kind === "attachment")
+    preview = meta.file?.type.startsWith("image/")
+      ? "Photo"
+      : `File: ${meta.file?.name ?? "attachment"}`;
   return {
     id: m.id,
     kind: m.kind,
@@ -151,10 +155,13 @@ export function deleteForMe(chatKey: string, msgs: ChatMessage[]) {
   );
 }
 
-/** Only my own, not yet deleted text messages can go for everyone. */
+/** Only my own, not yet deleted texts and files can go for everyone. */
 export const canDeleteForAll = (msgs: ChatMessage[]) =>
   msgs.length > 0 &&
-  msgs.every((m) => m.mine && m.kind === "text" && !m.deleted);
+  msgs.every(
+    (m) =>
+      m.mine && (m.kind === "text" || m.kind === "attachment") && !m.deleted,
+  );
 
 export function deleteForEveryone(chatKey: string, msgs: ChatMessage[]) {
   const ids = new Set(msgs.map((m) => m.id));

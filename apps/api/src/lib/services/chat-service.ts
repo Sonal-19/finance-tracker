@@ -17,8 +17,10 @@ import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
 import type {
   MessagesQuery,
+  SendAttachment,
   SendMessage,
 } from "$/lib/validations/chat-validations";
+import { attachmentService } from "./attachment-service";
 import {
   bumpRoomQuery,
   cardDisputesQuery,
@@ -391,6 +393,10 @@ export function previewOf(
   switch (m.kind) {
     case "text":
       return m.body;
+    case "attachment":
+      return meta.file?.type.startsWith("image/")
+        ? "Photo"
+        : `File: ${meta.file?.name ?? "attachment"}`;
     case "split": {
       const verb =
         meta.action === "deleted"
@@ -427,6 +433,9 @@ export async function postMessage(
     clientId?: string | null;
     replyToId?: number | null;
   },
+  /** Runs once the row exists, before anyone hears of it (a chat file is
+   * tied to its message here, so no member ever sees one without it). */
+  saved?: (row: SelectChatMessage) => Promise<unknown>,
 ) {
   const [row] = await db
     .insert(chatMessagesTable)
@@ -441,6 +450,7 @@ export async function postMessage(
     });
     return again!;
   }
+  if (saved) await saved(row);
   await bumpRoomQuery.execute({ id: room.id, at: row.createdAt });
   if (values.senderId)
     await markRead(room.id, values.senderId, row.id).catch(() => {});
@@ -482,7 +492,10 @@ async function pushOffline(
     await pushService.sendToUser(m, [
       {
         title: group ? group.name : (sender?.name ?? "Split & share"),
-        body: group && row.kind === "text" ? `${sender?.name}: ${text}` : text,
+        body:
+          group && (row.kind === "text" || row.kind === "attachment")
+            ? `${sender?.name}: ${text}`
+            : text,
         tag: `chat:${key}`,
         url: `/chat/${key}`,
         channel: "chat",
@@ -716,9 +729,13 @@ export async function hydrateMessages(
   const splitIds = [
     ...new Set(rows.map((r) => r.splitId).filter((x): x is number => !!x)),
   ];
-  const [senders, cards] = await Promise.all([
+  const fileIds = rows
+    .filter((r) => r.kind === "attachment" && !r.deletedAt)
+    .map((r) => r.id);
+  const [senders, cards, files] = await Promise.all([
     senderIds.length ? senderNamesQuery.execute({ ids: senderIds }) : [],
     splitCards(viewerId, splitIds),
+    attachmentService.byMessage(fileIds),
   ]);
   const nameOf = (id: number | null) =>
     senders.find((s) => s.id === id)?.name ?? null;
@@ -739,6 +756,8 @@ export async function hydrateMessages(
       sender: sender ? { id: sender.id, name: sender.name } : null,
       meta,
       split: r.splitId ? (cards.get(r.splitId) ?? null) : null,
+      /** attachment messages: the photo or PDF (null once it's gone). */
+      attachment: files.get(r.id) ?? null,
       replyTo: q
         ? {
             id: q.id,
@@ -1079,6 +1098,52 @@ class ChatService {
     return view!;
   }
 
+  /** A photo or PDF, sent as its own message (with an optional caption). */
+  async sendAttachment(userId: number, key: string, body: SendAttachment) {
+    if (!rateLimitService.hit(`chat:${userId}`, 60, 60_000))
+      throw new AppError(429, "You're sending messages too fast");
+    const { room } = await this.#open(userId, key);
+    // A resend after a lost answer: the first one stands, nothing is stored twice.
+    if (body.clientId) {
+      const [again] = await messageByClientIdQuery.execute({
+        senderId: userId,
+        clientId: body.clientId,
+      });
+      if (again) return (await hydrateMessages(userId, [again]))[0]!;
+    }
+    const replyToId = body.replyToId
+      ? ((await inRoomQuery.execute({ id: body.replyToId, roomId: room.id }))
+          ?.id ?? null)
+      : null;
+    const file = await attachmentService.storeForChat(userId, body.file);
+    try {
+      const row = await postMessage(
+        room,
+        {
+          senderId: userId,
+          kind: "attachment",
+          body: (body.caption ?? "").trim(),
+          meta: {
+            file: {
+              name: file.fileName,
+              type: file.contentType,
+              size: file.size,
+            },
+          },
+          replyToId,
+          clientId: body.clientId ?? null,
+        },
+        (row) => file.link(row.id),
+      );
+      const [view] = await hydrateMessages(userId, [row]);
+      if (!view?.attachment) await file.discard();
+      return view!;
+    } catch (e) {
+      await file.discard();
+      throw e;
+    }
+  }
+
   async markRead(userId: number, key: string, id: number) {
     const { room, memberIds } = await this.#open(userId, key);
     await markRead(room.id, userId, id);
@@ -1111,10 +1176,12 @@ class ChatService {
     return made!.id;
   }
 
-  /** Delete for everyone: the sender's own text messages only. */
+  /** Delete for everyone: the sender's own texts and files only (a file
+   * is removed from storage right away). */
   async deleteMessage(userId: number, id: number) {
     const [row] = await deleteForEveryoneQuery.execute({ id, userId });
     if (!row) throw new AppError(404, MESSAGE_NOT_FOUND);
+    if (row.kind === "attachment") await attachmentService.removeForMessage(id);
     const [room] = await roomQuery.execute({ id: row.roomId });
     if (room) refreshRoom(room, await roomMembers(room));
   }

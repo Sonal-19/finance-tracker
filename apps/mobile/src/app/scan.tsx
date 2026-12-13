@@ -14,6 +14,7 @@ import { SCAN_REASON } from "@/components/account-needed";
 import { CropBar } from "@/components/scan/crop-bar";
 import { CropEditor } from "@/components/scan/crop-editor";
 import { CropFx } from "@/components/scan/crop-fx";
+import { ErrorCard } from "@/components/scan/error-card";
 import { Flight } from "@/components/scan/fx";
 import {
   fieldGroups,
@@ -23,11 +24,10 @@ import {
 } from "@/components/scan/geometry";
 import { SavedOverlay, ScanHeader } from "@/components/scan/header";
 import { ScanPhoto } from "@/components/scan/photo";
-import { ErrorCard, Picker } from "@/components/scan/picker";
 import { ReviewCard } from "@/components/scan/review-card";
 import { useCrop } from "@/components/scan/use-crop";
 import { useFlights } from "@/components/scan/use-flights";
-import { forgetPhotos, useScanFlow } from "@/components/scan/use-scan-flow";
+import { useScanFlow } from "@/components/scan/use-scan-flow";
 import { toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
@@ -45,8 +45,10 @@ import { useLatest } from "@/lib/use-latest";
  * on-device AI double-checks where it's on, and the values fly into a review
  * card. Save adds the entry with the photo attached (with an account);
  * "Edit details" opens the full form.
- * `financetracker://scan` opens on the picker; `?source=camera|photos`
- * goes straight to one.
+ * No page of its own to pick from: the AI button's menu (`openScan`) takes
+ * the photo first and hands it over (`?source=handed`). Deep links
+ * (`financetracker://scan`, `?source=camera|photos`) open the camera (or
+ * Photos) here and close the screen when that's cancelled.
  *
  * State lives in `useScanStore`; the pieces are in `components/scan/`.
  */
@@ -108,6 +110,7 @@ function Scanner() {
     area: () => readingArea,
     autoCrop: (quad) => cropper.apply({ quad, turns: 0 }, "auto"),
     shared: p.shared,
+    onCancel: () => router.back(),
   });
   const editing = useScanStore((s) => s.editing);
   const original = useScanStore((s) => s.original);
@@ -198,19 +201,17 @@ function Scanner() {
       },
     });
   };
-  /** Back to the picker: camera or a photo. */
+  /** Another photo the same way (camera or Photos); cancelling keeps
+   * this one. */
   const again = () => {
     haptic("light");
-    forgetPhotos();
-    useScanStore.getState().reset();
+    void take(useScanStore.getState().source ?? "camera");
   };
 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
       <ScanHeader onClose={close} onAgain={again} />
-
-      {phase === "pick" ? <Picker onTake={(from) => void take(from)} /> : null}
 
       {image && phase !== "pick" ? (
         <ScanPhoto style={photoStyle} groups={groups} reduce={reduce} />

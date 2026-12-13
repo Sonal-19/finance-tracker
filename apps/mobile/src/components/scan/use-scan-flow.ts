@@ -16,7 +16,7 @@ import {
   sweepReceiptImages,
   uprightTurns,
 } from "@/lib/receipt";
-import { useScanStore } from "@/lib/scan-store";
+import { takeHandedPhoto, useScanStore } from "@/lib/scan-store";
 import { takeSharedReceipt } from "@/lib/share-in";
 import { useLatest } from "@/lib/use-latest";
 import {
@@ -39,7 +39,7 @@ let turnIds = 0;
  * The scan's steps: photo → turned upright (when it was sideways or upside
  * down) → on-device reading → auto-crop (when the bill is clearly smaller
  * than the photo) → (AI check) → review. Everything lands in
- * `useScanStore`; returns `take` for the buttons and `read` for "Read again".
+ * `useScanStore`; returns `take` for "Scan again" and `read` for "Read again".
  * `area` is where the photo sits while it's read; `autoCrop` plays a crop.
  */
 export function useScanFlow(
@@ -50,6 +50,8 @@ export function useScanFlow(
     autoCrop: (quad: Quad) => Promise<void>;
     /** A photo shared from another app, read at once. */
     shared?: string;
+    /** Opened on the camera / Photos and nothing was picked. */
+    onCancel: () => void;
   },
 ) {
   const shared = opts.shared;
@@ -126,23 +128,24 @@ export function useScanFlow(
     [cats.data, accounts.data, reduce, store, optsRef],
   );
 
-  // Cancelling the camera or Photos leaves the screen as it was: the
-  // picker (camera or a photo) when nothing was taken yet.
+  // Cancelling the camera or Photos leaves the screen as it was (the photo
+  // being reviewed, or the error). Says whether a photo came back.
   const take = useCallback(
     async (from: "camera" | "photos") => {
       try {
-        const img = await (from === "camera"
+        const img = await (from === "camera" && canUseCamera()
           ? scanWithCamera()
           : pickReceiptPhoto());
-        if (img) {
-          forgetPhotos();
-          void read(img, from);
-        }
+        if (!img) return false;
+        forgetPhotos();
+        void read(img, from);
+        return true;
       } catch (e) {
         store.getState().set({
           phase: "error",
           error: message(e, "Couldn't open the camera"),
         });
+        return true;
       }
     },
     [read, store],
@@ -165,24 +168,31 @@ export function useScanFlow(
     }
   };
 
-  // Fresh state on the picker (scan with the camera or choose a photo).
-  // Only a deep link that asks for one (`?source=camera|photos`, Shortcuts,
-  // the FAB's long press) opens it straight away.
+  // There's no page to pick from: the photo was usually taken before the
+  // screen opened (`openScan` hands it over). A deep link (widget, Control
+  // Center, Siri, a tile or launcher shortcut: `?source=camera|photos`)
+  // opens the camera or Photos here, and cancelling it closes the screen.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     store.getState().reset();
     prewarmAI();
+    const handed = takeHandedPhoto();
+    if (handed) {
+      // No sweep now: it would delete this photo too (the next scan sweeps).
+      void read(handed.image, handed.from);
+      return;
+    }
     // Only when the outbox is loaded, or a queued photo could look orphaned.
     if (useOutbox.getState().hydrated) sweepReceiptImages();
     // After the modal has finished sliding in, or UIKit won't present.
-    setTimeout(() => {
-      if (shared) void readShared(shared);
-      else if (source === "photos") void take("photos");
-      else if (source === "camera" && canUseCamera()) void take("camera");
+    setTimeout(async () => {
+      if (shared) return void readShared(shared);
+      const got = await take(source === "photos" ? "photos" : "camera");
+      if (!got) optsRef.current.onCancel();
     }, 450);
-  }, [source, shared, take, store]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [source, shared, take, read, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A photo nobody saved doesn't stay on the phone.
   useEffect(

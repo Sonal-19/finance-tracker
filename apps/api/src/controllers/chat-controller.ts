@@ -17,6 +17,7 @@ import {
   MessagesQuerySchema,
   ResolveDisputeParams,
   RoomKeyParams,
+  SendAttachmentSchema,
   SendMessageSchema,
 } from "$/lib/validations/chat-validations";
 import { protectedUser } from "$/pre-processor";
@@ -85,6 +86,14 @@ export const chatController = new Elysia({
     async ({ user, params, body }) =>
       ok(await chatService.send(user.id, params.key, body)),
     { params: RoomKeyParams, body: SendMessageSchema },
+  )
+  /** A photo or PDF (multipart); read back through `/api/attachments/:id`,
+   * which lets every member of the room in. */
+  .post(
+    "/rooms/:key/attachments",
+    async ({ user, params, body }) =>
+      ok(await chatService.sendAttachment(user.id, params.key, body)),
+    { params: RoomKeyParams, body: SendAttachmentSchema },
   )
   .post(
     "/rooms/:key/read",

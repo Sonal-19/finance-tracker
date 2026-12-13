@@ -20,6 +20,7 @@ import { CategoryPicker } from "@/components/category-picker";
 import { Segmented } from "@/components/native/segmented";
 import { SymbolView } from "@/components/symbol";
 import { SheetHeader } from "@/components/ui";
+import { showActionSheet } from "@/lib/action-sheet";
 import { isLocalPdf, localPdfName } from "@/lib/attachments";
 import { useActiveEvent } from "@/lib/events";
 import { CURRENCY_SYMBOL, toAmount } from "@/lib/format";
@@ -31,7 +32,7 @@ import {
   useSaveTransaction,
   useTransaction,
 } from "@/lib/queries";
-import { canScan, forgetReceiptImage } from "@/lib/receipt";
+import { canScan, canUseCamera, forgetReceiptImage } from "@/lib/receipt";
 import { useIsGuest } from "@/lib/session";
 import { useSheetFit } from "@/lib/sheet-fit";
 import { playSaved } from "@/lib/sounds";
@@ -143,6 +144,11 @@ export default function AddScreen() {
   // iPhone: the glass nav bar floats over the form (see `_layout.tsx`).
   const headerHeight = useHeaderHeight();
   const canScanHere = !sourceId && !photos.length && canScan();
+  /** The scan takes this sheet's place once a photo is picked. */
+  const scanInstead = (source: "camera" | "photos") => {
+    haptic("tap");
+    void openScan({ source }, "replace");
+  };
 
   return (
     <>
@@ -161,16 +167,27 @@ export default function AddScreen() {
             />
           </Stack.Toolbar>
           <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button
+            <Stack.Toolbar.Menu
               hidden={!canScanHere}
               icon="doc.text.viewfinder"
               tintColor={c.primary}
               accessibilityLabel="Scan a receipt"
-              onPress={() => {
-                haptic("tap");
-                openScan(undefined, "replace");
-              }}
-            />
+            >
+              {canUseCamera() ? (
+                <Stack.Toolbar.MenuAction
+                  icon="doc.viewfinder"
+                  onPress={() => scanInstead("camera")}
+                >
+                  Scan with camera
+                </Stack.Toolbar.MenuAction>
+              ) : null}
+              <Stack.Toolbar.MenuAction
+                icon="photo.on.rectangle"
+                onPress={() => scanInstead("photos")}
+              >
+                Choose a photo
+              </Stack.Toolbar.MenuAction>
+            </Stack.Toolbar.Menu>
             <Stack.Toolbar.Button
               icon="checkmark"
               variant="prominent"
@@ -193,6 +210,9 @@ export default function AddScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        // Android: lets the bottom sheet hand a downward drag to this list
+        // first (scroll back to the header), then close (see SheetScrollView).
+        nestedScrollEnabled
         onContentSizeChange={measure}
         // Keeps the focused field above the keyboard and its toolbar.
         automaticallyAdjustKeyboardInsets
@@ -210,7 +230,22 @@ export default function AddScreen() {
                   hitSlop={10}
                   onPress={() => {
                     haptic("tap");
-                    openScan(undefined, "replace");
+                    if (!canUseCamera()) return scanInstead("photos");
+                    showActionSheet(
+                      {
+                        title: "Scan a receipt",
+                        options: [
+                          "Scan with camera",
+                          "Choose a photo",
+                          "Cancel",
+                        ],
+                        cancelButtonIndex: 2,
+                      },
+                      (i) => {
+                        if (i === 0) scanInstead("camera");
+                        else if (i === 1) scanInstead("photos");
+                      },
+                    );
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Scan a receipt"

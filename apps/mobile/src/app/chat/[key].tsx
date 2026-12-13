@@ -63,6 +63,8 @@ export default function ChatRoomScreen() {
   const selecting = picked.length > 0;
   /** The group owner's per-member breakdown under the balance strip. */
   const [open, setOpen] = useState(false);
+  /** How much of the list's bottom the floating composer covers. */
+  const [dock, setDock] = useState(60);
   const swipe = usePrefs((s) => s.swipe);
   const kb = useAnimatedKeyboard();
   const lift = useAnimatedStyle(() => ({ paddingBottom: kb.height.value }));
@@ -96,7 +98,10 @@ export default function ChatRoomScreen() {
 
   /** A message not sent yet: try again or drop it. */
   const unsent = (m: ShownMessage) => {
-    const op = ops.find((o) => o.kind === "chat.send" && o.tempId === m.id);
+    const op = ops.find(
+      (o) =>
+        (o.kind === "chat.send" || o.kind === "chat.file") && o.tempId === m.id,
+    );
     if (!op) return;
     showActionSheet(
       {
@@ -194,7 +199,9 @@ export default function ChatRoomScreen() {
 
   const render = ({ item: m }: { item: ShownMessage }) => {
     const on = picked.includes(m.id);
-    const content = <MessageBubble m={m} d={d} />;
+    const content = (
+      <MessageBubble m={m} d={d} selecting={selecting} onHold={() => hold(m)} />
+    );
     return (
       <SwipeReply
         enabled={swipe && !selecting && m.id > 0 && !m.deleted}
@@ -297,7 +304,13 @@ export default function ChatRoomScreen() {
           keyExtractor={(m) => String(m.id)}
           extraData={picked}
           renderItem={render}
-          contentContainerStyle={{ padding: 12, gap: 6 }}
+          // Inverted: the top padding is the bottom, under the composer.
+          contentContainerStyle={{
+            padding: 12,
+            paddingTop: dock + 8 + (typing.length ? 22 : 0),
+            gap: 6,
+          }}
+          scrollIndicatorInsets={{ top: dock }}
           onEndReached={() => void fetchOlder(key).catch(() => {})}
           onEndReachedThreshold={0.3}
           ListEmptyComponent={
@@ -315,10 +328,11 @@ export default function ChatRoomScreen() {
         {typing.length ? (
           <Text
             style={{
+              position: "absolute",
+              bottom: dock + 2,
               color: c.muted,
               fontSize: 13,
               paddingHorizontal: 16,
-              paddingBottom: 4,
             }}
           >
             {typing.map((n) => n.split(" ")[0]).join(", ")} typing…
@@ -328,6 +342,7 @@ export default function ChatRoomScreen() {
           roomKey={key}
           reply={reply}
           onClearReply={() => setReply(null)}
+          onHeight={setDock}
         />
       </Animated.View>
     </>

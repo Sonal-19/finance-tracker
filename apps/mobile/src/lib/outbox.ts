@@ -210,6 +210,31 @@ export const queueChat = (key: string, body: string, replyToId?: number) =>
     `Message: ${body.slice(0, 40)}`,
   );
 
+/** A photo or PDF for a chat (a local file under Documents/receipts). */
+export const queueChatFile = (key: string, uri: string, replyToId?: number) =>
+  push(
+    isLocalPdf(uri)
+      ? {
+          kind: "chat.file",
+          tempId: newTempId(),
+          key,
+          uri,
+          name: localPdfName(uri),
+          type: "application/pdf",
+          replyToId,
+        }
+      : {
+          kind: "chat.file",
+          tempId: newTempId(),
+          key,
+          uri,
+          name: "photo.jpg",
+          type: "image/jpeg",
+          replyToId,
+        },
+    isLocalPdf(uri) ? "Chat file" : "Chat photo",
+  );
+
 /** Failed ops: send again (edits skip the conflict check) or drop. */
 export function retryOp(opId: string) {
   setOps((ops) =>
@@ -261,7 +286,8 @@ export async function flush() {
               ? { ...st.idMap, [temp]: id }
               : st.idMap,
         }));
-        if (op.kind !== "chat.send") sentMoney = true;
+        if (op.kind !== "chat.send" && op.kind !== "chat.file")
+          sentMoney = true;
         backoff = 2_000;
       } catch (e) {
         if (e instanceof Waiting) {

@@ -1,16 +1,16 @@
 import {
   ActivityIndicator,
-  SectionList,
+  FlatList,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { AddFab, useFabDock } from "@/components/add-fab";
+import { AddFab } from "@/components/add-fab";
 import { EmptyAction } from "@/components/empty-action";
 import { OwlLoader } from "@/components/owl";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
-import { TransactionRow } from "@/components/transaction-row";
+import { TxnList } from "@/components/txns/txn-list";
 import { TxnsHeader, TxnsToolbar } from "@/components/txns/txns-header";
 import { useTxnPeriod } from "@/components/txns/use-txn-period";
 import { formatAmount } from "@/lib/format";
@@ -29,7 +29,6 @@ import { useColors } from "@/lib/theme";
  */
 export default function TransactionsScreen() {
   const c = useColors();
-  const fab = useFabDock();
   const v = useTxnPeriod();
   const { today, list, summary, sections, dayTotals, filtered, title } = v;
   const header = <TxnsHeader v={v} />;
@@ -38,49 +37,26 @@ export default function TransactionsScreen() {
     <>
       <TxnsToolbar v={v} />
       {/* First view of the screen, so the nav bar tracks its scrolling. */}
-      <SectionList
+      <FlatList
         contentInsetAdjustmentBehavior="automatic"
-        onScroll={fab.onScroll}
-        scrollEventThrottle={16}
         style={{ backgroundColor: c.background }}
-        sections={sections}
-        keyExtractor={(t) => String(t.id)}
-        stickySectionHeadersEnabled={false}
-        renderSectionHeader={({ section }) => {
-          const t = dayTotals[section.date];
-          const net = t ? t.income - t.expense : null;
-          return (
-            <View style={styles.dayHead}>
-              <Text style={[styles.dayLabel, { color: c.muted }]}>
-                {dayLabel(section.date, today).toUpperCase()}
-              </Text>
-              {net !== null ? (
-                <Text
-                  style={[
-                    styles.dayTotal,
-                    { color: net >= 0 ? c.income : c.muted },
-                  ]}
-                >
-                  {net >= 0 ? "+" : "−"}
-                  {formatAmount(Math.abs(net))}
-                </Text>
-              ) : null}
-            </View>
-          );
-        }}
-        renderItem={({ item, index, section }) => (
-          <View
-            style={[
-              styles.cell,
-              index === 0 && styles.first,
-              index === section.data.length - 1 && styles.last,
-            ]}
-          >
-            <TransactionRow txn={item} />
-            {index < section.data.length - 1 ? (
-              <View style={[styles.separator, { backgroundColor: c.border }]} />
-            ) : null}
-          </View>
+        // One item: every day in one native list (`TxnList`), so only one
+        // row is ever swiped open, like Notes.
+        data={sections.length ? [sections] : []}
+        keyExtractor={() => "days"}
+        renderItem={({ item }) => (
+          <TxnList
+            groups={item.map((section) => ({
+              key: section.date,
+              header: (
+                <DayHeader
+                  label={dayLabel(section.date, today)}
+                  totals={dayTotals[section.date]}
+                />
+              ),
+              txns: section.data,
+            }))}
+          />
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={
@@ -132,8 +108,32 @@ export default function TransactionsScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}
       />
-      <AddFab dock={fab.dock} />
+      <AddFab />
     </>
+  );
+}
+
+/** A day's heading over its rows: the day and its net. */
+function DayHeader(p: {
+  label: string;
+  totals?: { income: number; expense: number };
+}) {
+  const c = useColors();
+  const net = p.totals ? p.totals.income - p.totals.expense : null;
+  return (
+    <View style={styles.dayHead}>
+      <Text style={[styles.dayLabel, { color: c.muted }]}>
+        {p.label.toUpperCase()}
+      </Text>
+      {net !== null ? (
+        <Text
+          style={[styles.dayTotal, { color: net >= 0 ? c.income : c.muted }]}
+        >
+          {net >= 0 ? "+" : "−"}
+          {formatAmount(Math.abs(net))}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -141,25 +141,15 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 170 },
   dayHead: {
+    flex: 1,
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "baseline",
+    alignItems: "flex-end",
     paddingHorizontal: 20,
-    paddingTop: 16,
     paddingBottom: 6,
   },
   dayLabel: { fontSize: 12, fontWeight: "600", letterSpacing: 0.3 },
   dayTotal: { fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  cell: { marginHorizontal: 16, overflow: "hidden" },
-  first: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  last: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
-  separator: {
-    position: "absolute",
-    bottom: 0,
-    left: 68,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-  },
   empty: { alignItems: "center", padding: 40, gap: 8 },
   emptyTitle: { fontSize: 17, fontWeight: "600" },
   emptyText: { fontSize: 14, textAlign: "center" },

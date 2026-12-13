@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { DisputeNotice, PaymentCard, SplitCard } from "@/components/chat/cards";
+import { FileBubble } from "@/components/chat/file-bubble";
 import type { RoomData } from "@/components/chat/types";
 import type { ShownMessage } from "@/lib/chat";
 import { useColors } from "@/lib/theme";
@@ -14,7 +15,7 @@ const clock = (at: unknown) =>
 
 /** " · Seen" etc. under your own text messages. */
 function tickOf(m: ShownMessage, d: RoomData | undefined) {
-  if (!m.mine || m.kind !== "text") return "";
+  if (!m.mine || (m.kind !== "text" && m.kind !== "attachment")) return "";
   if (m._sync === "failed") return " · Not sent";
   if (m._sync) return " · Sending";
   if (d?.seen && m.id <= d.seen) return " · Seen";
@@ -27,9 +28,15 @@ function tickOf(m: ShownMessage, d: RoomData | undefined) {
 export function MessageBubble({
   m,
   d,
+  selecting = false,
+  onHold,
 }: {
   m: ShownMessage;
   d: RoomData | undefined;
+  /** Picking messages: a photo or file doesn't open. */
+  selecting?: boolean;
+  /** Long press on a photo or file (starts selecting). */
+  onHold?: () => void;
 }) {
   const c = useColors();
   const tick = (x: ShownMessage) => tickOf(x, d);
@@ -46,7 +53,19 @@ export function MessageBubble({
       </View>
     );
   if (m.kind === "dispute") return <DisputeNotice m={m} />;
-  if (m.kind !== "text")
+  if (m.kind === "attachment" && !m.deleted)
+    return (
+      <FileBubble
+        m={m}
+        time={`${clock(m.createdAt)}${tick(m)}`}
+        sender={
+          !m.mine && d?.room.kind === "group" ? (m.sender?.name ?? null) : null
+        }
+        selecting={selecting}
+        onHold={() => onHold?.()}
+      />
+    );
+  if (m.kind !== "text" && m.kind !== "attachment")
     return <Text style={[styles.system, { color: c.muted }]}>{m.body}</Text>;
   const mine = m.mine;
   return (

@@ -9,10 +9,12 @@
       "FtQrModule",
       "FtReceiptAIModule",
       "FtReceiptsModule",
+      "FtScanButtonModule",
       "FtSessionModule",
       "FtShareModule",
       "FtSnapshotModule",
       "FtSoundsModule",
+      "FtTabBarModule",
       "FtUploadModule"
     ]
   },
