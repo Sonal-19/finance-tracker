@@ -1,3 +1,4 @@
+import { Stack } from "expo-router";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -5,14 +6,9 @@ import Animated, {
   FadeOut,
   LinearTransition,
 } from "react-native-reanimated";
-import { BookSwitcher } from "@/components/book-switcher";
-import {
-  HEADER_BUTTON,
-  HeaderButton,
-  HeaderCircle,
-} from "@/components/header-button";
-import { PickMenu } from "@/components/native/pick-menu";
+import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
+import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
 import {
@@ -26,10 +22,84 @@ import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 import { big, MODES, type TxnPeriod } from "./use-txn-period";
 
 /**
- * Everything above the Transactions list: title with search and Show, the
+ * The nav bar's buttons: book, search and Show (everything / expenses /
+ * income, plus Clear filters while any is on; the icon fills then).
+ */
+export function TxnsToolbar({ v }: { v: TxnPeriod }) {
+  const c = useColors();
+  const { type, setType, setCats, searching, setSearching, setTyped } = v;
+  const bookMenu = useBookMenu();
+  const scanButton = useScanButton();
+  const tb_search = useToolbarIcon(searching ? "xmark" : "magnifyingglass");
+  const tb_filter = useToolbarIcon(
+    v.filtered
+      ? "line.3.horizontal.decrease.circle.fill"
+      : "line.3.horizontal.decrease",
+  );
+  const show = (t: "debit" | "credit" | undefined) => {
+    haptic("select");
+    setType(t);
+  };
+  return (
+    <Stack.Toolbar placement="right">
+      {bookMenu}
+      <Stack.Toolbar.Button
+        icon={tb_search}
+        tintColor={c.foreground}
+        accessibilityLabel={searching ? "Close search" : "Search"}
+        onPress={() => {
+          haptic("tap");
+          setSearching((s) => !s);
+          if (searching) setTyped("");
+        }}
+      />
+      <Stack.Toolbar.Menu
+        icon={tb_filter}
+        tintColor={v.filtered ? c.primary : c.foreground}
+        title="Show"
+        accessibilityLabel="Filter"
+      >
+        <Stack.Toolbar.MenuAction isOn={!type} onPress={() => show(undefined)}>
+          Everything
+        </Stack.Toolbar.MenuAction>
+        <Stack.Toolbar.MenuAction
+          isOn={type === "debit"}
+          onPress={() => show("debit")}
+        >
+          Expenses
+        </Stack.Toolbar.MenuAction>
+        <Stack.Toolbar.MenuAction
+          isOn={type === "credit"}
+          onPress={() => show("credit")}
+        >
+          Income
+        </Stack.Toolbar.MenuAction>
+        <Stack.Toolbar.MenuAction
+          icon="xmark.circle"
+          destructive
+          hidden={!v.filtered}
+          onPress={() => {
+            setType(undefined);
+            setCats([]);
+            setTyped("");
+            setSearching(false);
+          }}
+        >
+          Clear filters
+        </Stack.Toolbar.MenuAction>
+      </Stack.Toolbar.Menu>
+      {scanButton}
+    </Stack.Toolbar>
+  );
+}
+
+/**
+ * Everything above the Transactions list (the nav bar holds the title,
+ * search and Show: `TxnsToolbar`): the search field, the
  * period control, the headline total (or the scrubbed bar), the chart, the
  * dial, filter chips, the figures, categories and calendar.
  */
@@ -41,11 +111,9 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
     offset,
     setOffset,
     type,
-    setType,
     cats,
     setCats,
     searching,
-    setSearching,
     typed,
     setTyped,
     q,
@@ -68,75 +136,9 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
     spentDays,
     calSpend,
     categories,
-    filtered,
   } = v;
   return (
     <View style={styles.headerWrap}>
-      <View style={styles.titleRow}>
-        <Text style={[styles.title, { color: c.foreground }]}>
-          Transactions
-        </Text>
-        <BookSwitcher />
-        <HeaderButton
-          symbol={searching ? "xmark" : "magnifyingglass"}
-          label={searching ? "Close search" : "Search"}
-          weight="semibold"
-          color={c.foreground}
-          onPress={() => {
-            setSearching((v) => !v);
-            if (searching) setTyped("");
-          }}
-        />
-        {/* Fixed size: a self-sizing SwiftUI host can measure wrong here
-            and push everything under it down. */}
-        <HeaderCircle>
-          <PickMenu
-            icon={{ ios: "line.3.horizontal.decrease", android: "filter_list" }}
-            label="Filter"
-            title="Show"
-            value={type ?? "all"}
-            options={[
-              { value: "all", label: "Everything" },
-              { value: "debit", label: "Expenses" },
-              { value: "credit", label: "Income" },
-            ]}
-            onChange={(v) => {
-              haptic("select");
-              setType(v === "all" ? undefined : v);
-            }}
-            actions={
-              filtered
-                ? [
-                    {
-                      label: "Clear filters",
-                      icon: { ios: "xmark.circle", android: "cancel" },
-                      destructive: true,
-                      onPress: () => {
-                        setType(undefined);
-                        setCats([]);
-                        setTyped("");
-                        setSearching(false);
-                      },
-                    },
-                  ]
-                : undefined
-            }
-            color={c.foreground}
-            size={HEADER_BUTTON.size}
-            iconSize={HEADER_BUTTON.menuFont}
-          />
-          {filtered ? (
-            <View
-              pointerEvents="none"
-              style={[
-                styles.dot,
-                { backgroundColor: c.primary, borderColor: c.background },
-              ]}
-            />
-          ) : null}
-        </HeaderCircle>
-      </View>
-
       {searching ? (
         <Animated.View
           entering={FadeInDown.duration(200)}
@@ -444,23 +446,6 @@ function Chip(props: { label: string; onClear: () => void }) {
 
 const styles = StyleSheet.create({
   headerWrap: { gap: 12, paddingBottom: 4 },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    gap: 10,
-  },
-  title: { flex: 1, fontSize: 34, fontWeight: "700" },
-  dot: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-  },
   search: {
     marginHorizontal: 16,
     borderRadius: 12,

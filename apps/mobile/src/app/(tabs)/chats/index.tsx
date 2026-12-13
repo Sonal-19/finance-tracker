@@ -7,7 +7,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
 import { EmptyAction } from "@/components/empty-action";
 import { Link } from "@/components/menu-link";
@@ -191,7 +190,6 @@ function ChatsScreenSigned() {
 
   const header = (
     <View style={styles.header}>
-      <Text style={[styles.h1, { color: c.foreground }]}>Chats</Text>
       {rooms.length ? (
         <>
           <View style={[styles.search, { backgroundColor: c.card }]}>
@@ -240,52 +238,48 @@ function ChatsScreenSigned() {
   );
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={[styles.flex, { backgroundColor: c.background }]}
-    >
-      <FlatList
-        data={shown}
-        keyExtractor={(r) => r.key}
-        renderItem={({ item }) => <Row room={item} />}
-        ItemSeparatorComponent={() => (
-          <View style={[styles.sep, { backgroundColor: c.border }]} />
-        )}
-        ListHeaderComponent={header}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          <Empty>
-            {q.isPending
-              ? "Loading…"
-              : (q.error?.message ??
-                (rooms.length
-                  ? query.trim()
-                    ? `No chats match “${query.trim()}”.`
-                    : filter === "unread"
-                      ? "You're all caught up."
-                      : filter === "groups"
-                        ? "No group chats yet."
-                        : "No chats here yet."
-                  : "Chats open with people you've tagged by @username and with your groups."))}
-          </Empty>
-        }
-        ListFooterComponent={
-          !q.isPending && !rooms.length ? (
-            <EmptyAction label="Add someone" href="/person/new" />
-          ) : undefined
-        }
-        refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
-        contentContainerStyle={{ paddingBottom: 140 }}
-      />
-    </SafeAreaView>
+    <FlatList
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ backgroundColor: c.background }}
+      data={shown}
+      keyExtractor={(r) => r.key}
+      renderItem={({ item }) => <Row room={item} />}
+      ItemSeparatorComponent={() => (
+        <View style={[styles.sep, { backgroundColor: c.border }]} />
+      )}
+      ListHeaderComponent={header}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      ListEmptyComponent={
+        <Empty>
+          {q.isPending
+            ? "Loading…"
+            : (q.error?.message ??
+              (rooms.length
+                ? query.trim()
+                  ? `No chats match “${query.trim()}”.`
+                  : filter === "unread"
+                    ? "You're all caught up."
+                    : filter === "groups"
+                      ? "No group chats yet."
+                      : "No chats here yet."
+                : "Chats open with people you've tagged by @username and with your groups."))}
+        </Empty>
+      }
+      ListFooterComponent={
+        !q.isPending && !rooms.length ? (
+          <EmptyAction label="Add someone" href="/person/new" />
+        ) : undefined
+      }
+      refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
+      contentContainerStyle={{ paddingBottom: 140 }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
-  h1: { fontSize: 34, fontWeight: "700", paddingTop: 16 },
+  header: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, gap: 10 },
   search: {
     flexDirection: "row",
     alignItems: "center",

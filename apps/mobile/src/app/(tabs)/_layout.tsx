@@ -19,8 +19,11 @@ export default function TabsLayout() {
       iconColor={android ? c.muted : undefined}
       rippleColor={android ? c.accent : undefined}
       labelVisibilityMode={android ? "labeled" : undefined}
+      // iOS 26: the bar tucks in while a list scrolls down, back on
+      // scrolling up.
+      minimizeBehavior="onScrollDown"
     >
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
       </NativeTabs.Trigger>

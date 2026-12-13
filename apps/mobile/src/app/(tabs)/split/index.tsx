@@ -1,6 +1,5 @@
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { AccountNeeded } from "@/components/account-needed";
 import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -27,6 +26,7 @@ import {
   useSplitSummary,
 } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /** Split & share: who owes whom, groups, and a quick way to add a bill. */
 function SplitScreenSigned() {
@@ -47,35 +47,29 @@ function SplitScreenSigned() {
   const owed = list.reduce((s, p) => s + Math.max(0, p.balance.net), 0);
   const owe = list.reduce((s, p) => s + Math.max(0, -p.balance.net), 0);
 
+  const tb_addPerson = useToolbarIcon("person.badge.plus");
   const refresh = () =>
     Promise.all([people.refetch(), groups.refetch(), summary.refetch()]);
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={[styles.flex, { backgroundColor: c.background }]}
-    >
+    <>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={tb_addPerson}
+          tintColor={c.primary}
+          accessibilityLabel="Add a person"
+          onPress={() => {
+            haptic("tap");
+            router.push("/person/new");
+          }}
+        />
+      </Stack.Toolbar>
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
       >
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: c.foreground }]}>
-            Split & share
-          </Text>
-          <Pressable
-            hitSlop={10}
-            onPress={() => router.push("/person/new")}
-            accessibilityLabel="Add a person"
-          >
-            <SymbolView
-              name="person.badge.plus"
-              size={26}
-              tintColor={c.primary}
-            />
-          </Pressable>
-        </View>
-
         <View style={styles.cards}>
           <View style={[styles.stat, { backgroundColor: c.card }]}>
             <Text style={[styles.statLabel, { color: c.muted }]}>
@@ -250,20 +244,13 @@ function SplitScreenSigned() {
           Touch and hold a person to settle up, remind or chat.
         </Text>
       </ScrollView>
-    </SafeAreaView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, gap: 10, paddingBottom: 140 },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  title: { fontSize: 34, fontWeight: "700" },
   cards: { flexDirection: "row", gap: 10 },
   stat: { flex: 1, borderRadius: 16, padding: 14, gap: 4 },
   statLabel: { fontSize: 13, fontWeight: "600" },

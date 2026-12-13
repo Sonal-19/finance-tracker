@@ -13,11 +13,14 @@ import { useColors } from "@/lib/theme";
 const GAP = 14;
 
 /**
- * The floating "+" just above the tab bar, in thumb reach (Liquid Glass on
- * iOS 26+). Tap: new expense (the sheet switches to income). Long press:
- * the AI scan straight into the camera; closing the camera leaves the scan
+ * The floating "+" just above the tab bar, in thumb reach. iOS 26: a clear
+ * Liquid Glass circle with a tinted "+" (the system's own glass, which
+ * lights up under the finger); before that, and on Android, a filled
+ * circle. Tap: new expense (the sheet switches to income). Long press: the
+ * AI scan straight into the camera; closing the camera leaves the scan
  * screen's picker, so a photo can be picked instead. Without scanning on
- * this phone, long press adds income as before.
+ * this phone, long press adds income. The AI scan's own button is in the
+ * nav bar (`useScanButton`).
  */
 export function AddFab() {
   const c = useColors();
@@ -52,18 +55,14 @@ export function AddFab() {
       >
         <Shell
           {...(glass
-            ? {
-                glassEffectStyle: "regular" as const,
-                isInteractive: true,
-                tintColor: c.primary,
-              }
+            ? { glassEffectStyle: "regular" as const, isInteractive: true }
             : {})}
           style={[styles.fab, !glass && { backgroundColor: c.primary }]}
         >
           <SymbolView
             name="plus"
             size={26}
-            tintColor={c.onPrimary}
+            tintColor={glass ? c.primary : c.onPrimary}
             weight="bold"
           />
         </Shell>

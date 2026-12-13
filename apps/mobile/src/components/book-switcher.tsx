@@ -1,42 +1,52 @@
-import { HEADER_BUTTON, HeaderCircle } from "@/components/header-button";
-import { PickMenu } from "@/components/native/pick-menu";
+import { Stack } from "expo-router";
 import { useBookScope, useBookScopeStore } from "@/lib/book-scope";
 import { haptic } from "@/lib/haptics";
 import { symbolFor } from "@/lib/icons";
-import { mdFor } from "@/lib/md-symbols";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /**
  * Which book Home and Transactions show (the web's header switcher; one
- * choice for both screens): a round header button drawn with the chosen
- * book's own icon and colour (a plain book for All books), opening a list
- * of book names. Hidden with fewer than two active books.
+ * choice for both screens): a native nav-bar menu drawn with the chosen
+ * book's own icon and colour (a plain books icon for All books), listing
+ * the books with a check on the chosen one. Null with fewer than two
+ * active books.
+ *
+ * A hook that returns the `Stack.Toolbar.Menu` element itself: the toolbar
+ * only takes its own item types as direct children, never a wrapper
+ * component.
  */
-export function BookSwitcher() {
+export function useBookMenu() {
   const c = useColors();
   const { book, list } = useBookScope();
   const setBookId = useBookScopeStore((s) => s.setBookId);
+  const icon = useToolbarIcon(
+    book ? symbolFor(book.icon) : "books.vertical.fill",
+  );
   if (list.length < 2) return null;
-  const sf = book ? symbolFor(book.icon) : "books.vertical.fill";
+  const pick = (id: number | null) => {
+    haptic("select");
+    setBookId(id);
+  };
   return (
-    <HeaderCircle>
-      <PickMenu
-        icon={{ ios: sf, android: mdFor(sf) }}
-        label={book ? `Book: ${book.name}` : "Book: All books"}
-        title="Show entries from"
-        value={book ? String(book.id) : "all"}
-        options={[
-          { value: "all", label: "All books" },
-          ...list.map((b) => ({ value: String(b.id), label: b.name })),
-        ]}
-        onChange={(v) => {
-          haptic("select");
-          setBookId(v === "all" ? null : Number(v));
-        }}
-        color={book?.color ?? c.primary}
-        size={HEADER_BUTTON.size}
-        iconSize={HEADER_BUTTON.menuFont}
-      />
-    </HeaderCircle>
+    <Stack.Toolbar.Menu
+      icon={icon}
+      tintColor={book?.color ?? c.primary}
+      title="Show entries from"
+      accessibilityLabel={book ? `Book: ${book.name}` : "Book: All books"}
+    >
+      <Stack.Toolbar.MenuAction isOn={!book} onPress={() => pick(null)}>
+        All books
+      </Stack.Toolbar.MenuAction>
+      {list.map((b) => (
+        <Stack.Toolbar.MenuAction
+          key={b.id}
+          isOn={book?.id === b.id}
+          onPress={() => pick(b.id)}
+        >
+          {b.name}
+        </Stack.Toolbar.MenuAction>
+      ))}
+    </Stack.Toolbar.Menu>
   );
 }
