@@ -11,6 +11,7 @@ import Animated, {
 import { HintBubble } from "@/components/hint-bubble";
 import { Link } from "@/components/menu-link";
 import { SymbolView } from "@/components/symbol";
+import { EntityIcon } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import { copyText } from "@/lib/clipboard";
 import { formatDay, formatSignedAmount } from "@/lib/format";
@@ -28,16 +29,12 @@ function Body({ txn }: { txn: Txn }) {
   const credit = txn.type === "credit";
   return (
     <View style={[styles.row, { backgroundColor: c.card }]}>
-      <View
-        style={[
-          styles.icon,
-          { backgroundColor: txn.category.color ?? c.border },
-        ]}
-      >
-        <Text style={styles.iconText}>
-          {txn.category.name.slice(0, 1).toUpperCase()}
-        </Text>
-      </View>
+      {/* Same icon as the transaction screen, so the zoom lines up. */}
+      <EntityIcon
+        icon={txn.category.icon}
+        color={txn.category.color ?? c.border}
+        size={40}
+      />
       <View style={styles.middle}>
         <Text style={[styles.title, { color: c.foreground }]} numberOfLines={1}>
           {txn.note || txn.category.name}
@@ -270,14 +267,6 @@ const styles = StyleSheet.create({
   },
   full: { width: "100%" },
   pressed: { opacity: 0.6 },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconText: { color: "#fff", fontWeight: "700", fontSize: 17 },
   middle: { flex: 1, gap: 2 },
   marks: { flexDirection: "row", gap: 4, alignItems: "center" },
   title: { fontSize: 16, fontWeight: "600" },
