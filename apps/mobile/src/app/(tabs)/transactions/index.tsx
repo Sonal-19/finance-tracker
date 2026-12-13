@@ -30,16 +30,7 @@ import { useColors } from "@/lib/theme";
 export default function TransactionsScreen() {
   const c = useColors();
   const v = useTxnPeriod();
-  const {
-    today,
-    list,
-    summary,
-    calSummary,
-    sections,
-    dayTotals,
-    filtered,
-    title,
-  } = v;
+  const { today, list, summary, sections, dayTotals, filtered, title } = v;
   const header = <TxnsHeader v={v} />;
 
   return (
@@ -132,7 +123,6 @@ export default function TransactionsScreen() {
             onRefresh={() => {
               void list.refetch();
               void summary.refetch();
-              void calSummary.refetch();
             }}
           />
         }

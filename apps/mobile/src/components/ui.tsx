@@ -21,15 +21,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SelectMenu } from "@/components/native/select-menu";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
-import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
+import { COLORS, hasSymbol, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
-/** A category / account / book icon on its colour, like the web's. */
+/**
+ * A category / account / book icon on its colour, like the web's. With no
+ * known icon and a `name`, its first letter instead of a plain dot.
+ */
 export function EntityIcon(props: {
   icon?: string | null;
   color?: string | null;
   size?: number;
+  name?: string;
 }) {
   const c = useColors();
   const size = props.size ?? 36;
@@ -44,11 +48,19 @@ export function EntityIcon(props: {
         backgroundColor: props.color ?? c.border,
       }}
     >
-      <SymbolView
-        name={symbolFor(props.icon)}
-        size={size * 0.5}
-        tintColor="#fff"
-      />
+      {!hasSymbol(props.icon) && props.name?.trim() ? (
+        <Text
+          style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.42 }}
+        >
+          {props.name.trim().slice(0, 1).toUpperCase()}
+        </Text>
+      ) : (
+        <SymbolView
+          name={symbolFor(props.icon)}
+          size={size * 0.5}
+          tintColor="#fff"
+        />
+      )}
     </View>
   );
 }

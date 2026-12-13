@@ -10,16 +10,12 @@ import Animated, {
 import type { SearchBarCommands } from "react-native-screens";
 import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
+import { StepButtons } from "@/components/native/step-buttons";
 import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
-import {
-  CalendarModule,
-  CategoriesModule,
-  Tiles,
-} from "@/components/txns/cards";
+import { CategoriesModule, Tiles } from "@/components/txns/cards";
 import { PeriodChart } from "@/components/txns/period-chart";
-import { PeriodDial } from "@/components/txns/period-dial";
 import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
@@ -128,8 +124,8 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
 /**
  * Everything above the Transactions list (the nav bar holds the title,
  * search and Show: `TxnsToolbar`): the search field, the
- * period control, the headline total (or the scrubbed bar), the chart, the
- * dial, filter chips, the figures, categories and calendar.
+ * period control, the headline total (or the scrubbed bar) with ‹ › to step
+ * periods, the chart, filter chips, the figures and categories.
  */
 export function TxnsHeader({ v }: { v: TxnPeriod }) {
   const c = useColors();
@@ -146,10 +142,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
     setTyped,
     q,
     setScrub,
-    setCalShift,
-    range,
     prev,
-    calMonth,
     s,
     kind,
     main,
@@ -159,10 +152,8 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
     title,
     subtitle,
     pickBar,
-    pickDay,
     changeMode,
     spentDays,
-    calSpend,
     categories,
   } = v;
   return (
@@ -199,39 +190,77 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
       />
 
       {/* Headline: the period's total, or the bar under the finger. */}
-      <View style={styles.headline} accessibilityLiveRegion="polite">
-        <Text style={[styles.kicker, { color: c.muted }]}>
-          {scrubbed
-            ? chart?.unit === "month"
-              ? `${monthShort(`${scrubbed.key}-01`).toUpperCase()} ${scrubbed.key.slice(0, 4)}`
-              : dayLabel(scrubbed.key, today).toUpperCase()
-            : kind === "expense"
-              ? "SPENT"
-              : "RECEIVED"}
-        </Text>
-        <Animated.Text
-          key={scrubbed ? "scrub" : `${mode}${offset}`}
-          entering={scrubbed ? undefined : FadeIn.duration(220)}
-          style={[
-            styles.amount,
-            {
-              color: scrubbed
-                ? kind === "expense"
-                  ? c.expense
-                  : c.income
-                : c.foreground,
-            },
-          ]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {big(scrubbed ? scrubbed.value : main)}
-        </Animated.Text>
-        <Text style={[styles.period, { color: c.muted }]}>
-          {scrubbed ? title : [title, subtitle].filter(Boolean).join(" · ")}
-        </Text>
-        {!scrubbed && prev && s?.previous ? (
-          <Compare main={main} before={before} kind={kind} label={prev.label} />
+      <View style={styles.headRow}>
+        <View style={styles.headline} accessibilityLiveRegion="polite">
+          <Text style={[styles.kicker, { color: c.muted }]}>
+            {scrubbed
+              ? chart?.unit === "month"
+                ? `${monthShort(`${scrubbed.key}-01`).toUpperCase()} ${scrubbed.key.slice(0, 4)}`
+                : dayLabel(scrubbed.key, today).toUpperCase()
+              : kind === "expense"
+                ? "SPENT"
+                : "RECEIVED"}
+          </Text>
+          <Animated.Text
+            key={scrubbed ? "scrub" : `${mode}${offset}`}
+            entering={scrubbed ? undefined : FadeIn.duration(220)}
+            style={[
+              styles.amount,
+              {
+                color: scrubbed
+                  ? kind === "expense"
+                    ? c.expense
+                    : c.income
+                  : c.foreground,
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {big(scrubbed ? scrubbed.value : main)}
+          </Animated.Text>
+          <Text style={[styles.period, { color: c.muted }]}>
+            {scrubbed ? title : [title, subtitle].filter(Boolean).join(" · ")}
+          </Text>
+          {/* Away from now: one tap back to it. */}
+          {!scrubbed && mode !== "all" && offset !== 0 ? (
+            <Pressable
+              onPress={() => {
+                haptic("tap");
+                setOffset(0);
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.nowLink}
+            >
+              <SymbolView
+                name="arrow.uturn.forward"
+                size={12}
+                tintColor={c.primary}
+              />
+              <Text style={[styles.nowText, { color: c.primary }]}>
+                Back to {relativeLabel(mode, 0)?.toLowerCase()}
+              </Text>
+            </Pressable>
+          ) : null}
+          {!scrubbed && prev && s?.previous ? (
+            <Compare
+              main={main}
+              before={before}
+              kind={kind}
+              label={prev.label}
+            />
+          ) : null}
+        </View>
+        {mode !== "all" ? (
+          <StepButtons
+            prevLabel="Previous"
+            nextLabel="Next"
+            color={c.foreground}
+            canNext={offset < 0}
+            onPrev={() => setOffset(offset - 1)}
+            onNext={() => setOffset(Math.min(0, offset + 1))}
+          />
         ) : null}
       </View>
 
@@ -258,47 +287,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
             onScrub={setScrub}
             onPick={pickBar}
           />
-          {chart.avg ? (
-            <Text style={[styles.avgText, { color: c.muted }]}>
-              {chart.unit === "month" ? "Monthly" : "Daily"} average{" "}
-              <Text style={{ color: c.foreground, fontWeight: "600" }}>
-                {formatAmountShort(chart.avg)}
-              </Text>
-              {"  ·  "}Touch and drag to read a {chart.unit}
-            </Text>
-          ) : null}
         </View>
-      ) : null}
-
-      {mode !== "all" ? (
-        <PeriodDial
-          mode={mode}
-          today={today}
-          offset={offset}
-          onChange={(n) => {
-            setOffset(n);
-            setCalShift(0);
-          }}
-        />
-      ) : null}
-      {mode !== "all" && offset !== 0 ? (
-        <Pressable
-          onPress={() => {
-            haptic("tap");
-            setOffset(0);
-          }}
-          style={[styles.todayPill, { backgroundColor: c.card }]}
-          accessibilityRole="button"
-        >
-          <SymbolView
-            name="arrow.uturn.forward"
-            size={12}
-            tintColor={c.primary}
-          />
-          <Text style={[styles.todayText, { color: c.primary }]}>
-            {relativeLabel(mode, 0)}
-          </Text>
-        </Pressable>
       ) : null}
 
       {cats.length || q ? (
@@ -389,15 +378,6 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
               }
             />
           ) : null}
-          <CalendarModule
-            month={calMonth}
-            today={today}
-            spend={calSpend}
-            active={mode === "day" || mode === "week" ? range : null}
-            onPickDay={pickDay}
-            onMonth={(n) => setCalShift((v) => v + n)}
-            canNext={calMonth.to < today}
-          />
           <Text style={[styles.listTitle, { color: c.foreground }]}>
             {s.totals.count ? "Entries" : ""}
           </Text>
@@ -485,7 +465,22 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 17 },
   segment: { marginHorizontal: 16, height: 32 },
-  headline: { paddingHorizontal: 16, marginTop: 4 },
+  headRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 12,
+    paddingHorizontal: 16,
+    marginTop: 4,
+  },
+  headline: { flex: 1 },
+  nowLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    marginTop: 4,
+  },
+  nowText: { fontSize: 13, fontWeight: "600" },
   kicker: { fontSize: 13, fontWeight: "600", letterSpacing: 0.4 },
   amount: {
     fontSize: 40,
@@ -502,7 +497,6 @@ const styles = StyleSheet.create({
   },
   compare: { fontSize: 13, marginTop: 4, flexShrink: 1 },
   chart: { paddingHorizontal: 16, gap: 6 },
-  avgText: { fontSize: 12 },
   noData: {
     marginHorizontal: 16,
     height: 120,
@@ -514,17 +508,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   noDataText: { fontSize: 14, fontWeight: "500" },
-  todayPill: {
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    marginTop: -4,
-  },
-  todayText: { fontSize: 13, fontWeight: "600" },
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",

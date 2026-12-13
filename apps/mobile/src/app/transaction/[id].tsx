@@ -1,8 +1,8 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { OwlLoader } from "@/components/owl";
-import { EntityIcon, SectionLabel } from "@/components/ui";
+import { Card, EntityIcon, ListRow, SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import {
   pickAttachment,
@@ -15,10 +15,10 @@ import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
 import { canCrop, cropSavedPhoto } from "@/lib/photo-crop";
-import { IOS } from "@/lib/platform";
 import { useDeleteTransaction, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /** One transaction; also what a long press previews from the lists. */
 export default function TransactionScreen() {
@@ -31,6 +31,7 @@ export default function TransactionScreen() {
   const files = useAttachments(guest ? 0 : Number(id));
   const pendingFiles = usePendingAttachments(Number(id));
   const removeFile = useDeleteAttachment(Number(id));
+  const tb_share = useToolbarIcon("square.and.arrow.up");
 
   if (!t)
     return (
@@ -60,7 +61,11 @@ export default function TransactionScreen() {
     ],
   ];
 
-  const actions: Actions = {
+  const tap = (fn: () => void) => () => {
+    haptic("tap");
+    fn();
+  };
+  const actions = {
     edit: () =>
       t.splitId
         ? router.push(`/bill?id=${t.splitId}`)
@@ -98,10 +103,21 @@ export default function TransactionScreen() {
           headerBackButtonDisplayMode: "minimal",
         }}
       />
-      {IOS ? <IosToolbars t={t} actions={actions} /> : null}
+      {/* Nav bar: Share and Edit ("Open bill" for a split share). */}
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={tb_share}
+          accessibilityLabel="Share"
+          onPress={tap(actions.share)}
+        />
+        <Stack.Toolbar.Button onPress={tap(actions.edit)}>
+          {t.splitId ? "Open bill" : "Edit"}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <View style={styles.hero}>
         <EntityIcon
           icon={t.category.icon}
+          name={t.category.name}
           color={t.category.color ?? c.border}
           size={64}
         />
@@ -174,137 +190,47 @@ export default function TransactionScreen() {
         </Text>
       ) : null}
 
-      {IOS ? null : (
-        <View style={styles.actions}>
-          <Action
-            label={t.splitId ? "Open bill" : "Edit"}
-            color={c.primary}
-            onPress={actions.edit}
-          />
-          {actions.split ? (
-            <Action label="Split" color={c.primary} onPress={actions.split} />
-          ) : null}
-          <Action
-            label="Duplicate"
-            color={c.primary}
-            onPress={actions.duplicate}
-          />
-          <Action label="Share" color={c.primary} onPress={actions.share} />
-          <Action
-            label="Copy amount"
-            color={c.primary}
-            onPress={actions.copy}
-          />
-          {actions.remove ? (
-            <Action
-              label="Delete"
-              color={c.destructive}
-              onPress={actions.remove}
-            />
-          ) : null}
-        </View>
-      )}
-    </ScrollView>
-  );
-}
-
-type Actions = {
-  edit: () => void;
-  split: (() => void) | null;
-  duplicate: () => void;
-  share: () => void;
-  copy: () => void;
-  remove: (() => void) | null;
-};
-
-/**
- * iPhone: the system's bars instead of a button grid. Nav bar: Edit (or
- * "Open bill" for a split share) and a ••• menu (Duplicate, Copy amount);
- * bottom glass toolbar: Share · Split, Delete on its own at the far side.
- */
-function IosToolbars({
-  t,
-  actions,
-}: {
-  t: { splitId: number | null };
-  actions: Actions;
-}) {
-  const c = useColors();
-  const tap = (fn: () => void) => () => {
-    haptic("tap");
-    fn();
-  };
-  return (
-    <>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
-          <Stack.Toolbar.MenuAction
-            icon="plus.square.on.square"
-            onPress={actions.duplicate}
-          >
-            Duplicate
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction icon="doc.on.doc" onPress={actions.copy}>
-            Copy amount
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-        <Stack.Toolbar.Button onPress={tap(actions.edit)}>
-          {t.splitId ? "Open bill" : "Edit"}
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
-      <Stack.Toolbar>
-        <Stack.Toolbar.Button
-          icon="square.and.arrow.up"
-          accessibilityLabel="Share"
-          tintColor={c.primary}
-          onPress={tap(actions.share)}
-        />
+      {/* Actions as grouped rows (like Contacts / Wallet), not a bottom
+          toolbar: a bottom Stack.Toolbar stops the zoom's swipe back. */}
+      <Card>
         {actions.split ? (
-          <Stack.Toolbar.Button
-            icon="person.2"
-            accessibilityLabel="Split"
-            tintColor={c.primary}
-            onPress={tap(actions.split)}
+          <ListRow
+            first
+            symbol="person.2"
+            title="Split with people"
+            onPress={actions.split}
           />
         ) : null}
-        <Stack.Toolbar.Spacer />
-        {actions.remove ? (
-          <Stack.Toolbar.Button
-            icon="trash"
-            accessibilityLabel="Delete"
-            tintColor={c.destructive}
+        <ListRow
+          first={!actions.split}
+          symbol="plus.square.on.square"
+          title="Duplicate"
+          onPress={actions.duplicate}
+        />
+        <ListRow
+          symbol="doc.on.doc"
+          title="Copy amount"
+          onPress={actions.copy}
+        />
+      </Card>
+      {actions.remove ? (
+        <Card>
+          <ListRow
+            first
+            symbol="trash"
+            title="Delete transaction"
+            destructive
             onPress={actions.remove}
           />
-        ) : null}
-      </Stack.Toolbar>
-    </>
-  );
-}
-
-function Action(props: { label: string; color: string; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text style={[styles.actionText, { color: props.color }]}>
-        {props.label}
-      </Text>
-    </Pressable>
+        </Card>
+      ) : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  // iPhone: room for the bottom toolbar.
-  body: { padding: 20, gap: 20, paddingBottom: IOS ? 110 : 60 },
+  body: { padding: 20, gap: 20, paddingBottom: 60 },
   hero: { alignItems: "center", gap: 8, paddingVertical: 12 },
   amount: { fontSize: 40, fontWeight: "700", fontVariant: ["tabular-nums"] },
   title: { fontSize: 17, fontWeight: "500" },
@@ -318,15 +244,6 @@ const styles = StyleSheet.create({
   },
   key: { fontSize: 15 },
   value: { fontSize: 15, fontWeight: "500", flexShrink: 1, textAlign: "right" },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   files: { gap: 8 },
   hint: { fontSize: 13, marginHorizontal: 4, marginTop: -8 },
-  action: {
-    flexGrow: 1,
-    flexBasis: "30%",
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  actionText: { fontSize: 15, fontWeight: "600" },
 });

@@ -32,6 +32,7 @@ function Body({ txn }: { txn: Txn }) {
       {/* Same icon as the transaction screen, so the zoom lines up. */}
       <EntityIcon
         icon={txn.category.icon}
+        name={txn.category.name}
         color={txn.category.color ?? c.border}
         size={40}
       />

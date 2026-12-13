@@ -61,6 +61,10 @@ export const ICON_SYMBOLS: Record<string, SFSymbol> = {
 
 export const ICON_NAMES = Object.keys(ICON_SYMBOLS);
 
+/** Whether the icon name has a symbol (else `symbolFor` gives a plain dot). */
+export const hasSymbol = (icon?: string | null) =>
+  !!icon && !!ICON_SYMBOLS[icon];
+
 export const symbolFor = (icon?: string | null): SFSymbol =>
   (icon && ICON_SYMBOLS[icon]) || "circle.fill";
 

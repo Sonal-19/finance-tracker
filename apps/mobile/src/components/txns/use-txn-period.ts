@@ -55,7 +55,6 @@ export function useTxnPeriod() {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [scrub, setScrub] = useState<number | null>(null);
-  const [calShift, setCalShift] = useState(0);
   // Home's book switcher, shown in this header too.
   const { bookId } = useBookScope();
 
@@ -83,21 +82,6 @@ export function useTxnPeriod() {
     prev ? { from: prev.from, to: prev.to } : undefined,
   );
   const list = useTxnList(filters);
-
-  // The calendar shows the month the period starts in (moved with its own
-  // chevrons).
-  const calMonth = rangeOf(
-    "month",
-    step("month", range?.from ?? today, calShift),
-  );
-  const calSummary = useTxnSummary({
-    from: calMonth.from,
-    to: calMonth.to,
-    ...(type ? { type } : {}),
-    ...(bookId ? { bookId } : {}),
-    ...(cats.length ? { categoryIds: cats.join(",") } : {}),
-    ...(q ? { q } : {}),
-  });
 
   const s = summary.data;
   const kind: "income" | "expense" = type === "credit" ? "income" : "expense";
@@ -185,11 +169,6 @@ export function useTxnPeriod() {
       setOffset(offsetOf("day", key, today));
     }
   };
-  const pickDay = (d: string) => {
-    setMode("day");
-    setOffset(offsetOf("day", d, today));
-    setCalShift(0);
-  };
   const changeMode = (m: Mode) => {
     haptic("select");
     // Keep the moment in view: switching week → month stays in that month.
@@ -197,7 +176,6 @@ export function useTxnPeriod() {
       setOffset(offsetOf(m, mode === "all" ? today : date, today));
     else setOffset(0);
     setMode(m);
-    setCalShift(0);
   };
 
   // ── list, by day ───────────────────────────────────────────────────────
@@ -222,12 +200,6 @@ export function useTxnPeriod() {
         daysBetween(range.from, range.to < today ? range.to : today) + 1,
       )
     : Math.max(1, s?.days.length ?? 1);
-  const calSpend = new Map(
-    (calSummary.data?.days ?? []).map((d) => [
-      d.date,
-      { income: d.income, expense: d.expense },
-    ]),
-  );
   const categories = (s?.categories ?? []).filter(
     (x) => x.type === (kind === "income" ? "credit" : "debit"),
   );
@@ -256,14 +228,11 @@ export function useTxnPeriod() {
     q,
     scrub,
     setScrub,
-    setCalShift,
     date,
     range,
     prev,
     summary,
     list,
-    calMonth,
-    calSummary,
     s,
     kind,
     main,
@@ -273,12 +242,10 @@ export function useTxnPeriod() {
     title,
     subtitle,
     pickBar,
-    pickDay,
     changeMode,
     dayTotals,
     sections,
     spentDays,
-    calSpend,
     categories,
     filtered,
     clearFilters,
