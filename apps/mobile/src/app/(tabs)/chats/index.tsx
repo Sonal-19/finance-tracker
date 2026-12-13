@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +12,6 @@ import {
 import { AccountNeeded } from "@/components/account-needed";
 import { EmptyAction } from "@/components/empty-action";
 import { Link } from "@/components/menu-link";
-import { Segmented } from "@/components/native/segmented";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
 import { Avatar, Empty, EntityIcon } from "@/components/ui";
@@ -142,6 +142,39 @@ function Row({ room }: { room: ChatRoomItem }) {
 
 type Filter = "all" | "people" | "groups" | "unread";
 
+/** A capsule filter chip; the picked one is filled with the accent tint. */
+function Chip(props: {
+  label: string;
+  count?: number;
+  on: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={props.onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: props.on }}
+      style={({ pressed }) => [
+        styles.chip,
+        props.on
+          ? { backgroundColor: c.accent, borderColor: c.accent }
+          : { borderColor: c.border },
+        pressed && { opacity: 0.6 },
+      ]}
+    >
+      <Text
+        style={[styles.chipText, { color: props.on ? c.accentText : c.muted }]}
+      >
+        {props.label}
+        {props.count ? (
+          <Text style={styles.chipCount}>{` ${props.count}`}</Text>
+        ) : null}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** Lower-case, accents off: "Café" finds "cafe". */
 const fold = (v: string) =>
   v
@@ -176,7 +209,19 @@ function ChatsScreenSigned() {
   const hasPeople = rooms.some((r) => r.kind !== "group");
   // "Unread" shows only while something is unread (or it's picked).
   const showUnread = unread > 0 || filter === "unread";
-  const unreadLabel = unread ? `Unread ${unread}` : "Unread";
+  // Filter chips like Messages / WhatsApp: only the ones that can match.
+  const chips: { value: Filter; label: string; count?: number }[] = [
+    { value: "all", label: "All" },
+    ...(showUnread
+      ? [{ value: "unread" as const, label: "Unread", count: unread }]
+      : []),
+    ...(hasGroups && hasPeople
+      ? [
+          { value: "people" as const, label: "People" },
+          { value: "groups" as const, label: "Groups" },
+        ]
+      : []),
+  ];
   const pickFilter = (v: Filter) => {
     haptic("select");
     setFilter(v);
@@ -219,31 +264,22 @@ function ChatsScreenSigned() {
               />
             </View>
           )}
-          {hasGroups && hasPeople ? (
-            <Segmented
-              style={styles.segment}
-              value={filter}
-              options={[
-                { value: "all", label: "All" },
-                { value: "people", label: "People" },
-                { value: "groups", label: "Groups" },
-                ...(showUnread
-                  ? [{ value: "unread" as const, label: unreadLabel }]
-                  : []),
-              ]}
-              onChange={pickFilter}
-            />
-          ) : showUnread ? (
-            <Segmented
-              style={styles.segment}
-              value={filter === "unread" ? "unread" : "all"}
-              options={[
-                { value: "all", label: "All" },
-                { value: "unread", label: unreadLabel },
-              ]}
-              onChange={pickFilter}
-            />
-          ) : null}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+            style={styles.chipRow}
+          >
+            {chips.map((o) => (
+              <Chip
+                key={o.value}
+                label={o.label}
+                count={o.count}
+                on={filter === o.value}
+                onPress={() => pickFilter(o.value)}
+              />
+            ))}
+          </ScrollView>
         </>
       ) : null}
     </View>
@@ -314,7 +350,17 @@ const styles = StyleSheet.create({
     height: 36,
   },
   searchInput: { flex: 1, fontSize: 17, paddingVertical: 0 },
-  segment: { width: "100%", height: 32 },
+  // Full-bleed: the chips scroll past the screen's edges.
+  chipRow: { marginHorizontal: -16 },
+  chips: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  chipText: { fontSize: 15, fontWeight: "600" },
+  chipCount: { fontWeight: "500" },
   row: {
     flexDirection: "row",
     gap: 12,

@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { OwlLoader } from "@/components/owl";
-import { SectionLabel } from "@/components/ui";
+import { EntityIcon, SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import {
   pickAttachment,
@@ -15,6 +15,7 @@ import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
 import { canCrop, cropSavedPhoto } from "@/lib/photo-crop";
+import { IOS } from "@/lib/platform";
 import { useDeleteTransaction, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -59,6 +60,30 @@ export default function TransactionScreen() {
     ],
   ];
 
+  const actions: Actions = {
+    edit: () =>
+      t.splitId
+        ? router.push(`/bill?id=${t.splitId}`)
+        : router.push({ pathname: "/add", params: { id: t.id } }),
+    split:
+      !guest && t.type === "debit" && !t.splitId && !t.sharedSplitId
+        ? () => router.push(`/bill?fromTxn=${t.id}`)
+        : null,
+    duplicate: () => router.push({ pathname: "/add", params: { copy: t.id } }),
+    share: () => router.push(`/share-card?txn=${t.id}`),
+    copy: () => {
+      copyText((t.amount / 100).toFixed(2));
+      haptic("success");
+    },
+    remove: t.splitId
+      ? null
+      : () =>
+          confirmDelete(t.id, (id) => {
+            del.mutate(id);
+            router.back();
+          }),
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
@@ -70,20 +95,16 @@ export default function TransactionScreen() {
           title: t.note || t.category.name,
           headerShown: true,
           headerLargeTitle: false,
-          headerBackTitle: "Back",
+          headerBackButtonDisplayMode: "minimal",
         }}
       />
+      {IOS ? <IosToolbars t={t} actions={actions} /> : null}
       <View style={styles.hero}>
-        <View
-          style={[
-            styles.icon,
-            { backgroundColor: t.category.color ?? c.border },
-          ]}
-        >
-          <Text style={styles.iconText}>
-            {t.category.name.slice(0, 1).toUpperCase()}
-          </Text>
-        </View>
+        <EntityIcon
+          icon={t.category.icon}
+          color={t.category.color ?? c.border}
+          size={64}
+        />
         <Text
           style={[styles.amount, { color: credit ? c.income : c.expense }]}
           selectable
@@ -153,63 +174,110 @@ export default function TransactionScreen() {
         </Text>
       ) : null}
 
-      <View style={styles.actions}>
-        {t.splitId ? (
+      {IOS ? null : (
+        <View style={styles.actions}>
           <Action
-            label="Open bill"
+            label={t.splitId ? "Open bill" : "Edit"}
             color={c.primary}
-            onPress={() => router.push(`/bill?id=${t.splitId}`)}
+            onPress={actions.edit}
           />
-        ) : (
+          {actions.split ? (
+            <Action label="Split" color={c.primary} onPress={actions.split} />
+          ) : null}
           <Action
-            label="Edit"
+            label="Duplicate"
             color={c.primary}
-            onPress={() =>
-              router.push({ pathname: "/add", params: { id: t.id } })
-            }
+            onPress={actions.duplicate}
           />
-        )}
-        {!guest && t.type === "debit" && !t.splitId && !t.sharedSplitId ? (
+          <Action label="Share" color={c.primary} onPress={actions.share} />
           <Action
-            label="Split"
+            label="Copy amount"
             color={c.primary}
-            onPress={() => router.push(`/bill?fromTxn=${t.id}`)}
+            onPress={actions.copy}
+          />
+          {actions.remove ? (
+            <Action
+              label="Delete"
+              color={c.destructive}
+              onPress={actions.remove}
+            />
+          ) : null}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+type Actions = {
+  edit: () => void;
+  split: (() => void) | null;
+  duplicate: () => void;
+  share: () => void;
+  copy: () => void;
+  remove: (() => void) | null;
+};
+
+/**
+ * iPhone: the system's bars instead of a button grid. Nav bar: Edit (or
+ * "Open bill" for a split share) and a ••• menu (Duplicate, Copy amount);
+ * bottom glass toolbar: Share · Split, Delete on its own at the far side.
+ */
+function IosToolbars({
+  t,
+  actions,
+}: {
+  t: { splitId: number | null };
+  actions: Actions;
+}) {
+  const c = useColors();
+  const tap = (fn: () => void) => () => {
+    haptic("tap");
+    fn();
+  };
+  return (
+    <>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More">
+          <Stack.Toolbar.MenuAction
+            icon="plus.square.on.square"
+            onPress={actions.duplicate}
+          >
+            Duplicate
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="doc.on.doc" onPress={actions.copy}>
+            Copy amount
+          </Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
+        <Stack.Toolbar.Button onPress={tap(actions.edit)}>
+          {t.splitId ? "Open bill" : "Edit"}
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar>
+        <Stack.Toolbar.Button
+          icon="square.and.arrow.up"
+          accessibilityLabel="Share"
+          tintColor={c.primary}
+          onPress={tap(actions.share)}
+        />
+        {actions.split ? (
+          <Stack.Toolbar.Button
+            icon="person.2"
+            accessibilityLabel="Split"
+            tintColor={c.primary}
+            onPress={tap(actions.split)}
           />
         ) : null}
-        <Action
-          label="Duplicate"
-          color={c.primary}
-          onPress={() =>
-            router.push({ pathname: "/add", params: { copy: t.id } })
-          }
-        />
-        <Action
-          label="Share"
-          color={c.primary}
-          onPress={() => router.push(`/share-card?txn=${t.id}`)}
-        />
-        <Action
-          label="Copy amount"
-          color={c.primary}
-          onPress={() => {
-            copyText((t.amount / 100).toFixed(2));
-            haptic("success");
-          }}
-        />
-        {t.splitId ? null : (
-          <Action
-            label="Delete"
-            color={c.destructive}
-            onPress={() =>
-              confirmDelete(t.id, (id) => {
-                del.mutate(id);
-                router.back();
-              })
-            }
+        <Stack.Toolbar.Spacer />
+        {actions.remove ? (
+          <Stack.Toolbar.Button
+            icon="trash"
+            accessibilityLabel="Delete"
+            tintColor={c.destructive}
+            onPress={actions.remove}
           />
-        )}
-      </View>
-    </ScrollView>
+        ) : null}
+      </Stack.Toolbar>
+    </>
   );
 }
 
@@ -235,16 +303,9 @@ function Action(props: { label: string; color: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  body: { padding: 20, gap: 20, paddingBottom: 60 },
+  // iPhone: room for the bottom toolbar.
+  body: { padding: 20, gap: 20, paddingBottom: IOS ? 110 : 60 },
   hero: { alignItems: "center", gap: 8, paddingVertical: 12 },
-  icon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconText: { color: "#fff", fontWeight: "700", fontSize: 24 },
   amount: { fontSize: 40, fontWeight: "700", fontVariant: ["tabular-nums"] },
   title: { fontSize: 17, fontWeight: "500" },
   card: { borderRadius: 16, overflow: "hidden" },
