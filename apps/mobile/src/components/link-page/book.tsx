@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { EntityIcon } from "@/components/ui";
 import { API_URL } from "@/lib/config";
@@ -551,14 +552,16 @@ function Preview({
         {uri ? (
           <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" />
         ) : null}
-        <Pressable
+        <NativeButton
+          label="Close"
+          symbol="xmark"
+          iconOnly
+          variant="glass"
+          scheme="dark"
+          color="white"
           onPress={onClose}
-          hitSlop={12}
           style={[st.close, { top: insets.top + 8 }]}
-          accessibilityLabel="Close"
-        >
-          <SymbolView name="xmark.circle.fill" size={30} tintColor={c.muted} />
-        </Pressable>
+        />
       </Pressable>
     </Modal>
   );

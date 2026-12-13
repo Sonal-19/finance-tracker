@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RoomData } from "@/components/chat/types";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -83,18 +84,20 @@ export function BalanceStrip(props: {
           />
         </Pressable>
         {d.room.isOwner ? (
-          <Pressable onPress={() => addBill()} hitSlop={8}>
-            <Text style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}>
-              Add bill
-            </Text>
-          </Pressable>
+          <NativeButton
+            variant="glass"
+            size="small"
+            label="Add bill"
+            onPress={() => addBill()}
+          />
         ) : null}
         {Math.abs(net) >= 1 ? (
-          <Pressable onPress={() => settle()} hitSlop={8}>
-            <Text style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}>
-              Settle up
-            </Text>
-          </Pressable>
+          <NativeButton
+            variant="glass"
+            size="small"
+            label="Settle up"
+            onPress={() => settle()}
+          />
         ) : null}
       </View>
       {open ? (

@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
@@ -288,40 +288,13 @@ export function SheetHeader(props: {
   }, [measure]);
   const canSave = props.canSave ?? true;
   const save = props.onSave ? (
-    <Pressable
-      hitSlop={12}
+    <NativeButton
+      label="Save"
+      size="small"
+      busy={props.saving}
+      disabled={!canSave}
       onPress={props.onSave}
-      disabled={!canSave || props.saving}
-      accessibilityRole="button"
-      style={
-        ANDROID
-          ? [
-              styles.mSave,
-              {
-                backgroundColor: canSave ? c.primary : c.surface,
-              },
-            ]
-          : undefined
-      }
-    >
-      {props.saving ? (
-        <ActivityIndicator color={ANDROID ? c.onPrimary : undefined} />
-      ) : (
-        <Text
-          style={
-            ANDROID
-              ? [styles.mSaveText, { color: canSave ? c.onPrimary : c.muted }]
-              : [
-                  styles.headerBtn,
-                  styles.bold,
-                  { color: canSave ? c.primary : c.muted },
-                ]
-          }
-        >
-          Save
-        </Text>
-      )}
-    </Pressable>
+    />
   ) : null;
 
   if (ANDROID)
@@ -361,18 +334,39 @@ export function SheetHeader(props: {
       </View>
     );
 
+  // iOS 26 sheet bar: a glass ✕ and a prominent ✓, like the add sheet's.
   return (
     <View style={styles.header}>
-      <Pressable hitSlop={12} onPress={() => (props.onClose ?? router.back)()}>
-        <Text style={[styles.headerBtn, { color: c.primary }]}>Cancel</Text>
-      </Pressable>
+      <NativeButton
+        label="Cancel"
+        symbol="xmark"
+        iconOnly
+        variant="glass"
+        color={c.foreground}
+        onPress={() => (props.onClose ?? router.back)()}
+      />
       <View style={styles.titleRow}>
-        <Text style={[styles.headerTitle, { color: c.foreground }]}>
+        <Text
+          style={[styles.headerTitle, { color: c.foreground }]}
+          numberOfLines={1}
+          accessibilityRole="header"
+        >
           {props.title}
         </Text>
         {props.accessory}
       </View>
-      {save ?? <View style={styles.headerSpacer} />}
+      {props.onSave ? (
+        <NativeButton
+          label="Save"
+          symbol="checkmark"
+          iconOnly
+          busy={props.saving}
+          disabled={!canSave}
+          onPress={props.onSave}
+        />
+      ) : (
+        <View style={styles.headerSpacer} />
+      )}
     </View>
   );
 }
@@ -524,7 +518,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 17, fontWeight: "600" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  headerSpacer: { width: 52 },
+  headerSpacer: { width: 48 },
   mHeader: { marginTop: -14, marginBottom: 2 },
   mHandle: {
     alignSelf: "center",
@@ -554,17 +548,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  mSave: {
-    minWidth: 76,
-    height: 40,
-    paddingHorizontal: 20,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mSaveText: { fontSize: 15, fontWeight: "600", letterSpacing: 0.1 },
-  headerBtn: { fontSize: 17 },
-  bold: { fontWeight: "700" },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   swatch: {
     width: 34,

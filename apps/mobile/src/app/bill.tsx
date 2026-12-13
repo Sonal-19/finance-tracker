@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
+import { NativeButton } from "@/components/native/button";
 import { DateField } from "@/components/native/date-field";
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
@@ -442,11 +443,13 @@ export default function BillScreen() {
       />
 
       {editId ? (
-        <Pressable onPress={remove} style={{ padding: 12 }}>
-          <Text style={{ color: c.expense, fontSize: 16, textAlign: "center" }}>
-            Delete bill
-          </Text>
-        </Pressable>
+        <NativeButton
+          wide
+          variant="plain"
+          destructive
+          label="Delete bill"
+          onPress={remove}
+        />
       ) : null}
     </SheetScrollView>
   );

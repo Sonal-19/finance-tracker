@@ -1,6 +1,7 @@
 import type { ViewStyle } from "react-native";
-import { Keyboard, Pressable, StyleSheet, Text } from "react-native";
+import { Keyboard, StyleSheet } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
+import { NativeButton } from "@/components/native/button";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 import { onColor } from "$/lib/utils/theme";
@@ -35,23 +36,22 @@ export function SaveBar(props: {
       ]}
     >
       {ANDROID ? null : (
-        <Pressable hitSlop={10} onPress={() => Keyboard.dismiss()}>
-          <Text style={[styles.done, { color: c.primary }]}>Done</Text>
-        </Pressable>
+        <NativeButton
+          variant="plain"
+          label="Done"
+          onPress={() => Keyboard.dismiss()}
+        />
       )}
-      <Pressable
-        onPress={props.onSave}
+      <NativeButton
+        label={props.label}
+        color={props.tint}
+        ink={onColor(props.tint)}
+        size="regular"
+        wide={ANDROID}
         disabled={!props.canSave}
-        style={[
-          styles.save,
-          ANDROID && styles.saveWide,
-          { backgroundColor: props.tint, opacity: props.canSave ? 1 : 0.45 },
-        ]}
-      >
-        <Text style={[styles.saveText, { color: onColor(props.tint) }]}>
-          {props.label}
-        </Text>
-      </Pressable>
+        onPress={props.onSave}
+        style={ANDROID ? styles.saveWide : undefined}
+      />
     </Animated.View>
   );
 }
@@ -69,8 +69,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  done: { fontSize: 17 },
   save: { borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
-  saveWide: { flex: 1, alignItems: "center", paddingVertical: 12 },
-  saveText: { fontSize: 17, fontWeight: "700" },
+  saveWide: { flex: 1 },
 });

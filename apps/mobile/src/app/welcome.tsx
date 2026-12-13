@@ -2,7 +2,6 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
 import {
-  Pressable,
   type ScrollView,
   StyleSheet,
   Text,
@@ -119,17 +118,18 @@ export default function WelcomeScreen() {
       <SafeAreaView style={styles.flex}>
         <View style={styles.top}>
           {!last ? (
-            <Pressable
-              hitSlop={12}
+            <NativeButton
+              variant="plain"
+              scheme="dark"
+              color="white"
+              label="Skip"
               onPress={() =>
                 scroll.current?.scrollTo({
                   x: (PAGES.length - 1) * width,
                   animated: true,
                 })
               }
-            >
-              <Text style={styles.skip}>Skip</Text>
-            </Pressable>
+            />
           ) : null}
         </View>
 
@@ -171,6 +171,7 @@ export default function WelcomeScreen() {
               wide
               variant="glass"
               scheme="dark"
+              color="white"
               label="Sign in"
               onPress={() => router.push("/login")}
               style={styles.flex}
@@ -179,6 +180,7 @@ export default function WelcomeScreen() {
               wide
               variant="glass"
               scheme="dark"
+              color="white"
               label="Create account"
               onPress={() => router.push("/login?mode=signup")}
               style={styles.flex}

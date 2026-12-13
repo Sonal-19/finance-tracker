@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { formatAmount, toAmount } from "@/lib/format";
 import { PHONE } from "@/lib/platform";
@@ -41,15 +42,15 @@ export function ScanHeader(props: {
 
   return (
     <View style={[styles.header, { top: insets.top }]}>
-      <Pressable
-        hitSlop={12}
+      <NativeButton
+        label="Close"
+        symbol="xmark"
+        iconOnly
+        variant="glass"
+        scheme="dark"
+        color="white"
         onPress={props.onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        style={styles.round}
-      >
-        <SymbolView name="xmark" size={16} tintColor="#fff" weight="bold" />
-      </Pressable>
+      />
       {text ? (
         <Animated.View
           key={text}
@@ -68,20 +69,15 @@ export function ScanHeader(props: {
         <View />
       )}
       {hasImage && (phase === "review" || phase === "error") ? (
-        <Pressable
-          hitSlop={12}
+        <NativeButton
+          label="Scan again"
+          symbol="arrow.counterclockwise"
+          iconOnly
+          variant="glass"
+          scheme="dark"
+          color="white"
           onPress={props.onAgain}
-          accessibilityRole="button"
-          accessibilityLabel="Scan again"
-          style={styles.round}
-        >
-          <SymbolView
-            name="arrow.counterclockwise"
-            size={16}
-            tintColor="#fff"
-            weight="bold"
-          />
-        </Pressable>
+        />
       ) : (
         // Same width as the close button so the status stays centred; empty.
         <View style={styles.spacer} />
@@ -129,15 +125,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     zIndex: 5,
   },
-  spacer: { width: 36, height: 36 },
-  round: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.14)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  spacer: { width: 48, height: 48 },
   status: {
     flexDirection: "row",
     alignItems: "center",

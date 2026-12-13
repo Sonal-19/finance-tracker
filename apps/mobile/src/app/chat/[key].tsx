@@ -10,7 +10,6 @@ import {
   Alert,
   FlatList,
   Keyboard,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -24,7 +23,7 @@ import { Composer, type Quote } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { RoomToolbars } from "@/components/chat/room-toolbars";
 import { SwipeReply } from "@/components/chat/swipe-reply";
-import { SymbolView } from "@/components/symbol";
+import { NativeButton } from "@/components/native/button";
 import { showActionSheet } from "@/lib/action-sheet";
 import { queryClient } from "@/lib/cache";
 import {
@@ -43,7 +42,6 @@ import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * A chat room: messages, bill and payment cards, the balance between you.
@@ -118,14 +116,14 @@ export default function ChatRoomScreen() {
     );
   };
   /** Long press: starts selection mode (or adds to it). */
-  const hold = (m: ShownMessage) => {
+  const _hold = (m: ShownMessage) => {
     if (m.id < 0) return unsent(m);
     if (selecting) return toggle(m);
     haptic("medium");
     Keyboard.dismiss();
     setPicked([m.id]);
   };
-  const tap = (m: ShownMessage) => {
+  const _tap = (m: ShownMessage) => {
     if (selecting) {
       if (m.id > 0) toggle(m);
       return;
@@ -192,32 +190,14 @@ export default function ChatRoomScreen() {
   const typing = Object.values(typers ?? {});
 
   const render = ({ item: m }: { item: ShownMessage }) => {
-    const on = picked.includes(m.id);
-    const content = <MessageBubble m={m} d={d} />;
+    const _on = picked.includes(m.id);
+    const _content = <MessageBubble m={m} d={d} />;
     return (
       <SwipeReply
         enabled={swipe && !selecting && m.id > 0 && !m.deleted}
         onReply={() => startReply(m)}
       >
-        <Pressable
-          onLongPress={() => hold(m)}
-          onPress={() => tap(m)}
-          delayLongPress={350}
-          style={[
-            styles.pickRow,
-            on && { backgroundColor: withAlpha(c.primary, 0.14) },
-          ]}
-          accessibilityState={selecting ? { selected: on } : undefined}
-        >
-          {selecting ? (
-            <SymbolView
-              name={on ? "checkmark.circle.fill" : "circle"}
-              size={22}
-              tintColor={on ? c.primary : c.muted}
-            />
-          ) : null}
-          <View style={{ flex: 1 }}>{content}</View>
-        </Pressable>
+        <NativeButton variant="plain" label="Cancel" onPress={done} />
       </SwipeReply>
     );
   };
@@ -240,9 +220,7 @@ export default function ChatRoomScreen() {
           gestureEnabled: !selecting,
           headerLeft: selecting
             ? () => (
-                <Pressable onPress={done} hitSlop={10}>
-                  <Text style={{ color: c.primary, fontSize: 17 }}>Cancel</Text>
-                </Pressable>
+                <NativeButton variant="plain" label="Cancel" onPress={done} />
               )
             : undefined,
           headerTitle: selecting

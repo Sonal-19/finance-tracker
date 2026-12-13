@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
 
@@ -15,9 +16,12 @@ export function RestoredBanner({ onStartOver }: { onStartOver: () => void }) {
       <Text style={[styles.text, { color: c.muted }]} numberOfLines={1}>
         Picked up where you left off.
       </Text>
-      <Pressable hitSlop={10} onPress={onStartOver} accessibilityRole="button">
-        <Text style={[styles.btn, { color: c.primary }]}>Start over</Text>
-      </Pressable>
+      <NativeButton
+        variant="plain"
+        size="small"
+        label="Start over"
+        onPress={onStartOver}
+      />
     </View>
   );
 }
@@ -32,5 +36,4 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   text: { flex: 1, fontSize: 14 },
-  btn: { fontSize: 14, fontWeight: "600" },
 });

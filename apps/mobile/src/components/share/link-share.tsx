@@ -1,15 +1,14 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
 import { SheetHeader } from "@/components/ui";
@@ -132,25 +131,14 @@ export function LinkShare(props: {
           onChange={setQrStyle}
         />
       </View>
-      <Pressable
+      <NativeButton
+        wide
+        label="Share link & QR code"
+        symbol="square.and.arrow.up"
+        busy={busy}
         onPress={share}
-        disabled={busy}
-        style={({ pressed }) => [
-          styles.button,
-          {
-            backgroundColor: c.primary,
-            opacity: busy ? 0.5 : pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={c.onPrimary} />
-        ) : (
-          <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-            Share link & QR code
-          </Text>
-        )}
-      </Pressable>
+        style={styles.button}
+      />
     </View>
   );
 }
@@ -162,13 +150,5 @@ const styles = StyleSheet.create({
   clip: { width: CARD_W, height: CARD_H, borderRadius: 28, overflow: "hidden" },
   options: { gap: 10, paddingHorizontal: 20 },
   segment: { width: "100%", height: 34 },
-  button: {
-    marginHorizontal: 20,
-    marginTop: 14,
-    height: 52,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonText: { fontSize: 17, fontWeight: "700" },
+  button: { marginHorizontal: 20, marginTop: 14 },
 });

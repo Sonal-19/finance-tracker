@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useCreateAndPick } from "@/lib/pick-return";
@@ -230,14 +231,12 @@ function Grid(props: {
       <View style={[styles.sheetHead, ANDROID && { paddingTop: top + 12 }]}>
         {ANDROID ? (
           // Material: close on the leading edge, like the form sheets.
-          <Pressable
-            hitSlop={12}
+          <NativeButton
+            label="Done"
+            symbol="checkmark"
+            iconOnly
             onPress={props.onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-          >
-            <SymbolView name="xmark" size={22} tintColor={c.foreground} />
-          </Pressable>
+          />
         ) : null}
         <Text
           style={[
@@ -249,11 +248,12 @@ function Grid(props: {
           Category
         </Text>
         {ANDROID ? null : (
-          <Pressable hitSlop={12} onPress={props.onClose}>
-            <Text style={{ color: c.primary, fontSize: 17, fontWeight: "600" }}>
-              Done
-            </Text>
-          </Pressable>
+          <NativeButton
+            label="Done"
+            symbol="checkmark"
+            iconOnly
+            onPress={props.onClose}
+          />
         )}
       </View>
       <View style={[styles.search, { backgroundColor: c.surface }]}>

@@ -14,6 +14,7 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { SFSymbol } from "expo-symbols";
 import type { StyleProp, ViewStyle } from "react-native";
 import { haptic } from "@/lib/haptics";
+import { useColors } from "@/lib/theme";
 
 /**
  * The app's one button. A SwiftUI `Button` on iOS (Liquid Glass on iOS 26,
@@ -59,11 +60,19 @@ const STYLE = {
 const SIZE = { small: "small", regular: "regular", large: "large" } as const;
 
 export function NativeButton(p: NativeButtonProps) {
+  const c = useColors();
   const variant = p.variant ?? "prominent";
+  // The app's accent, not the system blue; destructive keeps the system red.
+  const color = p.color ?? (p.destructive ? undefined : c.primary);
+  const ink =
+    p.ink ??
+    (variant === "prominent" && !p.color && !p.destructive
+      ? c.onPrimary
+      : undefined);
   const size = p.size ?? (variant === "plain" ? "regular" : "large");
   const fill = p.wide ? [frame({ maxWidth: Number.POSITIVE_INFINITY })] : [];
   const text = [
-    ...(p.ink ? [foregroundStyle({ type: "color", color: p.ink })] : []),
+    ...(ink ? [foregroundStyle({ type: "color", color: ink })] : []),
     font({
       size: size === "small" ? 15 : 17,
       weight: variant === "plain" ? "regular" : "semibold",
@@ -96,7 +105,7 @@ export function NativeButton(p: NativeButtonProps) {
           buttonStyle(STYLE[variant]),
           ...(p.iconOnly ? [buttonBorderShape("circle")] : []),
           controlSize(SIZE[size]),
-          ...(p.color ? [tint(p.color)] : []),
+          ...(color ? [tint(color)] : []),
           disabled(!!p.disabled),
         ]}
       >

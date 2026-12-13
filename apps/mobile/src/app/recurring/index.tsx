@@ -2,6 +2,7 @@ import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
 import { Link } from "@/components/menu-link";
+import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
 import { Card, Empty, EntityIcon, SectionLabel, ui } from "@/components/ui";
@@ -179,19 +180,17 @@ function InviteCard({ invite }: { invite: Invite }) {
         </Text>
       </Text>
       <View style={styles.inviteButtons}>
-        <Pressable
+        <NativeButton
+          variant="glass"
+          size="regular"
+          color={c.foreground}
+          label="Decline"
           disabled={answer.isPending}
           onPress={() => answer.mutate({ id: invite.id, answer: "decline" })}
-          style={({ pressed }) => [
-            styles.pill,
-            { backgroundColor: c.background, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Text style={{ color: c.foreground, fontWeight: "600" }}>
-            Decline
-          </Text>
-        </Pressable>
-        <Pressable
+        />
+        <NativeButton
+          size="regular"
+          label="Add to mine"
           disabled={answer.isPending}
           onPress={() =>
             answer.mutate({
@@ -200,15 +199,7 @@ function InviteCard({ invite }: { invite: Invite }) {
               categoryId: invite.suggestedCategoryId ?? undefined,
             })
           }
-          style={({ pressed }) => [
-            styles.pill,
-            { backgroundColor: c.primary, opacity: pressed ? 0.8 : 1 },
-          ]}
-        >
-          <Text style={{ color: c.onPrimary, fontWeight: "700" }}>
-            Add to mine
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -329,23 +320,12 @@ function RecurringSigned() {
                 Rent, subscriptions, EMIs, salary: add them once and they're
                 recorded on their date, with a reminder before.
               </Text>
-              <Pressable
+              <NativeButton
+                label="Add recurring entry"
+                symbol="plus"
                 onPress={() => router.push("/recurring/edit")}
-                style={({ pressed }) => [
-                  styles.cta,
-                  { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: c.onPrimary,
-                    fontSize: 17,
-                    fontWeight: "700",
-                  }}
-                >
-                  Add recurring entry
-                </Text>
-              </Pressable>
+                style={styles.cta}
+              />
             </View>
           )
         ) : (
@@ -408,7 +388,6 @@ const styles = StyleSheet.create({
   invite: { borderRadius: 16, padding: 14, gap: 10 },
   inviteTop: { flexDirection: "row", gap: 12, alignItems: "center" },
   inviteButtons: { flexDirection: "row", gap: 8, justifyContent: "flex-end" },
-  pill: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   empty: {
     alignItems: "center",
     gap: 10,
@@ -417,11 +396,6 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 20, fontWeight: "700" },
   emptyBody: { fontSize: 15, textAlign: "center", lineHeight: 21 },
-  cta: {
-    marginTop: 8,
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-  },
+  cta: { alignSelf: "center", marginTop: 8 },
   foot: { fontSize: 13, marginHorizontal: 4, marginTop: 4 },
 });

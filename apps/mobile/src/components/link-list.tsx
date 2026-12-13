@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "@/components/menu-link";
+import { NativeButton } from "@/components/native/button";
 import { PickMenu } from "@/components/native/pick-menu";
 import { SymbolView } from "@/components/symbol";
 import { Card, Empty, SectionLabel } from "@/components/ui";
@@ -274,30 +275,20 @@ export function ClaimList(props: {
                   .join(" · ")}
               </Text>
             </View>
-            <Pressable
+            <NativeButton
+              variant="glass"
+              size="small"
+              color={c.foreground}
+              label="Dismiss"
               disabled={answer.isPending}
               onPress={() => answer.mutate({ id: cl.id, answer: "dismiss" })}
-              style={({ pressed }) => [
-                styles.pill,
-                { backgroundColor: c.background, opacity: pressed ? 0.6 : 1 },
-              ]}
-            >
-              <Text style={{ color: c.foreground, fontWeight: "600" }}>
-                Dismiss
-              </Text>
-            </Pressable>
-            <Pressable
+            />
+            <NativeButton
+              size="small"
+              label="Confirm"
               disabled={answer.isPending}
               onPress={() => answer.mutate({ id: cl.id, answer: "confirm" })}
-              style={({ pressed }) => [
-                styles.pill,
-                { backgroundColor: c.primary, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={{ color: c.onPrimary, fontWeight: "700" }}>
-                Confirm
-              </Text>
-            </Pressable>
+            />
           </View>
         ))}
       </Card>
@@ -335,5 +326,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  pill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
 });

@@ -19,11 +19,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
-import { onColor } from "$/lib/utils/theme";
 import type { ReceiptImage } from "../../../modules/ft-native";
 import type { Rect } from "./geometry";
 import { TurnedImage } from "./turned-image";
@@ -302,15 +302,15 @@ export function CropEditor(props: {
             Drag the corners onto the bill's edges.
           </Text>
         </View>
-        <Pressable
-          hitSlop={12}
+        <NativeButton
+          label="Close without cropping"
+          symbol="xmark"
+          iconOnly
+          variant="glass"
+          scheme="dark"
+          color="white"
           onPress={props.onCancel}
-          accessibilityRole="button"
-          accessibilityLabel="Close without cropping"
-          style={styles.round}
-        >
-          <SymbolView name="xmark" size={16} tintColor="#fff" weight="bold" />
-        </Pressable>
+        />
       </View>
 
       <View
@@ -416,31 +416,23 @@ export function CropEditor(props: {
           <Tool icon="rotate.right" label="Rotate" onPress={rotate} />
         </View>
         <View style={styles.buttons}>
-          <Pressable
+          <NativeButton
+            wide
+            variant="glass"
+            scheme="dark"
+            color="white"
+            label="Cancel"
             onPress={props.onCancel}
-            style={({ pressed }) => [
-              styles.btn,
-              styles.cancel,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-          >
-            <Text style={[styles.btnText, { color: "#fff" }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
+            style={styles.btn}
+          />
+          <NativeButton
+            wide
+            label="Done"
+            busy={busy}
+            disabled={!frame}
             onPress={apply}
-            disabled={!frame || busy}
-            style={({ pressed }) => [
-              styles.btn,
-              {
-                backgroundColor: c.primary,
-                opacity: busy ? 0.6 : pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.btnText, { color: onColor(c.primary) }]}>
-              {busy ? "Cropping…" : "Done"}
-            </Text>
-          </Pressable>
+            style={styles.btn}
+          />
         </View>
       </View>
     </Animated.View>
@@ -539,14 +531,6 @@ const styles = StyleSheet.create({
   titles: { flex: 1, minWidth: 0 },
   title: { color: "#fff", fontSize: 17, fontWeight: "700" },
   hint: { color: "rgba(255,255,255,0.6)", fontSize: 13, marginTop: 2 },
-  round: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.14)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   middle: { flex: 1 },
   handle: {
     position: "absolute",
@@ -599,7 +583,5 @@ const styles = StyleSheet.create({
   tool: { width: 92, alignItems: "center", gap: 5, paddingVertical: 8 },
   toolText: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontWeight: "500" },
   buttons: { flexDirection: "row", gap: 10 },
-  btn: { flex: 1, borderRadius: 16, paddingVertical: 15, alignItems: "center" },
-  cancel: { backgroundColor: "rgba(255,255,255,0.12)" },
-  btnText: { fontSize: 17, fontWeight: "700" },
+  btn: { flex: 1 },
 });

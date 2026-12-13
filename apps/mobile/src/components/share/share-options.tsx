@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
@@ -109,16 +110,13 @@ export function ShareOptions(props: {
           );
         })}
         {props.onMakeDefault ? (
-          <Pressable
+          <NativeButton
+            variant="plain"
+            size="small"
+            label="Make default"
             onPress={props.onMakeDefault}
-            hitSlop={8}
-            accessibilityRole="button"
             style={styles.makeDefault}
-          >
-            <Text style={{ color: c.primary, fontSize: 14, fontWeight: "600" }}>
-              Make default
-            </Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     </View>

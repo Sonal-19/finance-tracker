@@ -1,10 +1,10 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { gradient } from "@/lib/gradient";
-import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
 import { aiStatus, canUseCamera } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";
@@ -84,9 +84,13 @@ export function ErrorCard(props: { onTake: Take }) {
           onPress={() => props.onTake("photos")}
         />
       </View>
-      <Pressable onPress={() => router.replace("/add")} hitSlop={8}>
-        <Text style={styles.link}>Type it in instead</Text>
-      </Pressable>
+      <NativeButton
+        variant="plain"
+        scheme="dark"
+        color="white"
+        label="Type it in instead"
+        onPress={() => router.replace("/add")}
+      />
     </Animated.View>
   );
 }
@@ -97,22 +101,18 @@ function ScanButton(props: {
   onPress: () => void;
   filled?: boolean;
 }) {
-  const fg = props.filled ? "#000" : "#fff";
   return (
-    <Pressable
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
-      }}
-      style={({ pressed }) => [
-        styles.btn,
-        props.filled ? styles.btnFilled : styles.btnPlain,
-        { opacity: pressed ? 0.75 : 1 },
-      ]}
-    >
-      <SymbolView name={props.icon} size={18} tintColor={fg} />
-      <Text style={[styles.btnText, { color: fg }]}>{props.label}</Text>
-    </Pressable>
+    <NativeButton
+      wide
+      scheme="dark"
+      label={props.label}
+      symbol={props.icon}
+      variant={props.filled ? "prominent" : "glass"}
+      color="white"
+      ink={props.filled ? "black" : "white"}
+      onPress={props.onPress}
+      style={styles.btn}
+    />
   );
 }
 
@@ -145,18 +145,7 @@ const styles = StyleSheet.create({
   aiOff: { color: "rgba(255,255,255,0.6)", fontSize: 13, textAlign: "center" },
   pickButtons: { alignSelf: "stretch", gap: 10, marginTop: 18 },
   row: { flexDirection: "row", gap: 10, marginTop: 4 },
-  btn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 16,
-    paddingVertical: 15,
-    paddingHorizontal: 18,
-  },
-  btnFilled: { backgroundColor: "#fff" },
-  btnPlain: { backgroundColor: "rgba(255,255,255,0.14)" },
-  btnText: { fontSize: 17, fontWeight: "700" },
+  btn: { flex: 1 },
   errorCard: {
     position: "absolute",
     left: 20,
@@ -168,5 +157,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   errorText: { color: "#fff", fontSize: 16, textAlign: "center" },
-  link: { color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: "600" },
 });

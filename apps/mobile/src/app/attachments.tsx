@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SymbolView } from "@/components/symbol";
+import { NativeButton } from "@/components/native/button";
 import {
   type Attachment,
   imageSource,
@@ -94,49 +93,49 @@ export default function AttachmentsViewer() {
         renderItem={({ item }) => <Page a={item} w={width} h={height} />}
       />
       <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
-        <Pressable
-          hitSlop={12}
+        <NativeButton
+          label="Close"
+          symbol="xmark"
+          iconOnly
+          variant="glass"
+          scheme="dark"
+          color="white"
           onPress={() => router.back()}
-          style={styles.round}
-          accessibilityLabel="Close"
-        >
-          <SymbolView name="xmark" size={16} tintColor="#fff" weight="bold" />
-        </Pressable>
+        />
         <Text style={styles.counter}>
           {photos.length > 1 ? `${index + 1} of ${photos.length}` : ""}
         </Text>
         {current && !single ? (
           <View style={styles.actions}>
             {canCrop ? (
-              <Pressable
-                hitSlop={12}
-                onPress={() => {
-                  haptic("tap");
-                  void cropSavedPhoto(txnId, current);
-                }}
-                style={styles.round}
-                accessibilityLabel="Crop this photo"
-              >
-                <SymbolView name="crop" size={16} tintColor="#fff" />
-              </Pressable>
+              <NativeButton
+                label="Crop this photo"
+                symbol="crop"
+                iconOnly
+                variant="glass"
+                scheme="dark"
+                color="white"
+                onPress={() => void cropSavedPhoto(txnId, current)}
+              />
             ) : null}
-            <Pressable
-              hitSlop={12}
+            <NativeButton
+              label="Remove this file"
+              symbol="trash"
+              iconOnly
+              variant="glass"
+              scheme="dark"
+              color="white"
               onPress={() =>
                 del(current.id, () => {
                   if (photos.length <= 1) router.back();
                   else setIndex((i) => Math.max(0, i - 1));
                 })
               }
-              style={styles.round}
-              accessibilityLabel="Remove this file"
-            >
-              <SymbolView name="trash" size={16} tintColor="#fff" />
-            </Pressable>
+            />
           </View>
         ) : (
           // Keeps the counter centred; nothing to press here.
-          <View style={[styles.round, { backgroundColor: "transparent" }]} />
+          <View style={styles.spacer} />
         )}
       </View>
       {current ? (
@@ -166,14 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
   },
-  round: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  spacer: { width: 48, height: 48 },
   actions: { flexDirection: "row", gap: 10 },
   counter: { color: "#fff", fontSize: 15, fontWeight: "600" },
   bottom: {

@@ -1,4 +1,5 @@
 import { router, Stack } from "expo-router";
+import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useState } from "react";
 import {
   Pressable,
@@ -9,6 +10,7 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
+import { NativeButton } from "@/components/native/button";
 import { OwlLoader } from "@/components/owl";
 import { PasswordInput } from "@/components/password-input";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -58,9 +60,11 @@ export function LinkFrame<T extends { locked: boolean; ownerName: string }>({
           headerLeft: router.canGoBack()
             ? undefined
             : () => (
-                <Pressable onPress={() => router.replace("/")} hitSlop={10}>
-                  <Text style={{ color: c.primary, fontSize: 17 }}>Done</Text>
-                </Pressable>
+                <NativeButton
+                  variant="plain"
+                  label="Done"
+                  onPress={() => router.replace("/")}
+                />
               ),
         }}
       />
@@ -171,27 +175,19 @@ export function Button({
   onPress: () => void;
   disabled?: boolean;
   outline?: boolean;
-  symbol?: Parameters<typeof SymbolView>[0]["name"];
+  symbol?: SFSymbol;
 }) {
   const c = useColors();
-  const fg = outline ? c.foreground : c.onPrimary;
   return (
-    <Pressable
-      onPress={onPress}
+    <NativeButton
+      wide
+      label={title}
+      symbol={symbol}
+      variant={outline ? "glass" : "prominent"}
+      color={outline ? c.foreground : undefined}
       disabled={disabled}
-      style={({ pressed }) => [
-        s.button,
-        outline
-          ? { borderWidth: 1, borderColor: c.border, backgroundColor: c.card }
-          : { backgroundColor: c.primary },
-        (pressed || disabled) && { opacity: disabled ? 0.45 : 0.75 },
-      ]}
-    >
-      {symbol ? <SymbolView name={symbol} size={16} tintColor={fg} /> : null}
-      <Text style={{ color: fg, fontSize: 16, fontWeight: "600" }}>
-        {title}
-      </Text>
-    </Pressable>
+      onPress={onPress}
+    />
   );
 }
 
@@ -459,14 +455,6 @@ export const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 17,
-  },
-  button: {
-    height: 48,
-    borderRadius: 14,
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
   },
   qrWrap: { alignItems: "center" },
   // QR codes need dark on light to scan, whatever the theme (Qr draws it).

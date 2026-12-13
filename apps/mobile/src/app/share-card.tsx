@@ -3,13 +3,13 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { LinkShare } from "@/components/share/link-share";
 import { sendShare } from "@/components/share/send";
 import { ShareOptions } from "@/components/share/share-options";
@@ -299,25 +299,14 @@ function Composer(props: {
         }
       />
 
-      <Pressable
+      <NativeButton
+        wide
+        label={label}
+        busy={busy}
+        disabled={!props.subject}
         onPress={share}
-        disabled={!props.subject || busy}
-        style={({ pressed }) => [
-          styles.button,
-          {
-            backgroundColor: c.primary,
-            opacity: !props.subject || busy ? 0.5 : pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={c.onPrimary} />
-        ) : (
-          <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-            {label}
-          </Text>
-        )}
-      </Pressable>
+        style={styles.button}
+      />
     </View>
   );
 }
@@ -346,13 +335,5 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   textUnder: { marginTop: 10, paddingVertical: 8 },
-  button: {
-    marginHorizontal: 20,
-    marginTop: 14,
-    height: 52,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonText: { fontSize: 17, fontWeight: "700" },
+  button: { marginHorizontal: 20, marginTop: 14 },
 });

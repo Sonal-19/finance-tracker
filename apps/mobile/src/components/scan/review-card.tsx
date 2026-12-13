@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { CategoryPicker } from "@/components/category-picker";
+import { NativeButton } from "@/components/native/button";
 import { DateField } from "@/components/native/date-field";
 import { SymbolView } from "@/components/symbol";
 import { MenuRow } from "@/components/ui";
@@ -195,32 +196,23 @@ export function ReviewCard(props: {
       ) : null}
 
       <View style={styles.row}>
-        <Pressable
+        <NativeButton
+          wide
+          variant="glass"
+          color={c.foreground}
+          label="Edit details"
           onPress={props.onEdit}
-          style={({ pressed }) => [
-            styles.secondary,
-            { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
-          ]}
-        >
-          <Text style={[styles.btnText, { color: c.foreground }]}>
-            Edit details
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={props.onSave}
+          style={styles.secondary}
+        />
+        <NativeButton
+          wide
+          label={type === "credit" ? "Add income" : "Add expense"}
+          color={tint}
+          ink={onColor(tint)}
           disabled={!canSave || s.phase === "saved"}
-          style={({ pressed }) => [
-            styles.primary,
-            {
-              backgroundColor: tint,
-              opacity: !canSave ? 0.45 : pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.btnText, { color: onColor(tint) }]}>
-            {type === "credit" ? "Add income" : "Add expense"}
-          </Text>
-        </Pressable>
+          onPress={props.onSave}
+          style={styles.primary}
+        />
       </View>
     </ScrollView>
   );
@@ -280,17 +272,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 16 },
   hint: { fontSize: 13, textAlign: "center" },
   row: { flexDirection: "row", gap: 10, marginTop: 4 },
-  secondary: {
-    flex: 1,
-    borderRadius: 16,
-    paddingVertical: 15,
-    alignItems: "center",
-  },
-  primary: {
-    flex: 1.4,
-    borderRadius: 16,
-    paddingVertical: 15,
-    alignItems: "center",
-  },
-  btnText: { fontSize: 17, fontWeight: "700" },
+  secondary: { flex: 1 },
+  primary: { flex: 1.4 },
 });

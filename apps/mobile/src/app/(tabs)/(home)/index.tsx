@@ -8,6 +8,7 @@ import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
 import { ActionButton } from "@/components/native/action-button";
+import { NativeButton } from "@/components/native/button";
 import { NativeSwitch } from "@/components/native/switch";
 import { PullRefresh } from "@/components/pull-refresh";
 import { useScanButton } from "@/components/scan-button";
@@ -235,9 +236,12 @@ export default function HomeScreen() {
 
         <View style={styles.sectionRow}>
           <Text style={[styles.section, { color: c.muted }]}>RECENT</Text>
-          <Pressable onPress={() => router.push("/transactions")}>
-            <Text style={[styles.seeAll, { color: c.primary }]}>See all</Text>
-          </Pressable>
+          <NativeButton
+            variant="plain"
+            size="small"
+            label="See all"
+            onPress={() => router.push("/transactions")}
+          />
         </View>
         <View style={[styles.card, { borderColor: c.border }]}>
           {latest.length === 0 ? (
@@ -323,7 +327,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   section: { fontSize: 13, fontWeight: "600" },
-  seeAll: { fontSize: 15, fontWeight: "500" },
   card: {
     borderRadius: 20,
     overflow: "hidden",
