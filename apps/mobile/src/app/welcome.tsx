@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
@@ -158,36 +159,30 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Pressable
+          <NativeButton
+            wide
+            label={last ? "Start without an account" : "Continue"}
+            color="white"
+            ink={c.heroEnd}
             onPress={last ? start : next}
-            style={({ pressed }) => [
-              styles.primary,
-              { transform: [{ scale: pressed ? 0.98 : 1 }] },
-            ]}
-          >
-            <Text style={[styles.primaryText, { color: c.heroEnd }]}>
-              {last ? "Start without an account" : "Continue"}
-            </Text>
-          </Pressable>
+          />
           <View style={styles.row}>
-            <Pressable
-              style={styles.secondary}
-              onPress={() => {
-                haptic("light");
-                router.push("/login");
-              }}
-            >
-              <Text style={styles.secondaryText}>Sign in</Text>
-            </Pressable>
-            <Pressable
-              style={styles.secondary}
-              onPress={() => {
-                haptic("light");
-                router.push("/login?mode=signup");
-              }}
-            >
-              <Text style={styles.secondaryText}>Create account</Text>
-            </Pressable>
+            <NativeButton
+              wide
+              variant="glass"
+              scheme="dark"
+              label="Sign in"
+              onPress={() => router.push("/login")}
+              style={styles.flex}
+            />
+            <NativeButton
+              wide
+              variant="glass"
+              scheme="dark"
+              label="Create account"
+              onPress={() => router.push("/login?mode=signup")}
+              style={styles.flex}
+            />
           </View>
         </View>
       </SafeAreaView>
@@ -322,22 +317,5 @@ const styles = StyleSheet.create({
   },
   dot: { height: 8, borderRadius: 4, backgroundColor: "#fff" },
   actions: { paddingHorizontal: 24, paddingBottom: 8, gap: 10 },
-  primary: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    paddingVertical: 17,
-    alignItems: "center",
-    borderCurve: "continuous",
-  },
-  primaryText: { fontSize: 17, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10 },
-  secondary: {
-    flex: 1,
-    borderRadius: 16,
-    paddingVertical: 15,
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.16)",
-    borderCurve: "continuous",
-  },
-  secondaryText: { color: "#fff", fontSize: 16, fontWeight: "600" },
 });

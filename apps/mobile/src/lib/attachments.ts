@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths, UploadType } from "expo-file-system";
+import type { SFSymbol } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { Alert } from "react-native";
@@ -8,6 +9,7 @@ import { FtReceipts, type ReceiptImage } from "../../modules/ft-native";
 import { APP_HEADERS, api, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
+import { isLocalPdf } from "./local-files";
 import { useOutbox } from "./outbox";
 import { canScan } from "./receipt";
 import { currentToken, isGuest } from "./session";
@@ -143,20 +145,56 @@ export async function rotateLocal(uri: string): Promise<string> {
   return turned.uri;
 }
 
+/** Where a bill can come from, in menu order. */
+export type AttachSource = "scan" | "photos" | "files";
+
+export const ATTACH_SOURCES: Record<
+  AttachSource,
+  { label: string; symbol: SFSymbol }
+> = {
+  scan: { label: "Scan Document", symbol: "doc.viewfinder" },
+  photos: { label: "Photo Library", symbol: "photo.on.rectangle" },
+  files: { label: "Choose File", symbol: "folder" },
+};
+
+/** The sources this phone offers (no document camera in the Simulator). */
+export function attachSources(): AttachSource[] {
+  if (!FtReceipts) return [];
+  return [
+    ...(canScan() && FtReceipts.canScanDocuments() ? (["scan"] as const) : []),
+    "photos",
+    "files",
+  ];
+}
+
 /**
- * Asks Camera / Photo Library (a native action sheet), then returns the
- * picked photo saved on the device, already upright; null when cancelled.
+ * Opens one source and returns the file saved on the device (a photo
+ * already upright, or a PDF from Files); null when cancelled.
  */
-export function pickAttachment(): Promise<string | null> {
+export async function attachFrom(source: AttachSource): Promise<string | null> {
   if (!FtReceipts) {
     Alert.alert("Attachments need the phone app");
-    return Promise.resolve(null);
+    return null;
   }
-  const options = [
-    ...(canScan() && FtReceipts.canScanDocuments() ? ["Scan with camera"] : []),
-    "Choose photo",
-    "Cancel",
-  ];
+  try {
+    const file =
+      source === "scan"
+        ? await FtReceipts.scanDocument()
+        : source === "photos"
+          ? await FtReceipts.pickPhoto()
+          : await FtReceipts.pickFile();
+    if (!file) return null;
+    return isLocalPdf(file.uri) ? file.uri : await autoUpright(file.uri);
+  } catch (e) {
+    Alert.alert("Couldn't add the file", (e as Error).message);
+    return null;
+  }
+}
+
+/** Every source in one action sheet (for a plain button); null when cancelled. */
+export function pickAttachment(): Promise<string | null> {
+  const sources = attachSources();
+  const options = [...sources.map((s) => ATTACH_SOURCES[s].label), "Cancel"];
   return new Promise((resolve) => {
     haptic("tap");
     showActionSheet(
@@ -165,20 +203,10 @@ export function pickAttachment(): Promise<string | null> {
         options,
         cancelButtonIndex: options.length - 1,
       },
-      async (i) => {
-        const pick = options[i];
-        try {
-          const img =
-            pick === "Scan with camera"
-              ? await FtReceipts!.scanDocument()
-              : pick === "Choose photo"
-                ? await FtReceipts!.pickPhoto()
-                : null;
-          resolve(img ? await autoUpright(img.uri) : null);
-        } catch (e) {
-          Alert.alert("Couldn't add the photo", (e as Error).message);
-          resolve(null);
-        }
+      (i) => {
+        const source = sources[i];
+        if (!source) return resolve(null);
+        void attachFrom(source).then(resolve);
       },
     );
   });

@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,10 +7,14 @@ import {
   Text,
   View,
 } from "react-native";
+import { Link } from "@/components/menu-link";
+import { AttachMenu } from "@/components/native/attach-menu";
+import { PickMenu } from "@/components/native/pick-menu";
 import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import {
   type Attachment,
+  type AttachSource,
   imageSource,
   isImage,
   isLocalPdf,
@@ -22,24 +25,31 @@ import {
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
-const SIZE = 84;
+const W = 104;
+const H = 136;
+const GAP = 10;
 
 /** A local photo (or shared PDF) not saved yet (add sheet) or still uploading. */
 export type LocalPhoto = { key: string; uri: string; status?: string };
 
 /**
- * A row of file thumbnails: saved files (tap opens the viewer, PDFs open in
- * the system viewer), local photos waiting to upload, and an Add tile.
+ * Bills and receipts as one grouped card, like Notes or Mail: a row of
+ * thumbnails that snaps as it scrolls (the next one peeks in), then an
+ * "Add bill or receipt" row with a native menu of sources (Scan Document ·
+ * Photo Library · Choose File).
+ *
+ * Saved photos open the full-screen viewer with the iOS zoom (it grows out
+ * of the thumbnail) and touch-and-hold for a native menu: Open, Crop,
+ * Remove. Photos not saved yet carry a ••• menu: Rotate, Crop, Remove.
  */
 export function AttachmentStrip(props: {
   txnId?: number;
   saved: Attachment[];
   local: LocalPhoto[];
-  onAdd?: () => void;
-  /** Long press / × on a local photo. */
+  onAdd?: (source: AttachSource) => void;
   onRemoveLocal?: (key: string) => void;
   onRotateLocal?: (key: string) => void;
-  onLongPressSaved?: (a: Attachment) => void;
+  onRemoveSaved?: (a: Attachment) => void;
   /** Crop a local photo / a saved one (the scan screen's crop editor). */
   onCropLocal?: (key: string) => void;
   onCropSaved?: (a: Attachment) => void;
@@ -48,223 +58,272 @@ export function AttachmentStrip(props: {
   const c = useColors();
   const count = props.saved.length + props.local.length;
   const images = props.saved.filter(isImage);
+  const canAdd = !!props.onAdd && count < MAX_ATTACHMENTS;
+  const showRow = count > 0 || (props.loading && !count);
+
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.strip}
-    >
-      {props.saved.map((a) => (
-        <Pressable
-          key={a.id}
-          onPress={() => {
-            haptic("tap");
-            if (!isImage(a)) return void openFile(a);
-            router.push({
-              pathname: "/attachments",
-              params: {
-                txnId: String(props.txnId ?? 0),
-                start: String(images.indexOf(a)),
-              },
-            });
-          }}
-          onLongPress={
-            props.onLongPressSaved || (props.onCropSaved && isImage(a))
-              ? () => {
-                  haptic("medium");
-                  const crop = isImage(a) ? props.onCropSaved : undefined;
-                  const remove = props.onLongPressSaved;
-                  if (!crop) return remove?.(a);
-                  if (!remove) return crop(a);
-                  showActionSheet(
-                    {
-                      options: ["Crop", "Remove", "Cancel"],
-                      destructiveButtonIndex: 1,
-                      cancelButtonIndex: 2,
-                    },
-                    (i) => {
-                      if (i === 0) crop(a);
-                      else if (i === 1) remove(a);
-                    },
-                  );
-                }
-              : undefined
-          }
-          accessibilityRole="imagebutton"
-          accessibilityLabel={a.fileName}
-          style={({ pressed }) => [
-            styles.tile,
-            { backgroundColor: c.card, opacity: pressed ? 0.8 : 1 },
-          ]}
+    <View style={[styles.card, { backgroundColor: c.card }]}>
+      {showRow ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={W + GAP}
+          decelerationRate="fast"
+          contentContainerStyle={styles.strip}
         >
-          {isImage(a) ? (
-            <Image
-              source={imageSource(a)}
-              style={styles.fill}
-              contentFit="cover"
-              transition={150}
-              recyclingKey={`${a.id}-${a.v}`}
-            />
-          ) : (
-            <View style={styles.pdf}>
-              <SymbolView
-                name="doc.richtext.fill"
-                size={28}
-                tintColor={c.expense}
+          {props.saved.map((a) =>
+            isImage(a) ? (
+              <SavedPhoto
+                key={a.id}
+                a={a}
+                txnId={props.txnId ?? 0}
+                index={images.indexOf(a)}
+                onCrop={props.onCropSaved}
+                onRemove={props.onRemoveSaved}
               />
-              <Text
-                style={[styles.pdfName, { color: c.muted }]}
-                numberOfLines={2}
-              >
-                {a.fileName}
-              </Text>
-            </View>
-          )}
-          {props.onCropSaved && isImage(a) ? (
-            <CropButton onPress={() => props.onCropSaved?.(a)} />
-          ) : null}
-        </Pressable>
-      ))}
-      {props.local.map((p) => {
-        // A PDF shared in: its name, no rotate or crop.
-        const pdf = isLocalPdf(p.uri);
-        return (
-          <View key={p.key} style={[styles.tile, { backgroundColor: c.card }]}>
-            {pdf ? (
-              <View style={styles.pdf}>
-                <SymbolView
-                  name="doc.richtext.fill"
-                  size={28}
-                  tintColor={c.expense}
-                />
-                <Text
-                  style={[styles.pdfName, { color: c.muted }]}
-                  numberOfLines={2}
-                >
-                  {localPdfName(p.uri)}
-                </Text>
-              </View>
             ) : (
-              <Image
-                source={{ uri: p.uri }}
-                style={styles.fill}
-                contentFit="cover"
-              />
-            )}
-            {p.status ? (
-              <View style={styles.badge}>
-                {p.status === "failed" ? (
-                  <SymbolView
-                    name="exclamationmark.triangle.fill"
-                    size={14}
-                    tintColor="#fbbf24"
-                  />
-                ) : (
-                  <ActivityIndicator size="small" color="#fff" />
-                )}
-              </View>
-            ) : null}
-            {props.onRotateLocal && !p.status && !pdf ? (
               <Pressable
-                hitSlop={8}
-                onPress={() => props.onRotateLocal?.(p.key)}
-                style={[styles.corner, styles.left]}
-                accessibilityLabel="Rotate"
-              >
-                <SymbolView
-                  name="rotate.right.fill"
-                  size={14}
-                  tintColor="#fff"
-                />
-              </Pressable>
-            ) : null}
-            {props.onCropLocal && !p.status && !pdf ? (
-              <CropButton onPress={() => props.onCropLocal?.(p.key)} />
-            ) : null}
-            {props.onRemoveLocal && !p.status ? (
-              <Pressable
-                hitSlop={8}
+                key={a.id}
                 onPress={() => {
                   haptic("tap");
-                  props.onRemoveLocal?.(p.key);
+                  void openFile(a);
                 }}
-                style={[styles.corner, styles.right]}
-                accessibilityLabel="Remove"
+                onLongPress={
+                  props.onRemoveSaved
+                    ? () => {
+                        haptic("medium");
+                        showActionSheet(
+                          {
+                            title: a.fileName,
+                            options: ["Open", "Remove", "Cancel"],
+                            destructiveButtonIndex: 1,
+                            cancelButtonIndex: 2,
+                          },
+                          (i) => {
+                            if (i === 0) void openFile(a);
+                            else if (i === 1) props.onRemoveSaved?.(a);
+                          },
+                        );
+                      }
+                    : undefined
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${a.fileName}`}
+                style={[styles.tile, { backgroundColor: c.surface }]}
               >
-                <SymbolView
-                  name="xmark"
-                  size={12}
-                  tintColor="#fff"
-                  weight="bold"
-                />
+                <Pdf name={a.fileName} />
               </Pressable>
-            ) : null}
-          </View>
-        );
-      })}
-      {props.loading && !count ? (
-        <View style={[styles.tile, styles.center, { backgroundColor: c.card }]}>
-          <ActivityIndicator />
-        </View>
+            ),
+          )}
+          {props.local.map((p) => (
+            <LocalTile
+              key={p.key}
+              p={p}
+              onRotate={props.onRotateLocal}
+              onCrop={props.onCropLocal}
+              onRemove={props.onRemoveLocal}
+            />
+          ))}
+          {props.loading && !count ? (
+            <View
+              style={[
+                styles.tile,
+                styles.center,
+                { backgroundColor: c.surface },
+              ]}
+            >
+              <ActivityIndicator />
+            </View>
+          ) : null}
+        </ScrollView>
       ) : null}
-      {props.onAdd && count < MAX_ATTACHMENTS ? (
-        <Pressable
-          onPress={props.onAdd}
-          accessibilityRole="button"
-          accessibilityLabel="Attach a bill or receipt"
-          style={({ pressed }) => [
-            styles.tile,
-            styles.center,
-            styles.add,
-            { borderColor: c.border, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <SymbolView name="paperclip" size={22} tintColor={c.primary} />
-          <Text style={{ color: c.primary, fontSize: 13, fontWeight: "600" }}>
-            {count ? "Add" : "Attach"}
-          </Text>
-        </Pressable>
+      {showRow && canAdd ? (
+        <View style={[styles.rule, { backgroundColor: c.border }]} />
       ) : null}
-    </ScrollView>
+      {canAdd ? (
+        <AttachMenu
+          title={count ? "Add another" : "Add bill or receipt"}
+          detail={count ? `${count} of ${MAX_ATTACHMENTS}` : undefined}
+          color={c.primary}
+          muted={c.muted}
+          onPick={(s) => props.onAdd?.(s)}
+        />
+      ) : null}
+    </View>
   );
 }
 
-function CropButton(props: { onPress: () => void }) {
+function SavedPhoto(props: {
+  a: Attachment;
+  txnId: number;
+  index: number;
+  onCrop?: (a: Attachment) => void;
+  onRemove?: (a: Attachment) => void;
+}) {
+  const c = useColors();
+  const { a } = props;
   return (
-    <Pressable
-      hitSlop={8}
-      onPress={() => {
-        haptic("tap");
-        props.onPress();
+    <Link
+      href={{
+        pathname: "/attachments",
+        params: { txnId: String(props.txnId), start: String(props.index) },
       }}
-      style={[styles.corner, styles.bottomLeft]}
-      accessibilityRole="button"
-      accessibilityLabel="Crop"
+      asChild
     >
-      <SymbolView name="crop" size={13} tintColor="#fff" />
-    </Pressable>
+      <Link.Trigger>
+        <Link.AppleZoom>
+          <Pressable
+            onPressIn={() => haptic("select")}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={a.fileName}
+          >
+            <View style={[styles.tile, { backgroundColor: c.surface }]}>
+              <Image
+                source={imageSource(a)}
+                style={styles.fill}
+                contentFit="cover"
+                transition={150}
+                recyclingKey={`${a.id}-${a.v}`}
+              />
+            </View>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link.Trigger>
+      <Link.Menu>
+        {props.onCrop ? (
+          <Link.MenuAction
+            title="Crop"
+            icon="crop"
+            onPress={() => props.onCrop?.(a)}
+          />
+        ) : null}
+        {props.onRemove ? (
+          <Link.MenuAction
+            title="Remove"
+            icon="trash"
+            destructive
+            onPress={() => props.onRemove?.(a)}
+          />
+        ) : null}
+      </Link.Menu>
+    </Link>
+  );
+}
+
+function LocalTile(props: {
+  p: LocalPhoto;
+  onRotate?: (key: string) => void;
+  onCrop?: (key: string) => void;
+  onRemove?: (key: string) => void;
+}) {
+  const c = useColors();
+  const { p } = props;
+  // A PDF shared in or picked from Files: its name, no rotate or crop.
+  const pdf = isLocalPdf(p.uri);
+  const busy = !!p.status;
+  const actions = busy
+    ? []
+    : [
+        ...(props.onRotate && !pdf
+          ? [
+              {
+                label: "Rotate",
+                icon: { ios: "rotate.right", android: "rotate_right" },
+                onPress: () => props.onRotate?.(p.key),
+              } as const,
+            ]
+          : []),
+        ...(props.onCrop && !pdf
+          ? [
+              {
+                label: "Crop",
+                icon: { ios: "crop", android: "crop" },
+                onPress: () => props.onCrop?.(p.key),
+              } as const,
+            ]
+          : []),
+        ...(props.onRemove
+          ? [
+              {
+                label: "Remove",
+                icon: { ios: "trash", android: "delete" },
+                destructive: true,
+                onPress: () => {
+                  haptic("tap");
+                  props.onRemove?.(p.key);
+                },
+              } as const,
+            ]
+          : []),
+      ];
+  return (
+    <View style={[styles.tile, { backgroundColor: c.surface }]}>
+      {pdf ? (
+        <Pdf name={localPdfName(p.uri)} />
+      ) : (
+        <Image source={{ uri: p.uri }} style={styles.fill} contentFit="cover" />
+      )}
+      {busy ? (
+        <View style={styles.badge}>
+          {p.status === "failed" ? (
+            <SymbolView
+              name="exclamationmark.triangle.fill"
+              size={14}
+              tintColor={c.warning}
+            />
+          ) : (
+            <ActivityIndicator size="small" color="white" />
+          )}
+        </View>
+      ) : null}
+      {actions.length ? (
+        <PickMenu
+          label="Photo options"
+          icon={{ ios: "ellipsis.circle.fill", android: "more_horiz" }}
+          actions={actions}
+          color="white"
+          size={34}
+          iconSize={22}
+          style={styles.more}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function Pdf({ name }: { name: string }) {
+  const c = useColors();
+  return (
+    <View style={styles.pdf}>
+      <SymbolView name="doc.richtext.fill" size={30} tintColor={c.expense} />
+      <Text style={[styles.pdfName, { color: c.muted }]} numberOfLines={3}>
+        {name}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  strip: { gap: 10, paddingVertical: 2 },
+  card: { borderRadius: 16, overflow: "hidden", borderCurve: "continuous" },
+  strip: { gap: GAP, padding: 12 },
   tile: {
-    width: SIZE,
-    height: SIZE * 1.25,
+    width: W,
+    height: H,
     borderRadius: 12,
+    borderCurve: "continuous",
     overflow: "hidden",
   },
   fill: { width: "100%", height: "100%" },
-  center: { alignItems: "center", justifyContent: "center", gap: 4 },
-  add: { borderWidth: 1.5, borderStyle: "dashed" },
+  center: { alignItems: "center", justifyContent: "center" },
+  rule: { height: StyleSheet.hairlineWidth, marginLeft: 46 },
   pdf: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    padding: 6,
+    gap: 8,
+    padding: 8,
   },
-  pdfName: { fontSize: 10, textAlign: "center" },
+  pdfName: { fontSize: 11, textAlign: "center" },
   badge: {
     position: "absolute",
     bottom: 6,
@@ -273,17 +332,5 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 3,
   },
-  corner: {
-    position: "absolute",
-    top: 5,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  left: { left: 5 },
-  bottomLeft: { left: 5, top: undefined, bottom: 5 },
-  right: { right: 5 },
+  more: { position: "absolute", top: 2, right: 2 },
 });

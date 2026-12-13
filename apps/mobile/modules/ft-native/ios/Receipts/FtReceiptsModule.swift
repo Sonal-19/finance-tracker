@@ -48,6 +48,21 @@ public class FtReceiptsModule: Module {
       }
     }.runOnQueue(.main)
 
+    /// The Files picker: a PDF (copied as `<uuid>--<name>.pdf`, ≤ 10 MB) or
+    /// an image (saved upright as JPEG) under Documents/receipts; nil when
+    /// cancelled.
+    AsyncFunction("pickFile") { (promise: Promise) in
+      guard let host = self.appContext?.utilities?.currentViewController() else {
+        return promise.reject("ERR_FILE", "Nothing to show Files from")
+      }
+      FilePicker.present(from: host) { result in
+        switch result {
+        case .failure(let error): promise.reject("ERR_FILE", error.localizedDescription)
+        case .success(let file): promise.resolve(file)
+        }
+      }
+    }.runOnQueue(.main)
+
     /// Any image file (HEIC too) → upright JPEG under Documents/receipts.
     AsyncFunction("prepareImage") { (uri: String) -> [String: Any] in
       try ReceiptImage.prepare(uri)

@@ -1,9 +1,10 @@
 import { Keyboard } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import {
+  type AttachSource,
+  attachFrom,
   isLocalPdf,
   MAX_ATTACHMENTS,
-  pickAttachment,
   rotateLocal,
   useAttachments,
   useDeleteAttachment,
@@ -31,10 +32,10 @@ export function AddAttachments(props: {
   const fileCount =
     (saved.data?.length ?? 0) + uploading.length + photos.length;
 
-  const addPhoto = async () => {
+  const addPhoto = async (source: AttachSource) => {
     if (fileCount >= MAX_ATTACHMENTS) return;
     Keyboard.dismiss();
-    const uri = await pickAttachment();
+    const uri = await attachFrom(source);
     if (uri) {
       haptic("success");
       setPhotos((list) => [...list, uri]);
@@ -53,7 +54,7 @@ export function AddAttachments(props: {
         })),
         ...photos.map((uri) => ({ key: uri, uri })),
       ]}
-      onAdd={() => void addPhoto()}
+      onAdd={(source) => void addPhoto(source)}
       onRemoveLocal={(key) => {
         if (!photos.includes(key)) return;
         forgetReceiptImage(key);
@@ -82,7 +83,7 @@ export function AddAttachments(props: {
       onCropSaved={
         editId && canCrop ? (a) => void cropSavedPhoto(editId, a) : undefined
       }
-      onLongPressSaved={editId ? (a) => removeSaved(a.id) : undefined}
+      onRemoveSaved={editId ? (a) => removeSaved(a.id) : undefined}
     />
   );
 }

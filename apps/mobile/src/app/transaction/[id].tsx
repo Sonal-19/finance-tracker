@@ -5,7 +5,9 @@ import { OwlLoader } from "@/components/owl";
 import { Card, EntityIcon, ListRow, SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import {
-  pickAttachment,
+  attachFrom,
+  isLocalPdf,
+  localPdfName,
   useAttachments,
   useDeleteAttachment,
   usePendingAttachments,
@@ -154,11 +156,7 @@ export default function TransactionScreen() {
 
       {guest ? null : (
         <View style={styles.files}>
-          <SectionLabel>
-            {files.data?.length || pendingFiles.length
-              ? `BILLS & RECEIPTS · ${(files.data?.length ?? 0) + pendingFiles.length}`
-              : "BILLS & RECEIPTS"}
-          </SectionLabel>
+          <SectionLabel>BILLS & RECEIPTS</SectionLabel>
           <AttachmentStrip
             txnId={t.id}
             saved={files.data ?? []}
@@ -168,17 +166,21 @@ export default function TransactionScreen() {
               uri: o.uri,
               status: o.status,
             }))}
-            onAdd={async () => {
-              const uri = await pickAttachment();
+            onAdd={async (source) => {
+              const uri = await attachFrom(source);
               if (uri) {
-                queueAttachment(t.id, uri, "Photo");
+                queueAttachment(
+                  t.id,
+                  uri,
+                  isLocalPdf(uri) ? localPdfName(uri) : "Photo",
+                );
                 haptic("success");
               }
             }}
             onCropSaved={
               canCrop ? (a) => void cropSavedPhoto(t.id, a) : undefined
             }
-            onLongPressSaved={(a) => removeFile(a.id)}
+            onRemoveSaved={(a) => removeFile(a.id)}
           />
         </View>
       )}

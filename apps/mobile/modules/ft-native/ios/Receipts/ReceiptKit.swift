@@ -227,6 +227,75 @@ final class PhotoPicker: NSObject, PHPickerViewControllerDelegate {
   }
 }
 
+// MARK: - Files picker
+
+/// UIDocumentPicker for a bill kept in Files: PDFs are copied as they are
+/// (named `<uuid>--<their name>.pdf`, like a PDF shared in), images are
+/// redrawn upright like a picked photo.
+final class FilePicker: NSObject, UIDocumentPickerDelegate {
+  static let maxPdfBytes = 10 * 1024 * 1024
+  private var done: ((Result<[String: Any]?, Error>) -> Void)?
+  private var retained: FilePicker?
+
+  static func present(
+    from host: UIViewController,
+    _ done: @escaping (Result<[String: Any]?, Error>) -> Void
+  ) {
+    let picker = FilePicker()
+    picker.done = done
+    picker.retained = picker
+    let vc = UIDocumentPickerViewController(
+      forOpeningContentTypes: [.pdf, .image], asCopy: true)
+    vc.allowsMultipleSelection = false
+    vc.delegate = picker
+    host.present(vc, animated: true)
+  }
+
+  private func finish(_ result: Result<[String: Any]?, Error>) {
+    done?(result)
+    done = nil
+    retained = nil
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish(.success(nil))
+  }
+
+  func documentPicker(
+    _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
+  ) {
+    guard let url = urls.first else { return finish(.success(nil)) }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result: Result<[String: Any]?, Error> = Result {
+        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true {
+          return try Self.copyPdf(url)
+        }
+        guard let image = UIImage(contentsOfFile: url.path) else { throw ReceiptError.image }
+        return try ReceiptImage.save(image)
+      }
+      try? FileManager.default.removeItem(at: url)
+      DispatchQueue.main.async { self.finish(result) }
+    }
+  }
+
+  private static func copyPdf(_ url: URL) throws -> [String: Any] {
+    let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    if size > maxPdfBytes { throw FileError.tooBig }
+    let base = url.deletingPathExtension().lastPathComponent
+      .components(separatedBy: CharacterSet.alphanumerics.union(.init(charactersIn: "_-")).inverted)
+      .filter { !$0.isEmpty }.joined(separator: "_")
+    let name = "\(UUID().uuidString)--\(base.isEmpty ? "Receipt" : String(base.prefix(60))).pdf"
+    let out = ReceiptImage.folder.appendingPathComponent(name)
+    try FileManager.default.copyItem(at: url, to: out)
+    return ["uri": out.absoluteString, "width": 0, "height": 0, "size": size]
+  }
+
+  enum FileError: Error, LocalizedError {
+    case tooBig
+    var errorDescription: String? { "That PDF is over 10 MB, the most an entry can attach." }
+  }
+}
+
 // MARK: - OCR
 
 enum ReceiptOCR {

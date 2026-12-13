@@ -3,9 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,8 +11,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
+import { Segmented } from "@/components/native/segmented";
 import { PasswordInput } from "@/components/password-input";
-import { SymbolView } from "@/components/symbol";
 import {
   finishSignIn,
   passkeyLogin,
@@ -148,18 +147,15 @@ export default function LoginScreen() {
           keyboardDismissMode="interactive"
         >
           {guest ? (
-            <Pressable
+            <NativeButton
+              label="Close"
+              symbol="xmark"
+              iconOnly
+              variant="glass"
+              color={c.foreground}
               onPress={() => router.back()}
-              hitSlop={12}
               style={styles.close}
-              accessibilityLabel="Close"
-            >
-              <SymbolView
-                name="xmark.circle.fill"
-                size={30}
-                tintColor={c.muted}
-              />
-            </Pressable>
+            />
           ) : null}
 
           <View style={styles.header}>
@@ -177,29 +173,15 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          <View style={[styles.segment, { backgroundColor: c.card }]}>
-            {(["signin", "signup"] as const).map((m) => (
-              <Pressable
-                key={m}
-                onPress={() => switchMode(m)}
-                style={[
-                  styles.segmentItem,
-                  mode === m && { backgroundColor: c.primary },
-                ]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: mode === m }}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    { color: mode === m ? c.onPrimary : c.foreground },
-                  ]}
-                >
-                  {m === "signin" ? "Sign in" : "Create account"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segmented
+            value={mode}
+            options={[
+              { value: "signin", label: "Sign in" },
+              { value: "signup", label: "Create account" },
+            ]}
+            onChange={switchMode}
+            style={styles.segment}
+          />
 
           {mode === "signin" ? (
             <>
@@ -301,29 +283,19 @@ export default function LoginScreen() {
           ) : null}
 
           {mode === "signup" && !signupsOpen ? null : (
-            <Pressable
+            <NativeButton
+              wide
+              label={
+                mode === "signin"
+                  ? "Sign in"
+                  : needsCode && !codeSent
+                    ? "Email me a code"
+                    : "Create account"
+              }
+              busy={busy === "password"}
+              disabled={!!busy && busy !== "password"}
               onPress={submit}
-              disabled={!!busy}
-              style={({ pressed }) => [
-                styles.button,
-                {
-                  backgroundColor: c.primary,
-                  opacity: pressed || busy ? 0.8 : 1,
-                },
-              ]}
-            >
-              {busy === "password" ? (
-                <ActivityIndicator color={c.onPrimary} />
-              ) : (
-                <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-                  {mode === "signin"
-                    ? "Sign in"
-                    : needsCode && !codeSent
-                      ? "Email me a code"
-                      : "Create account"}
-                </Text>
-              )}
-            </Pressable>
+            />
           )}
 
           {mode === "signin" && passkeys ? (
@@ -333,52 +305,37 @@ export default function LoginScreen() {
                 <Text style={{ color: c.muted }}>or</Text>
                 <View style={[styles.rule, { backgroundColor: c.border }]} />
               </View>
-              <Pressable
+              <NativeButton
+                wide
+                variant="glass"
+                symbol="person.badge.key.fill"
+                label="Sign in with a passkey"
+                busy={busy === "passkey"}
+                disabled={!!busy && busy !== "passkey"}
                 onPress={() => run("passkey", passkeyLogin)}
-                disabled={!!busy}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.outline,
-                  { borderColor: c.border, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                {busy === "passkey" ? (
-                  <ActivityIndicator color={c.primary} />
-                ) : (
-                  <>
-                    <SymbolView
-                      name="person.badge.key.fill"
-                      size={20}
-                      tintColor={c.primary}
-                    />
-                    <Text style={[styles.outlineText, { color: c.foreground }]}>
-                      Sign in with a passkey
-                    </Text>
-                  </>
-                )}
-              </Pressable>
+              />
             </>
           ) : null}
 
           {mode === "signin" ? (
-            <Pressable
+            <NativeButton
+              variant="plain"
+              label="Forgot password?"
+              style={styles.link}
               onPress={() =>
                 void WebBrowser.openBrowserAsync(`${SITE_URL}/forgot-password`)
               }
-              style={styles.link}
-            >
-              <Text style={[styles.linkText, { color: c.primary }]}>
-                Forgot password?
-              </Text>
-            </Pressable>
+            />
           ) : null}
 
           {!guest ? (
-            <Pressable onPress={useWithout} style={styles.link}>
-              <Text style={[styles.linkText, { color: c.muted }]}>
-                Use without an account
-              </Text>
-            </Pressable>
+            <NativeButton
+              variant="plain"
+              label="Use without an account"
+              color={c.muted}
+              style={styles.link}
+              onPress={useWithout}
+            />
           ) : null}
 
           {mode === "signup" ? (
@@ -418,19 +375,7 @@ const styles = StyleSheet.create({
   owl: { width: 60, height: 64 },
   title: { fontSize: 28, fontWeight: "700", textAlign: "center" },
   subtitle: { fontSize: 15, textAlign: "center", lineHeight: 21 },
-  segment: {
-    flexDirection: "row",
-    borderRadius: 12,
-    padding: 3,
-    marginBottom: 4,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  segmentText: { fontSize: 15, fontWeight: "600" },
+  segment: { height: 34, marginBottom: 4 },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
@@ -440,22 +385,8 @@ const styles = StyleSheet.create({
   },
   note: { fontSize: 15, lineHeight: 21 },
   error: { fontSize: 15 },
-  button: {
-    marginTop: 4,
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
-    minHeight: 54,
-  },
-  buttonText: { color: "#fff", fontSize: 17, fontWeight: "600" },
-  outline: { borderWidth: StyleSheet.hairlineWidth, marginTop: 0 },
-  outlineText: { fontSize: 17, fontWeight: "600" },
   or: { flexDirection: "row", alignItems: "center", gap: 10 },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
-  link: { alignItems: "center", paddingVertical: 6 },
-  linkText: { fontSize: 15, fontWeight: "500" },
+  link: { alignSelf: "center" },
   legal: { fontSize: 12, textAlign: "center", lineHeight: 17 },
 });

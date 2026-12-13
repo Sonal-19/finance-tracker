@@ -6,9 +6,16 @@ export function dayTotalsByDate(
   pages: readonly ({ dayTotals?: readonly DayTotal[] } | undefined)[],
 ) {
   const out: Record<string, { income: number; expense: number }> = {};
-  for (const page of pages)
-    for (const d of page?.dayTotals ?? [])
+  for (const page of pages) {
+    const days = page?.dayTotals;
+    // A page cached before 1.1 holds the old `{ [date]: totals }` object.
+    if (!Array.isArray(days)) {
+      Object.assign(out, days ?? {});
+      continue;
+    }
+    for (const d of days)
       out[d.date] = { income: d.income, expense: d.expense };
+  }
   return out;
 }
 

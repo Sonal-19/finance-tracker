@@ -1,13 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
+import { NativeButton } from "@/components/native/button";
 import { useAppUpdate } from "@/lib/app-update";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
@@ -57,23 +51,12 @@ export function ForceUpdate() {
           A new version of SpentOwl is out. Update to keep using the app; your
           entries waiting to sync are kept.
         </Text>
-        <Pressable
-          accessibilityRole="button"
+        <NativeButton
+          wide
+          label={ANDROID ? "Update now" : "Update on the App Store"}
+          busy={busy}
           onPress={() => void onUpdate()}
-          disabled={busy}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: c.primary, opacity: pressed || busy ? 0.8 : 1 },
-          ]}
-        >
-          {busy ? (
-            <ActivityIndicator color={c.onPrimary} />
-          ) : (
-            <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-              {ANDROID ? "Update now" : "Update on the App Store"}
-            </Text>
-          )}
-        </Pressable>
+        />
       </View>
     </Modal>
   );

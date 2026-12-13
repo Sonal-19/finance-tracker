@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { askForAccount } from "@/components/account-needed";
+import { NativeButton } from "@/components/native/button";
 import { PHONE } from "@/lib/platform";
 import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
@@ -31,32 +32,24 @@ export function ProfileCard() {
         receipt scanning.
       </Text>
       <View style={styles.buttons}>
-        <Pressable
+        <NativeButton
+          label="Create account"
+          size="regular"
           onPress={() =>
             askForAccount("Back up your books and sync every device.")
           }
-          style={[styles.button, { backgroundColor: c.primary }]}
-        >
-          <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-            Create account
-          </Text>
-        </Pressable>
-        <Pressable
+        />
+        <NativeButton
+          label="Sign in"
+          variant="glass"
+          size="regular"
           onPress={() =>
             askForAccount(
               `Your entries on this ${PHONE} can move into it.`,
               "signin",
             )
           }
-          style={[
-            styles.button,
-            { borderColor: c.border, borderWidth: StyleSheet.hairlineWidth },
-          ]}
-        >
-          <Text style={[styles.buttonText, { color: c.foreground }]}>
-            Sign in
-          </Text>
-        </Pressable>
+        />
       </View>
     </SettingsCard>
   );

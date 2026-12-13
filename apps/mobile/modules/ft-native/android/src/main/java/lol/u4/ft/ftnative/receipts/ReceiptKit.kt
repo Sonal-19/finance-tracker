@@ -35,6 +35,27 @@ object ReceiptFiles {
 
   fun folder(ctx: Context): File = File(ctx.filesDir, "receipts").apply { mkdirs() }
 
+  private const val MAX_PDF_BYTES = 10L * 1024 * 1024
+
+  /** A picked PDF copied as `<uuid>--<its name>.pdf` (≤ 10 MB), like one
+   * shared in, so `localPdfName` shows its name. */
+  fun copyPdf(ctx: Context, uri: Uri): Map<String, Any> {
+    val name = ctx.contentResolver.query(
+      uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Receipt"
+    val base = name.removeSuffix(".pdf").removeSuffix(".PDF")
+      .replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(60).ifEmpty { "Receipt" }
+    val out = File(folder(ctx), "${UUID.randomUUID()}--$base.pdf")
+    ctx.contentResolver.openInputStream(uri)?.use { input ->
+      out.outputStream().use { input.copyTo(it) }
+    } ?: throw IllegalArgumentException("Couldn't open that file")
+    if (out.length() > MAX_PDF_BYTES) {
+      out.delete()
+      throw IllegalArgumentException("That PDF is over 10 MB, the most an entry can attach.")
+    }
+    return mapOf("uri" to Uri.fromFile(out).toString(), "width" to 0, "height" to 0, "size" to out.length())
+  }
+
   /** A saved photo's file now; found again by name if the path moved. */
   fun resolve(ctx: Context, uri: String): File? {
     val path = Uri.parse(uri).path ?: return null

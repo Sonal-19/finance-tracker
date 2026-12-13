@@ -1,6 +1,7 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeButton } from "@/components/native/button";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { PHONE } from "@/lib/platform";
@@ -71,25 +72,17 @@ export function AccountNeeded(props: {
             </View>
           ))}
         </View>
-        <Pressable
+        <NativeButton
+          wide
+          label="Create a free account"
           onPress={() => askForAccount(props.body)}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
-          ]}
-        >
-          <Text style={[styles.buttonText, { color: c.onPrimary }]}>
-            Create a free account
-          </Text>
-        </Pressable>
-        <Pressable
+        />
+        <NativeButton
+          variant="plain"
+          label="I already have one"
           onPress={() => askForAccount(props.body, "signin")}
           style={styles.link}
-        >
-          <Text style={[styles.linkText, { color: c.primary }]}>
-            I already have one
-          </Text>
-        </Pressable>
+        />
         <Text style={[styles.foot, { color: c.muted }]}>
           What you've added on this {PHONE} comes along.
         </Text>
@@ -122,7 +115,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   buttonText: { color: "#fff", fontSize: 17, fontWeight: "600" },
-  link: { alignItems: "center", paddingVertical: 6 },
+  link: { alignSelf: "center" },
   linkText: { fontSize: 15, fontWeight: "600" },
   foot: { fontSize: 13, textAlign: "center" },
 });

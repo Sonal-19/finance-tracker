@@ -26,6 +26,9 @@ export type FtReceiptsModule = {
   canScanDocuments(): boolean;
   scanDocument(): Promise<ReceiptImage | null>;
   pickPhoto(): Promise<ReceiptImage | null>;
+  /** Files: a PDF (copied as `<uuid>--<name>.pdf`, width/height 0) or an
+   * image (saved upright); null when cancelled. */
+  pickFile(): Promise<ReceiptImage | null>;
   prepareImage(uri: string): Promise<ReceiptImage>;
   recognizeText(uri: string): Promise<OcrResult>;
   /** The paper's corners on a saved photo: [tlx, tly, trx, try, brx, bry,

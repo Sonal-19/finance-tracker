@@ -71,6 +71,20 @@ class FtReceiptsModule : Module() {
       activity.startActivityForResult(intent, REQ_PICK)
     }.runOnQueue(Queues.MAIN)
 
+    // Files (Storage Access Framework): a PDF or an image, no permission.
+    AsyncFunction("pickFile") { promise: Promise ->
+      val activity = appContext.currentActivity
+        ?: return@AsyncFunction promise.reject("E_NO_ACTIVITY", "The app isn't in front", null)
+      val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(android.content.Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+        putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+      }
+      settle(null)
+      pending = REQ_FILE to promise
+      activity.startActivityForResult(intent, REQ_FILE)
+    }.runOnQueue(Queues.MAIN)
+
     OnActivityResult { _, payload ->
       val (code, promise) = pending ?: return@OnActivityResult
       if (payload.requestCode != code) return@OnActivityResult
@@ -99,6 +113,13 @@ class FtReceiptsModule : Module() {
             REQ_PICK -> {
               val uri = data?.data ?: return@Thread promise.resolve(null)
               promise.resolve(ReceiptFiles.prepare(ctx, uri.toString()))
+            }
+            REQ_FILE -> {
+              val uri = data?.data ?: return@Thread promise.resolve(null)
+              val type = ctx.contentResolver.getType(uri)
+              promise.resolve(
+                if (type == "application/pdf") ReceiptFiles.copyPdf(ctx, uri)
+                else ReceiptFiles.prepare(ctx, uri.toString()))
             }
           }
         } catch (e: Exception) {
@@ -138,5 +159,6 @@ class FtReceiptsModule : Module() {
   companion object {
     private const val REQ_SCAN = 0x5c41
     private const val REQ_PICK = 0x5c42
+    private const val REQ_FILE = 0x5c43
   }
 }

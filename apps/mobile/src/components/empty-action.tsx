@@ -1,8 +1,7 @@
 import { type Href, router } from "expo-router";
-import { Pressable, StyleSheet, Text } from "react-native";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
-import { haptic } from "@/lib/haptics";
-import { useColors } from "@/lib/theme";
+import { StyleSheet } from "react-native";
+import { NativeButton } from "@/components/native/button";
+import type { SFSymbol } from "@/components/symbol";
 
 /**
  * The next step under an empty state ("No bills yet" → "Add a bill"), so
@@ -15,41 +14,20 @@ export function EmptyAction(props: {
   href?: Href;
   onPress?: () => void;
 }) {
-  const c = useColors();
   return (
-    <Pressable
+    <NativeButton
+      label={props.label}
+      symbol={props.icon ?? "plus"}
+      size="regular"
       onPress={() => {
-        haptic("tap");
         if (props.onPress) props.onPress();
         else if (props.href) router.push(props.href);
       }}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.btn,
-        { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 },
-      ]}
-    >
-      <SymbolView
-        name={props.icon ?? "plus"}
-        size={16}
-        tintColor={c.onPrimary}
-      />
-      <Text style={[styles.text, { color: c.onPrimary }]}>{props.label}</Text>
-    </Pressable>
+      style={styles.btn}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  btn: {
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  text: { fontSize: 15, fontWeight: "600" },
+  btn: { alignSelf: "center", marginTop: 4, marginBottom: 8 },
 });
