@@ -238,7 +238,23 @@ export default function RootLayout() {
                 name="add"
                 // A widget/shortcut link with other params opens a fresh form.
                 getId={({ params }) => JSON.stringify(params ?? {})}
-                options={sheet}
+                options={({ route }) =>
+                  ANDROID
+                    ? sheet
+                    : {
+                        ...sheet,
+                        // iPhone: a native glass nav bar (✕ · title · scan ·
+                        // ✓, buttons from `add.tsx`); the form scrolls under
+                        // it and pads its top by the bar's height.
+                        headerShown: true,
+                        headerTransparent: true,
+                        title: (route.params as { id?: string } | undefined)?.id
+                          ? "Edit transaction"
+                          : "New transaction",
+                        headerShadowVisible: false,
+                        headerTitleStyle: { color: c.foreground },
+                      }
+                }
               />
               <Stack.Screen
                 name="scan"

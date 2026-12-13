@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useMemo } from "react";
 import {
   Pressable,
@@ -24,7 +25,7 @@ import { useActiveEvent } from "@/lib/events";
 import { CURRENCY_SYMBOL, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
-import { ANDROID } from "@/lib/platform";
+import { ANDROID, IOS } from "@/lib/platform";
 import {
   useCategories,
   useSaveTransaction,
@@ -138,14 +139,56 @@ export default function AddScreen() {
   const kb = useAddKeyboard(scrollRef, fitStyle);
   const verb = type === "credit" ? "Add income" : "Add expense";
 
+  const title = editId ? "Edit transaction" : "New transaction";
+  // iPhone: the glass nav bar floats over the form (see `_layout.tsx`).
+  const headerHeight = useHeaderHeight();
+  const canScanHere = !sourceId && !photos.length && canScan();
+
   return (
     <>
+      {/* iPhone: the sheet's own nav bar (title and look set where the
+          sheet is declared, `_layout.tsx`; options set from in here are
+          ignored for this sheet). ✕ closes (the draft is kept), the scan,
+          and ✓ saves (filled in the entry's colour once it can). Android
+          keeps `SheetHeader`'s Material bar. */}
+      {IOS ? (
+        <>
+          <Stack.Toolbar placement="left">
+            <Stack.Toolbar.Button
+              icon="xmark"
+              accessibilityLabel="Cancel"
+              onPress={() => router.back()}
+            />
+          </Stack.Toolbar>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              hidden={!canScanHere}
+              icon="doc.text.viewfinder"
+              tintColor={c.primary}
+              accessibilityLabel="Scan a receipt"
+              onPress={() => {
+                haptic("tap");
+                openScan(undefined, "replace");
+              }}
+            />
+            <Stack.Toolbar.Button
+              icon="checkmark"
+              variant="prominent"
+              tintColor={tint}
+              disabled={!canSave}
+              accessibilityLabel={editId ? "Save changes" : verb}
+              onPress={submit}
+            />
+          </Stack.Toolbar>
+        </>
+      ) : null}
       {/* The ScrollView must be the sheet's first view for formSheet sizing. */}
       <ScrollView
         ref={scrollRef}
         style={[{ backgroundColor: c.background }, kb.cap]}
         contentContainerStyle={[
           styles.body,
+          IOS ? { paddingTop: headerHeight + 12 } : null,
           kb.hidden ? { paddingBottom: 90 + kb.hidden } : null,
         ]}
         keyboardShouldPersistTaps="handled"
@@ -153,33 +196,35 @@ export default function AddScreen() {
         onContentSizeChange={measure}
         // Keeps the focused field above the keyboard and its toolbar.
         automaticallyAdjustKeyboardInsets
-        contentInsetAdjustmentBehavior="automatic"
+        // Padded by the header height above instead: inside a form sheet
+        // the automatic inset opened the form scrolled under the bar.
+        contentInsetAdjustmentBehavior="never"
       >
-        <SheetHeader
-          title={editId ? "Edit transaction" : "New transaction"}
-          // Android: Save is the big button below (and over the keyboard).
-          onSave={ANDROID ? undefined : submit}
-          canSave={canSave}
-          accessory={
-            !sourceId && !photos.length && canScan() ? (
-              <Pressable
-                hitSlop={10}
-                onPress={() => {
-                  haptic("tap");
-                  openScan(undefined, "replace");
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Scan a receipt"
-              >
-                <SymbolView
-                  name="doc.text.viewfinder"
-                  size={20}
-                  tintColor={c.primary}
-                />
-              </Pressable>
-            ) : null
-          }
-        />
+        {ANDROID ? (
+          <SheetHeader
+            title={title}
+            // Save is the big button below (and over the keyboard).
+            accessory={
+              canScanHere ? (
+                <Pressable
+                  hitSlop={10}
+                  onPress={() => {
+                    haptic("tap");
+                    openScan(undefined, "replace");
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan a receipt"
+                >
+                  <SymbolView
+                    name="doc.text.viewfinder"
+                    size={20}
+                    tintColor={c.primary}
+                  />
+                </Pressable>
+              ) : null
+            }
+          />
+        ) : null}
 
         {draft.restored ? (
           <RestoredBanner onStartOver={draft.resetForm} />
@@ -264,21 +309,24 @@ export default function AddScreen() {
           ]}
         />
 
-        <Pressable
-          onPress={submit}
-          disabled={!canSave}
-          style={({ pressed }) => [
-            styles.save,
-            {
-              backgroundColor: tint,
-              opacity: !canSave ? 0.45 : pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.saveText, { color: onColor(tint) }]}>
-            {editId ? "Save changes" : verb}
-          </Text>
-        </Pressable>
+        {/* iPhone saves from the nav bar (✓) and the keyboard bar. */}
+        {ANDROID ? (
+          <Pressable
+            onPress={submit}
+            disabled={!canSave}
+            style={({ pressed }) => [
+              styles.save,
+              {
+                backgroundColor: tint,
+                opacity: !canSave ? 0.45 : pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.saveText, { color: onColor(tint) }]}>
+              {editId ? "Save changes" : verb}
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
       <SaveBar
         barStyle={kb.barStyle}
