@@ -52,6 +52,18 @@ boot() {
   echo "$udid"
 }
 
+# Xcode's script phases run without the shell's PATH, and prebuild writes
+# .xcode.env.local with whatever node it ran under (a versioned path that
+# breaks on upgrade). Node comes from nvm here: point Xcode at nvm's default.
+node_env() {
+  [[ -s "$HOME/.nvm/nvm.sh" ]] || return 0
+  cat >ios/.xcode.env.local <<'SH'
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh" --no-use
+export NODE_BINARY="$(nvm which default)"
+SH
+}
+
 prepare() {
   local keep
   keep=$(mktemp -d)
@@ -76,6 +88,7 @@ prepare() {
   for f in targets/*/Assets.xcassets/*/Contents.json targets/*/Assets.xcassets/Contents.json; do
     [[ -f "$f" && -n "$(tail -c1 "$f")" ]] && echo >>"$f"
   done
+  node_env
   # Always after a prebuild: the new project must be linked to the Pods.
   (cd ios && pod install)
 }
@@ -93,6 +106,7 @@ case "${1:-sim}" in
     elif ! cmp -s ios/Podfile.lock ios/Pods/Manifest.lock; then
       (cd ios && pod install)
     fi
+    node_env
     # Always a UDID: `-destination id=` takes only a UDID and otherwise
     # falls back to "My Mac", which this app can't run on.
     SIM=$(boot)
