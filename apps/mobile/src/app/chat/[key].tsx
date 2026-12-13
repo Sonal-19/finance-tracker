@@ -10,6 +10,7 @@ import {
   Alert,
   FlatList,
   Keyboard,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -24,6 +25,7 @@ import { MessageBubble } from "@/components/chat/message-bubble";
 import { RoomToolbars } from "@/components/chat/room-toolbars";
 import { SwipeReply } from "@/components/chat/swipe-reply";
 import { NativeButton } from "@/components/native/button";
+import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import { queryClient } from "@/lib/cache";
 import {
@@ -42,6 +44,7 @@ import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
 import { useColors } from "@/lib/theme";
+import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * A chat room: messages, bill and payment cards, the balance between you.
@@ -116,14 +119,14 @@ export default function ChatRoomScreen() {
     );
   };
   /** Long press: starts selection mode (or adds to it). */
-  const _hold = (m: ShownMessage) => {
+  const hold = (m: ShownMessage) => {
     if (m.id < 0) return unsent(m);
     if (selecting) return toggle(m);
     haptic("medium");
     Keyboard.dismiss();
     setPicked([m.id]);
   };
-  const _tap = (m: ShownMessage) => {
+  const tap = (m: ShownMessage) => {
     if (selecting) {
       if (m.id > 0) toggle(m);
       return;
@@ -190,14 +193,32 @@ export default function ChatRoomScreen() {
   const typing = Object.values(typers ?? {});
 
   const render = ({ item: m }: { item: ShownMessage }) => {
-    const _on = picked.includes(m.id);
-    const _content = <MessageBubble m={m} d={d} />;
+    const on = picked.includes(m.id);
+    const content = <MessageBubble m={m} d={d} />;
     return (
       <SwipeReply
         enabled={swipe && !selecting && m.id > 0 && !m.deleted}
         onReply={() => startReply(m)}
       >
-        <NativeButton variant="plain" label="Cancel" onPress={done} />
+        <Pressable
+          onLongPress={() => hold(m)}
+          onPress={() => tap(m)}
+          delayLongPress={350}
+          style={[
+            styles.pickRow,
+            on && { backgroundColor: withAlpha(c.primary, 0.14) },
+          ]}
+          accessibilityState={selecting ? { selected: on } : undefined}
+        >
+          {selecting ? (
+            <SymbolView
+              name={on ? "checkmark.circle.fill" : "circle"}
+              size={22}
+              tintColor={on ? c.primary : c.muted}
+            />
+          ) : null}
+          <View style={{ flex: 1 }}>{content}</View>
+        </Pressable>
       </SwipeReply>
     );
   };
