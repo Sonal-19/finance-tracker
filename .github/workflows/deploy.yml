@@ -1,18 +1,18 @@
-# Deploys the API and the web app to prod (root@oc) on every push to main
+# Deploys the API and the web app to prod (root@hishivam) on every push to main
 # that touches them, after CI passes. Same steps as `bun run deploy:backend`
 # / `deploy:frontend` (scripts/deploy-*.sh): backend = build, pg_dump backup,
-# db:push through an SSH tunnel, restart the systemd service; frontend =
-# build, rsync hashed assets, then index.html.
+# db:push through an SSH tunnel, new release + restart + health check;
+# frontend = build, new release (keeps earlier hashed assets), swap `current`.
 #
-# How the runner reaches oc: it joins the tailnet as an ephemeral `tag:ci`
-# node (Tailscale OAuth client) and uses Tailscale SSH, so no SSH key is
-# stored anywhere. The DB URL is read from the server's own .env.
+# How the runner reaches hishivam: it joins the bombay-beaufort tailnet as an
+# ephemeral `tag:ci` node (Tailscale OAuth client) and uses Tailscale SSH, so no
+# SSH key is stored anywhere. The DB URL is read from the server's env file.
 #
 # Secrets come from Proton Pass (vault "SpentOwl CI", read-only token; the
-# Tailscale item is a copy of Dev Keys → Tailscale → "Tailscale taild8dbdb GitHub CI"):
+# Tailscale item is a copy of pass://CI/tailscale-bombay-beaufort, the master):
 #   GitHub environment `production` → secret PROTON_PASS_TOKEN
-#   pass://SpentOwl CI/Tailscale CI/oauth_client_id
-#   pass://SpentOwl CI/Tailscale CI/oauth_secret
+#   pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_client_id
+#   pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_secret
 # Setup: docs/ci-cd.md.
 name: Deploy
 
@@ -115,8 +115,8 @@ jobs:
           version: 2.8.1
         env:
           PROTON_PASS_PERSONAL_ACCESS_TOKEN: ${{ secrets.PROTON_PASS_TOKEN }}
-          TS_OAUTH_CLIENT_ID: pass://SpentOwl CI/Tailscale CI/oauth_client_id
-          TS_OAUTH_SECRET: pass://SpentOwl CI/Tailscale CI/oauth_secret
+          TS_OAUTH_CLIENT_ID: pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_client_id
+          TS_OAUTH_SECRET: pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_secret
 
       - name: Join the tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0 (latest)
@@ -125,16 +125,16 @@ jobs:
           oauth-secret: ${{ steps.pass.outputs.TS_OAUTH_SECRET }}
           tags: tag:ci
           hostname: spentowl-ci-${{ github.run_id }}
-          ping: oc
+          ping: hishivam
 
-      # Tailscale SSH: the tailnet policy lets tag:ci in as root on oc.
-      # Pinned host key, so a different machine answering as "oc" is refused.
-      - name: SSH to oc
+      # Tailscale SSH: the tailnet policy lets tag:ci in as root on tag:prod.
+      # Pinned host key, so a different machine answering as "hishivam" is refused.
+      - name: SSH to hishivam
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          echo 'oc ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHEvKBbBZJIvBqV5SeO8JHDIzXPEP1+6GYsWnjy009Go' >> ~/.ssh/known_hosts
-          printf 'Host oc\n  User root\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' >> ~/.ssh/config
-          ssh root@oc true
+          echo 'hishivam ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDdZwygPP+EFyqFsj4aGYqzkSnQ6isox8V0G8BzfIYT+' >> ~/.ssh/known_hosts
+          printf 'Host hishivam\n  User root\n  StrictHostKeyChecking yes\n  ServerAliveInterval 30\n' >> ~/.ssh/config
+          ssh root@hishivam true
 
       # Backend first: the new web app may call new API routes.
       - name: Deploy backend

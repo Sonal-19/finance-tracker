@@ -19,9 +19,10 @@ GitHub environment "production"  ──  PROTON_PASS_TOKEN
         ▼  protonpass/load-secret-action (pinned by SHA), values masked in logs
 Proton Pass vault "SpentOwl CI"
   ├─ Android upload key   keystore_b64, store_password, key_alias, key_password
-  ├─ Tailscale CI         oauth_client_id, oauth_secret
-  │                       (copy of Dev Keys → folder "Tailscale" → "Tailscale taild8dbdb GitHub CI",
-  │                        the master; Proton's per-item token grant fails, so CI reads a copy)
+  ├─ Tailscale bombay-beaufort   oauth_client_id, oauth_secret
+  │                       (copy of pass://CI/tailscale-bombay-beaufort, the master shared with the
+  │                        other hishivam repos; Proton's per-item token grant fails, so CI reads a copy)
+  ├─ Tailscale CI         old taild8dbdb client from the oc days, unused since 2026-12-14
   └─ App Store Connect    key_id, issuer_id, key_p8_b64, dist_cert_p12_b64, dev_cert_p12_b64,
                           dist_cert_password (one password for both p12s)
                           (team API key "SpentOwl CI", Admin, key 6P88FPM952; Apple Distribution
@@ -33,21 +34,22 @@ To add a secret: add a field to an item in "SpentOwl CI" and one line to the
 workflow's load step, `NAME: pass://SpentOwl CI/<item>/<field>`, then read
 `steps.pass.outputs.NAME`. Nothing changes in GitHub.
 
-- The deploy job joins the tailnet (`taild8dbdb`) as an ephemeral `tag:ci`
+- The deploy job joins the **bombay-beaufort** tailnet as an ephemeral `tag:ci`
   node through the Tailscale OAuth client (scope `auth_keys`, tag `tag:ci`)
-  and reaches `oc` over **Tailscale SSH**. No SSH key is stored; the host key
-  of `oc` is pinned in `deploy.yml`. The tailnet policy already lets `tag:ci`
-  SSH as root into `tag:prod`, and `oc` is tagged `tag:dev, tag:prod`.
+  and reaches `hishivam` over **Tailscale SSH**. No SSH key is stored; the host
+  key of `hishivam` is pinned in `deploy.yml`. The tailnet policy lets `tag:ci`
+  SSH as root into `tag:prod`, and `hishivam` is tagged `tag:prod`.
+  (Until 2026-12-14 prod was `oc` on tailnet `taild8dbdb`.)
 - The policy's allow-all ACL (`*` → `*:*`) means a `tag:ci` node can open
   connections to every device on the tailnet. SSH logins stay limited to
   `tag:prod`.
 - The prod `DATABASE_URL` is never stored for CI: the deploy reads it from the
-  server's own `.env`, as the local deploy does, and masks it in the logs.
+  server's `/etc/spentowl/env`, as the local deploy does, and masks it in the logs.
 - Google Play uploads use Workload Identity Federation (`bun play:setup`), not
   a key.
 - Secret-using jobs run only on `main` / `v*` tags (environment branch policy),
   never on pull requests, so a fork's PR can't reach them. The repo is public,
-  so its Actions logs are too: the deploy scripts don't print `server.log` in CI.
+  so its Actions logs are too: the deploy scripts don't print the service journal in CI.
 
 ## Setup (done 2026-12-06 unless marked)
 

@@ -1,0 +1,46 @@
+# /etc/systemd/system/spentowl-api.service on hishivam, installed by scripts/deploy-backend.sh.
+# Releases live in /opt/spentowl/releases/<UTC timestamp>/server.js; `current` is swapped atomically.
+# Env (DATABASE_URL, S3, VAPID, APNs, SMTP...) is /etc/spentowl/env (root, 600); systemd reads it, so
+# the process never needs to read a file with secrets. Logs go to the journal: journalctl -u spentowl-api.
+[Unit]
+Description=SpentOwl API (Bun)
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=spentowl
+Group=spentowl
+EnvironmentFile=/etc/spentowl/env
+Environment=NODE_ENV=production
+WorkingDirectory=/opt/spentowl/current
+ExecStart=/usr/local/bin/bun run server.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# The app keeps no local files (uploads go to R2), so nothing is writable but /tmp.
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target
