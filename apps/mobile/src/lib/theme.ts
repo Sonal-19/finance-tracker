@@ -1,4 +1,3 @@
-import Storage from "expo-sqlite/kv-store";
 import { useEffect, useState } from "react";
 import { AppState, useColorScheme } from "react-native";
 import { create } from "zustand";
@@ -14,6 +13,7 @@ import {
   type ThemeMode,
   themeCss,
 } from "$/lib/utils/theme";
+import { kv } from "./kv";
 
 /**
  * The theme engine: the same rules as the web (`$/lib/utils/theme`), resolved
@@ -58,7 +58,7 @@ export const useThemeStore = create<ThemeStore>()(
     {
       name: "theme",
       // Synchronous storage: the persisted theme is there before first paint.
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => kv),
       partialize: ({ set: _s, reset: _r, ...rest }) => rest,
     },
   ),

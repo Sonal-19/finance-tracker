@@ -34,8 +34,32 @@ const saveQuery = db
  */
 class UserConfigService {
   #cache = new Map<number, UserConfig>();
+  /** Per user, the last read or save still running. A save is read, merge,
+   * write; two at once (or a cold read overlapping a save) would each start
+   * from the same old copy and the later one would undo the earlier. */
+  #queue = new Map<number, Promise<unknown>>();
 
   async get(userId: number): Promise<UserConfig> {
+    const hit = this.#cache.get(userId);
+    if (hit) return hit;
+    return this.#serial(userId, () => this.#read(userId));
+  }
+
+  update(userId: number, patch: UserConfigPatch) {
+    return this.#serial(userId, async () => {
+      const after = applyPatch(USER_CONFIG, await this.#read(userId), patch);
+      await saveQuery.execute({ userId, config: JSON.stringify(after) });
+      this.#remember(userId, after);
+      return after;
+    });
+  }
+
+  invalidate(userId: number) {
+    this.#cache.delete(userId);
+  }
+
+  /** Cache first, else the row; only ever called inside `#serial`. */
+  async #read(userId: number): Promise<UserConfig> {
     const hit = this.#cache.get(userId);
     if (hit) return hit;
     const [row] = await configQuery.execute({ userId });
@@ -44,15 +68,17 @@ class UserConfigService {
     return config;
   }
 
-  async update(userId: number, patch: UserConfigPatch) {
-    const after = applyPatch(USER_CONFIG, await this.get(userId), patch);
-    await saveQuery.execute({ userId, config: JSON.stringify(after) });
-    this.#remember(userId, after);
-    return after;
-  }
-
-  invalidate(userId: number) {
-    this.#cache.delete(userId);
+  #serial<T>(userId: number, task: () => Promise<T>): Promise<T> {
+    const run = (this.#queue.get(userId) ?? Promise.resolve()).then(task);
+    const tail = run.then(
+      () => {},
+      () => {},
+    );
+    this.#queue.set(userId, tail);
+    void tail.then(() => {
+      if (this.#queue.get(userId) === tail) this.#queue.delete(userId);
+    });
+    return run;
   }
 
   #remember(userId: number, config: UserConfig) {

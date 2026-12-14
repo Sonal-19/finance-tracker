@@ -18,6 +18,7 @@ file, a Kotlin file and a typed JS handle with the same function names:
 | Play in-app updates | — | `android/…/appupdate/` | `FtAppUpdate` |
 | QR codes (module grid; JS draws the style) | `ios/Qr/` | `android/…/qr/` | `FtQr` |
 | View → JPEG (share cards) | `ios/Snapshot/` | `android/…/snapshot/` | `FtSnapshot` |
+| Key-value store (replaces expo-sqlite's kv-store) | `ios/Kv/` | `android/…/kv/` | `FtKv` |
 | Connection state + changes | `ios/Network/` | `android/…/network/` | `FtNetwork` |
 | Tab bar minimized / expanded (iOS 26+) | `ios/TabBar/` | — | `FtTabBar` |
 | AI scan button view (menu + hold) | `ios/ScanButton/` | — | `FtScanButton` |

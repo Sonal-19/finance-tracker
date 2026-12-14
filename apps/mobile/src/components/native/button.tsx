@@ -1,4 +1,4 @@
-import { Button, Host, HStack, Label, ProgressView } from "@expo/ui/swift-ui";
+import { Button, Host, Label, ProgressView, ZStack } from "@expo/ui/swift-ui";
 import {
   buttonBorderShape,
   buttonStyle,
@@ -8,6 +8,7 @@ import {
   foregroundStyle,
   frame,
   labelStyle,
+  opacity,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
@@ -79,18 +80,35 @@ export function NativeButton(p: NativeButtonProps) {
     }),
     ...fill,
   ];
+  const label = (extra: typeof text = []) =>
+    p.symbol ? (
+      <Label
+        title={p.label}
+        systemImage={p.symbol}
+        modifiers={[
+          ...text,
+          ...(p.iconOnly ? [labelStyle("iconOnly")] : []),
+          ...extra,
+        ]}
+      />
+    ) : (
+      <Label
+        title={p.label}
+        modifiers={[...text, labelStyle("titleOnly"), ...extra]}
+      />
+    );
+  // Busy: the spinner over the label kept in place but invisible, so the
+  // button keeps its size. The spinner takes the label's colour: left to
+  // inherit the tint, it was the button's own fill and could not be seen.
   const content = p.busy ? (
-    <HStack modifiers={fill}>
-      <ProgressView />
-    </HStack>
-  ) : p.symbol ? (
-    <Label
-      title={p.label}
-      systemImage={p.symbol}
-      modifiers={[...text, ...(p.iconOnly ? [labelStyle("iconOnly")] : [])]}
-    />
+    <ZStack modifiers={fill}>
+      {label([opacity(0)])}
+      <ProgressView
+        modifiers={[controlSize("regular"), tint(ink ?? color ?? c.foreground)]}
+      />
+    </ZStack>
   ) : (
-    <Label title={p.label} modifiers={[...text, labelStyle("titleOnly")]} />
+    label()
   );
   return (
     <Host matchContents={p.wide ? { vertical: true } : true} style={p.style}>

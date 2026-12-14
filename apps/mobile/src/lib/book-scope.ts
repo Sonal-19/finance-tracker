@@ -1,6 +1,6 @@
-import Storage from "expo-sqlite/kv-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { kv } from "./kv";
 import { useBooks } from "./manage";
 
 /**
@@ -20,7 +20,7 @@ export const useBookScopeStore = create<BookScopeState>()(
     }),
     {
       name: "book-scope",
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => kv),
       partialize: ({ bookId }) => ({ bookId }),
     },
   ),

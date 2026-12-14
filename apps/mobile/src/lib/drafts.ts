@@ -1,7 +1,7 @@
-import Storage from "expo-sqlite/kv-store";
 import { useCallback } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { kv } from "./kv";
 
 /**
  * Half-filled forms, kept until they're saved or "Start over" is tapped (the
@@ -46,7 +46,7 @@ export const useDraftStore = create<DraftState>()(
     {
       name: "drafts",
       // Synchronous storage: the draft is there on the sheet's first render.
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => kv),
       partialize: (s) => ({ drafts: s.drafts }) as DraftState,
       merge: (persisted, current) => {
         const drafts = (persisted as Partial<DraftState> | undefined)?.drafts;

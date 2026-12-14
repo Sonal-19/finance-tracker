@@ -8,6 +8,7 @@
 export * from "./src/app-icon";
 export * from "./src/app-update";
 export * from "./src/clipboard";
+export * from "./src/kv";
 export * from "./src/live-activity";
 export * from "./src/network";
 export * from "./src/qr";

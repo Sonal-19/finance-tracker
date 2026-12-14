@@ -1,4 +1,3 @@
-import Storage from "expo-sqlite/kv-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
@@ -7,9 +6,10 @@ import {
   DEFAULT_CATEGORIES,
 } from "$/lib/utils/defaults";
 import type { AccountType } from "../icons";
+import { kv } from "../kv";
 
 /**
- * The account-free mode: everything lives on this phone, in SQLite, and
+ * The account-free mode: everything lives on this phone, in the kv store, and
  * nothing is sent anywhere. The hooks in `queries.ts` / `manage.ts` answer
  * from here instead of the API, in exactly the API's shapes (`localApi`
  * below), so every screen works the same. Signing up or in later moves it
@@ -103,7 +103,7 @@ export const useLocal = create<Data & { hydrated: boolean }>()(
     (): Data & { hydrated: boolean } => ({ ...empty(), hydrated: false }),
     {
       name: "local-books",
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => kv),
       partialize: ({ hydrated: _h, ...data }) =>
         data as Data & { hydrated: boolean },
       onRehydrateStorage: () => () => useLocal.setState({ hydrated: true }),
@@ -114,7 +114,7 @@ export const useLocal = create<Data & { hydrated: boolean }>()(
 export const get = () => useLocal.getState();
 export const now = () => new Date().toISOString();
 
-/** Waits for SQLite to be read, so nothing is answered from an empty store. */
+/** Waits for the kv store to be read, so nothing is answered from an empty store. */
 export async function localReady() {
   if (get().hydrated) return;
   await new Promise<void>((resolve) => {

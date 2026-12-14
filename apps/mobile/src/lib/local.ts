@@ -1,5 +1,5 @@
 /**
- * The account-free mode: everything lives on this phone, in SQLite, and
+ * The account-free mode: everything lives on this phone, in the kv store, and
  * nothing is sent anywhere. The hooks in `queries.ts` / `manage.ts` answer
  * from here instead of the API, in exactly the API's shapes, so every
  * screen works the same. Signing up or in later moves it all into the

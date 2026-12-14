@@ -1,16 +1,21 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { type ComponentRef, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { PasswordInput } from "@/components/password-input";
@@ -57,6 +62,40 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState<null | "password" | "passkey">(null);
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The last field's keyboard should leave the button under it in view, not
+  // only the field (iOS scrolls just the focused field above the keyboard).
+  // Only as far as the button: the form is centred, so scrolling to the end
+  // also scrolled the empty space under it into view and the header off.
+  const lastFocused = useRef(false);
+  const offset = useRef(0);
+  const viewHeight = useRef(0);
+  const submitBottom = useRef(0);
+  const insets = useSafeAreaInsets();
+  // By the keyboard's height, not its position: inside the sheet the scroll
+  // view measures from the sheet's top, the keyboard from the screen's.
+  const reveal = (keyboardHeight: number) => {
+    const visible = viewHeight.current - (keyboardHeight - insets.bottom);
+    const y = submitBottom.current + 16 - visible;
+    if (y > offset.current) scrollRef.current?.scrollTo({ y });
+  };
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", (e) => {
+      if (lastFocused.current) reveal(e.endCoordinates.height);
+    });
+    return () => sub.remove();
+  });
+  const lastField = {
+    onFocus: () => {
+      lastFocused.current = true;
+      // Moving here from another field: the keyboard is already up.
+      const kb = Keyboard.metrics();
+      if (Keyboard.isVisible() && kb) setTimeout(() => reveal(kb.height), 100);
+    },
+    onBlur: () => {
+      lastFocused.current = false;
+    },
+  };
 
   const signupsOpen = config?.registrationEnabled !== false;
   const needsCode = !!config?.registrationOtpRequired;
@@ -140,8 +179,23 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.background }]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      {/* iOS: the scroll view's own keyboard inset. The login is a page
+          sheet for guests, and KeyboardAvoidingView measures against the
+          screen, not the sheet, so it padded too little and hid the button. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? undefined : "padding"}
+        style={styles.flex}
+      >
         <ScrollView
+          ref={scrollRef}
+          onScroll={(e) => {
+            offset.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
+          onLayout={(e) => {
+            viewHeight.current = e.nativeEvent.layout.height;
+          }}
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={styles.body}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
@@ -199,6 +253,7 @@ export default function LoginScreen() {
               />
               <PasswordInput
                 {...field}
+                {...lastField}
                 ref={passwordRef}
                 placeholder="Password"
                 autoComplete="current-password"
@@ -225,6 +280,7 @@ export default function LoginScreen() {
                 keyboardType="number-pad"
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
+                {...lastField}
                 maxLength={6}
                 value={otp}
                 onChangeText={setOtp}
@@ -266,6 +322,7 @@ export default function LoginScreen() {
               />
               <PasswordInput
                 {...field}
+                {...lastField}
                 placeholder="Password (8+ characters)"
                 autoComplete="new-password"
                 textContentType="newPassword"
@@ -283,19 +340,26 @@ export default function LoginScreen() {
           ) : null}
 
           {mode === "signup" && !signupsOpen ? null : (
-            <NativeButton
-              wide
-              label={
-                mode === "signin"
-                  ? "Sign in"
-                  : needsCode && !codeSent
-                    ? "Email me a code"
-                    : "Create account"
-              }
-              busy={busy === "password"}
-              disabled={!!busy && busy !== "password"}
-              onPress={submit}
-            />
+            <View
+              onLayout={(e) => {
+                const { y, height } = e.nativeEvent.layout;
+                submitBottom.current = y + height;
+              }}
+            >
+              <NativeButton
+                wide
+                label={
+                  mode === "signin"
+                    ? "Sign in"
+                    : needsCode && !codeSent
+                      ? "Email me a code"
+                      : "Create account"
+                }
+                busy={busy === "password"}
+                disabled={!!busy && busy !== "password"}
+                onPress={submit}
+              />
+            </View>
           )}
 
           {mode === "signin" && passkeys ? (

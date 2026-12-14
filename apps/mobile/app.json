@@ -219,7 +219,6 @@
           ]
         }
       ],
-      "expo-sqlite",
       "./plugins/with-android.js"
     ],
     "experiments": {

@@ -28,7 +28,7 @@ import type {
  * (transactions, bills, payments, chat messages) are queued here first,
  * shown at once (screens overlay the pending ops on the cached answers, see
  * `overlay*` below), and sent in order when there's a connection. It lives
- * in SQLite, so nothing typed offline is lost if the app is closed.
+ * in the kv store, so nothing typed offline is lost if the app is closed.
  *
  * Creates send `clientId` = the op id, so a retry after a lost answer never
  * saves twice (the API dedupes on it). Edits send `baseUpdatedAt` +

@@ -4,6 +4,7 @@
     "modules": [
       "FtAppIconModule",
       "FtClipboardModule",
+      "FtKvModule",
       "FtLiveActivityModule",
       "FtNetworkModule",
       "FtQrModule",
@@ -22,6 +23,7 @@
     "modules": [
       "lol.u4.ft.ftnative.appupdate.FtAppUpdateModule",
       "lol.u4.ft.ftnative.clipboard.FtClipboardModule",
+      "lol.u4.ft.ftnative.kv.FtKvModule",
       "lol.u4.ft.ftnative.network.FtNetworkModule",
       "lol.u4.ft.ftnative.qr.FtQrModule",
       "lol.u4.ft.ftnative.receipts.FtReceiptsModule",

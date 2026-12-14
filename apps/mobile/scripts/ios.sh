@@ -28,6 +28,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8
+# CocoaPods and autolinking call `node`; a non-login shell may not have it.
+if ! command -v node >/dev/null && [[ -s "$HOME/.nvm/nvm.sh" ]]; then
+  export NVM_DIR="$HOME/.nvm"
+  . "$NVM_DIR/nvm.sh"
+fi
 METRO_PORT=8300
 SIM_NAME="iPhone 17 Pro"
 

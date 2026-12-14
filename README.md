@@ -57,4 +57,4 @@ Open http://localhost:3300.
 | `apps/api/src/lib/services/*` | Sessions, OTP, mail, reports, recurring job |
 | `apps/web/src/routes/*` | Pages (`index` = landing + auth, `_app/*` = logged-in app) |
 | `apps/web/src/hooks/use-<module>.ts` | Queries and mutations, one file per module; keys in `lib/query-keys.ts` |
-| `docs/implementation-plan.md` | The original plan |
+| `docs/mobile-plan.md`, `docs/optimization-plan.md` | Open work only (finished items are removed) |

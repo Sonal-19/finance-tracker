@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
-import Storage from "expo-sqlite/kv-store";
 import { create } from "zustand";
+import { kv } from "./kv";
 import { useThemeStore } from "./theme";
 
 const TOKEN_KEY = "session-token";
@@ -39,15 +39,12 @@ export const useSession = create<SessionState>((set) => ({
     const token = await SecureStore.getItemAsync(TOKEN_KEY, keychain).catch(
       () => null,
     );
-    // Async on purpose: at launch the persisted stores are still opening
-    // the kv-store, and a sync read here opens it a second time and starts
-    // a transaction inside theirs (crashes on Android).
-    const guest = !token && (await Storage.getItemAsync(GUEST_KEY)) === "1";
+    const guest = !token && (await kv.getItem(GUEST_KEY)) === "1";
     set({ token, guest });
   },
   signIn: async (token) => {
     await SecureStore.setItemAsync(TOKEN_KEY, token, keychain);
-    Storage.removeItemSync(GUEST_KEY);
+    kv.removeItemSync(GUEST_KEY);
     set({ token, guest: false });
   },
   signOut: async () => {
@@ -57,11 +54,11 @@ export const useSession = create<SessionState>((set) => ({
     set({ token: null });
   },
   startGuest: () => {
-    Storage.setItemSync(GUEST_KEY, "1");
+    kv.setItemSync(GUEST_KEY, "1");
     set({ guest: true });
   },
   leaveGuest: () => {
-    Storage.removeItemSync(GUEST_KEY);
+    kv.removeItemSync(GUEST_KEY);
     set({ guest: false });
   },
 }));

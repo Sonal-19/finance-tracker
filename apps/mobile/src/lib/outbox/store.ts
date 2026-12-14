@@ -1,9 +1,9 @@
-import Storage from "expo-sqlite/kv-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { kv } from "../kv";
 import type { Op, State } from "./types";
 
-/** `outbox.ts` starts a flush once the queue is read back from SQLite. */
+/** `outbox.ts` starts a flush once the queue is read back from the kv store. */
 let afterHydrate = () => {};
 export const onHydrated = (fn: () => void) => {
   afterHydrate = fn;
@@ -21,7 +21,7 @@ export const useOutbox = create<State>()(
     }),
     {
       name: "outbox",
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => kv),
       partialize: ({ ops, idMap }) => ({ ops, idMap }) as State,
       onRehydrateStorage: () => () => {
         useOutbox.setState({ hydrated: true });

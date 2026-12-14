@@ -2,12 +2,15 @@
 
 The root `CLAUDE.md` rules apply. Feature map; details live in the named files' comments.
 
-## Module shape (reference: `categories`; rollout in `docs/api-refactor-plan.md`)
+## Module shape (reference: `categories`)
 
 - **Schema**: one table per file `db/schema/<area>/<table>.sql.ts`, `snakeCase.table(...)`, no column-name strings (only index/constraint/enum names). Relations in `db/relations.ts` (`defineRelations`, v2). Any schema edit: `drizzle-kit generate` into a scratch dir and diff, since deploy runs `db:push --force`.
 - **Validation**: `lib/validations/<module>-validations.ts` (TypeBox schemas + `.static` types), shared bits in `_common.ts`. This is the contract; the web's zod files copy it.
 - **Service**: `lib/services/<module>-service.ts`, a class singleton. Reads use `db.query` with `where` objects; fixed-shape queries are module-level `sql.placeholder` + `.prepare("<module>_<op>")`, run with `.execute()`. Multi-step writes take `tx: TX` (or `Executor`). Expected failures `throw new AppError(status, message)`; unique violations via `unique(fn, message)`.
 - **Controller**: `controllers/<module>-controller.ts`, one line per route: validate, call the service, `ok(data, message)`. No try/catch, no db: `errorHandler` (`lib/errors.ts`) maps `AppError` to `fail()` and logs everything else as a 500.
+- **Queries**: `db.query` for one table or nested results; a prepared `select … innerJoin` for flat 1:1 lists on hot paths; per-row sums stay correlated subqueries. Helpers in `db/prepared.ts`: `p`, `anyOf(column, name)` (id lists stay prepared), `param<T>` (placeholders in insert values / `set`), `variants(build)` (one prepared statement per optional-filter shape; shape keys must not collide). Built per call on purpose: queries on `tx` (a prepared statement runs on the pool, outside the transaction), the transaction search, bulk inserts of variable length. Index only when `EXPLAIN ANALYZE` shows a seq scan.
+- **Responses**: creates/updates return `clientColumns(T)` (no `userId` / `createdAt`). Validation failures are `fail()` with status 422, `message` from the schema's `error` and `data.field` its JSON pointer; clients read only `message`.
+- **Refactors that keep the contract**: snapshot `finance_tracker`, restore into a scratch DB per run, script every route touched (reads, writes, error paths) against the old and new code and diff the bodies (timestamps masked).
 - Comments only for the why that the code can't say.
 
 - **Auth**: Bearer token (iPhone) or cookie (web). `auth-service.ts` checks sign-up / login / reset; the controller then calls `signIn` (`session-service.ts`: `startSession` sets the cookie, plus the token for the native app). Login takes email or username (`@` ⇒ email); passkeys (`passkey-service.ts`, `@passwordless-id/webauthn`) end in the same `signIn`. The user's own account is `profile-service.ts`; push devices `push-device-service.ts`. `RP_ID` is `spentowl.com` in prod, `localhost` in dev. Sign-up email code only while `SYSTEM_CONFIG.AUTH.REGISTRATION_OTP_REQUIRED` (needs SMTP in prod). Sign-up and admin creation share `createUser` (`user-service.ts`), which seeds categories/accounts/books. App requests send `x-app-platform/version/build` (`readAppInfo`), stored in `auths.details.app`. Session expiry extends at most hourly.

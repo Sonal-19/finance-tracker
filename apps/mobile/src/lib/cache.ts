@@ -1,13 +1,13 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { focusManager, QueryClient } from "@tanstack/react-query";
 import * as Application from "expo-application";
-import Storage from "expo-sqlite/kv-store";
 import { AppState, Platform } from "react-native";
+import { kv } from "./kv";
 
 const DAY = 24 * 60 * 60_000;
 
 /**
- * Same idea as the web's IndexedDB cache: every answer is kept in SQLite, so
+ * Same idea as the web's IndexedDB cache: every answer is kept in the kv store, so
  * the app opens with the last data at once (and offline) and refreshes
  * behind it. Busted per build, so a new app version never reads answers of
  * an older API shape.
@@ -19,7 +19,7 @@ export const queryClient = new QueryClient({
 });
 
 export const persister = createAsyncStoragePersister({
-  storage: Storage,
+  storage: kv,
   key: "query-cache",
   throttleTime: 1000,
 });
