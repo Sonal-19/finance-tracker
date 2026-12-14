@@ -4,6 +4,8 @@ import { p } from "$/db/prepared";
 import { type SelectUser, usersTable } from "$/db/schema";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import { normalizeEmail } from "$/lib/utils";
+import { sceneFor } from "$/lib/utils/festivals";
+import { today } from "$/lib/utils/period";
 import { resolveShortcuts } from "$/lib/utils/shortcuts";
 import type {
   Register,
@@ -72,8 +74,8 @@ class AuthService {
 
   /** The slice of SYSTEM_CONFIG the logged-out pages and app shell need. */
   publicConfig() {
-    const { AUTH, NOTICE, SHORTCUTS, THEME } =
-      systemConfigService.SYSTEM_CONFIG;
+    const config = systemConfigService.SYSTEM_CONFIG;
+    const { AUTH, NOTICE, SHORTCUTS, THEME } = config;
     return {
       registrationEnabled: AUTH.REGISTRATION_ENABLED,
       registrationOtpRequired: AUTH.REGISTRATION_OTP_REQUIRED,
@@ -83,6 +85,8 @@ class AuthService {
       shortcuts: resolveShortcuts(SHORTCUTS.DEFAULTS, null),
       /** The admin's colours (users override their own). */
       theme: THEME,
+      /** The festival scene the dashboard plays today, or null. */
+      scene: sceneFor(config, today()),
     };
   }
 

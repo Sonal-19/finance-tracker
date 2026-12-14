@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.swift_version  = '5.9'
   s.dependency 'ExpoModulesCore'
-  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security', 'Vision', 'VisionKit', 'PhotosUI', 'CoreImage', 'AudioToolbox', 'Network'
+  s.frameworks     = 'ActivityKit', 'WidgetKit', 'Security', 'Vision', 'VisionKit', 'PhotosUI', 'CoreImage', 'AudioToolbox', 'Network', 'SceneKit'
   s.libraries      = 'sqlite3' # FtKv: one-time move out of expo-sqlite
   s.weak_frameworks = 'FoundationModels'
   s.source_files   = '**/*.swift'

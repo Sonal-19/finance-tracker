@@ -2,6 +2,14 @@ import { t } from "elysia";
 import { scanAvailabilities } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
 
+/** A dashboard scene's switch and its optional days. */
+const sceneSchema = t.Object({
+  ENABLED: t.Boolean(),
+  /** "yyyy-MM-dd" or "" (open-ended) */
+  START_DATE: t.String({ pattern: "^(\\d{4}-\\d{2}-\\d{2})?$" }),
+  END_DATE: t.String({ pattern: "^(\\d{4}-\\d{2}-\\d{2})?$" }),
+});
+
 // NOTE TO FUTURE EDITORS: this schema is the admin page's write contract for
 // SYSTEM_CONFIG (db/schema/system/system-config.sql.ts). A key missing here
 // is stripped from incoming patches, so admins can't change it. Keep it in
@@ -36,6 +44,11 @@ export const UpdateSystemConfigSchema = t.Object({
       MESSAGE: t.String({ maxLength: 500 }),
     }),
   ),
+  CHRISTMAS_SCENE: t.Optional(sceneSchema),
+  NEW_YEAR_SCENE: t.Optional(sceneSchema),
+  DIWALI_SCENE: t.Optional(sceneSchema),
+  HOLI_SCENE: t.Optional(sceneSchema),
+  EID_SCENE: t.Optional(sceneSchema),
   SHORTCUTS: t.Optional(
     t.Object({
       /** action id → keys; checked with shortcutProblems before saving */

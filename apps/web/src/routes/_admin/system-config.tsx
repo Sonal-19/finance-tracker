@@ -6,6 +6,7 @@ import {
   toSystemConfigPayload,
 } from "@/_definitions/system-config.z";
 import { RequirePermission } from "@/components/admin/admin-common";
+import { SCENE_CARDS, SceneSection } from "@/components/admin/scene-sections";
 import {
   CurrencySection,
   NoticeSection,
@@ -105,6 +106,9 @@ function SystemConfigForm({ config }: { config: SystemConfigData }) {
     >
       <SignInSection form={form} />
       <NoticeSection form={form} />
+      {SCENE_CARDS.map((scene) => (
+        <SceneSection key={scene} form={form} scene={scene} />
+      ))}
       <CurrencySection form={form} />
       <ScanSection form={form} />
       <ShortcutsSection form={form} />

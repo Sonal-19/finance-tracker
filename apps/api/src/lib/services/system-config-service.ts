@@ -64,6 +64,22 @@ class SystemConfigService {
         400,
         "Set up SMTP on the server before requiring an email code",
       );
+    for (const [name, scene] of [
+      ["Christmas scene", body.CHRISTMAS_SCENE],
+      ["New Year scene", body.NEW_YEAR_SCENE],
+      ["Diwali scene", body.DIWALI_SCENE],
+      ["Holi scene", body.HOLI_SCENE],
+      ["Eid scene", body.EID_SCENE],
+    ] as const)
+      if (
+        scene?.START_DATE &&
+        scene.END_DATE &&
+        scene.START_DATE > scene.END_DATE
+      )
+        throw new AppError(
+          400,
+          `${name}: the end date is before the start date`,
+        );
     if (body.SHORTCUTS) {
       const defaults = resolveShortcuts(body.SHORTCUTS.DEFAULTS, null);
       const [problem] = Object.values(shortcutProblems(defaults));

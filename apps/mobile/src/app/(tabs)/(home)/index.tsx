@@ -30,6 +30,7 @@ import {
   useTotalBalance,
   useTransactions,
 } from "@/lib/queries";
+import { useSeasonScene } from "@/lib/season-scene";
 import { useIsGuest } from "@/lib/session";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
@@ -52,6 +53,7 @@ export default function HomeScreen() {
   const bookMenu = useBookMenu();
   const tb_bell = useToolbarIcon(unread ? "bell.badge" : "bell");
   const scanButton = useScanButton();
+  useSeasonScene();
   const refresh = async () => {
     haptic("light");
     await qc.invalidateQueries();

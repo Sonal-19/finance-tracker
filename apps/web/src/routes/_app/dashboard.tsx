@@ -22,6 +22,7 @@ import {
   BudgetAlert,
 } from "@/components/dashboard/dashboard-parts";
 import { DashboardSide } from "@/components/dashboard/dashboard-side";
+import { SeasonScene } from "@/components/season-scene";
 import { TransactionRow } from "@/components/transactions/transaction-list";
 import { Button } from "@/components/ui/button";
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
@@ -93,6 +94,7 @@ function Dashboard() {
 
   return (
     <div className="space-y-5">
+      <SeasonScene />
       <InstallCard />
       <div className="hidden justify-end gap-2 md:flex">
         <Button variant="outline" onClick={() => openNew("credit")}>

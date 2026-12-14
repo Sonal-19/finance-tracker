@@ -65,6 +65,31 @@ export const SYSTEM_CONFIG = {
     ENABLED: false,
     MESSAGE: "",
   },
+  /** Christmas scene on the dashboard (web and both apps): 3D Christmas
+   * trees rise from the bottom corners, gifts pop up between them, and
+   * after a few seconds it all sinks away, each time the dashboard opens.
+   * GET /api/auth/config sends the one scene to play today as `scene`
+   * (`sceneFor` in lib/utils/festivals.ts: when several are on, the one
+   * whose window started last wins). */
+  CHRISTMAS_SCENE: {
+    /** master switch: off = no scene, whatever the dates say */
+    ENABLED: false,
+    /** inclusive Asia/Kolkata days, "yyyy-MM-dd"; "" = open-ended */
+    START_DATE: "",
+    END_DATE: "",
+  },
+  /** The festival shows, same fields as CHRISTMAS_SCENE, about 8 seconds
+   * each time the dashboard opens. New Year: night sky, fireworks, confetti
+   * from the corners, "Happy New Year <year>". */
+  NEW_YEAR_SCENE: { ENABLED: false, START_DATE: "", END_DATE: "" },
+  /** Diwali: warm night sky, a row of diyas, flower-pot fountains and
+   * fireworks, "Happy Diwali". */
+  DIWALI_SCENE: { ENABLED: false, START_DATE: "", END_DATE: "" },
+  /** Holi: clouds of coloured powder burst over the screen, "Happy Holi". */
+  HOLI_SCENE: { ENABLED: false, START_DATE: "", END_DATE: "" },
+  /** Eid: night sky, crescent moon, twinkling stars and golden bursts,
+   * "Eid Mubarak". */
+  EID_SCENE: { ENABLED: false, START_DATE: "", END_DATE: "" },
 };
 
 export type SystemConfig = typeof SYSTEM_CONFIG;

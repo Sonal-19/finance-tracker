@@ -1,9 +1,14 @@
 {
-  "platforms": ["apple", "android"],
+  "platforms": [
+    "apple",
+    "android"
+  ],
   "apple": {
     "modules": [
       "FtAppIconModule",
+      "FtChristmasModule",
       "FtClipboardModule",
+      "FtFestivalModule",
       "FtKvModule",
       "FtLiveActivityModule",
       "FtNetworkModule",
@@ -22,7 +27,9 @@
   "android": {
     "modules": [
       "lol.u4.ft.ftnative.appupdate.FtAppUpdateModule",
+      "lol.u4.ft.ftnative.christmas.FtChristmasModule",
       "lol.u4.ft.ftnative.clipboard.FtClipboardModule",
+      "lol.u4.ft.ftnative.festival.FtFestivalModule",
       "lol.u4.ft.ftnative.kv.FtKvModule",
       "lol.u4.ft.ftnative.network.FtNetworkModule",
       "lol.u4.ft.ftnative.qr.FtQrModule",

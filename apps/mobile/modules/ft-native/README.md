@@ -6,6 +6,8 @@ file, a Kotlin file and a typed JS handle with the same function names:
 | Feature | iOS | Android | JS |
 | --- | --- | --- | --- |
 | Sounds | `ios/Sounds/` | `android/…/sounds/` | `FtSounds` |
+| Christmas scene (3D trees over the app) | `ios/Christmas/` | `android/…/christmas/` | `FtChristmas` |
+| Festival scenes (New Year, Diwali, Holi, Eid over the app) | `ios/Festival/` | `android/…/festival/` | `FtFestival` |
 | Receipts (camera, picker, OCR, crop) | `ios/Receipts/` | `android/…/receipts/` | `FtReceipts` |
 | Share (out; in on Android) | `ios/Share/` | `android/…/share/` | `FtShare` |
 | Receipt AI (Foundation Models) | `ios/Receipts/` | — | `FtReceiptAI` |

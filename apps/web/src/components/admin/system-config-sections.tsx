@@ -163,7 +163,7 @@ export const ScanSection = withForm({
                 options={
                   [
                     { value: "off", label: "Nobody" },
-                    { value: "admins", label: "Admins only" },
+                    { value: "admins", label: "Admins" },
                     { value: "everyone", label: "Everyone" },
                   ] as const
                 }
