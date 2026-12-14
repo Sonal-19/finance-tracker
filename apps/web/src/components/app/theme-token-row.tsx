@@ -59,7 +59,7 @@ export function TokenRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 rounded-xl border p-2",
+        "flex flex-wrap items-center gap-2.5 rounded-xl border p-2",
         level === "error" && "border-destructive/50",
       )}
       title={problems.map((p) => p.message).join("\n") || undefined}
@@ -76,49 +76,53 @@ export function TokenRow({
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
-      <div className="min-w-0 flex-1">
+      {/* Narrow screens: the label keeps its line and the controls wrap
+          under it, right-aligned. */}
+      <div className="min-w-0 flex-1 basis-36">
         <p className="truncate text-sm font-medium">{label}</p>
         <p className="truncate text-xs text-muted-foreground">{hint}</p>
       </div>
-      <Input
-        aria-label={`${label} hex`}
-        value={text}
-        maxLength={7}
-        spellCheck={false}
-        className="h-8 w-22 shrink-0 px-2 font-mono text-xs md:h-8"
-        aria-invalid={!normalizeHex(text)}
-        onChange={(e) => {
-          setText(e.target.value);
-          const hex = normalizeHex(e.target.value);
-          if (hex && e.target.value.replace("#", "").length === 6)
-            onChange(hex);
-        }}
-        onBlur={() => {
-          const hex = normalizeHex(text);
-          if (hex) onChange(hex);
-          else setText(color);
-        }}
-      />
-      <span
-        className={cn(
-          "tabular w-12 shrink-0 text-right text-xs font-semibold",
-          level === "ok" && "text-income",
-          level === "warn" && "text-warning",
-          level === "error" && "text-destructive",
-        )}
-      >
-        {ratio.toFixed(1)}:1
-      </span>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className={cn("size-7 shrink-0", !changed && "invisible")}
-        aria-label={`Reset ${label}`}
-        onClick={() => onChange(null)}
-      >
-        <RotateCcw className="size-3.5" />
-      </Button>
+      <div className="ml-auto flex shrink-0 items-center gap-2.5">
+        <Input
+          aria-label={`${label} hex`}
+          value={text}
+          maxLength={7}
+          spellCheck={false}
+          className="h-8 w-22 shrink-0 px-2 font-mono text-xs md:h-8"
+          aria-invalid={!normalizeHex(text)}
+          onChange={(e) => {
+            setText(e.target.value);
+            const hex = normalizeHex(e.target.value);
+            if (hex && e.target.value.replace("#", "").length === 6)
+              onChange(hex);
+          }}
+          onBlur={() => {
+            const hex = normalizeHex(text);
+            if (hex) onChange(hex);
+            else setText(color);
+          }}
+        />
+        <span
+          className={cn(
+            "tabular w-12 shrink-0 text-right text-xs font-semibold",
+            level === "ok" && "text-income",
+            level === "warn" && "text-warning",
+            level === "error" && "text-destructive",
+          )}
+        >
+          {ratio.toFixed(1)}:1
+        </span>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className={cn("size-7 shrink-0", !changed && "invisible")}
+          aria-label={`Reset ${label}`}
+          onClick={() => onChange(null)}
+        >
+          <RotateCcw className="size-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }

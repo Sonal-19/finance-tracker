@@ -37,7 +37,7 @@ export function StatCard({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-medium text-muted-foreground sm:text-sm">
+        <p className="min-w-0 line-clamp-2 text-xs font-medium break-words text-muted-foreground sm:text-sm">
           {label}
         </p>
         {icon && (

@@ -15,7 +15,7 @@ export function SectionCard({
   return (
     <section className={cn("rounded-2xl border bg-card p-4 sm:p-5", className)}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="font-semibold">{title}</h2>}
           {action}
         </div>

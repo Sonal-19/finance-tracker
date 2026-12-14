@@ -93,7 +93,7 @@ function UserDetail({ u }: { u: AdminUserDetail }) {
         <PermissionsCard key={u.permissions.join()} u={u} editable={master} />
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-2xl border bg-card p-3 sm:p-4">
             <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">

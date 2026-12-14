@@ -71,7 +71,7 @@ export function SessionItem({
       <DeviceIcon kind={s.kind} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-1.5 font-medium">
-          <span className="truncate">{s.name}</span>
+          <span className="min-w-0 break-words">{s.name}</span>
           {s.current && (
             <span className={cn(pill, "bg-income/12 text-income")}>
               This device
@@ -79,7 +79,8 @@ export function SessionItem({
           )}
         </p>
         {owner}
-        <p className="truncate text-xs text-muted-foreground">
+        {/* Wraps rather than truncates: narrow phones leave this little room. */}
+        <p className="text-xs break-words text-muted-foreground">
           {[
             s.ip,
             `signed in ${formatDate(s.createdAt)}`,

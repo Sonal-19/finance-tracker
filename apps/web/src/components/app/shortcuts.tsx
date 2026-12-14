@@ -207,62 +207,65 @@ export function ShortcutEditor({
                 (error?.id === a.id && error.message) || problems[a.id];
               return (
                 <li key={a.id} className="py-2">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm">
+                  {/* Narrow screens: the controls wrap under the label. */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="min-w-0 flex-1 basis-32 text-sm">
                       {a.label}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError(null);
-                        setRecording(isRec ? null : a.id);
-                      }}
-                      className={cn(
-                        "min-w-28 rounded-lg border px-2 py-1 text-right transition-colors hover:bg-muted",
-                        isRec && "border-primary ring-2 ring-primary/30",
-                        problem && !isRec && "border-destructive",
-                      )}
-                      aria-label={`Change shortcut for ${a.label}`}
-                    >
-                      {isRec ? (
-                        steps.length ? (
-                          <ShortcutKeys binding={steps.join(" ")} />
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setRecording(isRec ? null : a.id);
+                        }}
+                        className={cn(
+                          "min-w-28 rounded-lg border px-2 py-1 text-right transition-colors hover:bg-muted",
+                          isRec && "border-primary ring-2 ring-primary/30",
+                          problem && !isRec && "border-destructive",
+                        )}
+                        aria-label={`Change shortcut for ${a.label}`}
+                      >
+                        {isRec ? (
+                          steps.length ? (
+                            <ShortcutKeys binding={steps.join(" ")} />
+                          ) : (
+                            <span className="text-xs text-primary">
+                              Press keys…
+                            </span>
+                          )
                         ) : (
-                          <span className="text-xs text-primary">
-                            Press keys…
-                          </span>
-                        )
-                      ) : (
-                        <ShortcutKeys binding={value[a.id]} />
-                      )}
-                    </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      disabled={!value[a.id]}
-                      aria-label={`Turn off the shortcut for ${a.label}`}
-                      title="No shortcut"
-                      onClick={() => onChange({ ...value, [a.id]: "" })}
-                    >
-                      <X className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      disabled={!changed}
-                      aria-label={`Reset the shortcut for ${a.label}`}
-                      title="Reset"
-                      onClick={() => {
-                        setError(null);
-                        onChange({ ...value, [a.id]: base[a.id] });
-                      }}
-                    >
-                      <RotateCcw className="size-4" />
-                    </Button>
+                          <ShortcutKeys binding={value[a.id]} />
+                        )}
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        disabled={!value[a.id]}
+                        aria-label={`Turn off the shortcut for ${a.label}`}
+                        title="No shortcut"
+                        onClick={() => onChange({ ...value, [a.id]: "" })}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        disabled={!changed}
+                        aria-label={`Reset the shortcut for ${a.label}`}
+                        title="Reset"
+                        onClick={() => {
+                          setError(null);
+                          onChange({ ...value, [a.id]: base[a.id] });
+                        }}
+                      >
+                        <RotateCcw className="size-4" />
+                      </Button>
+                    </div>
                   </div>
                   {problem && (
                     <p className="mt-1 text-xs text-destructive">{problem}</p>

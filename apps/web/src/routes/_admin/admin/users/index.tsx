@@ -70,7 +70,7 @@ function UserList() {
         }
       />
       <SectionCard className="overflow-hidden p-0 sm:p-0">
-        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
+        <div className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
           <SearchBox
             className="flex-1"
             value={search.text}
@@ -106,8 +106,8 @@ function UserList() {
             <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
               {count(data.total)} {data.total === 1 ? "user" : "users"}
             </p>
-            {/* Phones: one card per user */}
-            <ul className="divide-y border-t md:hidden">
+            {/* Phones & tablets: one card per user */}
+            <ul className="divide-y border-t lg:hidden">
               {data.items.map((u) => (
                 <li key={u.id}>
                   <Link
@@ -136,13 +136,16 @@ function UserList() {
                 </li>
               ))}
             </ul>
-            {/* Tablet & desktop: table */}
-            <div className="hidden overflow-x-auto border-t md:block">
+            {/* Desktop: table; Email and Joined get their own columns
+                only where they fit (email sits under the name until then). */}
+            <div className="hidden overflow-x-auto border-t lg:block">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="px-5 py-2.5 font-medium">User</th>
-                    <th className="px-3 py-2.5 font-medium">Email</th>
+                    <th className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                      Email
+                    </th>
                     <th className="px-3 py-2.5 font-medium">Role</th>
                     <th className="px-3 py-2.5 text-right font-medium">
                       Devices
@@ -150,7 +153,9 @@ function UserList() {
                     <th className="px-3 py-2.5 text-right font-medium">
                       Entries
                     </th>
-                    <th className="px-3 py-2.5 font-medium">Joined</th>
+                    <th className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                      Joined
+                    </th>
                     <th className="px-5 py-2.5 font-medium">Last sign-in</th>
                   </tr>
                 </thead>
@@ -177,17 +182,18 @@ function UserList() {
                             >
                               {u.name}
                             </Link>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="max-w-44 truncate text-xs text-muted-foreground">
                               @{u.username}
+                              <span className="xl:hidden"> · {u.email}</span>
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-56 truncate px-3 py-3 text-muted-foreground">
+                      <td className="hidden max-w-56 truncate px-3 py-3 text-muted-foreground xl:table-cell">
                         {u.email}
                       </td>
                       <td className="px-3 py-3">
-                        <span className="flex gap-1">
+                        <span className="inline-flex gap-1 whitespace-nowrap">
                           <RoleBadge
                             role={u.role}
                             master={u.masterSince}
@@ -202,7 +208,7 @@ function UserList() {
                       <td className="tabular px-3 py-3 text-right">
                         {count(u.transactions)}
                       </td>
-                      <td className="tabular px-3 py-3 whitespace-nowrap">
+                      <td className="tabular hidden px-3 py-3 whitespace-nowrap xl:table-cell">
                         {formatDate(u.createdAt)}
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap text-muted-foreground">
