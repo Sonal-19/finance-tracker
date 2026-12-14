@@ -17,8 +17,7 @@ export const attachmentsController = new Elysia({
   .use(protectedUser)
   .get(
     "/",
-    async ({ user, query }) =>
-      ok(await attachmentService.list(user.id, query.transactionId)),
+    async ({ user, query }) => ok(await attachmentService.list(user.id, query)),
     { query: ListAttachmentsQuerySchema },
   )
   .post(

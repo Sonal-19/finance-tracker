@@ -1,19 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
+import { CategoryPicker } from "@/components/category-picker";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import {
-  Card,
-  EntityIcon,
-  Field,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
-import { useCreateAndPick } from "@/lib/pick-return";
 import { useBudget, useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
@@ -32,7 +25,6 @@ export default function EditBudget() {
   );
   const [amount, setAmount] = useState("");
   const [filled, setFilled] = useState(false);
-  const newCategory = useCreateAndPick("category", setCategoryId);
 
   // Filled once, during render (not in an effect), when the data is in.
   if (budgets && !filled) {
@@ -44,6 +36,12 @@ export default function EditBudget() {
   }
 
   const expense = cats.filter((x) => x.type === "debit");
+  // A category that already has a budget starts from its amount.
+  const pickCategory = (id: number | null) => {
+    setCategoryId(id);
+    const current = budgets?.categories.find((b) => b.category.id === id);
+    if (current) setAmount(fromAmount(current.amount));
+  };
   const paise = toAmount(amount);
   const saving = saveOne.isPending || saveOverall.isPending;
   const canSave = (overall || !!categoryId) && paise > 0;
@@ -96,76 +94,16 @@ export default function EditBudget() {
       {!overall ? (
         <>
           <SectionLabel>CATEGORY</SectionLabel>
-          <View style={styles.chips}>
-            {expense.map((cat) => {
-              const on = cat.id === categoryId;
-              return (
-                <Pressable
-                  key={cat.id}
-                  onPress={() => {
-                    haptic("select");
-                    setCategoryId(cat.id);
-                    const current = budgets?.categories.find(
-                      (b) => b.category.id === cat.id,
-                    );
-                    if (current) setAmount(fromAmount(current.amount));
-                  }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: on ? cat.color : c.card,
-                      borderColor: on ? "transparent" : c.border,
-                    },
-                  ]}
-                >
-                  {!on ? (
-                    <EntityIcon icon={cat.icon} color={cat.color} size={20} />
-                  ) : null}
-                  <Text
-                    style={{
-                      color: on ? "#fff" : c.foreground,
-                      fontSize: 15,
-                      fontWeight: "500",
-                    }}
-                  >
-                    {cat.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            <Pressable
-              onPress={() => {
-                haptic("tap");
-                newCategory({ type: "debit" });
-              }}
-              style={[
-                styles.chip,
-                { backgroundColor: c.card, borderColor: c.border },
-              ]}
-              accessibilityRole="button"
-            >
-              <Text
-                style={{ color: c.primary, fontSize: 15, fontWeight: "600" }}
-              >
-                + New category
-              </Text>
-            </Pressable>
-          </View>
+          {/* The add sheet's picker: the choice, a line of the most used,
+              the full searchable grid and "New category". */}
+          <CategoryPicker
+            categories={expense}
+            value={categoryId}
+            onChange={pickCategory}
+            createType="debit"
+          />
         </>
       ) : null}
     </SheetScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-});

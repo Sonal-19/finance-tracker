@@ -51,11 +51,11 @@ export const recurringController = new Elysia({
   .post(
     "/",
     async ({ user, body }) => {
-      const { posted, message } = await recurringRuleService.create(
+      const { id, posted, message } = await recurringRuleService.create(
         user.id,
         body,
       );
-      return ok({ posted }, message);
+      return ok({ id, posted }, message);
     },
     { body: CreateRuleSchema },
   )

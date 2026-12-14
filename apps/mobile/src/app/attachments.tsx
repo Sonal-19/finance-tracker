@@ -58,6 +58,8 @@ function Page({ a, w, h }: { a: Attachment; w: number; h: number }) {
 export default function AttachmentsViewer() {
   const p = useLocalSearchParams<{
     txnId?: string;
+    /** Whose files `txnId` names: a bill's or a recurring rule's. */
+    owner?: "split" | "recurring";
     start?: string;
     photo?: string;
   }>();
@@ -65,10 +67,11 @@ export default function AttachmentsViewer() {
   const txnId = single ? 0 : Number(p.txnId);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const q = useAttachments(txnId);
+  const owner = p.owner ?? "transaction";
+  const q = useAttachments(txnId, owner);
   const photos = single ? [single] : (q.data ?? []).filter(isImage);
   const [index, setIndex] = useState(Number(p.start) || 0);
-  const del = useDeleteAttachment(txnId);
+  const del = useDeleteAttachment(txnId, owner);
   const current = photos[Math.min(index, photos.length - 1)];
 
   return (
@@ -115,7 +118,7 @@ export default function AttachmentsViewer() {
                 variant="glass"
                 scheme="dark"
                 color="white"
-                onPress={() => void cropSavedPhoto(txnId, current)}
+                onPress={() => void cropSavedPhoto(txnId, current, owner)}
               />
             ) : null}
             <NativeButton

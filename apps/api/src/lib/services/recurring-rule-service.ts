@@ -119,17 +119,22 @@ class RecurringRuleService {
       reminderCadence: _c,
       ...rest
     } = body;
-    await db.insert(R).values({
-      ...rest,
-      ...reminderColumns(body),
-      accountId: check(account).id,
-      bookId: check(book).id,
-      note: body.note?.trim() || null,
-      userId,
-      nextRunDate: body.startDate,
-    });
+    const [row] = await db
+      .insert(R)
+      .values({
+        ...rest,
+        ...reminderColumns(body),
+        accountId: check(account).id,
+        bookId: check(book).id,
+        note: body.note?.trim() || null,
+        userId,
+        nextRunDate: body.startDate,
+      })
+      .returning({ id: R.id });
     const posted = await recurringService.runDue(userId);
     return {
+      /** The app attaches files to the new rule with it. */
+      id: row!.id,
       posted,
       message: posted
         ? `Recurring rule added, ${posted} past entr${posted > 1 ? "ies" : "y"} posted`

@@ -2,13 +2,16 @@ import { sql } from "drizzle-orm";
 import { index, snakeCase } from "drizzle-orm/pg-core";
 import { usersTable } from "../users/users.sql";
 import { chatMessagesTable } from "./chat-messages.sql";
+import { recurringRulesTable } from "./recurring.sql";
 import { settlementsTable } from "./settlements.sql";
+import { splitsTable } from "./splits.sql";
 import { transactionsTable } from "./transactions.sql";
 
 /**
  * A bill, receipt or screenshot kept with a transaction, the payment
- * screenshot of a settlement, or a photo / PDF sent in a chat (exactly one
- * of the three is set at upload). The file itself is
+ * screenshot of a settlement, a photo / PDF sent in a chat, a bill's own
+ * file (whoever's share holds it) or a recurring rule's (a lease, a plan);
+ * exactly one owner is set at upload. The file itself is
  * in object storage under `key` (`storageService`); this row is who owns it
  * and what it is.
  */
@@ -34,6 +37,14 @@ export const attachmentsTable = snakeCase.table(
     chatMessageId: pg
       .bigint({ mode: "number" })
       .references(() => chatMessagesTable.id, { onDelete: "set null" }),
+    /** A bill's files (not its share rows): null once the bill is gone. */
+    splitId: pg
+      .integer()
+      .references(() => splitsTable.id, { onDelete: "set null" }),
+    /** A recurring rule's files: null once the rule is deleted. */
+    recurringId: pg
+      .integer()
+      .references(() => recurringRulesTable.id, { onDelete: "set null" }),
     key: pg.text().notNull().unique(),
     fileName: pg.text().notNull(),
     /** Detected from the file's first bytes, never taken from the upload. */
@@ -50,6 +61,12 @@ export const attachmentsTable = snakeCase.table(
     index("attachments_chat_message_idx")
       .on(t.chatMessageId)
       .where(sql`${t.chatMessageId} is not null`),
+    index("attachments_split_idx")
+      .on(t.splitId)
+      .where(sql`${t.splitId} is not null`),
+    index("attachments_recurring_idx")
+      .on(t.recurringId)
+      .where(sql`${t.recurringId} is not null`),
     // `size` is in the key so a user's storage use is an index-only sum.
     index("attachments_user_idx").on(t.userId, t.size),
   ],

@@ -1,6 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
+import { AddFab } from "@/components/add-fab";
 import { Link } from "@/components/menu-link";
 import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -269,6 +270,7 @@ function SplitScreenSigned() {
           Touch and hold a person to settle up, remind or chat.
         </Text>
       </ScrollView>
+      <AddFab />
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
+import { AddFab } from "@/components/add-fab";
 import { EmptyAction } from "@/components/empty-action";
 import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -332,6 +333,7 @@ function ChatsScreenSigned() {
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
         contentContainerStyle={{ paddingBottom: 140 }}
       />
+      <AddFab />
     </>
   );
 }

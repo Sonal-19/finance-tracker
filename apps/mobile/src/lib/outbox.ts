@@ -133,7 +133,12 @@ export function queueDeleteTxn(id: number) {
       ops.filter(
         (o) =>
           targetOf(o) !== id &&
-          !(o.kind === "attach.add" && !o.settlement && o.txnId === id),
+          !(
+            o.kind === "attach.add" &&
+            !o.settlement &&
+            !o.owner &&
+            o.txnId === id
+          ),
       ),
     );
     return;
@@ -146,11 +151,15 @@ export function queueDeleteTxn(id: number) {
   push({ kind: "txn.delete", id }, "Delete an entry");
 }
 
-export const queueSplit = (body: SplitBody) =>
+/** Returns the bill's temp id (files queued for it wait for its create). */
+export function queueSplit(body: SplitBody) {
+  const tempId = newTempId();
   push(
-    { kind: "split.create", tempId: newTempId(), body },
+    { kind: "split.create", tempId, body },
     `Bill ${formatAmount(body.total)} · ${body.description}`,
   );
+  return tempId;
+}
 
 /** `screenshot`: a local photo of the payment, uploaded once it's saved. */
 export function queueSettlement(
@@ -184,12 +193,15 @@ export const queueAttachment = (
   txnId: number,
   uri: string,
   label = "Receipt photo",
+  /** A bill's file (`txnId` is the split) or a recurring rule's. */
+  owner?: "split" | "recurring",
 ) =>
   push(
     isLocalPdf(uri)
       ? {
           kind: "attach.add",
           txnId,
+          ...(owner ? { owner } : {}),
           uri,
           name: localPdfName(uri),
           type: "application/pdf",
@@ -197,6 +209,7 @@ export const queueAttachment = (
       : {
           kind: "attach.add",
           txnId,
+          ...(owner ? { owner } : {}),
           uri,
           name: "receipt.jpg",
           type: "image/jpeg",

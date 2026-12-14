@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { FtReceipts } from "../../modules/ft-native";
-import type { Attachment } from "./attachments";
+import type { Attachment, AttachOwner } from "./attachments";
 
 /**
  * Opens the crop screen (`app/crop.tsx`, the scan screen's editor and
@@ -20,6 +20,7 @@ type Request =
   | {
       kind: "saved";
       txnId: number;
+      owner?: AttachOwner;
       attachment: Attachment;
       resolve: (done: boolean) => void;
     };
@@ -49,10 +50,14 @@ export function cropLocalPhoto(uri: string) {
   });
 }
 
-export function cropSavedPhoto(txnId: number, attachment: Attachment) {
+export function cropSavedPhoto(
+  txnId: number,
+  attachment: Attachment,
+  owner?: AttachOwner,
+) {
   return new Promise<boolean>((resolve) => {
     const key = String(++seq);
-    requests.set(key, { kind: "saved", txnId, attachment, resolve });
+    requests.set(key, { kind: "saved", txnId, owner, attachment, resolve });
     router.push({ pathname: "/crop", params: { key } });
   });
 }

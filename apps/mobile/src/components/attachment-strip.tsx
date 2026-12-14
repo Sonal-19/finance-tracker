@@ -14,6 +14,7 @@ import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import {
   type Attachment,
+  type AttachOwner,
   type AttachSource,
   imageSource,
   isImage,
@@ -44,6 +45,8 @@ export type LocalPhoto = { key: string; uri: string; status?: string };
  */
 export function AttachmentStrip(props: {
   txnId?: number;
+  /** Whose files these are, for the viewer (transaction by default). */
+  owner?: AttachOwner;
   saved: Attachment[];
   local: LocalPhoto[];
   onAdd?: (source: AttachSource) => void;
@@ -77,6 +80,7 @@ export function AttachmentStrip(props: {
                 key={a.id}
                 a={a}
                 txnId={props.txnId ?? 0}
+                owner={props.owner}
                 index={images.indexOf(a)}
                 onCrop={props.onCropSaved}
                 onRemove={props.onRemoveSaved}
@@ -156,6 +160,7 @@ export function AttachmentStrip(props: {
 function SavedPhoto(props: {
   a: Attachment;
   txnId: number;
+  owner?: AttachOwner;
   index: number;
   onCrop?: (a: Attachment) => void;
   onRemove?: (a: Attachment) => void;
@@ -166,7 +171,13 @@ function SavedPhoto(props: {
     <Link
       href={{
         pathname: "/attachments",
-        params: { txnId: String(props.txnId), start: String(props.index) },
+        params: {
+          txnId: String(props.txnId),
+          start: String(props.index),
+          ...(props.owner && props.owner !== "transaction"
+            ? { owner: props.owner }
+            : {}),
+        },
       }}
       asChild
     >

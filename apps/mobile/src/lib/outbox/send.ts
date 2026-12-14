@@ -133,18 +133,25 @@ export async function send(op: Op): Promise<number | null> {
  * under its real name). */
 async function upload(
   targetId: number,
-  op: { uri: string; name: string; type: string; settlement?: true },
+  op: {
+    uri: string;
+    name: string;
+    type: string;
+    settlement?: true;
+    owner?: "split" | "recurring";
+  },
 ) {
+  const field = op.settlement
+    ? "settlementId"
+    : op.owner === "split"
+      ? "splitId"
+      : op.owner === "recurring"
+        ? "recurringId"
+        : "transactionId";
   try {
-    await uploadTo(
-      "/api/attachments",
-      op.settlement
-        ? { settlementId: String(targetId) }
-        : { transactionId: String(targetId) },
-      op,
-    );
+    await uploadTo("/api/attachments", { [field]: String(targetId) }, op);
   } catch (e) {
-    // The transaction (or payment) is gone: nothing to attach to, drop the photo.
+    // The transaction (payment, bill or rule) is gone: nothing to attach to, drop the photo.
     if (!(e instanceof ApiError && e.status === 404)) throw e;
     FtReceipts?.removeReceiptImage(op.uri);
   }

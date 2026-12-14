@@ -4,12 +4,13 @@ import { useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { AddAttachments, useFormFiles } from "@/components/add/add-attachments";
+import { GroupPicker, ME, PeoplePicker } from "@/components/bill/who-pickers";
 import { CategoryPicker } from "@/components/category-picker";
 import { NativeButton } from "@/components/native/button";
 import { DateField } from "@/components/native/date-field";
@@ -27,12 +28,12 @@ import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
 import { useCreateAndPick } from "@/lib/pick-return";
 import { useCategories, useTransaction } from "@/lib/queries";
+import { useIsGuest } from "@/lib/session";
 import { usePeople, useSplitGroups } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 
-const ME = "me";
 const keyOf = (personId: number | null) =>
   personId === null ? ME : String(personId);
 const idOf = (key: string) => (key === ME ? null : Number(key));
@@ -49,7 +50,8 @@ const METHODS: { value: SplitMethod; label: string }[] = [
  * outbox (works offline); editing or deleting needs a connection.
  * Params: `personId` / `groupId` to start with them, `id` to edit,
  * `fromTxn` to split an expense already recorded (it becomes the bill, and
- * its files move to your share).
+ * its files move to your share). Files picked here are the bill's own
+ * (`owner="split"`), queued after it.
  */
 export default function BillScreen() {
   const c = useColors();
@@ -86,6 +88,9 @@ export default function BillScreen() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const guest = useIsGuest();
+  // Files picked here: queued after the bill on Save, else dropped.
+  const files = useFormFiles("split", "Bill photo");
   const newPerson = useCreateAndPick("person", (id) =>
     setWho((w) => (w.includes(String(id)) ? w : [...w, String(id)])),
   );
@@ -157,7 +162,6 @@ export default function BillScreen() {
   const choices = groupId && group ? group.members : people;
 
   const toggle = (k: string) => {
-    haptic("select");
     setWho((w) => (w.includes(k) ? w.filter((x) => x !== k) : [...w, k]));
     if (payer === k) setPayer(ME);
   };
@@ -190,7 +194,7 @@ export default function BillScreen() {
       return;
     }
     if (!editId) {
-      queueSplit(body());
+      files.queue(queueSplit(body()));
       haptic("success");
       router.back();
       return;
@@ -206,6 +210,7 @@ export default function BillScreen() {
           editedAt: new Date().toISOString(),
         }),
       );
+      files.queue(editId);
       haptic("success");
       await Promise.all(
         ["people", "split-groups", "splits", "transactions", "chat"].map((k) =>
@@ -316,42 +321,25 @@ export default function BillScreen() {
       {groups.length && !editId ? (
         <>
           <SectionLabel>GROUP</SectionLabel>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.row}
-          >
-            {chip("none", "No group", groupId === null, () => {
-              setGroupId(null);
+          <GroupPicker
+            groups={groups}
+            value={groupId}
+            onChange={(id) => {
               setFilled(false);
-            })}
-            {groups.map((g) =>
-              chip(String(g.id), g.name, groupId === g.id, () => {
-                haptic("select");
-                setFilled(false);
-                setGroupId(g.id);
-              }),
-            )}
-          </ScrollView>
+              setGroupId(id);
+            }}
+          />
         </>
       ) : null}
 
       <SectionLabel>SPLIT BETWEEN</SectionLabel>
-      <View style={styles.chips}>
-        {chip(ME, "You", who.includes(ME), () => toggle(ME))}
-        {choices.map((x) =>
-          chip(String(x.id), x.name, who.includes(String(x.id)), () =>
-            toggle(String(x.id)),
-          ),
-        )}
-        {/* Someone new: add them without leaving the bill; they're ticked. */}
-        {groupId
-          ? null
-          : chip("new", "+ Add person", false, () => {
-              haptic("tap");
-              newPerson();
-            })}
-      </View>
+      <PeoplePicker
+        people={choices}
+        chosen={who}
+        onToggle={toggle}
+        // Someone new: add them without leaving the bill; they're ticked.
+        onAdd={groupId ? undefined : newPerson}
+      />
 
       <SectionLabel>PAID BY</SectionLabel>
       <View style={styles.chips}>
@@ -442,6 +430,18 @@ export default function BillScreen() {
         createType="debit"
       />
 
+      {guest ? null : (
+        <>
+          <SectionLabel>BILLS & RECEIPTS</SectionLabel>
+          <AddAttachments
+            editId={editId}
+            photos={files.photos}
+            setPhotos={files.setPhotos}
+            owner="split"
+          />
+        </>
+      )}
+
       {editId ? (
         <NativeButton
           wide
@@ -464,7 +464,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  row: { gap: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     paddingHorizontal: 14,

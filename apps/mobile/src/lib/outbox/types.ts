@@ -55,6 +55,9 @@ export type OpData =
        * settlement when `settlement` is set (its payment screenshot). */
       txnId: number;
       settlement?: true;
+      /** Set when the file is a bill's (`txnId` is the split, temp id until
+       * its create has gone out) or a recurring rule's. */
+      owner?: "split" | "recurring";
       /** A local file (the scanned receipt under Documents/receipts). */
       uri: string;
       name: string;

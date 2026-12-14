@@ -159,7 +159,9 @@ export default function CropScreen() {
         Alert.alert("Couldn't save the crop", error.message);
         return close();
       }
-      await qc.invalidateQueries({ queryKey: attachmentsKey(request.txnId) });
+      await qc.invalidateQueries({
+        queryKey: attachmentsKey(request.txnId, request.owner),
+      });
       void qc.invalidateQueries({ queryKey: ["transactions"] });
       settleCrop(key, true);
       haptic("success");

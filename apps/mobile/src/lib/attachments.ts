@@ -27,32 +27,57 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 export { isLocalPdf, localPdfName } from "./local-files";
 
-const fetchList = (transactionId: number) =>
-  call(api.attachments.get({ query: { transactionId } }));
+/** What files belong to: a transaction (the default), a bill or a
+ * recurring rule. Settlement screenshots and chat files go their own ways. */
+export type AttachOwner = "transaction" | "split" | "recurring";
+
+const ownerQuery = (id: number, owner: AttachOwner) =>
+  owner === "split"
+    ? { splitId: id }
+    : owner === "recurring"
+      ? { recurringId: id }
+      : { transactionId: id };
+
+const fetchList = (id: number, owner: AttachOwner = "transaction") =>
+  call(api.attachments.get({ query: ownerQuery(id, owner) }));
 export type Attachment = Awaited<ReturnType<typeof fetchList>>[number];
 
-export const attachmentsKey = (txnId: number) => ["attachments", txnId];
+/** Transactions keep their old key (`["attachments", id]`). */
+export const attachmentsKey = (
+  id: number,
+  owner: AttachOwner = "transaction",
+) =>
+  owner === "transaction" ? ["attachments", id] : ["attachments", owner, id];
 
-export const useAttachments = (txnId: number) =>
+export const useAttachments = (
+  id: number,
+  owner: AttachOwner = "transaction",
+) =>
   useQuery({
-    queryKey: attachmentsKey(txnId),
-    queryFn: () => fetchList(txnId),
-    enabled: txnId > 0 && !isGuest(),
+    queryKey: attachmentsKey(id, owner),
+    queryFn: () => fetchList(id, owner),
+    enabled: id > 0 && !isGuest(),
   });
 
 /** Photos still waiting to upload for this transaction (local files).
  * Selects the ops and filters outside the store: a selector that builds a
  * new array every time makes zustand re-render forever. */
-export function usePendingAttachments(txnId: number) {
+export function usePendingAttachments(
+  txnId: number,
+  owner: AttachOwner = "transaction",
+) {
   const ops = useOutbox((s) => s.ops);
   return useMemo(
     () =>
       ops.flatMap((o) =>
-        o.kind === "attach.add" && !o.settlement && o.txnId === txnId
+        o.kind === "attach.add" &&
+        !o.settlement &&
+        (o.owner ?? "transaction") === owner &&
+        o.txnId === txnId
           ? [{ opId: o.opId, uri: o.uri, status: o.status }]
           : [],
       ),
-    [ops, txnId],
+    [ops, txnId, owner],
   );
 }
 
@@ -89,13 +114,16 @@ export async function openFile(a: Attachment) {
   }
 }
 
-export function useDeleteAttachment(txnId: number) {
+export function useDeleteAttachment(
+  txnId: number,
+  owner: AttachOwner = "transaction",
+) {
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: (id: number) => call(api.attachments({ id }).delete()),
     onSuccess: () => {
       haptic("success");
-      void qc.invalidateQueries({ queryKey: attachmentsKey(txnId) });
+      void qc.invalidateQueries({ queryKey: attachmentsKey(txnId, owner) });
       void qc.invalidateQueries({ queryKey: ["transactions"] });
     },
     onError: (e: Error) => {

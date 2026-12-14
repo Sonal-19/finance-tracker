@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { AddAttachments, useFormFiles } from "@/components/add/add-attachments";
 import { CategoryPicker } from "@/components/category-picker";
 import { Footnote, OptionalDateRow, TextRow } from "@/components/form-rows";
 import { DateField } from "@/components/native/date-field";
@@ -85,6 +86,8 @@ export default function RecurringEditSheet() {
   const [time, setTime] = useState("09:00");
   const [cadence, setCadence] = useState<"daily" | "once">("once");
   const [filled, setFilled] = useState(false);
+  // The rule's own files (a lease, a plan): queued once it's saved.
+  const files = useFormFiles("recurring", "Document");
 
   // Filled once, during render (not in an effect), when the rule is in.
   if (rule && !filled) {
@@ -166,7 +169,13 @@ export default function RecurringEditSheet() {
             ...filing,
             ...reminderFields,
           },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: (data) => {
+          const ruleId = id || (data && "id" in data ? (data.id as number) : 0);
+          if (ruleId) files.queue(ruleId);
+          router.back();
+        },
+      },
     );
   };
 
@@ -321,6 +330,14 @@ export default function RecurringEditSheet() {
           editable={!copy}
         />
       </Card>
+
+      <SectionLabel>BILLS & DOCUMENTS</SectionLabel>
+      <AddAttachments
+        editId={id}
+        photos={files.photos}
+        setPhotos={files.setPhotos}
+        owner="recurring"
+      />
 
       <SectionLabel>REMIND ME</SectionLabel>
       <Card>

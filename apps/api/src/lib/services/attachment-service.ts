@@ -7,12 +7,16 @@ import {
   type SelectAttachment,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
-import type { UploadAttachment } from "$/lib/validations/attachment-validations";
+import type {
+  ListAttachmentsQuery,
+  UploadAttachment,
+} from "$/lib/validations/attachment-validations";
 import { roomQuery } from "./chat/queries";
 import { roomMembers } from "./chat-service";
 import { storageService } from "./storage-service";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** Also the limit for a bill and for a recurring rule. */
 const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
 /** A settlement keeps one payment screenshot. */
 const MAX_ATTACHMENTS_PER_SETTLEMENT = 1;
@@ -112,6 +116,46 @@ const listQuery = db.query.attachmentsTable
   })
   .prepare("attachment_list");
 
+const splitListQuery = db.query.attachmentsTable
+  .findMany({
+    where: { userId: p("userId"), splitId: p("splitId") },
+    orderBy: { id: "asc" },
+  })
+  .prepare("attachment_split_list");
+
+const recurringListQuery = db.query.attachmentsTable
+  .findMany({
+    where: { userId: p("userId"), recurringId: p("recurringId") },
+    orderBy: { id: "asc" },
+  })
+  .prepare("attachment_recurring_list");
+
+const ownedSplitQuery = db.query.splitsTable
+  .findFirst({
+    where: { id: p("id"), userId: p("userId") },
+    columns: { id: true },
+  })
+  .prepare("attachment_owned_split");
+
+const splitCountQuery = db
+  .select({ n: sql<number>`count(*)::int` })
+  .from(A)
+  .where(eq(A.splitId, p("splitId")))
+  .prepare("attachment_split_count");
+
+const ownedRecurringQuery = db.query.recurringRulesTable
+  .findFirst({
+    where: { id: p("id"), userId: p("userId") },
+    columns: { id: true },
+  })
+  .prepare("attachment_owned_recurring");
+
+const recurringCountQuery = db
+  .select({ n: sql<number>`count(*)::int` })
+  .from(A)
+  .where(eq(A.recurringId, p("recurringId")))
+  .prepare("attachment_recurring_count");
+
 const ownedTransactionQuery = db.query.transactionsTable
   .findFirst({
     where: { id: p("id"), userId: p("userId") },
@@ -182,6 +226,8 @@ const orphansQuery = db
       isNull(A.transactionId),
       isNull(A.settlementId),
       isNull(A.chatMessageId),
+      isNull(A.splitId),
+      isNull(A.recurringId),
     ),
   )
   .limit(500)
@@ -253,15 +299,58 @@ async function removeRows(rows: { id: number; key: string }[]) {
 class AttachmentService {
   #sweepTimer: ReturnType<typeof setInterval> | undefined;
 
-  async list(userId: number, transactionId: number) {
-    const rows = await listQuery.execute({ userId, transactionId });
+  /** One owner's files: a transaction, a bill or a recurring rule. */
+  async list(userId: number, q: ListAttachmentsQuery) {
+    const owners = [q.transactionId, q.splitId, q.recurringId].filter(Boolean);
+    if (owners.length !== 1)
+      throw new AppError(400, "Ask for one transaction, bill or rule's files");
+    const rows = q.splitId
+      ? await splitListQuery.execute({ userId, splitId: q.splitId })
+      : q.recurringId
+        ? await recurringListQuery.execute({
+            userId,
+            recurringId: q.recurringId,
+          })
+        : await listQuery.execute({ userId, transactionId: q.transactionId });
     return rows.map(serialize);
   }
 
-  /** What an upload is for: the user's transaction or settlement. */
+  /** What an upload is for: the user's transaction, settlement, bill or
+   * recurring rule. */
   async #target(userId: number, body: UploadAttachment) {
-    if (!body.transactionId === !body.settlementId)
+    const owners = [
+      body.transactionId,
+      body.settlementId,
+      body.splitId,
+      body.recurringId,
+    ].filter(Boolean);
+    if (owners.length !== 1)
       throw new AppError(400, "Attach the file to a transaction or a payment");
+    if (body.splitId) {
+      const row = await ownedSplitQuery.execute({ id: body.splitId, userId });
+      if (!row) throw new AppError(404, "Bill not found");
+      return {
+        columns: { splitId: row.id },
+        folder: `b${row.id}`,
+        count: () => splitCountQuery.execute({ splitId: row.id }),
+        max: MAX_ATTACHMENTS_PER_TRANSACTION,
+        tooMany: `A bill can have up to ${MAX_ATTACHMENTS_PER_TRANSACTION} files`,
+      };
+    }
+    if (body.recurringId) {
+      const row = await ownedRecurringQuery.execute({
+        id: body.recurringId,
+        userId,
+      });
+      if (!row) throw new AppError(404, "Recurring rule not found");
+      return {
+        columns: { recurringId: row.id },
+        folder: `r${row.id}`,
+        count: () => recurringCountQuery.execute({ recurringId: row.id }),
+        max: MAX_ATTACHMENTS_PER_TRANSACTION,
+        tooMany: `A recurring rule can have up to ${MAX_ATTACHMENTS_PER_TRANSACTION} files`,
+      };
+    }
     if (body.settlementId) {
       const row = await ownedSettlementQuery.execute({
         id: body.settlementId,
@@ -338,11 +427,20 @@ class AttachmentService {
     throw new AppError(404, "File not found");
   }
 
+  /** The user's own image on a transaction, bill or rule, with the
+   * storage folder its replacement goes in. */
   async #ownedImage(userId: number, id: number) {
     const row = await ownedQuery.execute({ id, userId });
-    if (!row?.transactionId || !row.contentType.startsWith("image/"))
+    const folder = row?.transactionId
+      ? row.transactionId
+      : row?.splitId
+        ? `b${row.splitId}`
+        : row?.recurringId
+          ? `r${row.recurringId}`
+          : null;
+    if (!row || folder === null || !row.contentType.startsWith("image/"))
       throw new AppError(404, "Image not found");
-    return row as typeof row & { transactionId: number };
+    return { ...row, folder };
   }
 
   /** The file itself (a redirect to a short-lived signed URL on R2). */
@@ -381,7 +479,7 @@ class AttachmentService {
     if (used - row.size + data.length > USER_STORAGE_QUOTA_BYTES)
       throw new AppError(413, STORAGE_FULL);
 
-    const key = newAttachmentKey(userId, row.transactionId, type);
+    const key = newAttachmentKey(userId, row.folder, type);
     const fileName = cleanFileName(row.fileName, type);
     await storageService.put(key, data, { contentType: type, fileName });
     const [updated] = await db
@@ -502,7 +600,7 @@ class AttachmentService {
   }
 
   /**
-   * Removes files whose transaction (or settlement) was deleted. Transactions are deleted from
+   * Removes files whose transaction (settlement, message, bill or rule) was deleted. Transactions are deleted from
    * many places (directly, with a split, with a recurring cleanup), so instead
    * of hooking each one the foreign key nulls `transaction_id` and this
    * collects what is left.
