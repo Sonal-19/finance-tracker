@@ -70,7 +70,7 @@ const ANDROID_CERT_SHA256 = (
 ).split(",");
 
 export const ANDROID_ORIGINS = ANDROID_CERT_SHA256.map(
-  (hex) =>
+  (hex: string) =>
     `android:apk-key-hash:${Buffer.from(hex.replaceAll(":", ""), "hex").toString("base64url")}`,
 );
 
