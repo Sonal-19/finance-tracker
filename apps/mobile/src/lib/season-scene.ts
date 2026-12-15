@@ -12,7 +12,7 @@ import { api, call } from "./api";
  * admin has one on, it plays each time Home comes into view (a tab switch
  * back, a return from the background). The server picks one a day
  * (`scene`, from `sceneFor` in `$/lib/utils/festivals`).
- * - Christmas: 3D trees and gifts (`FtChristmas`: SceneKit on iPhone, a
+ * - Christmas: 3D trees, gifts, snow and Santa (`FtChristmas`: SceneKit on iPhone, a
  *   small 3D renderer on Android).
  * - New Year, Diwali, Holi, Eid: the festival show (`FtFestival`: a SwiftUI
  *   Canvas on iPhone, a Canvas View on Android).

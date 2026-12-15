@@ -4,18 +4,30 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   buildKit,
-  flakeTexture,
   GIFT_IN,
   GIFT_IN_FOR,
   GIFT_STEP,
   OUT,
   rand,
-  SNOW,
   TREE_IN,
   TREE_IN_FOR,
 } from "./models";
+import {
+  buildSanta,
+  G_ARM,
+  G_DEER1,
+  G_DEER2,
+  G_SANTA,
+  santaPose,
+  santaScale,
+} from "./santa";
+import { makeSnow } from "./snow";
+import { playChristmasTune } from "./sound";
 
 export type SceneHandle = { stop(): void };
+
+/** Santa's sleigh flies at this depth. */
+const SANTA_Z = -2;
 
 // Easing.
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -85,6 +97,8 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     onDone?.();
     return { stop() {} };
   }
+  // Only once it can really draw, so there's never music over nothing.
+  const tune = playChristmasTune();
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -108,7 +122,11 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   camera.position.set(0, 0, 34);
 
   const kit = buildKit();
-  const flake = flakeTexture();
+  const santa = buildSanta((x) => {
+    if (x instanceof THREE.BufferGeometry) kit.geometries.push(x);
+    else kit.materials.push(x);
+    return x;
+  });
   const treeBox = new THREE.Box3().setFromObject(
     kit.trees[0] as THREE.Object3D,
   );
@@ -117,25 +135,12 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   const treeHalfW = (treeBox.max.x - treeBox.min.x) / 2;
   const giftBottoms = kit.gifts.map(bottomOf);
 
-  // A light snow over the whole scene.
-  const snowGeo = new THREE.BufferGeometry();
-  const snowPos = new Float32Array(SNOW * 3);
-  const snowVel = new Float32Array(SNOW);
-  const snowAttr = new THREE.BufferAttribute(snowPos, 3);
-  snowGeo.setAttribute("position", snowAttr);
-  const snowMat = new THREE.PointsMaterial({
-    // Icy blue rather than white, so it still shows on the white page.
-    color: 0xc7dcf5,
-    size: 0.3,
-    map: flake,
-    transparent: true,
-    depthWrite: false,
-    opacity: 0,
-    sizeAttenuation: true,
-  });
-  scene.add(new THREE.Points(snowGeo, snowMat));
-
   const actors: Actor[] = [];
+  const team = santa.root;
+  team.rotation.order = "YXZ";
+  team.visible = false;
+  scene.add(team);
+  let santaView = { w: 10, h: 10, s: 1 };
   let halfW = 10;
   let halfH = 10;
   /** Half the view's height and width at depth z. */
@@ -215,6 +220,11 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
       });
       scene.add(obj);
     }
+
+    // Santa's team, sized to the view at its depth.
+    const sv = at(SANTA_Z);
+    santaView = { w: sv.w, h: sv.h, s: santaScale(sv.w, sv.h) };
+    team.scale.setScalar(santaView.s);
   };
 
   const resize = () => {
@@ -233,12 +243,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   resize();
   window.addEventListener("resize", resize);
 
-  for (let i = 0; i < SNOW; i++) {
-    snowPos[i * 3] = rand(-halfW * 1.3, halfW * 1.3);
-    snowPos[i * 3 + 1] = rand(-halfH, halfH * 1.4);
-    snowPos[i * 3 + 2] = rand(-14, 10);
-    snowVel[i] = rand(1, 2.4);
-  }
+  const snow = makeSnow(scene, camera.position.z, halfW, halfH);
 
   const clock = new THREE.Clock();
   let t = 0;
@@ -250,12 +255,11 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     finished = true;
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", resize);
+    tune.stop();
     for (const a of actors) scene.remove(a.obj);
     for (const g of kit.geometries) g.dispose();
     for (const m of kit.materials) m.dispose();
-    snowGeo.dispose();
-    snowMat.dispose();
-    flake.dispose();
+    snow.dispose();
     env.dispose();
     pmrem.dispose();
     renderer.dispose();
@@ -302,16 +306,30 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
       m.emissiveIntensity = 1.1 + Math.sin(t * 5 + i * 1.7) * 0.9;
     });
 
-    // Snow comes in with the trees and goes with them.
-    const snowOn = Math.min(clamp01(t / 1.2), 1 - clamp01((t - OUT) / 1.2));
-    snowMat.opacity = 0.8 * snowOn;
-    for (let i = 0; i < SNOW; i++) {
-      const y = i * 3 + 1;
-      snowPos[y] = (snowPos[y] ?? 0) - (snowVel[i] ?? 1) * (1 / 60);
-      snowPos[i * 3] = (snowPos[i * 3] ?? 0) + Math.sin(t * 0.8 + i) * 0.005;
-      if ((snowPos[y] ?? 0) < -halfH * 1.3) snowPos[y] = halfH * 1.3;
+    // Santa flies across, slows over the middle and waves.
+    {
+      const p = santaPose(t, santaView.w, santaView.h, santaView.s);
+      const g = santa.groups;
+      team.visible = p.visible;
+      team.position.set(p.x, p.y, SANTA_Z);
+      team.rotation.set(0, p.yaw, p.pitch);
+      (g[G_SANTA] as THREE.Object3D).rotation.y = p.santaYaw;
+      (g[G_ARM] as THREE.Object3D).rotation.z = p.arm;
+      // The reindeer gallop through the air, out of step.
+      [G_DEER2, G_DEER1].forEach((d, i) => {
+        const o = g[d] as THREE.Object3D;
+        o.position.y = (i ? 0.5 : 0.3) + Math.sin(t * 7 + i * 1.6) * 0.05;
+        o.rotation.z = Math.sin(t * 7 + i * 1.6 + 0.8) * 0.07;
+      });
     }
-    snowAttr.needsUpdate = true;
+
+    // Snow comes in with the trees and goes with them; it drifts and
+    // sways on the way down.
+    snow.update(t, Math.min(clamp01(t / 1), 1 - clamp01((t - OUT) / 1.4)), {
+      camZ: camera.position.z,
+      w: halfW,
+      h: halfH,
+    });
 
     renderer.render(scene, camera);
 
@@ -325,6 +343,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
 
   return {
     stop() {
+      tune.stop();
       canvas.style.opacity = "0";
       setTimeout(cleanup, 450);
     },

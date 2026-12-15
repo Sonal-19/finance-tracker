@@ -15,7 +15,7 @@ const SCENES: Record<
 > = {
   christmas: {
     title: "Christmas scene",
-    hint: "3D Christmas trees rise from the bottom corners and gifts pop up between them.",
+    hint: "3D Christmas trees rise from the bottom corners, gifts pop up between them, snow falls and Santa flies across in his sleigh to wave.",
     preview: () => playChristmasScene(true),
   },
   new_year: {

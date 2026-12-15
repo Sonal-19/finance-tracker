@@ -2,11 +2,14 @@
  * Christmas scene (System Config → Christmas Scene): two real 3D Christmas
  * trees rise from the bottom corners of the dashboard, one on each side,
  * wrapped gifts pop up between them, everything idles for a few seconds
- * (the trees turn and rock, the fairy lights twinkle, a little snow), then
- * it all sinks back down out of sight. A transparent WebGL canvas over the
- * page that never takes a click; it removes itself when the scene is over.
+ * (the trees turn and rock, the fairy lights twinkle), then it all sinks
+ * back down out of sight. Snow falls the whole time (crystal flakes in three
+ * depths, snow.ts), and Santa flies across in his sleigh, pulled by two
+ * reindeer, stopping over the middle to wave (santa.ts). A transparent
+ * WebGL canvas over the page that never takes a click; it removes itself
+ * when the scene is over. Its tune plays with it (sound.ts).
  *
- * These are its models (trees, gifts, snow); `scene.ts` plays the timeline.
+ * These are its trees and gifts; `scene.ts` plays the timeline.
  * The apps (ft-native `Christmas/ChristmasSceneKit.swift`, `christmas/
  * ChristmasSceneKit.kt`) play the same timeline. Loaded with `import()` only on the days it's on,
  * so three.js never weighs on an ordinary dashboard visit.
@@ -25,7 +28,6 @@ export const GIFT_STEP = 0.16;
 export const GIFT_IN_FOR = 0.75;
 /** Everything goes back down from here (gone about 1.5 s later). */
 export const OUT = 7.4;
-export const SNOW = 160;
 
 export const GIFT_COLORS: [number, number][] = [
   // box, ribbon
@@ -350,22 +352,4 @@ export function buildKit(): Kit {
   const trees = [makeTree(true), makeTree(false)];
   const gifts = GIFT_COLORS.map(([b, r], i) => makeGift(b, r, i % 3 === 2));
   return { geometries, materials, trees, gifts, bulbs };
-}
-
-/** A soft round dot for snowflakes. */
-export function flakeTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d");
-  if (x) {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.45, "rgba(255,255,255,0.85)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }

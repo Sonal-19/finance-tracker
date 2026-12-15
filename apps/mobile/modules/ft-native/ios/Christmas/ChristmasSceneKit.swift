@@ -5,8 +5,10 @@ import UIKit
  Christmas scene (System Config → Christmas Scene): two real 3D Christmas
  trees rise from the bottom corners of Home, one on each side, wrapped
  gifts pop up between them, everything idles for a few seconds (the trees
- turn and rock, the fairy lights twinkle, a little snow), then it all sinks
- back down out of sight. SceneKit with physically based materials (metal
+ turn and rock, the fairy lights twinkle), then it all sinks back down out
+ of sight. Snow crystals fall the whole time, and Santa flies across in his
+ sleigh pulled by two reindeer, stopping over the middle to wave
+ (SantaKit.swift). SceneKit with physically based materials (metal
  ornaments, glossy wrapping, glowing lights) in a transparent pass-through
  window above the app; touches go straight through. The window exists only
  while the scene plays.
@@ -65,11 +67,13 @@ enum ChristmasSceneKit {
     window = w
     view = v
     playing = r
+    ChristmasTune.play()
   }
 
   /** Fades it out early: Home left or the app went to the background. */
   static func stop() {
     guard let v = view else { return }
+    ChristmasTune.stop()
     playing?.onDone = nil
     UIView.animate(withDuration: 0.45, animations: { v.alpha = 0 }) { _ in
       finish()
@@ -77,6 +81,7 @@ enum ChristmasSceneKit {
   }
 
   private static func finish() {
+    ChristmasTune.stop()
     view?.delegate = nil
     view?.scene = nil
     view?.removeFromSuperview()
@@ -152,6 +157,9 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
   private var bulbs: [SCNMaterial] = []
   private var actors: [Actor] = []
   private let snow = SCNParticleSystem()
+  private let santa = SantaTeam()
+  /** Santa's sleigh flies at this depth. */
+  private let santaZ = -2.0
   private var start: TimeInterval?
   private var done = false
   private let halfW: Double
@@ -215,6 +223,7 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     buildKit()
     setUpSnow()
     layOut()
+    scene.rootNode.addChildNode(santa.root)
   }
 
   /** A soft sky-to-ground gradient for reflections on the metal. */
@@ -229,37 +238,77 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     }
   }
 
+  /** A six-armed snow crystal with a soft glow, edged in a faint blue so it
+   still shows over a white screen. */
   private static func flake() -> UIImage {
-    let s = CGSize(width: 32, height: 32)
+    let s = CGSize(width: 64, height: 64)
     return UIGraphicsImageRenderer(size: s).image { ctx in
-      let colors = [UIColor.white.cgColor, UIColor.white.withAlphaComponent(0.85).cgColor,
+      let c = ctx.cgContext
+      let colors = [UIColor.white.withAlphaComponent(0.9).cgColor,
+                    UIColor.white.withAlphaComponent(0.35).cgColor,
                     UIColor.white.withAlphaComponent(0).cgColor]
       let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray,
-                         locations: [0, 0.45, 1])!
-      ctx.cgContext.drawRadialGradient(g, startCenter: CGPoint(x: 16, y: 16), startRadius: 0,
-                                       endCenter: CGPoint(x: 16, y: 16), endRadius: 16, options: [])
+                         locations: [0, 0.3, 1])!
+      c.drawRadialGradient(g, startCenter: CGPoint(x: 32, y: 32), startRadius: 0,
+                           endCenter: CGPoint(x: 32, y: 32), endRadius: 32, options: [])
+      c.translateBy(x: 32, y: 32)
+      c.setLineCap(.round)
+      func arms(_ width: CGFloat, _ color: UIColor) {
+        c.setStrokeColor(color.cgColor)
+        c.setLineWidth(width)
+        for i in 0..<6 {
+          c.saveGState()
+          c.rotate(by: CGFloat(i) * .pi / 3)
+          c.move(to: .zero)
+          c.addLine(to: CGPoint(x: 0, y: -25))
+          // Two pairs of branches on each arm.
+          for (at, len) in [(10.0, 7.0), (17.0, 5.0)] {
+            c.move(to: CGPoint(x: 0, y: -at))
+            c.addLine(to: CGPoint(x: -len, y: -at - len))
+            c.move(to: CGPoint(x: 0, y: -at))
+            c.addLine(to: CGPoint(x: len, y: -at - len))
+          }
+          c.strokePath()
+          c.restoreGState()
+        }
+      }
+      arms(4.5, UIColor(red: 110 / 255, green: 145 / 255, blue: 190 / 255, alpha: 0.55))
+      arms(2.5, .white)
+      c.setFillColor(UIColor.white.cgColor)
+      c.fillEllipse(in: CGRect(x: -3.5, y: -3.5, width: 7, height: 7))
     }
   }
 
+  /** Flakes are born all over the view (so it snows at once, top to
+   bottom), fade in and out over their short lives, sway and spin. */
   private func setUpSnow() {
     snow.particleImage = Self.flake()
     snow.birthRate = 0
-    snow.particleLifeSpan = 9
-    snow.particleSize = 0.07
-    snow.particleSizeVariation = 0.03
-    snow.particleColor = color(0xc7dcf5).withAlphaComponent(0.85)
-    snow.particleVelocity = 2
-    snow.particleVelocityVariation = 0.8
+    snow.birthLocation = .volume
+    snow.particleLifeSpan = 4.5
+    snow.particleLifeSpanVariation = 1.5
+    snow.particleSize = 0.16
+    snow.particleSizeVariation = 0.1
+    snow.particleColor = color(0xd6e6f8)
+    snow.particleVelocity = 2.2
+    snow.particleVelocityVariation = 0.9
     snow.emittingDirection = SCNVector3(0, -1, 0)
-    snow.spreadingAngle = 12
-    snow.acceleration = SCNVector3(0.15, 0, 0)
+    snow.spreadingAngle = 14
+    snow.acceleration = SCNVector3(0.25, 0, 0)
+    snow.particleAngleVariation = 180
+    snow.particleAngularVelocity = 30
+    snow.particleAngularVelocityVariation = 80
     snow.blendMode = .alpha
     snow.isAffectedByGravity = false
     snow.isLightingEnabled = false
-    let plane = SCNBox(width: CGFloat(halfW * 2.6), height: 0.1, length: 24, chamferRadius: 0)
-    snow.emitterShape = plane
+    let fade = CAKeyframeAnimation()
+    fade.values = [0, 0.95, 0.95, 0]
+    fade.keyTimes = [0, 0.15, 0.8, 1]
+    snow.propertyControllers = [.opacity: SCNParticlePropertyController(animation: fade)]
+    let volume = SCNBox(width: CGFloat(halfW * 2.6), height: CGFloat(halfH * 2.5), length: 24, chamferRadius: 0)
+    snow.emitterShape = volume
     let emitter = SCNNode()
-    emitter.position = SCNVector3(0, Float(halfH * 1.15), -2)
+    emitter.position = SCNVector3(0, Float(halfH * 0.1), -2)
     emitter.addParticleSystem(snow)
     scene.rootNode.addChildNode(emitter)
   }
@@ -613,9 +662,13 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
       m.emission.intensity = CGFloat(1.1 + sin(t * 5 + Double(i) * 1.7) * 0.9)
     }
 
+    // Santa flies across, slows over the middle and waves.
+    let sv = view(at: santaZ)
+    santa.update(t: t, w: sv.w, h: sv.h, s: SantaTeam.scale(w: sv.w, h: sv.h), z: santaZ)
+
     // Snow comes in with the trees and goes with them.
-    let snowOn = min(clamp01(t / 1.2), 1 - clamp01((t - outAt) / 1.2))
-    snow.birthRate = CGFloat(22 * snowOn)
+    let snowOn = min(clamp01(t / 1), 1 - clamp01((t - outAt) / 1))
+    snow.birthRate = CGFloat((small ? 55 : 80) * snowOn)
 
     if actors.allSatisfy({ t > $0.outAt + $0.outFor }) {
       done = true
