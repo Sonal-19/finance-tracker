@@ -30,7 +30,8 @@ import kotlin.random.Random
  * Christmas scene (System Config → Christmas Scene): two 3D Christmas
  * trees rise from the bottom corners of Home, one on each side, wrapped
  * gifts pop up between them, everything idles for a few seconds (the trees
- * turn and rock, the fairy lights twinkle, a little snow), then it all
+ * turn and rock, the fairy lights twinkle, snow crystals fall and Santa
+ * flies across in his sleigh to wave: SantaKit.kt), then it all
  * sinks back down out of sight. A small real-time 3D
  * renderer on a hardware View over the activity's decor view (so over the
  * tab bar too): meshes are turned, lit (key + rim light, specular on the
@@ -58,17 +59,20 @@ object ChristmasSceneKit {
     v.alpha = 0f
     v.animate().alpha(1f).setDuration(500).start()
     view = v
+    ChristmasTune.play(activity)
   }
 
   /** Fades it out early: Home left or the app went to the background. */
   fun stop() {
     val v = view ?: return
+    ChristmasTune.stop()
     v.onDone = null
     v.animate().alpha(0f).setDuration(450).withEndAction { remove(v) }.start()
   }
 
   private fun remove(v: TreeView) {
     v.halt()
+    if (view === v) ChristmasTune.stop()
     (v.parent as? ViewGroup)?.removeView(v)
     if (view === v) view = null
   }
@@ -459,8 +463,9 @@ private class TreeView(ctx: Context) : View(ctx) {
   private val order = LongArray(maxT + maxS)
   private val batch = ShortArray(maxT * 3)
 
-  private val snowN = 110
-  private val snow = FloatArray(snowN * 4) // x, y, z, speed
+  private val snowN = 230
+  private val snow = FloatArray(snowN * 6) // x, y, z, speed, size, spin phase
+  private val santa = SantaTeam()
 
   private var started = 0L
   private var last = 0L
@@ -489,10 +494,15 @@ private class TreeView(ctx: Context) : View(ctx) {
     halfW = halfH * w / max(h, 1)
     focal = (h / 2f) / tanHalf
     for (i in 0 until snowN) {
-      snow[i * 4] = rnd(-halfW * 1.3f, halfW * 1.3f)
-      snow[i * 4 + 1] = rnd(-halfH, halfH * 2.2f)
-      snow[i * 4 + 2] = rnd(-14f, 10f)
-      snow[i * 4 + 3] = rnd(1.2f, 3f)
+      val z = rnd(-14f, 12f)
+      val k = (camZ - z) / camZ
+      snow[i * 6] = rnd(-halfW * 1.2f, halfW * 1.2f) * k
+      snow[i * 6 + 1] = rnd(-halfH, halfH * 1.3f) * k
+      snow[i * 6 + 2] = z
+      snow[i * 6 + 3] = rnd(1.4f, 3f)
+      // Mostly small flakes, a few big ones near the camera.
+      snow[i * 6 + 4] = if (z > 6f) rnd(0.22f, 0.32f) else rnd(0.1f, 0.2f)
+      snow[i * 6 + 5] = rnd(0f, 360f)
     }
     layOut()
   }
@@ -571,18 +581,26 @@ private class TreeView(ctx: Context) : View(ctx) {
     }
 
     // Snow comes in with the trees and goes with them.
-    val snowOn = min(clamp01(t / 1.2f), 1f - clamp01((t - OUT) / 1.2f))
+    val snowOn = min(clamp01(t / 1f), 1f - clamp01((t - OUT) / 1.4f))
     for (i in 0 until snowN) {
-      snow[i * 4 + 1] -= snow[i * 4 + 3] * dt
-      snow[i * 4] += sin(t * 0.8f + i) * 0.3f * dt
-      if (snow[i * 4 + 1] < -halfH * 1.3f) snow[i * 4 + 1] = halfH * 1.3f
+      val k = (camZ - snow[i * 6 + 2]) / camZ
+      snow[i * 6 + 1] -= snow[i * 6 + 3] * dt
+      snow[i * 6] += (sin(t * 1.1f + i * 0.7f) * 0.6f + 0.25f) * dt
+      if (snow[i * 6 + 1] < -halfH * 1.15f * k) {
+        snow[i * 6 + 1] = halfH * 1.15f * k
+        snow[i * 6] = rnd(-halfW * 1.2f, halfW * 1.2f) * k
+      }
     }
 
-    drawSnow(canvas, snowOn, far = true)
+    drawSnow(canvas, snowOn, t, far = true)
+    // Santa flies across behind the trees, slows over the middle and waves.
+    val sk = (camZ - SANTA_Z) / camZ
+    val sw = halfW * sk; val sh = halfH * sk
+    santa.draw(canvas, t, sw, sh, SantaTeam.scale(sw, sh), SANTA_Z, camZ, focal)
     // Trees (z 0) behind the gifts (z 3).
     for (a in actors) if (a.visible && a.model.tree) drawPiece(canvas, a, t)
     for (a in actors) if (a.visible && !a.model.tree) drawPiece(canvas, a, t)
-    drawSnow(canvas, snowOn, far = false)
+    drawSnow(canvas, snowOn, t, far = false)
 
     if (actors.isNotEmpty() && actors.all { t > it.outAt + it.outFor }) {
       running = false
@@ -592,20 +610,24 @@ private class TreeView(ctx: Context) : View(ctx) {
     }
   }
 
-  private fun drawSnow(canvas: Canvas, on: Float, far: Boolean) {
+  private fun drawSnow(canvas: Canvas, on: Float, t: Float, far: Boolean) {
     if (on <= 0f) return
-    spritePaint.alpha = (on * 0.85f * 255).toInt()
+    spritePaint.alpha = (on * 0.95f * 255).toInt()
     val cx = width / 2f; val cy = height / 2f
     val bmp = bitmaps[BMP_SNOW]
     for (i in 0 until snowN) {
-      val z = snow[i * 4 + 2]
+      val z = snow[i * 6 + 2]
       if ((z < 0f) != far) continue
       val d = camZ - z
-      val px = cx + snow[i * 4] * focal / d
-      val py = cy - snow[i * 4 + 1] * focal / d
-      val r = 0.09f * focal / d
+      val px = cx + snow[i * 6] * focal / d
+      val py = cy - snow[i * 6 + 1] * focal / d
+      val r = snow[i * 6 + 4] * focal / d
       rect.set(px - r, py - r, px + r, py + r)
+      // Each crystal turns slowly as it falls.
+      canvas.save()
+      canvas.rotate(snow[i * 6 + 5] + t * (if (i % 2 == 0) 30f else -24f), px, py)
       canvas.drawBitmap(bmp, null, rect, spritePaint)
+      canvas.restore()
     }
     spritePaint.alpha = 255
   }
@@ -737,6 +759,8 @@ private class TreeView(ctx: Context) : View(ctx) {
     const val GIFT_IN_FOR = 0.75f
     /** Everything goes back down from here (gone about 1.5 s later). */
     const val OUT = 7.4f
+    /** Santa's sleigh flies at this depth. */
+    const val SANTA_Z = -2f
 
     // The tree as makeTree() builds it: pot bottom at -2.33, star tip at
     // +2.54, about 1.6 out from the trunk.
@@ -802,18 +826,40 @@ private class TreeView(ctx: Context) : View(ctx) {
       return bmp
     }
 
-    /** A soft icy flake (icy, so it still shows on a white screen). */
+    /** A six-armed snow crystal with a soft glow, edged in a faint blue so
+     * it still shows over a white screen. */
     fun flakeBitmap(): Bitmap {
-      val bmp = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+      val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
       val c = Canvas(bmp)
       val p = Paint(Paint.ANTI_ALIAS_FLAG)
-      val ice = Color.rgb(0xc7, 0xdc, 0xf5)
       p.shader = RadialGradient(
-        16f, 16f, 16f,
-        intArrayOf(Color.WHITE, ice, Color.argb(0, 0xc7, 0xdc, 0xf5)),
-        floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+        32f, 32f, 32f,
+        intArrayOf(Color.argb(230, 255, 255, 255), Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255)),
+        floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP,
       )
-      c.drawCircle(16f, 16f, 16f, p)
+      c.drawCircle(32f, 32f, 32f, p)
+      p.shader = null
+      p.style = Paint.Style.STROKE
+      p.strokeCap = Paint.Cap.ROUND
+      c.translate(32f, 32f)
+      for ((width, color) in listOf(4.5f to Color.argb(140, 110, 145, 190), 2.5f to Color.WHITE)) {
+        p.strokeWidth = width
+        p.color = color
+        for (i in 0 until 6) {
+          c.save()
+          c.rotate(i * 60f)
+          c.drawLine(0f, 0f, 0f, -25f, p)
+          // Two pairs of branches on each arm.
+          for ((at, len) in listOf(10f to 7f, 17f to 5f)) {
+            c.drawLine(0f, -at, -len, -at - len, p)
+            c.drawLine(0f, -at, len, -at - len, p)
+          }
+          c.restore()
+        }
+      }
+      p.style = Paint.Style.FILL
+      p.color = Color.WHITE
+      c.drawCircle(0f, 0f, 3.5f, p)
       return bmp
     }
   }
