@@ -42,15 +42,18 @@ enum FestivalKit {
     w.isHidden = false
     window = w
     show = s
+    SceneTune.play(theme)
   }
 
   /** Fades it out early (leaving Home). */
   static func stop() {
     show?.stop()
+    SceneTune.stop()
   }
 
   private static func finish(_ s: FestivalShow) {
     guard show === s else { return }
+    SceneTune.stop()
     window?.isHidden = true
     window = nil
     show = nil

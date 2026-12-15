@@ -26,6 +26,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import lol.u4.ft.ftnative.sounds.SceneTune
 
 /**
  * The festival shows (web System config → New Year / Diwali / Holi / Eid
@@ -52,17 +53,22 @@ object FestivalKit {
     val v = FestivalView(activity, show)
     v.onDone = {
       (v.parent as? ViewGroup)?.removeView(v)
-      if (view === v) view = null
+      if (view === v) {
+        view = null
+        SceneTune.stop()
+      }
     }
     decor.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     v.bringToFront()
     view = v
     v.postInvalidateOnAnimation()
+    SceneTune.play(activity, theme)
   }
 
   /** Fades it out early (leaving Home). */
   fun stop() {
     view?.show?.stop()
+    SceneTune.stop()
   }
 
   /** Settings → Accessibility → Remove animations sets the scale to 0. */

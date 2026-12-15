@@ -67,13 +67,13 @@ enum ChristmasSceneKit {
     window = w
     view = v
     playing = r
-    ChristmasTune.play()
+    SceneTune.play("christmas")
   }
 
   /** Fades it out early: Home left or the app went to the background. */
   static func stop() {
     guard let v = view else { return }
-    ChristmasTune.stop()
+    SceneTune.stop()
     playing?.onDone = nil
     UIView.animate(withDuration: 0.45, animations: { v.alpha = 0 }) { _ in
       finish()
@@ -81,7 +81,7 @@ enum ChristmasSceneKit {
   }
 
   private static func finish() {
-    ChristmasTune.stop()
+    SceneTune.stop()
     view?.delegate = nil
     view?.scene = nil
     view?.removeFromSuperview()

@@ -7,7 +7,7 @@
  * depths, snow.ts), and Santa flies across in his sleigh, pulled by two
  * reindeer, stopping over the middle to wave (santa.ts). A transparent
  * WebGL canvas over the page that never takes a click; it removes itself
- * when the scene is over. Its tune plays with it (sound.ts).
+ * when the scene is over. Its tune plays with it (../scene-tune.ts).
  *
  * These are its trees and gifts; `scene.ts` plays the timeline.
  * The apps (ft-native `Christmas/ChristmasSceneKit.swift`, `christmas/

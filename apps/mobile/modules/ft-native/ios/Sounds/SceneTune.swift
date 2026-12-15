@@ -1,24 +1,26 @@
 import AVFoundation
 
 /**
- The Christmas scene's tune (`Sounds/festive_christmas.m4a`, the same track
- as the website's `public/sounds/festive-christmas.mp3`), timed to the
- scene (9 s): music and effects only, no voice. Ambient session, like the
- "saved" chimes: it mixes with the user's music and the Ring/Silent switch
- mutes it. ChristmasSceneKit starts it only when the scene really plays (not
- under Reduce Motion) and stops it with the scene. Twin of ChristmasTune.kt.
+ A festival scene's tune (`Sounds/festive_<scene>.m4a`, the same tracks as
+ the website's `public/sounds/festive-<scene>.mp3`, made by
+ `scripts/festive-sounds.ts`), timed to its scene: music and effects only,
+ no voice. Ambient session, like the "saved" chimes: it mixes with the
+ user's music and the Ring/Silent switch mutes it. ChristmasSceneKit and
+ FestivalKit start it only when a scene really plays (not under Reduce
+ Motion) and stop it with the scene. Twin of SceneTune.kt.
  */
-enum ChristmasTune {
+enum SceneTune {
   private static var player: AVAudioPlayer?
   private static var sessionReady = false
 
-  static func play() {
+  /** `scene`: christmas, new_year, diwali, holi or eid. */
+  static func play(_ scene: String) {
     stop()
     if !sessionReady {
       try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
       sessionReady = true
     }
-    let name = "festive_christmas"
+    let name = "festive_\(scene)"
     guard
       let url = Bundle.main.url(forResource: name, withExtension: "m4a")
         ?? Bundle(for: Token.self).url(forResource: name, withExtension: "m4a"),

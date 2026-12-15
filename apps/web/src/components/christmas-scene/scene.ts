@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { playSceneTune } from "../scene-tune";
 import {
   buildKit,
   GIFT_IN,
@@ -22,7 +23,6 @@ import {
   santaScale,
 } from "./santa";
 import { makeSnow } from "./snow";
-import { playChristmasTune } from "./sound";
 
 export type SceneHandle = { stop(): void };
 
@@ -98,7 +98,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     return { stop() {} };
   }
   // Only once it can really draw, so there's never music over nothing.
-  const tune = playChristmasTune();
+  const tune = playSceneTune("christmas");
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;

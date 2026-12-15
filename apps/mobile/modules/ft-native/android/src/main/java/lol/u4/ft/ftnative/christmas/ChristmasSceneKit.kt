@@ -25,6 +25,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 import kotlin.random.Random
+import lol.u4.ft.ftnative.sounds.SceneTune
 
 /**
  * Christmas scene (System Config → Christmas Scene): two 3D Christmas
@@ -59,20 +60,20 @@ object ChristmasSceneKit {
     v.alpha = 0f
     v.animate().alpha(1f).setDuration(500).start()
     view = v
-    ChristmasTune.play(activity)
+    SceneTune.play(activity, "christmas")
   }
 
   /** Fades it out early: Home left or the app went to the background. */
   fun stop() {
     val v = view ?: return
-    ChristmasTune.stop()
+    SceneTune.stop()
     v.onDone = null
     v.animate().alpha(0f).setDuration(450).withEndAction { remove(v) }.start()
   }
 
   private fun remove(v: TreeView) {
     v.halt()
-    if (view === v) ChristmasTune.stop()
+    if (view === v) SceneTune.stop()
     (v.parent as? ViewGroup)?.removeView(v)
     if (view === v) view = null
   }

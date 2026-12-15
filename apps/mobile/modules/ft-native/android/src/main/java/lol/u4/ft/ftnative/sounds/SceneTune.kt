@@ -1,4 +1,4 @@
-package lol.u4.ft.ftnative.christmas
+package lol.u4.ft.ftnative.sounds
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -9,22 +9,32 @@ import android.os.Looper
 import lol.u4.ft.ftnative.R
 
 /**
- * The Christmas scene's tune (`res/raw/festive_christmas.m4a`, the same
- * track as the iPhone's and the website's), timed to the scene (9 s): music
- * and effects only, no voice. Quiet when the phone is on silent or vibrate,
- * like the "saved" chimes. ChristmasSceneKit starts it only when the scene
- * really plays (not with Remove animations on) and stops it with the scene.
- * Main thread only. Twin of ChristmasTune.swift.
+ * A festival scene's tune (`res/raw/festive_<scene>.m4a`, the same tracks as
+ * the iPhone's and the website's, made by `scripts/festive-sounds.ts`),
+ * timed to its scene: music and effects only, no voice. Quiet when the phone
+ * is on silent or vibrate, like the "saved" chimes. ChristmasSceneKit and
+ * FestivalKit start it only when a scene really plays (not with Remove
+ * animations on) and stop it with the scene. Main thread only. Twin of
+ * SceneTune.swift.
  */
-internal object ChristmasTune {
+object SceneTune {
   /** Full: the track is mastered with its own headroom (about −10 LUFS,
    * peaks under −1 dBTP), and the media volume does the rest. */
   private const val VOLUME = 1f
   private val main = Handler(Looper.getMainLooper())
   private var player: MediaPlayer? = null
 
-  fun play(ctx: Context) {
+  /** `scene`: christmas, new_year, diwali, holi or eid. */
+  fun play(ctx: Context, scene: String) {
     stop()
+    val res = when (scene) {
+      "christmas" -> R.raw.festive_christmas
+      "new_year" -> R.raw.festive_new_year
+      "diwali" -> R.raw.festive_diwali
+      "holi" -> R.raw.festive_holi
+      "eid" -> R.raw.festive_eid
+      else -> return
+    }
     val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
     val app = ctx.applicationContext
@@ -36,7 +46,7 @@ internal object ChristmasTune {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build(),
         )
-        app.resources.openRawResourceFd(R.raw.festive_christmas).use { fd ->
+        app.resources.openRawResourceFd(res).use { fd ->
           setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
         }
         setVolume(VOLUME, VOLUME)

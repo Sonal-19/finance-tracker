@@ -14,7 +14,7 @@ Pod::Spec.new do |s|
   s.libraries      = 'sqlite3' # FtKv: one-time move out of expo-sqlite
   s.weak_frameworks = 'FoundationModels'
   s.source_files   = '**/*.swift'
-  # The "saved" chimes (scripts/make-sounds.ts) and the Christmas scene's
-  # tune (ChristmasTune.swift), copied into the app bundle.
+  # The "saved" chimes (scripts/make-sounds.ts) and the festival scenes'
+  # tunes (scripts/festive-sounds.ts, SceneTune.swift), copied into the app bundle.
   s.resources      = ['Sounds/*.{wav,m4a}']
 end

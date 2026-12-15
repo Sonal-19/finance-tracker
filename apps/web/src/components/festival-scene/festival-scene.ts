@@ -1,7 +1,10 @@
 import { celebratedYear, type FestivalTheme } from "$/lib/utils/festivals";
+import { playSceneTune, type Tune } from "../scene-tune";
 import type { FestivalHandle } from "./engine";
 
 let running: FestivalHandle | null = null;
+/** The show's tune (../scene-tune.ts), stopped with it. */
+let tune: Tune | null = null;
 /** Bumped by every stop, so a play still loading its chunk is dropped. */
 let generation = 0;
 
@@ -20,13 +23,24 @@ export async function playFestival(theme: FestivalTheme, force = false) {
   const me: { handle?: FestivalHandle; done?: boolean } = {};
   me.handle = startFestival(lookFor(theme, celebratedYear()), () => {
     me.done = true;
-    if (me.handle && running === me.handle) running = null;
+    if (me.handle && running === me.handle) {
+      running = null;
+      tune?.stop();
+      tune = null;
+    }
   });
-  if (!me.done) running = me.handle;
+  // No canvas ends it at once: then there's no music over nothing.
+  if (!me.done) {
+    running = me.handle;
+    tune?.stop();
+    tune = playSceneTune(theme);
+  }
 }
 
 export function stopFestival() {
   generation++;
   running?.stop();
   running = null;
+  tune?.stop();
+  tune = null;
 }
