@@ -9,6 +9,7 @@ import { SymbolView } from "@/components/symbol";
 import { Card, Empty, MenuRow, SectionLabel, ui } from "@/components/ui";
 import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import {
   COMING_UP_CHOICES,
   comingUpLabel,
@@ -27,6 +28,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
   const c = useColors();
+  const ripple = useRipple();
   const status = useReminderStatus();
   const remove = useDeleteReminder();
   const off = r.status !== "active";
@@ -47,7 +49,7 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
   return (
     <Link href={`/reminders/edit?id=${r.id}`} asChild>
       <Link.Trigger>
-        <Pressable onPressIn={() => haptic("select")}>
+        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
           {({ pressed }) => (
             <View
               style={[
@@ -56,7 +58,7 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
                   borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: c.border,
                 },
-                pressed && { backgroundColor: c.border },
+                pressed && !ripple && { backgroundColor: c.border },
                 off && { opacity: 0.55 },
               ]}
             >
@@ -120,6 +122,7 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
  */
 function RemindersSigned() {
   const c = useColors();
+  const ripple = useRipple();
   const tb_plus = useToolbarIcon("plus");
   const q = useReminders();
   const upcoming = useUpcomingReminders();
@@ -197,7 +200,7 @@ function RemindersSigned() {
                     href={`/recurring/edit?id=${u.recurringId}`}
                     asChild
                   >
-                    <Pressable>
+                    <Pressable android_ripple={ripple}>
                       {({ pressed }) => (
                         <View
                           style={[
@@ -206,7 +209,7 @@ function RemindersSigned() {
                               borderTopWidth: StyleSheet.hairlineWidth,
                               borderTopColor: c.border,
                             },
-                            pressed && { backgroundColor: c.border },
+                            pressed && !ripple && { backgroundColor: c.border },
                           ]}
                         >
                           <SymbolView

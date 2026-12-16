@@ -18,6 +18,7 @@ import { useDeleteEvent, useEvents, useSaveEvent } from "@/lib/events";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { EVENT_ICONS } from "@/lib/icons";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
@@ -25,6 +26,7 @@ import { fromYmd, toYmd } from "@/lib/ymd";
  * it's running now (new entries are tagged to it). */
 export default function EditEvent() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
   const existing = useEvents().data?.find((e) => e.id === id);
   const save = useSaveEvent();
@@ -196,6 +198,7 @@ export default function EditEvent() {
 
       {id ? (
         <Pressable
+          android_ripple={iconRipple}
           onPress={() => {
             haptic("warning");
             Alert.alert(

@@ -4,6 +4,7 @@ import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /** +₹ they owe you / −₹ you owe, or "settled". */
@@ -38,6 +39,8 @@ export function BalanceStrip(props: {
   onSettle: (memberPersonId?: number) => void;
 }) {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
+  const ripple = useRipple();
   const { d, open, setOpen } = props;
   const net = d.balance.net;
   const groupOwner = d.room.kind === "group" && d.room.isOwner;
@@ -52,6 +55,7 @@ export function BalanceStrip(props: {
         ]}
       >
         <Pressable
+          android_ripple={ripple}
           onPress={() => {
             haptic("select");
             setOpen((o) => !o);
@@ -135,6 +139,7 @@ export function BalanceStrip(props: {
                       : `${m.net > 0 ? "+" : "−"}${formatAmount(Math.abs(m.net))}`}
                   </Text>
                   <Pressable
+                    android_ripple={iconRipple}
                     onPress={() => settle(m.personId)}
                     disabled={Math.abs(m.net) < 1}
                     hitSlop={8}

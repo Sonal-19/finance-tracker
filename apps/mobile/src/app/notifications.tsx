@@ -14,6 +14,7 @@ import { ZoomLink } from "@/components/zoom-link";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
+import { useRipple } from "@/lib/press";
 import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
@@ -49,6 +50,7 @@ function ago(at: unknown) {
  */
 export default function NotificationsScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
   const q = useInbox();
   const change = useInboxChange();
@@ -149,12 +151,16 @@ export default function NotificationsScreen() {
               onPress={target(n) ? undefined : () => markRead(n)}
               onLongPress={() => menu(n)}
               delayLongPress={300}
+              android_ripple={ripple}
             >
               {({ pressed }) => (
                 <View
                   style={[
                     styles.row,
-                    { backgroundColor: pressed ? c.border : c.background },
+                    {
+                      backgroundColor:
+                        pressed && !ripple ? c.border : c.background,
+                    },
                   ]}
                 >
                   <View

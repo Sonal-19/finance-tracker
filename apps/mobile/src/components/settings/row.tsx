@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
+import { pressedStyle, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /** One settings row: icon, title, optional subtitle and a control. */
@@ -19,14 +20,16 @@ export function Row(props: {
 }) {
   const c = useColors();
   const inset = useTextInset();
+  const ripple = useRipple();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
+        android_ripple={ripple}
         onPress={props.zoomHref ? undefined : props.onPress}
         disabled={!props.onPress && !props.zoomHref}
       >
         {({ pressed }) => (
-          <View style={[styles.row, pressed && { opacity: 0.6 }]}>
+          <View style={[styles.row, pressedStyle(pressed)]}>
             {props.first ? null : <RowDivider left={inset.left} />}
             <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
             <View style={styles.rowText} onLayout={inset.onLayout}>

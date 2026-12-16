@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { type Attachment, imageSource, openFile } from "@/lib/attachments";
 import type { ShownMessage } from "@/lib/chat";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
@@ -30,6 +31,7 @@ export function FileBubble(p: {
   onHold: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const { m } = p;
   const file = m.attachment as Attachment | null;
   const local = m._local;
@@ -146,7 +148,8 @@ export function FileBubble(p: {
           delayLongPress={350}
           accessibilityRole="button"
           accessibilityLabel={`Open ${name}`}
-          style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+          android_ripple={ripple}
+          style={({ pressed }) => [rippleClip, pressedStyle(pressed, 0.8)]}
         >
           {bubble}
         </Pressable>

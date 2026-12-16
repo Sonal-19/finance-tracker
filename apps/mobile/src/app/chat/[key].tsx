@@ -15,11 +15,7 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, {
-  useAnimatedKeyboard,
-  useAnimatedStyle,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import { BalanceStrip } from "@/components/chat/balance-strip";
 import { Composer, type Quote } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -42,8 +38,10 @@ import {
   useChatRoom,
 } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
+import { useKeyboardLift } from "@/lib/keyboard-lift";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
@@ -54,6 +52,7 @@ import { withAlpha } from "$/lib/utils/theme";
  */
 export default function ChatRoomScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const { key } = useLocalSearchParams<{ key: string }>();
   const q = useChatRoom(key);
   const typers = useChatLive((s) => s.typing[key]);
@@ -67,13 +66,9 @@ export default function ChatRoomScreen() {
   /** How much of the list's bottom the floating composer covers. */
   const [dock, setDock] = useState(60);
   const swipe = usePrefs((s) => s.swipe);
-  const insets = useSafeAreaInsets();
-  const kb = useAnimatedKeyboard();
   // The keyboard's height, or the home indicator's while it's down: the
   // composer sits on whichever is higher, frame by frame.
-  const lift = useAnimatedStyle(() => ({
-    paddingBottom: Math.max(kb.height.value, insets.bottom),
-  }));
+  const lift = useKeyboardLift();
   const d = q.data;
 
   // Newest at the bottom; the list is inverted.
@@ -214,6 +209,7 @@ export default function ChatRoomScreen() {
         onReply={() => startReply(m)}
       >
         <Pressable
+          android_ripple={ripple}
           onLongPress={() => hold(m)}
           onPress={() => tap(m)}
           delayLongPress={350}

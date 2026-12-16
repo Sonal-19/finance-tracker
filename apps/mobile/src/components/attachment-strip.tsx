@@ -24,6 +24,7 @@ import {
   openFile,
 } from "@/lib/attachments";
 import { haptic } from "@/lib/haptics";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 const W = 104;
@@ -59,6 +60,7 @@ export function AttachmentStrip(props: {
   loading?: boolean;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const count = props.saved.length + props.local.length;
   const images = props.saved.filter(isImage);
   const canAdd = !!props.onAdd && count < MAX_ATTACHMENTS;
@@ -87,6 +89,7 @@ export function AttachmentStrip(props: {
               />
             ) : (
               <Pressable
+                android_ripple={ripple}
                 key={a.id}
                 onPress={() => {
                   haptic("tap");
@@ -113,7 +116,11 @@ export function AttachmentStrip(props: {
                 }
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${a.fileName}`}
-                style={[styles.tile, { backgroundColor: c.surface }]}
+                style={[
+                  rippleClip,
+                  styles.tile,
+                  { backgroundColor: c.surface },
+                ]}
               >
                 <Pdf name={a.fileName} />
               </Pressable>

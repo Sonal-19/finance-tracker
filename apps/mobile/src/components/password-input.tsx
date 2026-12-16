@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -25,6 +26,7 @@ export function PasswordInput({
   style?: StyleProp<TextStyle>;
 }) {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const [shown, setShown] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -35,6 +37,7 @@ export function PasswordInput({
         style={[style, styles.input]}
       />
       <Pressable
+        android_ripple={iconRipple}
         onPress={() => {
           haptic("light");
           setShown((s) => !s);

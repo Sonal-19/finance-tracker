@@ -8,6 +8,7 @@ import { Card, Empty, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { copyLink, shareLink, useAnswerClaim } from "@/lib/links";
+import { useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
@@ -54,6 +55,7 @@ export function LinkList(props: {
   due?: number | null;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   // A link without its own UPI ID uses the profile's.
   const profileUpi = useMe().data?.upiId?.trim() || null;
   const shareWithQr = (
@@ -148,12 +150,15 @@ export function LinkList(props: {
                 <Link href={props.editHref(l.id) as never} asChild>
                   <Link.Trigger>
                     {/* Layout on an inner view: Link can't carry a style function. */}
-                    <Pressable onPressIn={() => haptic("select")}>
+                    <Pressable
+                      android_ripple={ripple}
+                      onPressIn={() => haptic("select")}
+                    >
                       {({ pressed }) => (
                         <View
                           style={[
                             styles.row,
-                            pressed && { backgroundColor: c.border },
+                            pressed && !ripple && { backgroundColor: c.border },
                             l.expired && { opacity: 0.55 },
                           ]}
                         >

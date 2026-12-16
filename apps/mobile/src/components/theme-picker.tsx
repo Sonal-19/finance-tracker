@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { materialYouAvailable } from "@/lib/material-you";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import {
   type Palette,
@@ -10,7 +11,6 @@ import {
   useThemeStore,
 } from "@/lib/theme";
 import { saveTheme } from "@/lib/theme-sync";
-
 import {
   MODE_LABEL,
   THEME_PRESETS,
@@ -49,6 +49,8 @@ const CHOICES: { id: ThemeChoice; label: string }[] = [
 /** Settings → Appearance: mode, the dark style iOS switches to, accent. */
 export function ThemePicker() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
+  const ripple = useRipple();
   const guest = useIsGuest();
   const mode = useThemeStore((s) => s.mode);
   const systemDark = useThemeStore((s) => s.systemDark);
@@ -70,9 +72,10 @@ export function ThemePicker() {
           const on = mode === o.id;
           return (
             <Pressable
+              android_ripple={ripple}
               key={o.id}
               onPress={() => !on && void saveTheme({ mode: o.id })}
-              style={styles.tile}
+              style={[styles.tile, rippleClip]}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${o.label} appearance`}
@@ -121,9 +124,11 @@ export function ThemePicker() {
               const on = systemDark === d;
               return (
                 <Pressable
+                  android_ripple={ripple}
                   key={d}
                   onPress={() => !on && void saveTheme({ systemDark: d })}
                   style={[
+                    rippleClip,
                     styles.segmentItem,
                     on && { backgroundColor: c.card },
                   ]}
@@ -150,12 +155,14 @@ export function ThemePicker() {
         <View style={styles.swatches}>
           {materialYouAvailable ? (
             <Pressable
+              android_ripple={ripple}
               onPress={() => !wallpaper && setStore({ materialYou: true })}
               accessibilityRole="radio"
               accessibilityState={{ selected: wallpaper }}
               accessibilityLabel="Wallpaper colours (Material You)"
               hitSlop={4}
               style={[
+                rippleClip,
                 styles.ring,
                 { borderColor: wallpaper ? c.primary : "transparent" },
               ]}
@@ -179,6 +186,7 @@ export function ThemePicker() {
             const color = c.dark ? p.dark : p.light;
             return (
               <Pressable
+                android_ripple={ripple}
                 key={p.id}
                 onPress={() => {
                   if (on) return;
@@ -191,6 +199,7 @@ export function ThemePicker() {
                 accessibilityLabel={`${p.label} accent`}
                 hitSlop={4}
                 style={[
+                  rippleClip,
                   styles.ring,
                   { borderColor: on ? color : "transparent" },
                 ]}
@@ -225,6 +234,7 @@ export function ThemePicker() {
               Your own colours from spentowl.com are applied.
             </Text>
             <Pressable
+              android_ripple={iconRipple}
               hitSlop={8}
               onPress={() =>
                 void saveTheme({ colors: { LIGHT: {}, DARK: {}, AMOLED: {} } })
@@ -247,7 +257,8 @@ export function ThemePicker() {
 const styles = StyleSheet.create({
   wrap: { paddingVertical: 14 },
   tiles: { flexDirection: "row", gap: 10, paddingHorizontal: 14 },
-  tile: { flex: 1, alignItems: "center", gap: 6 },
+  // Rounded like the preview frame, so the Android ripple has its shape.
+  tile: { flex: 1, alignItems: "center", gap: 6, borderRadius: 12 },
   frame: {
     width: "100%",
     aspectRatio: 0.62,

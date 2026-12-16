@@ -15,6 +15,7 @@ import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useCreateAndPick } from "@/lib/pick-return";
 import { ANDROID } from "@/lib/platform";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { EntityIcon } from "./ui";
 
@@ -44,6 +45,7 @@ export function CategoryPicker(props: {
   createType?: "debit" | "credit";
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const [open, setOpen] = useState(false);
   const openCreate = useCreateAndPick("category", (id) => {
     haptic("success");
@@ -88,9 +90,12 @@ export function CategoryPicker(props: {
           haptic("tap");
           setOpen(true);
         }}
+        android_ripple={ripple}
         style={({ pressed }) => [
           styles.field,
-          { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: c.card },
+          rippleClip,
+          pressedStyle(pressed, 0.7),
         ]}
         accessibilityRole="button"
         accessibilityLabel={`Category: ${selected?.name ?? props.autoLabel ?? "none"}. Choose`}
@@ -169,11 +174,14 @@ function Chip(props: {
   onPress: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const fill = props.color ?? c.primary;
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={props.onPress}
       style={[
+        rippleClip,
         styles.chip,
         {
           backgroundColor: props.on ? fill : c.card,
@@ -216,6 +224,7 @@ function Grid(props: {
   onClose: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   // Android shows the modal full screen, edge to edge: clear the status bar.
   const top = useSafeAreaInsets().top;
   const [q, setQ] = useState("");
@@ -230,11 +239,13 @@ function Grid(props: {
     <View style={[styles.sheet, { backgroundColor: c.background }]}>
       <View style={[styles.sheetHead, ANDROID && { paddingTop: top + 12 }]}>
         {ANDROID ? (
-          // Material: close on the leading edge, like the form sheets.
+          // Material: ✕ on the leading edge, like the form sheets.
           <NativeButton
-            label="Done"
-            symbol="checkmark"
+            label="Close"
+            symbol="xmark"
             iconOnly
+            variant="plain"
+            color={c.foreground}
             onPress={props.onClose}
           />
         ) : null}
@@ -280,8 +291,10 @@ function Grid(props: {
         ListHeaderComponent={
           props.autoLabel && !q ? (
             <Pressable
+              android_ripple={ripple}
               onPress={() => props.onPick(null)}
               style={[
+                rippleClip,
                 styles.autoRow,
                 {
                   backgroundColor: props.value === null ? c.accent : c.card,
@@ -309,8 +322,13 @@ function Grid(props: {
             </Text>
             {props.onCreate ? (
               <Pressable
+                android_ripple={ripple}
                 onPress={() => props.onCreate?.(q.trim())}
-                style={[styles.createBtn, { backgroundColor: c.primary }]}
+                style={[
+                  rippleClip,
+                  styles.createBtn,
+                  { backgroundColor: c.primary },
+                ]}
                 accessibilityRole="button"
               >
                 <Text
@@ -330,9 +348,12 @@ function Grid(props: {
           props.onCreate && shown.length ? (
             <Pressable
               onPress={() => props.onCreate?.(q.trim() || undefined)}
+              android_ripple={ripple}
               style={({ pressed }) => [
                 styles.autoRow,
-                { backgroundColor: c.card, opacity: pressed ? 0.6 : 1 },
+                { backgroundColor: c.card },
+                rippleClip,
+                pressedStyle(pressed),
               ]}
               accessibilityRole="button"
             >
@@ -354,10 +375,12 @@ function Grid(props: {
           return (
             <Pressable
               onPress={() => props.onPick(item.id)}
+              android_ripple={ripple}
               style={({ pressed }) => [
                 styles.cell,
                 on && { backgroundColor: c.accent },
-                pressed && { opacity: 0.6 },
+                rippleClip,
+                pressedStyle(pressed),
               ]}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}

@@ -17,12 +17,19 @@ import { copyText } from "@/lib/clipboard";
 import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useHint } from "@/lib/hints";
+import { ANDROID } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { type Txn, useDeleteTransaction } from "@/lib/queries";
 import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
 const ACTION_W = 76;
+/** How far a finger must go sideways before the row starts to slide. On
+ * Android the list's own scroll claims a drag after 8 dp; at the default
+ * 10 a slightly slanted vertical drag went to the row instead and the
+ * screen stopped scrolling mid-flick. */
+const DRAG_OFFSET = ANDROID ? 24 : 10;
 
 function Body({ txn }: { txn: Txn }) {
   const c = useColors();
@@ -159,6 +166,7 @@ function SwipeAction(props: {
   progress: SharedValue<number>;
   onPress: () => void;
 }) {
+  const ripple = useRipple();
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, props.progress.value * 1.5),
     transform: [{ scale: 0.7 + Math.min(1, props.progress.value) * 0.3 }],
@@ -170,8 +178,9 @@ function SwipeAction(props: {
   return (
     <Animated.View style={shell}>
       <Pressable
+        android_ripple={ripple}
         onPress={props.onPress}
-        style={[styles.action, { backgroundColor: props.color }]}
+        style={[rippleClip, styles.action, { backgroundColor: props.color }]}
         accessibilityRole="button"
         accessibilityLabel={props.label}
       >
@@ -228,6 +237,7 @@ export function TxnLink({
   // Native still sees the lift as a tap: a finger that went sideways
   // doesn't open the transaction (the link skips a prevented press).
   const downX = useRef(0);
+  const ripple = useRipple();
   return (
     <Link href={`/transaction/${txn.id}`} asChild>
       <Link.Trigger>
@@ -235,6 +245,7 @@ export function TxnLink({
             into it (zoom transition); a plain push elsewhere. */}
         <Link.AppleZoom>
           <Pressable
+            android_ripple={ripple}
             onPressIn={(e) => {
               downX.current = e.nativeEvent.pageX;
               haptic("select");
@@ -243,7 +254,7 @@ export function TxnLink({
               if (Math.abs(e.nativeEvent.pageX - downX.current) > 10)
                 e.preventDefault();
             }}
-            style={({ pressed }) => [styles.full, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.full, pressedStyle(pressed)]}
           >
             {list ? (
               <ListBody txn={txn} first={list.first} last={list.last} />
@@ -340,6 +351,8 @@ export function TransactionRow({ txn }: { txn: Txn }) {
     <Swipeable
       ref={ref}
       friction={1.6}
+      dragOffsetFromLeft={DRAG_OFFSET}
+      dragOffsetFromRight={-DRAG_OFFSET}
       overshootFriction={8}
       leftThreshold={ACTION_W / 2}
       rightThreshold={ACTION_W / 2}
@@ -397,7 +410,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   full: { width: "100%" },
-  pressed: { opacity: 0.6 },
   middle: { flex: 1, gap: 2 },
   marks: { flexDirection: "row", gap: 4, alignItems: "center" },
   title: { fontSize: 16, fontWeight: "600" },

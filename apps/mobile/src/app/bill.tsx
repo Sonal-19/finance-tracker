@@ -27,6 +27,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
 import { useCreateAndPick } from "@/lib/pick-return";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useCategories, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { usePeople, useSplitGroups } from "@/lib/split";
@@ -55,6 +56,7 @@ const METHODS: { value: SplitMethod; label: string }[] = [
  */
 export default function BillScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const qc = useQueryClient();
   const p = useLocalSearchParams<{
     personId?: string;
@@ -253,9 +255,11 @@ export default function BillScreen() {
 
   const chip = (k: string, label: string, on: boolean, onPress: () => void) => (
     <Pressable
+      android_ripple={ripple}
       key={k}
       onPress={onPress}
       style={[
+        rippleClip,
         styles.chip,
         {
           backgroundColor: on ? c.primary : c.card,

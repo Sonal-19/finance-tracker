@@ -12,6 +12,7 @@ import {
   useDeleteLink,
 } from "@/lib/links";
 import { useBooks } from "@/lib/manage";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
@@ -20,6 +21,7 @@ import { onColor } from "$/lib/utils/theme";
 /** One book: its totals, public links and the payments people report. */
 export default function BookScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const tb_pencil = useToolbarIcon("pencil");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const guest = useIsGuest();
@@ -108,9 +110,12 @@ export default function BookScreen() {
                 },
               });
             }}
+            android_ripple={ripple}
             style={({ pressed }) => [
               styles.cta,
-              { backgroundColor: c.income, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: c.income },
+              rippleClip,
+              pressedStyle(pressed, 0.85),
             ]}
           >
             <Text style={[styles.ctaText, { color: onColor(c.income) }]}>

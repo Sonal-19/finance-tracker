@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useRecurring } from "@/lib/recurring";
 import {
   type ComingItem,
@@ -37,6 +38,7 @@ const MAX = 3;
  */
 export function ComingUpCard() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const guest = useIsGuest();
   const mine = useReminders();
   const rules = useRecurring(!guest);
@@ -59,6 +61,7 @@ export function ComingUpCard() {
           {urgent ? "NEEDS YOU TODAY" : "COMING UP"}
         </Text>
         <Pressable
+          android_ripple={iconRipple}
           hitSlop={10}
           onPress={() => {
             haptic("tap");
@@ -86,6 +89,7 @@ export function ComingUpCard() {
 
 function Item(props: { item: ComingItem; banner?: boolean; fill?: string }) {
   const c = useColors();
+  const ripple = useRipple();
   const { item } = props;
   const fg = props.banner && props.fill ? onColor(props.fill) : c.foreground;
   const sub = props.banner && props.fill ? fg : c.muted;
@@ -102,6 +106,7 @@ function Item(props: { item: ComingItem; banner?: boolean; fill?: string }) {
         : c.muted;
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={() => {
         haptic("tap");
         router.push(item.href as never);
@@ -109,7 +114,8 @@ function Item(props: { item: ComingItem; banner?: boolean; fill?: string }) {
       style={({ pressed }) => [
         styles.item,
         props.banner && { backgroundColor: props.fill, borderRadius: 14 },
-        { opacity: pressed ? 0.75 : 1 },
+        rippleClip,
+        pressedStyle(pressed, 0.75),
       ]}
     >
       <SymbolView

@@ -24,6 +24,7 @@ import {
   toAmount,
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { QR_COLORS } from "$/lib/utils/theme";
 import { upiLink } from "$/lib/utils/upi";
@@ -234,6 +235,7 @@ export function PayCard({
   note: string;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const [text, setText] = useState(due ? fromAmount(due) : "");
   const [copied, setCopied] = useState(false);
   const link = upiLink({ ...upi, amount: toAmount(text), note });
@@ -257,13 +259,14 @@ export function PayCard({
         onChangeText={(v) => setText((p) => cleanAmount(v, p))}
       />
       <Pressable
+        android_ripple={ripple}
         onPress={() => {
           copyText(upi.id);
           haptic("success");
           setCopied(true);
           setTimeout(() => setCopied(false), 1600);
         }}
-        style={s.copy}
+        style={[s.copy, rippleClip]}
       >
         <Text style={{ color: c.foreground, fontSize: 15 }} numberOfLines={1}>
           {upi.id}

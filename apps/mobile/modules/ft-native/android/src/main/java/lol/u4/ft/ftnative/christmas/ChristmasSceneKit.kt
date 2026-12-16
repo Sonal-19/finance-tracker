@@ -58,7 +58,7 @@ object ChristmasSceneKit {
     decor.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     v.bringToFront()
     v.alpha = 0f
-    v.animate().alpha(1f).setDuration(500).start()
+    v.animate().alpha(1f).setDuration(500).withLayer().start()
     view = v
     SceneTune.play(activity, "christmas")
   }
@@ -68,7 +68,7 @@ object ChristmasSceneKit {
     val v = view ?: return
     SceneTune.stop()
     v.onDone = null
-    v.animate().alpha(0f).setDuration(450).withEndAction { remove(v) }.start()
+    v.animate().alpha(0f).setDuration(450).withLayer().withEndAction { remove(v) }.start()
   }
 
   private fun remove(v: TreeView) {
@@ -479,7 +479,9 @@ private class TreeView(ctx: Context) : View(ctx) {
     isClickable = false
     isFocusable = false
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    setLayerType(LAYER_TYPE_HARDWARE, null)
+    // No standing hardware layer: the view redraws every frame, so a layer
+    // only added a full-screen offscreen pass per frame and made the list
+    // under it stutter while scrolling. The fades use one (withLayer).
     elevation = 9_000f
     postInvalidateOnAnimation()
   }

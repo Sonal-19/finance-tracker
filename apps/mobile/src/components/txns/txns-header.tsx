@@ -16,6 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { easeLayout } from "@/lib/motion";
 import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
 import { IOS } from "@/lib/platform";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 import { big, MODES, type TxnPeriod } from "./use-txn-period";
@@ -125,6 +126,7 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
  */
 export function TxnsHeader({ v }: { v: TxnPeriod }) {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const {
     today,
     mode,
@@ -221,6 +223,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
           {/* Away from now: one tap back to it. */}
           {!scrubbed && mode !== "all" && offset !== 0 ? (
             <Pressable
+              android_ripple={iconRipple}
               onPress={() => {
                 haptic("tap");
                 setOffset(0);
@@ -427,15 +430,17 @@ function Compare(props: {
 
 function Chip(props: { label: string; onClear: () => void }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={() => {
         haptic("select");
         props.onClear();
       }}
       accessibilityRole="button"
       accessibilityLabel={`Remove filter ${props.label}`}
-      style={[styles.chip, { backgroundColor: c.card }]}
+      style={[rippleClip, styles.chip, { backgroundColor: c.card }]}
     >
       <Text
         style={[styles.chipText, { color: c.foreground }]}

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { celebratedYear } from "$/lib/utils/festivals";
 import { FtChristmas, FtFestival } from "../../modules/ft-native";
@@ -18,6 +18,10 @@ import { api, call } from "./api";
  *   Canvas on iPhone, a Canvas View on Android).
  * Drawn natively over the app; touches pass through. Off under Reduce
  * Motion / Remove animations.
+ *
+ * Returns `stop`, which fades the scene out early: Home calls it when a
+ * drag starts on Android, where the scene is drawn on the UI thread and
+ * scrolling under it stuttered.
  */
 export function useSeasonScene() {
   const config = useQuery({
@@ -56,4 +60,9 @@ export function useSeasonScene() {
       else FtFestival?.stop();
     };
   }, [scene, focused, active]);
+
+  return useCallback(() => {
+    if (scene === "christmas") FtChristmas?.stop();
+    else if (scene) FtFestival?.stop();
+  }, [scene]);
 }

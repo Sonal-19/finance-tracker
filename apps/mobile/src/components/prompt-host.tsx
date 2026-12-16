@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { PasswordInput } from "@/components/password-input";
+import { useRipple } from "@/lib/press";
 import { usePrompt } from "@/lib/prompt";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
@@ -20,6 +21,7 @@ import { withAlpha } from "$/lib/utils/theme";
  */
 export function PromptHost() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const req = usePrompt((s) => s.open);
   const [value, setValue] = useState("");
   // Each new prompt starts from its own initial text.
@@ -83,12 +85,22 @@ export function PromptHost() {
             />
           )}
           <View style={styles.buttons}>
-            <Pressable onPress={close} hitSlop={8} style={styles.button}>
+            <Pressable
+              android_ripple={iconRipple}
+              onPress={close}
+              hitSlop={8}
+              style={styles.button}
+            >
               <Text style={[styles.buttonText, { color: c.primary }]}>
                 Cancel
               </Text>
             </Pressable>
-            <Pressable onPress={submit} hitSlop={8} style={styles.button}>
+            <Pressable
+              android_ripple={iconRipple}
+              onPress={submit}
+              hitSlop={8}
+              style={styles.button}
+            >
               <Text
                 style={[
                   styles.buttonText,

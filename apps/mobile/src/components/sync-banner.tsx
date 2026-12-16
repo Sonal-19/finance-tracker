@@ -4,6 +4,7 @@ import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { withAlpha } from "$/lib/utils/theme";
 
@@ -14,6 +15,7 @@ import { withAlpha } from "$/lib/utils/theme";
  */
 export function SyncBanner() {
   const c = useColors();
+  const ripple = useRipple();
   const ops = useOutbox((s) => s.ops);
   const online = useOutbox((s) => s.online);
   const syncing = useOutbox((s) => s.syncing);
@@ -60,6 +62,7 @@ export function SyncBanner() {
       ]}
     >
       <Pressable
+        android_ripple={ripple}
         style={styles.head}
         disabled={!failed.length}
         onPress={() => setOpen((v) => !v)}
@@ -93,6 +96,7 @@ export function SyncBanner() {
       {open
         ? failed.map((o) => (
             <Pressable
+              android_ripple={ripple}
               key={o.opId}
               onPress={() =>
                 act(o.opId, o.label, (o.error ?? "").includes("another device"))

@@ -19,6 +19,7 @@ import {
   toAmount,
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import { useRecurring, useSetRuleShares } from "@/lib/recurring";
 import { usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
@@ -36,6 +37,8 @@ const STATUS: Record<string, string> = {
  */
 export default function RecurringShareSheet() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
+  const ripple = useRipple();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const rule = useRecurring().data?.find((r) => r.id === id);
   const people = (usePeople().data ?? []).filter((p) => p.linkedUserId);
@@ -141,6 +144,7 @@ export default function RecurringShareSheet() {
                 ]}
               >
                 <Pressable
+                  android_ripple={ripple}
                   style={styles.who}
                   onPress={() => toggle(p.id)}
                   accessibilityRole="checkbox"
@@ -190,6 +194,7 @@ export default function RecurringShareSheet() {
                 ) : null}
                 {on && declined ? (
                   <Pressable
+                    android_ripple={iconRipple}
                     onPress={() => {
                       haptic("select");
                       setReinvite((r) => ({ ...r, [p.id]: !r[p.id] }));

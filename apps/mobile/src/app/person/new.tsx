@@ -6,6 +6,7 @@ import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
 import { handBack, idOf } from "@/lib/pick-return";
+import { rippleClip, useRipple } from "@/lib/press";
 import {
   RELATIONS,
   type Relation,
@@ -21,6 +22,7 @@ import { useColors } from "@/lib/theme";
  */
 export default function NewPerson() {
   const c = useColors();
+  const ripple = useRipple();
   const p = useLocalSearchParams<{ id?: string; pick?: string }>();
   const id = Number(p.id) || 0;
   const existing = usePeople().data?.find((p) => p.id === id);
@@ -148,12 +150,14 @@ export default function NewPerson() {
               const on = r.value === relation;
               return (
                 <Pressable
+                  android_ripple={ripple}
                   key={r.value}
                   onPress={() => {
                     haptic("select");
                     setRelation(r.value);
                   }}
                   style={[
+                    rippleClip,
                     styles.chip,
                     {
                       backgroundColor: on ? c.primary : c.card,

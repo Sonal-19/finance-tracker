@@ -16,6 +16,7 @@ import { EntityIcon } from "@/components/ui";
 import { API_URL } from "@/lib/config";
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { rippleClip, useRipple } from "@/lib/press";
 import {
   bookFileUrl,
   type PublicBook,
@@ -302,10 +303,13 @@ function Chip({
   amount?: number;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={onPress}
       style={[
+        rippleClip,
         st.chip,
         {
           borderColor: on ? c.primary : c.border,
@@ -350,6 +354,7 @@ function MonthCard({
   onPreview: (uri: string) => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const top = month.categories[0]?.amount ?? 0;
   const line = {
     borderColor: c.border,
@@ -390,12 +395,13 @@ function MonthCard({
         <View style={[st.cats, line]}>
           {month.categories.map((x) => (
             <Pressable
+              android_ripple={ripple}
               key={x.categoryId}
               disabled={!onToggle}
               onPress={() => onToggle?.(x.categoryId)}
               style={({ pressed }) => [
                 st.cat,
-                (pressed || picked.has(x.categoryId)) && {
+                ((pressed && !ripple) || picked.has(x.categoryId)) && {
                   backgroundColor: c.surface,
                 },
               ]}
@@ -490,7 +496,12 @@ function MonthCard({
                   {t.attachments.map((a) => {
                     const uri = bookFileUrl(API_URL, token, a.id);
                     return a.contentType.startsWith("image/") ? (
-                      <Pressable key={a.id} onPress={() => onPreview(uri)}>
+                      <Pressable
+                        android_ripple={ripple}
+                        key={a.id}
+                        onPress={() => onPreview(uri)}
+                        style={[rippleClip, { borderRadius: 10 }]}
+                      >
                         <Image
                           source={{ uri }}
                           style={[st.thumb, { backgroundColor: c.surface }]}
@@ -500,9 +511,10 @@ function MonthCard({
                       </Pressable>
                     ) : (
                       <Pressable
+                        android_ripple={ripple}
                         key={a.id}
                         onPress={() => void Linking.openURL(uri)}
-                        style={[st.file, { borderColor: c.border }]}
+                        style={[rippleClip, st.file, { borderColor: c.border }]}
                       >
                         <SymbolView
                           name="doc.richtext.fill"

@@ -14,6 +14,7 @@ import {
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueSettlement } from "@/lib/outbox";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { balanceText, usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
@@ -26,6 +27,8 @@ import { FtReceipts } from "../../modules/ft-native";
  */
 export default function SettleScreen() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
+  const ripple = useRipple();
   const p = useLocalSearchParams<{ personId: string; groupId?: string }>();
   const personId = Number(p.personId);
   const person = usePeople().data?.find((x) => x.id === personId);
@@ -156,12 +159,14 @@ export default function SettleScreen() {
       {guest ? null : (
         <Card>
           <Pressable
+            android_ripple={ripple}
             onPress={shot ? undefined : pickShot}
             accessibilityRole="button"
             accessibilityLabel={
               shot ? "Payment screenshot" : "Add payment screenshot"
             }
             style={({ pressed }) => [
+              rippleClip,
               {
                 flexDirection: "row",
                 alignItems: "center",
@@ -170,7 +175,7 @@ export default function SettleScreen() {
                 paddingVertical: 12,
                 minHeight: 52,
               },
-              pressed && { backgroundColor: c.border },
+              pressed && !ripple && { backgroundColor: c.border },
             ]}
           >
             {shot ? (
@@ -197,6 +202,7 @@ export default function SettleScreen() {
             {shot ? (
               <View style={{ flexDirection: "row", gap: 4 }}>
                 <Pressable
+                  android_ripple={iconRipple}
                   hitSlop={8}
                   onPress={pickShot}
                   accessibilityLabel="Change screenshot"
@@ -209,6 +215,7 @@ export default function SettleScreen() {
                   />
                 </Pressable>
                 <Pressable
+                  android_ripple={iconRipple}
                   hitSlop={8}
                   onPress={dropShot}
                   accessibilityLabel="Remove screenshot"

@@ -4,8 +4,8 @@ import UIKit
 /**
  The festival shows (web System config → New Year / Diwali / Holi / Eid
  scene), drawn natively over the whole app: a SwiftUI `Canvas` in a
- `TimelineView(.animation)`, in a pass-through window above every screen.
- Touches go straight through.
+ `TimelineView(.animation)`, laid on top of the app's own window (under
+ menus, sheets and alerts that open later); touches go straight through.
 
  About 8 seconds each: the festival's programme (FestivalPrograms.swift)
  under an optional night sky, with its banner in the middle. The same shows
@@ -13,7 +13,7 @@ import UIKit
  drawing is in FestivalDraw.swift.
  */
 enum FestivalKit {
-  private static var window: PassthroughWindow?
+  private static var host: UIViewController?
   private static var show: FestivalShow?
 
   private static var scene: UIWindowScene? {
@@ -23,24 +23,24 @@ enum FestivalKit {
 
   static func play(theme: String, year: Int, force: Bool) {
     if !force && UIAccessibility.isReduceMotionEnabled { return }
-    guard let scene else { return }
+    guard let scene, let w = appWindow(scene) else { return }
     // A show still fading out (the scene just changed) makes way at once.
-    window?.isHidden = true
-    window = nil
-    show = nil
+    remove()
     let s = FestivalShow(size: scene.screen.bounds.size, look: lookFor(theme, year: year))
-    let w = PassthroughWindow(windowScene: scene)
-    w.windowLevel = .alert + 1
-    w.backgroundColor = .clear
-    w.isUserInteractionEnabled = false
-    let host = UIHostingController(rootView: FestivalCanvas(show: s) {
+    let h = UIHostingController(rootView: FestivalCanvas(show: s) {
       FestivalKit.finish(s)
     })
-    host.view.backgroundColor = .clear
-    host.view.isUserInteractionEnabled = false
-    w.rootViewController = host
-    w.isHidden = false
-    window = w
+    h.view.backgroundColor = .clear
+    h.view.isUserInteractionEnabled = false
+    h.view.accessibilityElementsHidden = true
+    h.view.frame = w.bounds
+    h.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    // The app window's top view: over the screens, tab bar and "+", under
+    // whatever UIKit presents later (menus, sheets, alerts). Only the view:
+    // made a child of the root controller while sitting in the window
+    // itself, UIKit throws (the hierarchy is inconsistent) and the app dies.
+    w.addSubview(h.view)
+    host = h
     show = s
     SceneTune.play(theme)
   }
@@ -54,15 +54,14 @@ enum FestivalKit {
   private static func finish(_ s: FestivalShow) {
     guard show === s else { return }
     SceneTune.stop()
-    window?.isHidden = true
-    window = nil
+    remove()
+  }
+
+  private static func remove() {
+    host?.view.removeFromSuperview()
+    host = nil
     show = nil
   }
-}
-
-/** Never takes a touch: everything lands on the app underneath. */
-private final class PassthroughWindow: UIWindow {
-  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
 }
 
 private struct FestivalCanvas: View {

@@ -7,12 +7,14 @@ import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
+import { useRipple } from "@/lib/press";
 import { useBudget, useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 /** Set the overall monthly budget (`?overall=1`) or one category's. */
 export default function EditBudget() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const p = useLocalSearchParams<{ overall?: string; categoryId?: string }>();
   const overall = p.overall === "1";
   const budgets = useBudget().data;
@@ -80,6 +82,7 @@ export default function EditBudget() {
       </Card>
       {overall && budgets?.overall.budget !== null ? (
         <Pressable
+          android_ripple={iconRipple}
           onPress={() => {
             haptic("warning");
             saveOverall.mutate(null, { onSuccess: () => router.back() });

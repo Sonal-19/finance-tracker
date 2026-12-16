@@ -6,6 +6,7 @@ import { SymbolView } from "@/components/symbol";
 import { Card, ListRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useDeleteSettlement, usePerson } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 
@@ -13,6 +14,7 @@ import { useColors } from "@/lib/theme";
  * (tap it for the full-screen viewer). Only the user's own can be removed. */
 export default function PaymentScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const p = useLocalSearchParams<{ personId: string; key: string }>();
   const q = usePerson(Number(p.personId));
   const remove = useDeleteSettlement();
@@ -95,7 +97,11 @@ export default function PaymentScreen() {
                     params: { photo: JSON.stringify(shot) },
                   })
                 }
-                style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+                android_ripple={ripple}
+                style={({ pressed }) => [
+                  rippleClip,
+                  pressedStyle(pressed, 0.8),
+                ]}
               >
                 <Image
                   source={imageSource(shot)}

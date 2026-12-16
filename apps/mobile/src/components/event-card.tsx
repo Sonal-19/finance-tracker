@@ -4,6 +4,7 @@ import { EntityIcon, Meter } from "@/components/ui";
 import { useActiveEvent, useSetEventActive } from "@/lib/events";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -12,6 +13,7 @@ import { useColors } from "@/lib/theme";
  */
 export function EventCard() {
   const c = useColors();
+  const ripple = useRipple();
   const event = useActiveEvent();
   const setActive = useSetEventActive();
   if (!event) return null;
@@ -38,9 +40,12 @@ export function EventCard() {
           ],
         );
       }}
+      android_ripple={ripple}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: c.card, opacity: pressed ? 0.8 : 1 },
+        { backgroundColor: c.card },
+        rippleClip,
+        pressedStyle(pressed, 0.8),
       ]}
       accessibilityRole="button"
       accessibilityLabel={`${event.name}, ${formatAmount(event.spent)} spent`}

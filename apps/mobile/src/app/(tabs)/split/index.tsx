@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import {
@@ -32,6 +33,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 /** Split & share: who owes whom, groups, and a quick way to add a bill. */
 function SplitScreenSigned() {
   const c = useColors();
+  const ripple = useRipple();
   const me = useMe();
   const people = usePeople();
   const groups = useSplitGroups();
@@ -144,7 +146,10 @@ function SplitScreenSigned() {
                   <Link.Trigger>
                     {/* The Link drives this Pressable; ListRow only draws. */}
                     <Link.AppleZoom>
-                      <Pressable onPressIn={() => haptic("select")}>
+                      <Pressable
+                        android_ripple={ripple}
+                        onPressIn={() => haptic("select")}
+                      >
                         <ListRow
                           first={i === 0}
                           left={
@@ -237,7 +242,10 @@ function SplitScreenSigned() {
                   <Link.Trigger>
                     {/* The Link drives this Pressable; ListRow only draws. */}
                     <Link.AppleZoom>
-                      <Pressable onPressIn={() => haptic("select")}>
+                      <Pressable
+                        android_ripple={ripple}
+                        onPressIn={() => haptic("select")}
+                      >
                         <ListRow
                           first={i === 0}
                           left={<EntityIcon icon={g.icon} color={g.color} />}

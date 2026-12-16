@@ -20,8 +20,9 @@ import { formatAmount, formatAmountShort } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
-import { PHONE } from "@/lib/platform";
+import { ANDROID, PHONE } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import {
   useBudget,
   useMe,
@@ -53,7 +54,8 @@ export default function HomeScreen() {
   const bookMenu = useBookMenu();
   const tb_bell = useToolbarIcon(unread ? "bell.badge" : "bell");
   const scanButton = useScanButton();
-  useSeasonScene();
+  const stopScene = useSeasonScene();
+  const ripple = useRipple();
   const refresh = async () => {
     haptic("light");
     await qc.invalidateQueries();
@@ -105,15 +107,21 @@ export default function HomeScreen() {
         style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
+        // Android draws the festival scene on the UI thread: it makes way
+        // for a scroll rather than share frames with it.
+        onScrollBeginDrag={ANDROID ? stopScene : undefined}
       >
         {guest ? (
           <Pressable
+            android_ripple={ripple}
             onPress={() =>
               askForAccount("Back up your books and sync every device.")
             }
             style={({ pressed }) => [
               styles.nudge,
-              { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+              { backgroundColor: c.card },
+              rippleClip,
+              pressedStyle(pressed, 0.7),
             ]}
           >
             <SymbolView name="iphone" size={20} tintColor={c.primary} />

@@ -8,6 +8,7 @@ import { SymbolView } from "@/components/symbol";
 import { Card, Empty, EntityIcon, SectionLabel, ui } from "@/components/ui";
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import {
   frequencyLabel,
   type Invite,
@@ -26,6 +27,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
   const c = useColors();
+  const ripple = useRipple();
   const status = useRuleStatus();
   const remove = useDeleteRule();
   const credit = rule.type === "credit";
@@ -47,7 +49,7 @@ function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
   return (
     <Link href={`/recurring/edit?id=${rule.id}`} asChild>
       <Link.Trigger>
-        <Pressable onPressIn={() => haptic("select")}>
+        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
           {({ pressed }) => (
             <View
               style={[
@@ -56,7 +58,7 @@ function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
                   borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: c.border,
                 },
-                pressed && { backgroundColor: c.border },
+                pressed && !ripple && { backgroundColor: c.border },
                 (paused || ended) && { opacity: 0.55 },
               ]}
             >

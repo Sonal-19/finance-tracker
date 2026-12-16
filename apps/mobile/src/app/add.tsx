@@ -27,6 +27,7 @@ import { CURRENCY_SYMBOL, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
 import { ANDROID, IOS } from "@/lib/platform";
+import { rippleClip, useRipple } from "@/lib/press";
 import {
   useCategories,
   useSaveTransaction,
@@ -47,6 +48,8 @@ import { onColor } from "$/lib/utils/theme";
  */
 export default function AddScreen() {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
+  const ripple = useRipple();
   const p = useLocalSearchParams<AddParams>();
   const source = useTransaction(Number(p.id) || Number(p.copy) || 0);
   const draft = useTxnDraft(p, source.data);
@@ -227,6 +230,7 @@ export default function AddScreen() {
             accessory={
               canScanHere ? (
                 <Pressable
+                  android_ripple={iconRipple}
                   hitSlop={10}
                   onPress={() => {
                     haptic("tap");
@@ -349,12 +353,11 @@ export default function AddScreen() {
           <Pressable
             onPress={submit}
             disabled={!canSave}
-            style={({ pressed }) => [
+            android_ripple={ripple}
+            style={[
               styles.save,
-              {
-                backgroundColor: tint,
-                opacity: !canSave ? 0.45 : pressed ? 0.85 : 1,
-              },
+              rippleClip,
+              { backgroundColor: tint, opacity: canSave ? 1 : 0.45 },
             ]}
           >
             <Text style={[styles.saveText, { color: onColor(tint) }]}>

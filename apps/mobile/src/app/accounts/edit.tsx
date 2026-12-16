@@ -17,12 +17,14 @@ import { haptic } from "@/lib/haptics";
 import { ACCOUNT_TYPES, type AccountType } from "@/lib/icons";
 import { useSaveAccount } from "@/lib/manage";
 import { handBack, idOf } from "@/lib/pick-return";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 /** Add or edit a payment method. */
 export default function EditAccount() {
   const c = useColors();
+  const ripple = useRipple();
   const p = useLocalSearchParams<{ id?: string; pick?: string }>();
   const id = Number(p.id) || 0;
   const existing = useAccounts().data?.accounts.find((a) => a.id === id);
@@ -117,9 +119,11 @@ export default function EditAccount() {
           const on = t.value === type;
           return (
             <Pressable
+              android_ripple={ripple}
               key={t.value}
               onPress={() => pickType(t)}
               style={[
+                rippleClip,
                 styles.chip,
                 {
                   backgroundColor: on ? c.primary : c.card,
@@ -155,6 +159,7 @@ export default function EditAccount() {
           keyboardType="decimal-pad"
         />
         <Pressable
+          android_ripple={ripple}
           onPress={() => {
             haptic("select");
             setOwes((v) => !v);

@@ -15,6 +15,7 @@ import { type AttachSource, attachFrom } from "@/lib/attachments";
 import { stopTyping, typingInput } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
 import { queueChat, queueChatFile } from "@/lib/outbox";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 export type Quote = { id: number; who: string; text: string };
@@ -38,6 +39,7 @@ export function Composer(props: {
   onHeight: (h: number) => void;
 }) {
   const c = useColors();
+  const iconRipple = useRipple({ borderless: true });
   const key = props.roomKey;
   const reply = props.reply;
   const [text, setText] = useState("");
@@ -102,6 +104,7 @@ export function Composer(props: {
                 </Text>
               </View>
               <Pressable
+                android_ripple={iconRipple}
                 onPress={props.onClearReply}
                 hitSlop={10}
                 accessibilityLabel="Cancel reply"

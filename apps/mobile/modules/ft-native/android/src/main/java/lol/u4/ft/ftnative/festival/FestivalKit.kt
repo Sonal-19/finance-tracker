@@ -85,7 +85,8 @@ private class FestivalView(ctx: Context, val show: FestivalShow) : View(ctx) {
     isClickable = false
     isFocusable = false
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    setLayerType(LAYER_TYPE_HARDWARE, null)
+    // No hardware layer: it redraws every frame, so a layer was only an
+    // extra full-screen pass per frame (scrolling under it stuttered).
     elevation = 10_000f
   }
 

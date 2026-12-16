@@ -25,6 +25,7 @@ import { ZoomLink } from "@/components/zoom-link";
 import { haptic } from "@/lib/haptics";
 import { COLORS, hasSymbol, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { ANDROID } from "@/lib/platform";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -136,9 +137,11 @@ export function ListRow(props: {
 }) {
   const c = useColors();
   const inset = useTextInset();
+  const ripple = useRipple();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
+        android_ripple={ripple}
         onPress={props.zoomHref ? undefined : props.onPress}
         onLongPress={
           props.onLongPress &&
@@ -153,7 +156,8 @@ export function ListRow(props: {
           <View
             style={[
               styles.row,
-              pressed && { backgroundColor: c.border },
+              // iPhone tints the pressed row; Android ripples instead.
+              pressed && !ripple && { backgroundColor: c.border },
               props.dim && { opacity: 0.55 },
             ]}
           >
@@ -375,12 +379,14 @@ export function ColorPicker(props: {
   onChange: (color: string) => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <View style={styles.swatches}>
       {COLORS.map((color) => {
         const on = color.toLowerCase() === props.value.toLowerCase();
         return (
           <Pressable
+            android_ripple={ripple}
             key={color}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
@@ -390,6 +396,7 @@ export function ColorPicker(props: {
               props.onChange(color);
             }}
             style={[
+              rippleClip,
               styles.swatch,
               { backgroundColor: color },
               on && { borderColor: c.foreground, borderWidth: 3 },
@@ -408,6 +415,7 @@ export function IconPicker(props: {
   onChange: (icon: string) => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const all = props.icons ?? ICON_NAMES;
   // The current icon first, so an edit shows it without scrolling. Frozen
   // at the first tap so picking doesn't reshuffle the row.
@@ -427,6 +435,7 @@ export function IconPicker(props: {
         const on = icon === props.value;
         return (
           <Pressable
+            android_ripple={ripple}
             key={icon}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
@@ -437,6 +446,7 @@ export function IconPicker(props: {
               props.onChange(icon);
             }}
             style={[
+              rippleClip,
               styles.iconCell,
               { backgroundColor: on ? props.color : c.card },
             ]}

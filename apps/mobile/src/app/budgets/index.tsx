@@ -20,6 +20,7 @@ import {
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useDeleteBudget } from "@/lib/manage";
+import { useRipple } from "@/lib/press";
 import { useBudget } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
@@ -33,9 +34,11 @@ function Line(props: {
   onLongPress?: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const left = props.budget - props.spent;
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={props.onPress}
       onLongPress={props.onLongPress}
       style={({ pressed }) => [
@@ -44,7 +47,7 @@ function Line(props: {
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: c.border,
         },
-        pressed && { backgroundColor: c.border },
+        pressed && !ripple && { backgroundColor: c.border },
       ]}
     >
       <View style={styles.top}>
@@ -80,6 +83,7 @@ function Line(props: {
 /** This month's budgets: one overall, and per expense category. */
 export default function BudgetsScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const q = useBudget();
   const remove = useDeleteBudget();
   const d = q.data;
@@ -120,6 +124,7 @@ export default function BudgetsScreen() {
                 />
               ) : (
                 <Pressable
+                  android_ripple={ripple}
                   onPress={() => router.push("/budgets/edit?overall=1")}
                   style={styles.line}
                 >

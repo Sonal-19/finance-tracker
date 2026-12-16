@@ -15,6 +15,7 @@ import { RowDivider } from "@/components/row-divider";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { Avatar, EntityIcon } from "../ui";
 
@@ -282,15 +283,19 @@ function FieldRow(props: {
   onPress: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <Pressable
       onPress={() => {
         haptic("tap");
         props.onPress();
       }}
+      android_ripple={ripple}
       style={({ pressed }) => [
         styles.field,
-        { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: c.card },
+        rippleClip,
+        pressedStyle(pressed, 0.7),
       ]}
       accessibilityRole="button"
       accessibilityLabel={props.label}
@@ -330,14 +335,17 @@ function Chip(props: {
   onPress: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const fill = props.color ?? c.primary;
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={() => {
         haptic("select");
         props.onPress();
       }}
       style={[
+        rippleClip,
         styles.chip,
         {
           backgroundColor: props.on ? fill : c.card,
@@ -382,8 +390,10 @@ function ChoiceRow(props: {
   onPress: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <Pressable
+      android_ripple={ripple}
       onPress={() => {
         haptic("select");
         props.onPress();
@@ -395,7 +405,12 @@ function ChoiceRow(props: {
       accessibilityLabel={props.title}
     >
       {({ pressed }) => (
-        <View style={[styles.row, pressed && { backgroundColor: c.border }]}>
+        <View
+          style={[
+            styles.row,
+            pressed && !ripple && { backgroundColor: c.border },
+          ]}
+        >
           {props.first ? null : <RowDivider left={62} />}
           {props.left}
           <View style={{ flex: 1 }}>

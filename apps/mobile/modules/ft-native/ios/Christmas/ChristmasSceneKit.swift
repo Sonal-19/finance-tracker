@@ -9,15 +9,15 @@ import UIKit
  of sight. Snow crystals fall the whole time, and Santa flies across in his
  sleigh pulled by two reindeer, stopping over the middle to wave
  (SantaKit.swift). SceneKit with physically based materials (metal
- ornaments, glossy wrapping, glowing lights) in a transparent pass-through
- window above the app; touches go straight through. The window exists only
- while the scene plays.
+ ornaments, glossy wrapping, glowing lights) in a transparent view laid on
+ top of the app's own window (over the tab bar and the "+"), so menus,
+ sheets and alerts that open later still draw above it; touches go straight
+ through. The view exists only while the scene plays.
 
  Same timeline as the website's `components/christmas-scene/scene.ts` and
  the Android ChristmasSceneKit.kt.
  */
 enum ChristmasSceneKit {
-  private static var window: UIWindow?
   private static var view: SCNView?
   private static var playing: TreeScene?
 
@@ -29,18 +29,9 @@ enum ChristmasSceneKit {
   static func play(force: Bool) {
     if !force && UIAccessibility.isReduceMotionEnabled { return }
     if playing != nil { return }
-    guard let scene else { return }
+    guard let scene, let host = appWindow(scene) else { return }
 
-    let w = SceneWindow(windowScene: scene)
-    // Over the app and its tab bar, under alerts.
-    w.windowLevel = .normal + 1
-    w.backgroundColor = .clear
-    w.isUserInteractionEnabled = false
-    let vc = UIViewController()
-    vc.view.backgroundColor = .clear
-    vc.view.isUserInteractionEnabled = false
-
-    let v = SCNView(frame: scene.screen.bounds, options: [
+    let v = SCNView(frame: host.bounds, options: [
       SCNView.Option.preferredRenderingAPI.rawValue: SCNRenderingAPI.metal.rawValue,
     ])
     v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -58,13 +49,12 @@ enum ChristmasSceneKit {
     v.scene = r.scene
     v.pointOfView = r.camera
     v.delegate = r
-    vc.view.addSubview(v)
-    w.rootViewController = vc
-    w.isHidden = false
+    // The app window's top view: over the screens, tab bar and "+", under
+    // whatever UIKit presents later (menus, sheets: they're added above).
+    host.addSubview(v)
     v.alpha = 0
     UIView.animate(withDuration: 0.5) { v.alpha = 1 }
 
-    window = w
     view = v
     playing = r
     SceneTune.play("christmas")
@@ -85,15 +75,15 @@ enum ChristmasSceneKit {
     view?.delegate = nil
     view?.scene = nil
     view?.removeFromSuperview()
-    window?.isHidden = true
-    window = nil
     view = nil
     playing = nil
   }
 }
 
-private final class SceneWindow: UIWindow {
-  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+/** The app's own window (React Native's), not an alert or keyboard one. */
+func appWindow(_ scene: UIWindowScene) -> UIWindow? {
+  let normal = scene.windows.filter { $0.windowLevel == .normal && !$0.isHidden }
+  return normal.first(where: \.isKeyWindow) ?? normal.first
 }
 
 // MARK: - The scene

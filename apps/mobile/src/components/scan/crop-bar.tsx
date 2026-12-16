@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useScanStore } from "@/lib/scan-store";
 import type { Rect } from "./geometry";
 
@@ -63,8 +64,10 @@ function Chip(props: {
   label: string;
   onPress: () => void;
 }) {
+  const lightRipple = useRipple({ color: "rgba(255,255,255,0.24)" });
   return (
     <Pressable
+      android_ripple={lightRipple}
       hitSlop={6}
       onPress={() => {
         haptic("tap");
@@ -73,8 +76,11 @@ function Chip(props: {
       accessibilityRole="button"
       accessibilityLabel={props.label}
       style={({ pressed }) => [
+        rippleClip,
         styles.chip,
-        pressed && { backgroundColor: "rgba(255,255,255,0.18)" },
+        pressed &&
+          !lightRipple &&
+          !lightRipple && { backgroundColor: "rgba(255,255,255,0.18)" },
       ]}
     >
       <SymbolView

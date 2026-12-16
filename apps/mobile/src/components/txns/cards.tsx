@@ -6,6 +6,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { EASE, easeLayout } from "@/lib/motion";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { onColor, withAlpha } from "$/lib/utils/theme";
 
@@ -95,6 +96,7 @@ export function CategoriesModule(props: {
   onToggle: (id: number) => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const total = props.categories.reduce((s, x) => s + x.total, 0) || 1;
   const top = props.categories.slice(0, 6);
   const rest = props.categories.slice(6).reduce((s, x) => s + x.total, 0);
@@ -133,10 +135,12 @@ export function CategoriesModule(props: {
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${x.name}, ${formatAmount(x.total)}`}
+            android_ripple={ripple}
             style={({ pressed }) => [
               styles.catRow,
               on && { backgroundColor: withAlpha(tint, 0.14) },
-              { opacity: pressed ? 0.6 : 1 },
+              rippleClip,
+              pressedStyle(pressed),
             ]}
           >
             <View style={[styles.catDot, { backgroundColor: tint }]}>

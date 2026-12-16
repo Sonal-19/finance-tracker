@@ -20,6 +20,7 @@ import {
 } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useCreateAndPick } from "@/lib/pick-return";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useAccounts, useCategories } from "@/lib/queries";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
@@ -41,6 +42,7 @@ export function ReviewCard(props: {
   onEdit: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   const guest = useIsGuest();
   const s = useScanStore();
   const newAccount = useCreateAndPick("account", (accountId) =>
@@ -99,12 +101,17 @@ export function ReviewCard(props: {
               const on = toAmount(s.amount) === cand.amount;
               return (
                 <Pressable
+                  android_ripple={ripple}
                   key={cand.amount}
                   onPress={() => {
                     haptic("select");
                     s.set({ amount: fromAmount(cand.amount) });
                   }}
-                  style={[styles.chip, { backgroundColor: on ? tint : c.card }]}
+                  style={[
+                    rippleClip,
+                    styles.chip,
+                    { backgroundColor: on ? tint : c.card },
+                  ]}
                 >
                   <Text
                     style={[

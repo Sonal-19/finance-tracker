@@ -28,6 +28,7 @@ import {
   usePersonLinks,
 } from "@/lib/links";
 import { useOutbox } from "@/lib/outbox";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import {
   type Activity,
@@ -44,6 +45,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 /** One person: the balance, every bill and payment between you, actions. */
 export default function PersonScreen() {
   const c = useColors();
+  const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
   const tb_share = useToolbarIcon("square.and.arrow.up");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -132,9 +134,11 @@ export default function PersonScreen() {
                 {amount}
                 {/* Its own target: the row opens the payment, this the photo. */}
                 <Pressable
+                  android_ripple={ripple}
                   accessibilityRole="imagebutton"
                   accessibilityLabel="Open payment screenshot"
                   hitSlop={6}
+                  style={[rippleClip, { borderRadius: 6 }]}
                   onPress={() =>
                     router.push({
                       pathname: "/attachments",

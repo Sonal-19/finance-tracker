@@ -24,6 +24,7 @@ import {
 } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
 import { IOS } from "@/lib/platform";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
@@ -44,6 +45,7 @@ function when(at: unknown) {
 
 function Row({ room }: { room: ChatRoomItem }) {
   const c = useColors();
+  const ripple = useRipple();
   const typers = useChatLive((s) => s.typing[room.key]);
   const typing = Object.values(typers ?? {});
   const last = room.last;
@@ -59,10 +61,13 @@ function Row({ room }: { room: ChatRoomItem }) {
             can't carry a style function. A plain push, no AppleZoom: a
             zoomed screen closes on a downward drag, and a chat needs that
             drag to scroll back through its messages. */}
-        <Pressable onPressIn={() => haptic("select")}>
+        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
           {({ pressed }) => (
             <View
-              style={[styles.row, pressed && { backgroundColor: c.border }]}
+              style={[
+                styles.row,
+                pressed && !ripple && { backgroundColor: c.border },
+              ]}
             >
               <View>
                 {room.kind === "group" ? (
@@ -149,17 +154,20 @@ function Chip(props: {
   onPress: () => void;
 }) {
   const c = useColors();
+  const ripple = useRipple();
   return (
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: props.on }}
+      android_ripple={ripple}
       style={({ pressed }) => [
         styles.chip,
         props.on
           ? { backgroundColor: c.accent, borderColor: c.accent }
           : { borderColor: c.border },
-        pressed && { opacity: 0.6 },
+        rippleClip,
+        pressedStyle(pressed),
       ]}
     >
       <Text

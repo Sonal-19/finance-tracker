@@ -820,9 +820,38 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
       t.value = t.alts[1]!;
     }
 
-  // Ranked candidates for the amount.
   const heights = rows.map((r) => r.height).sort((a, b) => a - b);
   const typical = heights[Math.floor(heights.length / 2)] ?? 0;
+  // Nothing to check against at all: the big amount of a payment screen
+  // ("Payment successful / ₹5,000"), read as "75,000" (ML Kit) or "25,000"
+  // (Vision). Those screens always print a ₹ with it, so a headline amount
+  // alone on its row, with no currency mark anywhere on the page, that
+  // starts with a 7 or a 2 had its ₹ read as that digit. Both readings stay
+  // on offer (`doubt`) in case the ₹ was dropped instead and the digit is
+  // real. (The 2 only here: as a sum check it would turn a real ₹2,500 next
+  // to a ₹500 item into ₹500.)
+  const doubt = new Set<number>();
+  const anyMark =
+    money.some((m) => m.currency) ||
+    /₹|\brs\.?(?=\s|\d|$)|\binr\b/im.test(rows.map((r) => r.text).join("\n"));
+  for (const t of tagged) {
+    if (anyMark || t.kind || t.value !== Math.round(Number(t.raw) * 100))
+      continue;
+    if (!/^[27]\d+(\.\d{1,2})?$/.test(t.raw)) continue;
+    if (t.raw.replace(/\.\d+$/, "").length < 2) continue;
+    const row = rows[t.row]!;
+    const alone =
+      maskNonMoney(row.text).replace(MONEY_RE, "").trim().length <= 2;
+    const headline = typical > 0 && row.height / typical >= 1.45;
+    if (!alone || !headline) continue;
+    const rest = Math.round(Number(t.raw.slice(1)) * 100);
+    corrections.push({ from: t.value, to: rest });
+    doubt.add(t.value);
+    t.alts = [t.value, rest];
+    t.value = rest;
+  }
+
+  // Ranked candidates for the amount.
   /** `backed`: something besides its size says this is the total (a total
    * label, bigger type, or the same amount printed twice). */
   const ranked: (AmountCandidate & { score: number; backed: boolean })[] = [];
@@ -873,6 +902,24 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
     candidates.push({ amount: c.amount, label: c.label, words: c.words });
     if (candidates.length === 5) break;
   }
+  // The other reading of a ₹-or-7 amount, as a chip to switch to.
+  const top0 = candidates[0];
+  const other = top0
+    ? tagged.find((t) => t.value === top0.amount && t.alts.length > 1)
+    : undefined;
+  const otherValue = other?.alts.find((v) => v !== other.value);
+  if (
+    otherValue &&
+    doubt.has(otherValue) &&
+    !candidates.some((c) => c.amount === otherValue)
+  ) {
+    if (candidates.length === 5) candidates.pop();
+    candidates.splice(1, 0, {
+      amount: otherValue,
+      label: other!.label,
+      words: other!.words,
+    });
+  }
 
   const allText = rows.map((r) => r.text).join("\n");
   const usd = money.filter((m) => m.currency === "USD").length;
@@ -890,6 +937,7 @@ export function readReceipt(page: OcrPage, today: string): ReceiptFields {
   const runnerUp = ranked.find((c) => c.amount !== top?.amount);
   const confidence: ReceiptFields["confidence"] =
     best &&
+    !(otherValue && doubt.has(otherValue)) &&
     ((best.label && best.score >= 90) ||
       (best.backed && best.score - (runnerUp?.score ?? 0) >= 30))
       ? "high"

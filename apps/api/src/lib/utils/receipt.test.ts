@@ -118,6 +118,73 @@ describe("readReceipt", () => {
     expect(r.corrections).toEqual([{ from: 76080, to: 6080 }]);
   });
 
+  test("a payment screen's headline ₹ read as 7 is dropped, the other reading kept", () => {
+    // ML Kit on a "Payment successful ₹5,000" screenshot: one word "75,000".
+    const r = readReceipt(
+      page([
+        "9:41",
+        "Payment successful",
+        { text: "75,000", size: 2 },
+        "To Myastalife Marketing",
+        "UPI Ref No 512345678901",
+        "10 Dec 2026, 10:14 am",
+      ]),
+      TODAY,
+    );
+    expect(r.amount?.value).toBe(500000);
+    expect(r.candidates.map((c) => c.amount)).toEqual([500000, 7500000]);
+    expect(r.confidence).toBe("low");
+    expect(r.corrections).toEqual([{ from: 7500000, to: 500000 }]);
+  });
+
+  test("Vision's ₹-as-2 on the same screen is dropped too", () => {
+    const r = readReceipt(
+      page([
+        "9:41",
+        "Payment successtul",
+        { text: "25,000", size: 2 },
+        "To Myastalife Marketing",
+        "UPI Ref No 512345678901",
+        "10 Dec 2026, 10:14 am",
+      ]),
+      TODAY,
+    );
+    expect(r.amount?.value).toBe(500000);
+    expect(r.candidates.map((c) => c.amount)).toEqual([500000, 2500000]);
+    expect(r.confidence).toBe("low");
+  });
+
+  test("a 2-prefixed total in normal type isn't touched", () => {
+    const r = readReceipt(
+      page(["Cafe", "Sandwich | 500.00", "Total | 2500.00"]),
+      TODAY,
+    );
+    expect(r.amount?.value).toBe(250000);
+    expect(r.corrections).toEqual([]);
+  });
+
+  test("a headline 7 stays when the page prints a ₹ elsewhere", () => {
+    const r = readReceipt(
+      page([
+        "Payment successful",
+        { text: "₹ 75,000", size: 2 },
+        "Paid ₹75,000 to Myastalife Marketing",
+      ]),
+      TODAY,
+    );
+    expect(r.amount?.value).toBe(7500000);
+    expect(r.corrections).toEqual([]);
+  });
+
+  test("a bare 7-prefixed total in normal type isn't touched", () => {
+    const r = readReceipt(
+      page(["Katani Dhaba", "Paneer Tikka | 750.00", "Total | 750.00"]),
+      TODAY,
+    );
+    expect(r.amount?.value).toBe(75000);
+    expect(r.candidates.some((c) => c.amount === 5000)).toBe(false);
+  });
+
   test("items alone reconcile a 7-prefixed total", () => {
     const r = readReceipt(
       page([

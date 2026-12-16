@@ -22,6 +22,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
 import type { ReceiptImage } from "../../../modules/ft-native";
@@ -68,6 +69,16 @@ function focus(v: number[], active: number) {
   const i = active - 4;
   const j = (i + 1) % 4;
   return [(v[i * 2]! + v[j * 2]!) / 2, (v[i * 2 + 1]! + v[j * 2 + 1]!) / 2];
+}
+
+/**
+ * A point `k` of the way from `a` to `b`. Its own worklet: inside the grid's
+ * worklet it captured nothing, so the React Compiler hoisted it out of the
+ * worklet and the UI thread couldn't call it (crash on opening the editor).
+ */
+function lerp(a: number[], b: number[], k: number) {
+  "worklet";
+  return [a[0]! + (b[0]! - a[0]!) * k, a[1]! + (b[1]! - a[1]!) * k];
 }
 
 /**
@@ -251,10 +262,6 @@ export function CropEditor(props: {
   const gridProps = useAnimatedProps(() => {
     const v = q.value.map((n, i) => n * (i % 2 ? fh : fw));
     const P = (i: number) => [v[i * 2]!, v[i * 2 + 1]!];
-    const lerp = (a: number[], b: number[], k: number) => [
-      a[0]! + (b[0]! - a[0]!) * k,
-      a[1]! + (b[1]! - a[1]!) * k,
-    ];
     let d = "";
     for (const k of [1 / 3, 2 / 3]) {
       const a = lerp(P(0), P(1), k);
@@ -502,15 +509,26 @@ function Tool(props: {
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const lightIconRipple = useRipple({
+    color: "rgba(255,255,255,0.24)",
+    borderless: true,
+  });
   return (
     <Pressable
+      android_ripple={lightIconRipple}
       onPress={props.onPress}
       disabled={props.disabled}
       accessibilityRole="button"
       accessibilityLabel={props.label}
       style={({ pressed }) => [
         styles.tool,
-        { opacity: props.disabled ? 0.35 : pressed ? 0.6 : 1 },
+        {
+          opacity: props.disabled
+            ? 0.35
+            : pressed && !lightIconRipple
+              ? 0.6
+              : 1,
+        },
       ]}
     >
       <SymbolView name={props.icon} size={20} tintColor="#fff" />
