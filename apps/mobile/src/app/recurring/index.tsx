@@ -2,7 +2,9 @@ import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
 import { Link } from "@/components/menu-link";
+import { pageMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
 import { Card, Empty, EntityIcon, SectionLabel, ui } from "@/components/ui";
@@ -212,6 +214,7 @@ function InviteCard({ invite }: { invite: Invite }) {
  * reminders before. Touch and hold a rule for Pause / Share / Delete.
  */
 function RecurringSigned() {
+  const page = usePageScroll();
   const c = useColors();
   const tb_plus = useToolbarIcon("plus");
   const q = useRecurring();
@@ -256,15 +259,16 @@ function RecurringSigned() {
         />
       </Stack.Toolbar>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={
           <PullRefresh
             onRefresh={() => void Promise.all([q.refetch(), invites.refetch()])}
           />
         }
       >
+        <PageTitle title={"Recurring"} morph={pageMorph("recurring")} />
         {active.length ? (
           <View style={styles.summary}>
             <View style={[styles.tile, { backgroundColor: c.card }]}>

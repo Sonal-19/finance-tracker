@@ -1,5 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Alert, ScrollView, Text } from "react-native";
+import { pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -16,6 +18,7 @@ import { useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 export default function CategoriesScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const q = useCategories();
   const remove = useDeleteCategory();
@@ -109,11 +112,12 @@ export default function CategoriesScreen() {
         }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
+        <PageTitle title={"Categories"} morph={pageMorph("categories")} />
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {section("debit", "EXPENSES")}
         {section("credit", "INCOME")}

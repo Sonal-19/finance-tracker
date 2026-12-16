@@ -4,6 +4,8 @@ import { AccountNeeded } from "@/components/account-needed";
 import { EmptyAction } from "@/components/empty-action";
 import { Footnote } from "@/components/form-rows";
 import { Link } from "@/components/menu-link";
+import { pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
 import { Card, Empty, MenuRow, SectionLabel, ui } from "@/components/ui";
@@ -121,6 +123,7 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
  * "Coming up" card starts showing them.
  */
 function RemindersSigned() {
+  const page = usePageScroll();
   const c = useColors();
   const ripple = useRipple();
   const tb_plus = useToolbarIcon("plus");
@@ -142,9 +145,9 @@ function RemindersSigned() {
         />
       </Stack.Toolbar>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={
           <PullRefresh
             onRefresh={() =>
@@ -153,6 +156,7 @@ function RemindersSigned() {
           />
         }
       >
+        <PageTitle title={"Reminders"} morph={pageMorph("reminders")} />
         <Card>
           <MenuRow
             label="Show on Home"

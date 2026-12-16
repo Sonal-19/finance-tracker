@@ -1,5 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Alert, ScrollView, Text, View } from "react-native";
+import { pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -19,6 +21,7 @@ import { useColors } from "@/lib/theme";
 
 /** Payment methods (accounts): balances, default, archive. */
 export default function AccountsScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const q = useAccounts();
   const act = useAccountAction();
@@ -110,11 +113,12 @@ export default function AccountsScreen() {
         }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
+        <PageTitle title={"Payment methods"} morph={pageMorph("accounts")} />
         {q.data ? (
           <View style={{ flexDirection: "row", gap: 10 }}>
             {[

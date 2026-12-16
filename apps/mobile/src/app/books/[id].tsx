@@ -1,6 +1,8 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ClaimList, LinkList } from "@/components/link-list";
+import { bookMorph, Morph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import { Card, EntityIcon, ListRow, ui } from "@/components/ui";
 import { formatAmount, fromAmount } from "@/lib/format";
@@ -12,6 +14,7 @@ import {
   useDeleteLink,
 } from "@/lib/links";
 import { useBooks } from "@/lib/manage";
+import { IOS } from "@/lib/platform";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -20,6 +23,7 @@ import { onColor } from "$/lib/utils/theme";
 
 /** One book: its totals, public links and the payments people report. */
 export default function BookScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const ripple = useRipple();
   const tb_pencil = useToolbarIcon("pencil");
@@ -38,7 +42,7 @@ export default function BookScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: book?.name ?? "" }} />
+      <Stack.Screen options={{ title: IOS ? "" : (book?.name ?? "") }} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon={tb_pencil}
@@ -47,29 +51,36 @@ export default function BookScreen() {
         />
       </Stack.Toolbar>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void refresh()} />}
       >
+        <PageTitle title={book?.name ?? ""} morph={bookMorph(id, "name")} />
         {book ? (
           <View style={styles.hero}>
-            <EntityIcon icon={book.icon} color={book.color} size={56} />
-            <Text
-              style={[
-                styles.big,
-                {
-                  color:
-                    separate && book.outstanding > 0 ? c.expense : c.foreground,
-                },
-              ]}
-            >
-              {separate
-                ? book.outstanding > 0
-                  ? formatAmount(book.outstanding)
-                  : "Paid"
-                : formatAmount(book.spent)}
-            </Text>
+            <Morph id={bookMorph(id, "icon")}>
+              <EntityIcon icon={book.icon} color={book.color} size={56} />
+            </Morph>
+            <Morph id={bookMorph(id, "amount")}>
+              <Text
+                style={[
+                  styles.big,
+                  {
+                    color:
+                      separate && book.outstanding > 0
+                        ? c.expense
+                        : c.foreground,
+                  },
+                ]}
+              >
+                {separate
+                  ? book.outstanding > 0
+                    ? formatAmount(book.outstanding)
+                    : "Paid"
+                  : formatAmount(book.spent)}
+              </Text>
+            </Morph>
             <Text style={{ color: c.muted, fontSize: 15 }}>
               {separate
                 ? book.outstanding > 0

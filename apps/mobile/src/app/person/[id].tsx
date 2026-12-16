@@ -9,6 +9,8 @@ import {
   View,
 } from "react-native";
 import { ClaimList, LinkList } from "@/components/link-list";
+import { Morph, personMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Avatar,
@@ -28,6 +30,7 @@ import {
   usePersonLinks,
 } from "@/lib/links";
 import { useOutbox } from "@/lib/outbox";
+import { IOS } from "@/lib/platform";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import {
@@ -44,6 +47,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /** One person: the balance, every bill and payment between you, actions. */
 export default function PersonScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
@@ -195,7 +199,7 @@ export default function PersonScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: person?.name ?? "" }} />
+      <Stack.Screen options={{ title: IOS ? "" : (person?.name ?? "") }} />
       {/* The native pull-down menu, no action sheet. */}
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
@@ -223,9 +227,9 @@ export default function PersonScreen() {
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={
           <PullRefresh
             onRefresh={() =>
@@ -234,31 +238,36 @@ export default function PersonScreen() {
           />
         }
       >
+        <PageTitle title={person?.name ?? ""} morph={personMorph(id, "name")} />
         <View style={styles.hero}>
-          <Avatar
-            name={person?.name ?? "?"}
-            linked={!!person?.linkedUserId}
-            size={64}
-          />
+          <Morph id={personMorph(id, "avatar")}>
+            <Avatar
+              name={person?.name ?? "?"}
+              linked={!!person?.linkedUserId}
+              size={64}
+            />
+          </Morph>
           {person?.username ? (
             <Text style={{ color: c.muted, fontSize: 15 }}>
               @{person.username}
             </Text>
           ) : null}
-          <Text
-            style={{
-              fontSize: 28,
-              fontWeight: "700",
-              color:
-                Math.abs(net) < 1
-                  ? c.foreground
-                  : net > 0
-                    ? c.income
-                    : c.expense,
-            }}
-          >
-            {balanceText(net)}
-          </Text>
+          <Morph id={personMorph(id, "balance")}>
+            <Text
+              style={{
+                fontSize: 28,
+                fontWeight: "700",
+                color:
+                  Math.abs(net) < 1
+                    ? c.foreground
+                    : net > 0
+                      ? c.income
+                      : c.expense,
+              }}
+            >
+              {balanceText(net)}
+            </Text>
+          </Morph>
         </View>
 
         {/* Actions as grouped rows, like the transaction screen. */}

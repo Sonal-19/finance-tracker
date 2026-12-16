@@ -8,6 +8,7 @@
       "FtFestivalModule",
       "FtKvModule",
       "FtLiveActivityModule",
+      "FtMorphModule",
       "FtNetworkModule",
       "FtQrModule",
       "FtReceiptAIModule",

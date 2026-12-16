@@ -1,5 +1,7 @@
 import { router, Stack } from "expo-router";
 import { Alert, ScrollView, Text } from "react-native";
+import { bookMorph, Morph, pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -20,6 +22,7 @@ import { useColors } from "@/lib/theme";
  * show what's still due back; the rest only what was spent.
  */
 export default function BooksScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const q = useBooks();
   const act = useBookAction();
@@ -84,24 +87,31 @@ export default function BooksScreen() {
       <ListRow
         key={b.id}
         first={i === 0}
-        left={<EntityIcon icon={b.icon} color={b.color} />}
+        left={
+          <Morph id={bookMorph(b.id, "icon")}>
+            <EntityIcon icon={b.icon} color={b.color} />
+          </Morph>
+        }
         title={b.name}
+        titleMorph={bookMorph(b.id, "name")}
         subtitle={tags.join(" · ")}
         right={
-          <Text
-            style={{
-              fontSize: 15,
-              fontWeight: "600",
-              fontVariant: ["tabular-nums"],
-              color: separate && b.outstanding > 0 ? c.expense : c.foreground,
-            }}
-          >
-            {separate
-              ? b.outstanding > 0
-                ? `${formatAmount(b.outstanding)} due`
-                : "Paid"
-              : formatAmount(b.spent)}
-          </Text>
+          <Morph id={bookMorph(b.id, "amount")}>
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: "600",
+                fontVariant: ["tabular-nums"],
+                color: separate && b.outstanding > 0 ? c.expense : c.foreground,
+              }}
+            >
+              {separate
+                ? b.outstanding > 0
+                  ? `${formatAmount(b.outstanding)} due`
+                  : "Paid"
+                : formatAmount(b.spent)}
+            </Text>
+          </Morph>
         }
         zoomHref={`/books/${b.id}`}
         href
@@ -127,11 +137,12 @@ export default function BooksScreen() {
         }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
+        <PageTitle title={"Books"} morph={pageMorph("books")} />
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {active.length ? <Card>{active.map(row)}</Card> : null}
         {archived.length ? (

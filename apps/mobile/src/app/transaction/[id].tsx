@@ -1,6 +1,8 @@
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useIsPreview, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
+import { Morph, txnMorph } from "@/components/morph";
 import { OwlLoader } from "@/components/owl";
 import { Card, EntityIcon, ListRow, SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
@@ -17,6 +19,7 @@ import { formatDay, formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { queueAttachment } from "@/lib/outbox";
 import { canCrop, cropSavedPhoto } from "@/lib/photo-crop";
+import { IOS } from "@/lib/platform";
 import { useDeleteTransaction, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -34,6 +37,9 @@ export default function TransactionScreen() {
   const pendingFiles = usePendingAttachments(Number(id));
   const removeFile = useDeleteAttachment(Number(id));
   const tb_share = useToolbarIcon("square.and.arrow.up");
+  // A long-press preview has no nav bar to clear.
+  const headerHeight = useHeaderHeight();
+  const top = useIsPreview() ? 0 : headerHeight;
 
   if (!t)
     return (
@@ -49,10 +55,9 @@ export default function TransactionScreen() {
     );
 
   const credit = t.type === "credit";
+  // Date and category are in the header, under the title.
   const rows: [string, string | null | undefined][] = [
-    ["Category", t.category.name],
     ["Payment method", t.account.name],
-    ["Date", formatDay(t.date)],
     ["Book", t.book?.name],
     ["Event", t.event?.name],
     [
@@ -94,12 +99,19 @@ export default function TransactionScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
-      contentContainerStyle={styles.body}
-      contentInsetAdjustmentBehavior="automatic"
+      // Padded by the header from the first frame: the automatic inset
+      // only lands once the zoom has finished, and the page dropped.
+      contentContainerStyle={[
+        styles.body,
+        IOS ? { paddingTop: top + 8 } : null,
+      ]}
+      contentInsetAdjustmentBehavior={IOS ? "never" : "automatic"}
+      scrollIndicatorInsets={IOS ? { top } : undefined}
     >
       <Stack.Screen
         options={{
-          title: t.note || t.category.name,
+          // The title is in the header below, where the row's title flies to.
+          title: IOS ? "" : t.note || t.category.name,
           headerShown: true,
           headerLargeTitle: false,
           headerBackButtonDisplayMode: "minimal",
@@ -116,22 +128,40 @@ export default function TransactionScreen() {
           {t.splitId ? "Open bill" : "Edit"}
         </Stack.Toolbar.Button>
       </Stack.Toolbar>
+      {/* Laid out like the row (icon, title, date · category; then the
+          amount), so on iPhone each piece flies a short way from the row
+          to here and back. */}
       <View style={styles.hero}>
-        <EntityIcon
-          icon={t.category.icon}
-          name={t.category.name}
-          color={t.category.color ?? c.border}
-          size={64}
-        />
-        <Text
-          style={[styles.amount, { color: credit ? c.income : c.expense }]}
-          selectable
-        >
-          {formatSignedAmount(t.amount, t.type)}
-        </Text>
-        <Text style={[styles.title, { color: c.foreground }]}>
-          {t.note || t.category.name}
-        </Text>
+        <View style={styles.heroTop}>
+          <Morph id={txnMorph(t.id, "icon")}>
+            <EntityIcon
+              icon={t.category.icon}
+              name={t.category.name}
+              color={t.category.color ?? c.border}
+              size={56}
+            />
+          </Morph>
+          <View style={styles.heroText}>
+            <Morph id={txnMorph(t.id, "title")} style={styles.hug}>
+              <Text style={[styles.title, { color: c.foreground }]}>
+                {t.note || t.category.name}
+              </Text>
+            </Morph>
+            <Morph id={txnMorph(t.id, "meta")} style={styles.hug}>
+              <Text style={[styles.meta, { color: c.muted }]}>
+                {formatDay(t.date)} · {t.category.name}
+              </Text>
+            </Morph>
+          </View>
+        </View>
+        <Morph id={txnMorph(t.id, "amount")} style={styles.hug}>
+          <Text
+            style={[styles.amount, { color: credit ? c.income : c.expense }]}
+            selectable
+          >
+            {formatSignedAmount(t.amount, t.type)}
+          </Text>
+        </Morph>
       </View>
 
       <View style={[styles.card, { backgroundColor: c.card }]}>
@@ -233,9 +263,14 @@ export default function TransactionScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 20, gap: 20, paddingBottom: 60 },
-  hero: { alignItems: "center", gap: 8, paddingVertical: 12 },
+  hero: { gap: 14, paddingTop: 4 },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 14 },
+  heroText: { flex: 1, gap: 3 },
+  /** As wide as the text: the flyer moves this box. */
+  hug: { alignSelf: "flex-start", maxWidth: "100%" },
   amount: { fontSize: 40, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  title: { fontSize: 17, fontWeight: "500" },
+  title: { fontSize: 22, fontWeight: "700" },
+  meta: { fontSize: 15 },
   card: { borderRadius: 16, overflow: "hidden" },
   row: {
     flexDirection: "row",

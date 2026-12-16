@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { HintBubble } from "@/components/hint-bubble";
 import { Link } from "@/components/menu-link";
+import { Morph, txnMorph } from "@/components/morph";
 import { SymbolView } from "@/components/symbol";
 import { EntityIcon } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
@@ -102,12 +103,14 @@ function ListBody({
         last && styles.bottom,
       ]}
     >
-      <EntityIcon
-        icon={txn.category.icon}
-        name={txn.category.name}
-        color={txn.category.color ?? c.border}
-        size={44}
-      />
+      <Morph id={txnMorph(txn.id, "icon")}>
+        <EntityIcon
+          icon={txn.category.icon}
+          name={txn.category.name}
+          color={txn.category.color ?? c.border}
+          size={44}
+        />
+      </Morph>
       <View
         style={[
           styles.listText,
@@ -118,23 +121,30 @@ function ListBody({
         ]}
       >
         <View style={styles.line}>
-          <Text
-            style={[styles.title, styles.grow, { color: c.foreground }]}
-            numberOfLines={1}
-          >
-            {txn.note || txn.category.name}
-          </Text>
-          <Text
-            style={[styles.amount, { color: credit ? c.income : c.expense }]}
-            numberOfLines={1}
-          >
-            {formatSignedAmount(txn.amount, txn.type)}
-          </Text>
+          {/* Boxes hug their text so the flyer starts where the words are. */}
+          <Morph id={txnMorph(txn.id, "title")} style={styles.hug}>
+            <Text
+              style={[styles.title, { color: c.foreground }]}
+              numberOfLines={1}
+            >
+              {txn.note || txn.category.name}
+            </Text>
+          </Morph>
+          <Morph id={txnMorph(txn.id, "amount")}>
+            <Text
+              style={[styles.amount, { color: credit ? c.income : c.expense }]}
+              numberOfLines={1}
+            >
+              {formatSignedAmount(txn.amount, txn.type)}
+            </Text>
+          </Morph>
         </View>
-        <Text style={[styles.meta, { color: c.muted }]} numberOfLines={1}>
-          {(txn as { _sync?: string })._sync ? "Waiting to sync · " : ""}
-          {formatDay(txn.date)} · {txn.category.name}
-        </Text>
+        <Morph id={txnMorph(txn.id, "meta")} style={styles.hugLine}>
+          <Text style={[styles.meta, { color: c.muted }]} numberOfLines={1}>
+            {(txn as { _sync?: string })._sync ? "Waiting to sync · " : ""}
+            {formatDay(txn.date)} · {txn.category.name}
+          </Text>
+        </Morph>
         <View style={styles.line}>
           <SymbolView name="creditcard" size={12} tintColor={c.muted} />
           <Text
@@ -434,6 +444,10 @@ const styles = StyleSheet.create({
   },
   line: { flexDirection: "row", alignItems: "center", gap: 5 },
   grow: { flex: 1 },
+  /** Shrinks with a long title, pushes the amount to the end. */
+  hug: { flexShrink: 1, marginRight: "auto" },
+  /** A line of its own, as wide as its text. */
+  hugLine: { alignSelf: "flex-start", maxWidth: "100%" },
   top: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   bottom: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   small: { fontSize: 13 },

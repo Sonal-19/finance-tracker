@@ -8,6 +8,8 @@ import {
   View,
 } from "react-native";
 import { EmptyAction } from "@/components/empty-action";
+import { pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -82,6 +84,7 @@ function Line(props: {
 
 /** This month's budgets: one overall, and per expense category. */
 export default function BudgetsScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const ripple = useRipple();
   const q = useBudget();
@@ -104,11 +107,12 @@ export default function BudgetsScreen() {
         }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
+        <PageTitle title={"Budgets"} morph={pageMorph("budgets")} />
         {!d ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {d ? (
           <>

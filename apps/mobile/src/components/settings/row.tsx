@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { MaybeMorph } from "@/components/morph";
 import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
@@ -16,6 +17,8 @@ export function Row(props: {
   onPress?: () => void;
   /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
   zoomHref?: Href;
+  /** Flies into the opened screen's `PageTitle` with this id. */
+  titleMorph?: string;
   first?: boolean;
 }) {
   const c = useColors();
@@ -33,9 +36,11 @@ export function Row(props: {
             {props.first ? null : <RowDivider left={inset.left} />}
             <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
             <View style={styles.rowText} onLayout={inset.onLayout}>
-              <Text style={[styles.rowTitle, { color: c.foreground }]}>
-                {props.title}
-              </Text>
+              <MaybeMorph id={props.titleMorph}>
+                <Text style={[styles.rowTitle, { color: c.foreground }]}>
+                  {props.title}
+                </Text>
+              </MaybeMorph>
               {props.subtitle ? (
                 <Text style={[styles.rowSub, { color: c.muted }]}>
                   {props.subtitle}

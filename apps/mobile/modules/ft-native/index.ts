@@ -12,6 +12,7 @@ export * from "./src/clipboard";
 export * from "./src/festival";
 export * from "./src/kv";
 export * from "./src/live-activity";
+export * from "./src/morph";
 export * from "./src/network";
 export * from "./src/qr";
 export * from "./src/receipt-ai";

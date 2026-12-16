@@ -1,5 +1,7 @@
 import { router, Stack } from "expo-router";
 import { ScrollView, Text } from "react-native";
+import { pageMorph } from "@/components/morph";
+import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
   Card,
@@ -22,6 +24,7 @@ function when(e: EventItem) {
 
 /** Settings → Events: every event, the running one first. */
 export default function EventsScreen() {
+  const page = usePageScroll();
   const c = useColors();
   const q = useEvents();
   const all = q.data ?? [];
@@ -61,11 +64,12 @@ export default function EventsScreen() {
         }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...page.scroll}
         style={{ backgroundColor: c.background }}
-        contentContainerStyle={ui.screen}
+        contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
       >
+        <PageTitle title={"Events"} morph={pageMorph("events")} />
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {q.data && !all.length ? (
           <Empty>

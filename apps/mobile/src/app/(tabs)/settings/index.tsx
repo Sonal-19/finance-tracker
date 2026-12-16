@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { AddFab } from "@/components/add-fab";
 import { AppIconPicker } from "@/components/app-icon-picker";
+import { pageMorph } from "@/components/morph";
 import { useAccountActions } from "@/components/settings/account-actions";
 import {
   GesturesSection,
@@ -79,21 +80,34 @@ export default function SettingsScreen() {
             title="Payment methods"
             subtitle="Bank, cash, cards and wallets, with balances"
             zoomHref="/accounts"
+            titleMorph={pageMorph("accounts")}
           />
-          <Row symbol="tag.fill" title="Categories" zoomHref="/categories" />
+          <Row
+            symbol="tag.fill"
+            title="Categories"
+            zoomHref="/categories"
+            titleMorph={pageMorph("categories")}
+          />
           <Row
             symbol="book.closed.fill"
             title="Books"
             subtitle="Personal, Family, Office…"
             zoomHref="/books"
+            titleMorph={pageMorph("books")}
           />
-          <Row symbol="chart.pie.fill" title="Budgets" zoomHref="/budgets" />
+          <Row
+            symbol="chart.pie.fill"
+            title="Budgets"
+            zoomHref="/budgets"
+            titleMorph={pageMorph("budgets")}
+          />
           {guest ? null : (
             <Row
               symbol="party.popper.fill"
               title="Events"
               subtitle="Trips, weddings, festivals: spending grouped together"
               zoomHref="/events"
+              titleMorph={pageMorph("events")}
             />
           )}
           <Row
@@ -101,12 +115,14 @@ export default function SettingsScreen() {
             title="Recurring"
             subtitle="Rent, subscriptions, salary: added on their date"
             zoomHref="/recurring"
+            titleMorph={pageMorph("recurring")}
           />
           <Row
             symbol="bell.badge.fill"
             title="Reminders"
             subtitle="Your own, and before recurring bills are due"
             zoomHref="/reminders"
+            titleMorph={pageMorph("reminders")}
           />
         </Section>
 

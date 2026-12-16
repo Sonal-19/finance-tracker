@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AccountNeeded } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { Link } from "@/components/menu-link";
+import { groupMorph, Morph, personMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
@@ -153,27 +154,32 @@ function SplitScreenSigned() {
                         <ListRow
                           first={i === 0}
                           left={
-                            <Avatar name={p.name} linked={!!p.linkedUserId} />
+                            <Morph id={personMorph(p.id, "avatar")}>
+                              <Avatar name={p.name} linked={!!p.linkedUserId} />
+                            </Morph>
                           }
                           title={p.name}
+                          titleMorph={personMorph(p.id, "name")}
                           subtitle={p.username ? `@${p.username}` : null}
                           right={
-                            <Text
-                              style={{
-                                fontSize: 14,
-                                fontWeight: "600",
-                                color:
-                                  Math.abs(p.balance.net) < 1
-                                    ? c.muted
-                                    : p.balance.net > 0
-                                      ? c.income
-                                      : c.expense,
-                              }}
-                            >
-                              {Math.abs(p.balance.net) < 1
-                                ? "Settled"
-                                : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
-                            </Text>
+                            <Morph id={personMorph(p.id, "balance")}>
+                              <Text
+                                style={{
+                                  fontSize: 14,
+                                  fontWeight: "600",
+                                  color:
+                                    Math.abs(p.balance.net) < 1
+                                      ? c.muted
+                                      : p.balance.net > 0
+                                        ? c.income
+                                        : c.expense,
+                                }}
+                              >
+                                {Math.abs(p.balance.net) < 1
+                                  ? "Settled"
+                                  : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
+                              </Text>
+                            </Morph>
                           }
                         />
                       </Pressable>
@@ -248,8 +254,13 @@ function SplitScreenSigned() {
                       >
                         <ListRow
                           first={i === 0}
-                          left={<EntityIcon icon={g.icon} color={g.color} />}
+                          left={
+                            <Morph id={groupMorph(g.id, "icon")}>
+                              <EntityIcon icon={g.icon} color={g.color} />
+                            </Morph>
+                          }
                           title={g.name}
+                          titleMorph={groupMorph(g.id, "name")}
                           subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
                           href
                         />

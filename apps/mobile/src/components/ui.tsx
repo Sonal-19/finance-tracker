@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MaybeMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
 import { RowDivider, useTextInset } from "@/components/row-divider";
@@ -131,6 +132,8 @@ export function ListRow(props: {
   /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
   zoomHref?: Href;
   onLongPress?: () => void;
+  /** Flies into the opened screen's `PageTitle` with this id. */
+  titleMorph?: string;
   first?: boolean;
   destructive?: boolean;
   dim?: boolean;
@@ -171,15 +174,17 @@ export function ListRow(props: {
                 />
               ) : null)}
             <View style={styles.rowText} onLayout={inset.onLayout}>
-              <Text
-                style={[
-                  styles.rowTitle,
-                  { color: props.destructive ? c.expense : c.foreground },
-                ]}
-                numberOfLines={1}
-              >
-                {props.title}
-              </Text>
+              <MaybeMorph id={props.titleMorph}>
+                <Text
+                  style={[
+                    styles.rowTitle,
+                    { color: props.destructive ? c.expense : c.foreground },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {props.title}
+                </Text>
+              </MaybeMorph>
               {props.subtitle ? (
                 <Text
                   style={[styles.rowSub, { color: c.muted }]}

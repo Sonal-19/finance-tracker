@@ -27,7 +27,7 @@ import { useChatSocket } from "@/lib/chat";
 import { clearDrafts } from "@/lib/drafts";
 import { formatAmount } from "@/lib/format";
 import { clearOutbox } from "@/lib/outbox";
-import { ANDROID } from "@/lib/platform";
+import { ANDROID, IOS } from "@/lib/platform";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { forgetReceiptImage } from "@/lib/receipt";
@@ -128,6 +128,22 @@ const list = (title: string): NativeStackNavigationOptions => ({
   headerShadowVisible: false,
   headerBackButtonDisplayMode: "minimal",
 });
+
+/** A screen opened with the zoom from a row. On iPhone the bar has no
+ * title: the zoom doesn't slide the bar, so its title and the large title of
+ * the screen below cross-faded on top of each other on the way back. The
+ * page draws its own (`PageTitle`, components/page-title.tsx), where the
+ * row's title flies to. Android keeps the header title. */
+const zoomed = (title: string): NativeStackNavigationOptions =>
+  IOS
+    ? {
+        title: "",
+        headerShown: true,
+        headerLargeTitle: false,
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: "minimal",
+      }
+    : list(title);
 
 /** A public link's page: pushed with a plain title. */
 const link: NativeStackNavigationOptions = {
@@ -271,32 +287,32 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="accounts/index"
-                options={list("Payment methods")}
+                options={zoomed("Payment methods")}
               />
               <Stack.Screen name="accounts/edit" options={sheet} />
               <Stack.Screen
                 name="categories/index"
-                options={list("Categories")}
+                options={zoomed("Categories")}
               />
               <Stack.Screen name="categories/edit" options={sheet} />
-              <Stack.Screen name="books/index" options={list("Books")} />
+              <Stack.Screen name="books/index" options={zoomed("Books")} />
               <Stack.Screen name="books/edit" options={sheet} />
-              <Stack.Screen name="books/[id]" options={list("")} />
-              <Stack.Screen name="budgets/index" options={list("Budgets")} />
+              <Stack.Screen name="books/[id]" options={zoomed("")} />
+              <Stack.Screen name="budgets/index" options={zoomed("Budgets")} />
               <Stack.Screen name="budgets/edit" options={sheet} />
               {/* Guests see what they'd get with an account. */}
               <Stack.Screen
                 name="recurring/index"
-                options={list("Recurring")}
+                options={zoomed("Recurring")}
               />
               <Stack.Screen
                 name="reminders/index"
-                options={list("Reminders")}
+                options={zoomed("Reminders")}
               />
             </Stack.Protected>
             {/* Other people and the server: only with an account. */}
             <Stack.Protected guard={!!token}>
-              <Stack.Screen name="events/index" options={list("Events")} />
+              <Stack.Screen name="events/index" options={zoomed("Events")} />
               <Stack.Screen name="events/edit" options={sheet} />
               <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
@@ -327,8 +343,8 @@ export default function RootLayout() {
                 options={list("Notifications")}
               />
               <Stack.Screen name="books/link" options={sheet} />
-              <Stack.Screen name="person/[id]" options={list("")} />
-              <Stack.Screen name="group/[id]" options={list("")} />
+              <Stack.Screen name="person/[id]" options={zoomed("")} />
+              <Stack.Screen name="group/[id]" options={zoomed("")} />
               <Stack.Screen
                 name="chat/[key]"
                 options={{
