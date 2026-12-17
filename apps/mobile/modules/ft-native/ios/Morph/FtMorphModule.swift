@@ -137,50 +137,10 @@ final class FtMorphView: ExpoView {
     // The transition can end before the finger's release is reported.
     var done = false
 
-    // The flight from `start` (where the partner shows now) to where this
-    // view rests, over what is left of the clock after `p0`. The target is
-    // read again every frame: the incoming screen can still be settling.
     // A pop (the outgoing screen has already left the stack) follows the
     // shrinking page; a push mustn't: the growing page matches that search.
     let closing = !((toVC.navigationController ?? fromVC.navigationController)?
       .viewControllers.contains(fromVC) ?? true)
-
-    let fly = { [weak self, weak partner, weak container] (first: CGRect, p0: CGFloat) in
-      guard !done, let self, let partner, let container,
-        first.width > 0, first.height > 0
-      else { return }
-      let flyer = MorphFlyer(from: fromImage, to: toImage)
-      flyer.frame = first
-      flyer.layoutIfNeeded()
-      container.addSubview(flyer)
-      self.flying = true
-      partner.flying = true
-      self.hideForMorph()
-      partner.hideForMorph()
-      var start = first
-      let driver = MorphDriver { [weak self, weak flyer, weak partner, weak container] in
-        guard let self, let flyer, let container else { return }
-        // Closing: the page shrinks into the row, so the piece starts from
-        // where it shows in that page now and stays with it while it
-        // lands, instead of leaving it behind.
-        if closing, let partner, let live = partner.shownFrame(onPage: fromView) {
-          start = container.convert(live, from: nil)
-        }
-        let left = max(1 - p0, 0.0001)
-        let p = min(max((clockTime() - p0) / left, 0), 1)
-        let to = self.restingFrame(in: toView)
-        flyer.frame = CGRect(
-          x: start.minX + (to.minX - start.minX) * p,
-          y: start.minY + (to.minY - start.minY) * p,
-          width: start.width + (to.width - start.width) * p,
-          height: start.height + (to.height - start.height) * p)
-        flyer.progress = p
-        self.hideForMorph()
-        partner?.hideForMorph()
-      }
-      driver.tick()
-      flight = (flyer, driver)
-    }
 
     // A finger-driven close hands over to a flight of its own on release.
     var freeFlying = false
@@ -223,7 +183,10 @@ final class FtMorphView: ExpoView {
         partner.hideForMorph()
       }
     } else {
-      fly(partner.convert(partner.bounds, to: container), 0)
+      flight = flyAcross(
+        from: partner.convert(partner.bounds, to: container), partner: partner,
+        fromImage: fromImage, toImage: toImage, container: container,
+        fromView: fromView, toView: toView, closing: closing, clock: clockTime)
     }
 
     tc.animate(
@@ -255,6 +218,53 @@ final class FtMorphView: ExpoView {
         }
       })
     return true
+  }
+
+  /// A tapped push / pop: the flight from `first` (where the partner shows
+  /// now, in `container`) to where this view rests, on the transition's
+  /// clock. The target is read again every frame: the incoming screen can
+  /// still be settling. `closing` follows the shrinking page.
+  ///
+  /// A method with plain arguments, not a local closure with `[weak …]`
+  /// captures: the optimizer inlined that closure into `startMorph` and
+  /// destroyed its weak `partner` slot before reading it, which crashed
+  /// every tap on a real iPhone (Release, TestFlight build 34).
+  private func flyAcross(
+    from first: CGRect, partner: FtMorphView, fromImage: UIImage, toImage: UIImage,
+    container: UIView, fromView: UIView, toView: UIView, closing: Bool,
+    clock: @escaping () -> CGFloat
+  ) -> (flyer: MorphFlyer, driver: MorphDriver)? {
+    guard first.width > 0, first.height > 0 else { return nil }
+    let flyer = MorphFlyer(from: fromImage, to: toImage)
+    flyer.frame = first
+    flyer.layoutIfNeeded()
+    container.addSubview(flyer)
+    flying = true
+    partner.flying = true
+    hideForMorph()
+    partner.hideForMorph()
+    var start = first
+    let driver = MorphDriver { [weak self, weak flyer, weak partner, weak container] in
+      guard let self, let flyer, let container else { return }
+      // Closing: the page shrinks into the row, so the piece starts from
+      // where it shows in that page now and stays with it while it
+      // lands, instead of leaving it behind.
+      if closing, let partner, let live = partner.shownFrame(onPage: fromView) {
+        start = container.convert(live, from: nil)
+      }
+      let p = min(max(clock(), 0), 1)
+      let to = self.restingFrame(in: toView)
+      flyer.frame = CGRect(
+        x: start.minX + (to.minX - start.minX) * p,
+        y: start.minY + (to.minY - start.minY) * p,
+        width: start.width + (to.width - start.width) * p,
+        height: start.height + (to.height - start.height) * p)
+      flyer.progress = p
+      self.hideForMorph()
+      partner?.hideForMorph()
+    }
+    driver.tick()
+    return (flyer, driver)
   }
 
   /// Where this view shows inside the zoom's shrinking page, in window
@@ -509,7 +519,9 @@ private final class MorphDriver: NSObject {
     self.link = link
   }
 
-  @objc func tick() { step() }
+  /// Kept alive through the step: a step may stop its own driver and drop
+  /// the last reference to it (and so to the closure still running).
+  @objc func tick() { withExtendedLifetime(self) { step() } }
 
   func stop() {
     link?.invalidate()
