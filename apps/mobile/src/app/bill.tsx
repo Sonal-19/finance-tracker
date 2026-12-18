@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   Alert,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -10,13 +11,12 @@ import {
   View,
 } from "react-native";
 import { AddAttachments, useFormFiles } from "@/components/add/add-attachments";
-import { GroupPicker, ME, PeoplePicker } from "@/components/bill/who-pickers";
-import { CategoryPicker } from "@/components/category-picker";
+import { ME, SplitSheet } from "@/components/bill/split-sheet";
 import { NativeButton } from "@/components/native/button";
 import { DateField } from "@/components/native/date-field";
-import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { SymbolView } from "@/components/symbol";
+import { Card, MenuRow, SheetHeader, ui } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import {
   CURRENCY_SYMBOL,
@@ -27,7 +27,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { queueSplit, type SplitBody } from "@/lib/outbox";
 import { useCreateAndPick } from "@/lib/pick-return";
-import { rippleClip, useRipple } from "@/lib/press";
+import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useCategories, useTransaction } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { usePeople, useSplitGroups } from "@/lib/split";
@@ -38,13 +38,6 @@ import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 const keyOf = (personId: number | null) =>
   personId === null ? ME : String(personId);
 const idOf = (key: string) => (key === ME ? null : Number(key));
-
-const METHODS: { value: SplitMethod; label: string }[] = [
-  { value: "equal", label: "Equally" },
-  { value: "exact", label: CURRENCY_SYMBOL },
-  { value: "percent", label: "%" },
-  { value: "shares", label: "Shares" },
-];
 
 /**
  * Add (or edit) a bill shared with people. A new bill is queued in the
@@ -90,6 +83,11 @@ export default function BillScreen() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const newCategory = useCreateAndPick("category", (id) => {
+    haptic("success");
+    setCategoryId(id);
+  });
   const guest = useIsGuest();
   // Files picked here: queued after the bill on Save, else dropped.
   const files = useFormFiles("split", "Bill photo");
@@ -162,18 +160,36 @@ export default function BillScreen() {
       ? "You"
       : (people.find((x) => String(x.id) === k)?.name ?? "Someone");
   const choices = groupId && group ? group.members : people;
+  const others = who.filter((k) => k !== ME);
 
-  const toggle = (k: string) => {
+  const toggle = (k: string) =>
     setWho((w) => (w.includes(k) ? w.filter((x) => x !== k) : [...w, k]));
-    if (payer === k) setPayer(ME);
-  };
 
+  // Someone else paid: you must be in it. You paid: someone else must be.
+  const whoOk = payer === ME ? others.length > 0 : who.includes(ME);
   const canSave =
     description.trim().length > 0 &&
     paise > 0 &&
-    who.length > 1 &&
+    whoOk &&
     !preview.error &&
     !saving;
+
+  const methodLabel =
+    method === "equal"
+      ? "Equally"
+      : method === "exact"
+        ? "By amount"
+        : method === "percent"
+          ? "By %"
+          : "By shares";
+  const whoText = who.length ? who.map(nameOf).join(", ") : "Choose people";
+  const hint = preview.error
+    ? preview.error
+    : payer !== ME && !who.includes(ME)
+      ? `Add yourself: ${nameOf(payer)} paid`
+      : paise > 0 && who.includes(ME)
+        ? `Your share ${formatAmount(preview.amounts[ME] ?? 0)}`
+        : null;
 
   const body = (): SplitBody => ({
     ...(fromTxn ? { fromTransactionId: fromTxn } : {}),
@@ -253,32 +269,6 @@ export default function BillScreen() {
     ]);
   };
 
-  const chip = (k: string, label: string, on: boolean, onPress: () => void) => (
-    <Pressable
-      android_ripple={ripple}
-      key={k}
-      onPress={onPress}
-      style={[
-        rippleClip,
-        styles.chip,
-        {
-          backgroundColor: on ? c.primary : c.card,
-          borderColor: on ? "transparent" : c.border,
-        },
-      ]}
-    >
-      <Text
-        style={{
-          color: on ? c.onPrimary : c.foreground,
-          fontSize: 15,
-          fontWeight: "500",
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-
   return (
     <SheetScrollView
       style={{ backgroundColor: c.background }}
@@ -294,22 +284,120 @@ export default function BillScreen() {
         saving={saving}
         onSave={() => void submit()}
       />
-      <Card>
-        <Field
-          label="WHAT FOR"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Dinner, cab, groceries…"
-          maxLength={120}
-          autoFocus={!editId}
-        />
-        <View style={[styles.line, { backgroundColor: c.border }]} />
-        <Field
-          label={`TOTAL (${CURRENCY_SYMBOL})`}
+      <View style={styles.amountRow}>
+        <Text style={[styles.rupee, { color: c.foreground }]}>
+          {CURRENCY_SYMBOL}
+        </Text>
+        <TextInput
           value={total}
           onChangeText={(v) => setTotal(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"
+          placeholderTextColor={c.muted}
           keyboardType="decimal-pad"
+          autoFocus={!editId && !fromTxn}
+          style={[styles.amount, { color: c.foreground }]}
+          accessibilityLabel="Amount"
+        />
+      </View>
+      <TextInput
+        value={description}
+        onChangeText={setDescription}
+        placeholder="What was it for?"
+        placeholderTextColor={c.muted}
+        maxLength={120}
+        returnKeyType="done"
+        style={[styles.what, { color: c.foreground, backgroundColor: c.card }]}
+        accessibilityLabel="What for"
+      />
+
+      <Card>
+        <MenuRow
+          label="Paid by"
+          value={payer}
+          options={[
+            { value: ME, label: "You" },
+            ...choices.map((x) => ({ value: String(x.id), label: x.name })),
+          ]}
+          onChange={(k) => {
+            setPayer(k);
+            // Someone else paid: you're in it, and so are they.
+            if (k !== ME)
+              setWho((w) => [
+                ...new Set([...w, ...(w.includes(ME) ? [] : [ME]), k]),
+              ]);
+          }}
+        />
+        <View style={[styles.line, { backgroundColor: c.border }]} />
+        <Pressable
+          android_ripple={ripple}
+          onPress={() => {
+            haptic("tap");
+            Keyboard.dismiss();
+            setSplitOpen(true);
+          }}
+          style={({ pressed }) => [
+            styles.splitRow,
+            rippleClip,
+            pressedStyle(pressed, 0.6),
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Split ${methodLabel} between ${whoText}. Change`}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: c.foreground, fontSize: 16 }}>
+              Split {methodLabel.toLowerCase()}
+            </Text>
+            <Text
+              style={{
+                color: others.length ? c.muted : c.primary,
+                fontSize: 14,
+              }}
+              numberOfLines={1}
+            >
+              {others.length ? whoText : "Choose people"}
+            </Text>
+          </View>
+          <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
+        </Pressable>
+      </Card>
+      {hint ? (
+        <Text
+          style={[styles.hint, { color: preview.error ? c.expense : c.muted }]}
+        >
+          {hint}
+        </Text>
+      ) : null}
+
+      <Card>
+        {groups.length && !editId ? (
+          <>
+            <MenuRow
+              label="Group"
+              value={String(groupId ?? "")}
+              options={[
+                { value: "", label: "None" },
+                ...groups.map((g) => ({ value: String(g.id), label: g.name })),
+              ]}
+              onChange={(v) => {
+                setFilled(false);
+                setGroupId(Number(v) || null);
+              }}
+            />
+            <View style={[styles.line, { backgroundColor: c.border }]} />
+          </>
+        ) : null}
+        <MenuRow
+          label="Category"
+          value={String(categoryId ?? "")}
+          options={[
+            { value: "", label: "Auto" },
+            ...cats.map((x) => ({ value: String(x.id), label: x.name })),
+          ]}
+          onChange={(v) => setCategoryId(Number(v) || null)}
+          create={{
+            label: "New category",
+            onPress: () => newCategory({ type: "debit" }),
+          }}
         />
         <View style={[styles.line, { backgroundColor: c.border }]} />
         <View style={styles.dateRow}>
@@ -322,128 +410,13 @@ export default function BillScreen() {
         </View>
       </Card>
 
-      {groups.length && !editId ? (
-        <>
-          <SectionLabel>GROUP</SectionLabel>
-          <GroupPicker
-            groups={groups}
-            value={groupId}
-            onChange={(id) => {
-              setFilled(false);
-              setGroupId(id);
-            }}
-          />
-        </>
-      ) : null}
-
-      <SectionLabel>SPLIT BETWEEN</SectionLabel>
-      <PeoplePicker
-        people={choices}
-        chosen={who}
-        onToggle={toggle}
-        // Someone new: add them without leaving the bill; they're ticked.
-        onAdd={groupId ? undefined : newPerson}
-      />
-
-      <SectionLabel>PAID BY</SectionLabel>
-      <View style={styles.chips}>
-        {who.map((k) =>
-          chip(k, nameOf(k), payer === k, () => {
-            haptic("select");
-            setPayer(k);
-          }),
-        )}
-      </View>
-
-      <SectionLabel>HOW</SectionLabel>
-      <Segmented
-        style={{ width: "100%", height: 36 }}
-        value={method}
-        options={METHODS}
-        onChange={(v) => {
-          setMethod(v);
-          setValues({});
-        }}
-      />
-
-      <Card>
-        {who.map((k, i) => (
-          <View
-            key={k}
-            style={[
-              styles.share,
-              i > 0 && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: c.border,
-              },
-            ]}
-          >
-            <Text style={{ flex: 1, color: c.foreground, fontSize: 16 }}>
-              {nameOf(k)}
-            </Text>
-            {method !== "equal" ? (
-              <TextInput
-                value={values[k] ?? ""}
-                onChangeText={(v) =>
-                  setValues((s) => ({ ...s, [k]: v.replace(/[^0-9.]/g, "") }))
-                }
-                placeholder={
-                  method === "exact"
-                    ? `${CURRENCY_SYMBOL}0`
-                    : method === "percent"
-                      ? "0%"
-                      : "1"
-                }
-                placeholderTextColor={c.muted}
-                keyboardType="decimal-pad"
-                style={[
-                  styles.value,
-                  { color: c.foreground, borderColor: c.border },
-                ]}
-              />
-            ) : null}
-            <Text
-              style={{
-                color: c.muted,
-                fontSize: 15,
-                minWidth: 90,
-                textAlign: "right",
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {formatAmount(preview.amounts[k] ?? 0)}
-            </Text>
-          </View>
-        ))}
-      </Card>
-      {preview.error ? (
-        <Text style={{ color: c.expense, fontSize: 14 }}>{preview.error}</Text>
-      ) : null}
-      {who.length < 2 ? (
-        <Text style={{ color: c.muted, fontSize: 14 }}>
-          Pick at least one other person.
-        </Text>
-      ) : null}
-
-      <SectionLabel>CATEGORY (YOUR SHARE)</SectionLabel>
-      <CategoryPicker
-        categories={cats}
-        value={categoryId}
-        onChange={setCategoryId}
-        autoLabel="Auto"
-        createType="debit"
-      />
-
       {guest ? null : (
-        <>
-          <SectionLabel>BILLS & RECEIPTS</SectionLabel>
-          <AddAttachments
-            editId={editId}
-            photos={files.photos}
-            setPhotos={files.setPhotos}
-            owner="split"
-          />
-        </>
+        <AddAttachments
+          editId={editId}
+          photos={files.photos}
+          setPhotos={files.setPhotos}
+          owner="split"
+        />
       )}
 
       {editId ? (
@@ -455,40 +428,64 @@ export default function BillScreen() {
           onPress={remove}
         />
       ) : null}
+
+      <SplitSheet
+        open={splitOpen}
+        onClose={() => setSplitOpen(false)}
+        people={choices}
+        chosen={who}
+        onToggle={toggle}
+        method={method}
+        onMethod={(m) => {
+          setMethod(m);
+          setValues({});
+        }}
+        values={values}
+        onValue={(k, v) => setValues((s) => ({ ...s, [k]: v }))}
+        amounts={paise > 0 ? preview.amounts : {}}
+        error={paise > 0 ? preview.error : null}
+        note={
+          paise > 0
+            ? `${formatAmount(paise)} paid by ${nameOf(payer)}`
+            : "Enter the amount to see each share"
+        }
+        // Someone new: add them without leaving the bill; they're ticked.
+        onAdd={groupId ? undefined : newPerson}
+      />
     </SheetScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
-  dateRow: {
+  amountRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    justifyContent: "center",
+    paddingTop: 4,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+  rupee: { fontSize: 40, fontWeight: "600", marginRight: 4 },
+  amount: {
+    fontSize: 56,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+    minWidth: 80,
+    textAlign: "center",
   },
-  share: {
+  what: { borderRadius: 14, padding: 16, fontSize: 17 },
+  line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  splitRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  value: {
-    width: 80,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    fontSize: 16,
-    textAlign: "right",
+  hint: { fontSize: 13, marginTop: -6, marginHorizontal: 16 },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
 });
