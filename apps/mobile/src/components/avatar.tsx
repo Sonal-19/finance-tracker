@@ -16,9 +16,13 @@ export const ME_AVATAR = "me-avatar";
 /** The nav-bar avatar's size: a bar button's 36 pt circle. */
 const ME_BAR_SIZE = 34;
 
+/** The face of someone with no name and no pick (a guest): the owl. */
+export const DEFAULT_FACE = "🦉";
+
 /**
  * One avatar circle: a photo, an emoji on its colour (the theme colour when
- * none was picked), or initials on `initialsBg` (the accent by default).
+ * none was picked), or initials on `initialsBg` (the accent by default);
+ * no initials (no name yet) draws the owl on the theme colour.
  */
 export function FaceView(props: {
   look: AvatarLook;
@@ -39,16 +43,17 @@ export function FaceView(props: {
         accessibilityIgnoresInvertColors
       />
     );
-  if (look.kind === "emoji")
+  if (look.kind === "emoji" || !look.initials.trim()) {
+    const emoji = look.kind === "emoji" ? look.emoji : DEFAULT_FACE;
+    const bg = look.kind === "emoji" ? look.bg : null;
     return (
-      <View
-        style={[box, styles.center, { backgroundColor: look.bg || c.primary }]}
-      >
+      <View style={[box, styles.center, { backgroundColor: bg || c.primary }]}>
         <Text style={{ fontSize: size * 0.56 }} allowFontScaling={false}>
-          {look.emoji}
+          {emoji}
         </Text>
       </View>
     );
+  }
   const bg = props.initialsBg ?? c.primary;
   return (
     <View style={[box, styles.center, { backgroundColor: bg }]}>
@@ -60,7 +65,7 @@ export function FaceView(props: {
           fontWeight: "600",
         }}
       >
-        {look.initials || "?"}
+        {look.initials}
       </Text>
     </View>
   );
@@ -110,7 +115,7 @@ function MeButton() {
       onPress={openSettings}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={`${me.data?.name ?? "You"}. Settings`}
+      accessibilityLabel={`${me.data?.name || "You"}. Settings`}
       style={({ pressed }) => pressedStyle(pressed, 0.7)}
     >
       <MeAvatar size={ME_BAR_SIZE} />

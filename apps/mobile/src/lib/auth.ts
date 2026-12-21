@@ -5,6 +5,7 @@ import { Passkey } from "react-native-passkey";
 import { PHONE } from "@/lib/platform";
 
 import { api, ApiError, call } from "./api";
+import { carryGuestAvatar } from "./avatar";
 import { forgetCache, queryClient } from "./cache";
 import { haptic } from "./haptics";
 import { useSession } from "./session";
@@ -105,14 +106,16 @@ export async function passkeyLogin() {
 
 /**
  * The last step of every sign-in and sign-up: keep the token, drop the
- * previous answers, and if this phone was used without an account, offer
- * to move what's on it into the account.
+ * previous answers, take along the avatar picked without an account
+ * (`isNew`: the account was just made), and if this phone was used without
+ * an account, offer to move what's on it into the account.
  */
-export async function finishSignIn(token: string) {
+export async function finishSignIn(token: string, isNew = false) {
   const fromDevice = hasLocalData();
   await useSession.getState().signIn(token);
   await forgetCache();
   haptic("success");
+  void carryGuestAvatar(isNew).then(() => queryClient.invalidateQueries());
   if (!fromDevice) return;
   const n = localEntryCount();
   Alert.alert(

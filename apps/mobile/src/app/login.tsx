@@ -105,6 +105,7 @@ export default function LoginScreen() {
   const run = async (
     kind: "password" | "passkey",
     fn: () => Promise<string | null>,
+    isNew = false,
   ) => {
     setBusy(kind);
     setError(null);
@@ -112,7 +113,7 @@ export default function LoginScreen() {
       const token = await fn();
       if (!token) return;
       if (router.canDismiss()) router.dismissAll();
-      await finishSignIn(token);
+      await finishSignIn(token, isNew);
     } catch (e) {
       haptic("error");
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -144,14 +145,17 @@ export default function LoginScreen() {
         haptic("success");
         return null;
       });
-    return run("password", () =>
-      register({
-        name,
-        username,
-        email,
-        password,
-        otp: needsCode ? otp.trim() : undefined,
-      }),
+    return run(
+      "password",
+      () =>
+        register({
+          name,
+          username,
+          email,
+          password,
+          otp: needsCode ? otp.trim() : undefined,
+        }),
+      true,
     );
   };
 

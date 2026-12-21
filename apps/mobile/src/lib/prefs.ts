@@ -7,7 +7,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
  * Device-only preferences (the web keeps its equivalents in
  * `USER_CONFIG.GESTURES`). Small, so the Keychain-backed SecureStore is fine.
  */
-type Prefs = {
+export type Prefs = {
   haptics: boolean;
   /** A chime after adding income or an expense. Off until turned on in
    * Settings → Sounds. */
@@ -18,8 +18,14 @@ type Prefs = {
   /** Share choices without an account (with one they're in user_config). */
   guestShare: Partial<SharePrefs>;
   /** The avatar without an account (with one it's `USER_CONFIG.AVATAR`):
-   * an emoji, or a photo kept on this phone (a local file URI). */
-  guestAvatar: { emoji?: string; photo?: string; bg?: string };
+   * an emoji and/or a photo kept on this phone (its file name in
+   * `Documents/avatar`, see `lib/avatar.ts`). */
+  guestAvatar: {
+    kind?: "photo" | "emoji" | "initials";
+    emoji?: string;
+    photo?: string;
+    bg?: string;
+  };
   set: (patch: Partial<Omit<Prefs, "set">>) => void;
 };
 

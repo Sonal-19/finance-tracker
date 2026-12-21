@@ -110,7 +110,7 @@ export default function AvatarScreen() {
       <View style={styles.preview}>
         <FaceView look={look} size={104} />
         <Text style={[styles.name, { color: c.foreground }]}>
-          {avatar.name}
+          {avatar.name || "You"}
         </Text>
       </View>
       <View style={styles.buttons}>
@@ -200,7 +200,7 @@ export default function AvatarScreen() {
       <View style={styles.buttons}>
         {draft.kind !== "initials" ? (
           <NativeButton
-            label="Use initials"
+            label={initialsOf(avatar.name) ? "Use initials" : "Use the owl"}
             variant="plain"
             onPress={() => edit({ kind: "initials", emoji: null })}
           />

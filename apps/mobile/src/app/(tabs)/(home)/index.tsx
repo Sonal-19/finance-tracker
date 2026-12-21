@@ -119,7 +119,7 @@ export default function HomeScreen() {
               else haptic("tap");
             }}
             accessibilityRole="button"
-            accessibilityLabel={`${me.data?.name ?? "You"}. Settings`}
+            accessibilityLabel={`${me.data?.name || "You"}. Settings`}
           >
             {({ pressed }) => (
               <View style={[styles.me, pressedStyle(pressed, 0.7)]}>
@@ -128,7 +128,7 @@ export default function HomeScreen() {
                   style={[styles.meName, { color: c.foreground }]}
                   numberOfLines={1}
                 >
-                  {firstName ?? "Home"}
+                  {firstName || "Home"}
                 </Text>
               </View>
             )}

@@ -22,6 +22,7 @@ import { ActionSheetHost } from "@/components/action-sheet-host";
 import { ForceUpdate } from "@/components/force-update";
 import { OwlSplash } from "@/components/owl";
 import { PromptHost } from "@/components/prompt-host";
+import { forgetGuestAvatar } from "@/lib/avatar";
 import { clearBookScope } from "@/lib/book-scope";
 import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
@@ -215,6 +216,8 @@ export default function RootLayout() {
       // Half-typed forms (and the photos they kept) are that user's. Not on
       // every guest launch (no token there either).
       if (hadToken.current) clearBookScope();
+      // Their face too: the next one without an account starts on the owl.
+      if (hadToken.current) forgetGuestAvatar();
       if (hadToken.current)
         clearDrafts((v) => {
           for (const u of (v as { photos?: string[] }).photos ?? [])
@@ -303,6 +306,17 @@ export default function RootLayout() {
               />
               <Stack.Screen name="categories/edit" options={sheet} />
               <Stack.Screen name="settings" options={zoomed("Settings")} />
+              {/* The avatar (and the square crop for its photo) works
+                  without an account too: then it's kept on the phone. */}
+              <Stack.Screen name="avatar" options={sheet} />
+              <Stack.Screen
+                name="crop"
+                options={{
+                  presentation: "fullScreenModal",
+                  animation: "fade",
+                  statusBarStyle: "light",
+                }}
+              />
               <Stack.Screen name="books/index" options={zoomed("Books")} />
               <Stack.Screen name="books/edit" options={sheet} />
               <Stack.Screen name="books/[id]" options={zoomed("")} />
@@ -324,18 +338,9 @@ export default function RootLayout() {
               <Stack.Screen name="events/edit" options={sheet} />
               <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
-              <Stack.Screen name="avatar" options={sheet} />
               <Stack.Screen name="payment" options={sheet} />
               <Stack.Screen
                 name="attachments"
-                options={{
-                  presentation: "fullScreenModal",
-                  animation: "fade",
-                  statusBarStyle: "light",
-                }}
-              />
-              <Stack.Screen
-                name="crop"
                 options={{
                   presentation: "fullScreenModal",
                   animation: "fade",

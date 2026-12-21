@@ -4,9 +4,12 @@ import {
   settlementsTable,
   splitGroupsTable,
   splitsTable,
+  type UserConfig,
+  userConfigTable,
   type UserRole,
   usersTable,
 } from "$/db/schema";
+import { randomAvatarEmoji } from "$/lib/utils/avatar";
 import { eq, inArray, or } from "drizzle-orm";
 
 import { accountService } from "./account-service";
@@ -20,8 +23,8 @@ import { userConfigService } from "./user-config-service";
 import { usernameService } from "./username-service";
 
 /**
- * Inserts a user with their default categories, payment methods and books,
- * and registers the username. Shared by sign-up, admin-created users and
+ * Inserts a user with a random emoji avatar, their default categories,
+ * payment methods and books, and registers the username. Shared by sign-up, admin-created users and
  * the seed. `email` and `username` must already be normalised and checked;
  * the unique indexes still reject a duplicate (see `isUniqueViolation`).
  */
@@ -48,6 +51,13 @@ export async function createUser(
       })
       .returning();
     if (!u) throw new Error("user insert failed");
+    // A random emoji face to start with (merged over `USER_CONFIG`).
+    await t.insert(userConfigTable).values({
+      userId: u.id,
+      config: {
+        AVATAR: { KIND: "emoji", EMOJI: randomAvatarEmoji() },
+      } as unknown as UserConfig,
+    });
     await seedDefaultCategories(t, u.id);
     await accountService.seedDefaults(t, u.id);
     await bookService.seedDefaults(t, u.id);
