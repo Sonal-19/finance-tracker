@@ -18,6 +18,7 @@ import { haptic } from "@/lib/haptics";
 import { BOOK_ICONS } from "@/lib/icons";
 import { useBooks, useSaveBook } from "@/lib/manage";
 import { handBack, idOf } from "@/lib/pick-return";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
 export default function EditBook() {
@@ -44,9 +45,10 @@ export default function EditBook() {
     setSeparate(existing.totals === "separate");
   }, [existing]);
 
-  const canSave = name.trim().length > 0;
+  const guard = useSaveGuard();
+  const missing = !name.trim() ? guard.need("name", "Add a name") : null;
   const submit = () => {
-    if (!canSave) return;
+    if (!guard.ok(missing)) return;
     save.mutate(
       {
         id: id || undefined,
@@ -76,7 +78,6 @@ export default function EditBook() {
     >
       <SheetHeader
         title={id ? "Edit book" : "New book"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -85,7 +86,9 @@ export default function EditBook() {
       </View>
       <Card>
         <Field
+          ref={guard.ref("name")}
           label="NAME"
+          error={guard.error("name", missing)}
           value={name}
           onChangeText={setName}
           placeholder="Family, Office, Mum…"

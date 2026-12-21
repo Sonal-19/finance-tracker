@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useMemo } from "react";
 import {
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,6 +37,7 @@ import {
   useTransaction,
 } from "@/lib/queries";
 import { canScan, canUseCamera, forgetReceiptImage } from "@/lib/receipt";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useIsGuest } from "@/lib/session";
 import { useSheetFit } from "@/lib/sheet-fit";
 import { playSaved } from "@/lib/sounds";
@@ -88,13 +90,17 @@ export default function AddScreen() {
   }, [options, categoryId, cats.data]);
 
   const paise = toAmount(amount);
-  const canSave = paise > 0 && !!categoryId;
+  // Save stays tappable: with something missing it says so and goes there.
+  const guard = useSaveGuard();
+  const missing =
+    paise <= 0
+      ? guard.need("amount", "Add an amount")
+      : !categoryId
+        ? guard.need("category", "Pick a category", () => Keyboard.dismiss())
+        : null;
 
   const submit = () => {
-    if (!categoryId || paise <= 0) {
-      haptic("warning");
-      return;
-    }
+    if (!guard.ok(missing) || !categoryId) return;
     const id = save.save({
       id: editId || undefined,
       // A string at runtime (Eden `parseDate: false`), typed as Date.
@@ -196,7 +202,6 @@ export default function AddScreen() {
               icon="checkmark"
               variant="prominent"
               tintColor={tint}
-              disabled={!canSave}
               accessibilityLabel={editId ? "Save changes" : verb}
               onPress={submit}
             />
@@ -285,10 +290,13 @@ export default function AddScreen() {
         <View style={styles.amountRow}>
           <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
           <TextInput
+            ref={guard.ref("amount")}
             value={amount}
             onChangeText={(v) => set("amount")(v.replace(/[^0-9.]/g, ""))}
             placeholder="0"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={
+              guard.error("amount", missing) ? c.expense : c.muted
+            }
             keyboardType="decimal-pad"
             autoFocus={!sourceId}
             style={[styles.amount, { color: tint }]}
@@ -296,6 +304,11 @@ export default function AddScreen() {
           />
         </View>
 
+        {guard.error("category", missing) ? (
+          <Text style={[styles.need, { color: c.expense }]}>
+            {guard.error("category", missing)}
+          </Text>
+        ) : null}
         <CategoryPicker
           categories={options}
           value={categoryId}
@@ -353,13 +366,8 @@ export default function AddScreen() {
         {ANDROID ? (
           <Pressable
             onPress={submit}
-            disabled={!canSave}
             android_ripple={ripple}
-            style={[
-              styles.save,
-              rippleClip,
-              { backgroundColor: tint, opacity: canSave ? 1 : 0.45 },
-            ]}
+            style={[styles.save, rippleClip, { backgroundColor: tint }]}
           >
             <Text style={[styles.saveText, { color: onColor(tint) }]}>
               {editId ? "Save changes" : verb}
@@ -371,7 +379,6 @@ export default function AddScreen() {
         barStyle={kb.barStyle}
         kbUp={kb.kbUp}
         hidden={kb.hidden}
-        canSave={canSave}
         tint={tint}
         label={editId ? "Save" : verb}
         onSave={submit}
@@ -381,6 +388,7 @@ export default function AddScreen() {
 }
 
 const styles = StyleSheet.create({
+  need: { fontSize: 13, marginHorizontal: 4 },
   body: { padding: 20, paddingTop: 22, gap: 14, paddingBottom: 90 },
   segment: { width: "100%", height: 36 },
   amountRow: {

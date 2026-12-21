@@ -1,10 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextInput,
+  View,
+} from "react-native";
 
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { UserResults } from "@/components/user-search";
 import { haptic } from "@/lib/haptics";
 import { handBack, idOf } from "@/lib/pick-return";
 import { rippleClip, useRipple } from "@/lib/press";
@@ -18,8 +25,10 @@ import {
 import { useColors } from "@/lib/theme";
 
 /**
- * Add someone to split with: by @username (they're on SpentOwl and see the
- * bills too) or just by name. `?id=` edits a person.
+ * Add someone to split with: someone on SpentOwl (search by username, name
+ * or email and tap them, or type the exact @username and save; they see
+ * the bills too) or just by name. `?id=` edits a person. Save stays
+ * tappable: with something missing it marks the field and focuses it.
  */
 export default function NewPerson() {
   const c = useColors();
@@ -38,6 +47,10 @@ export default function NewPerson() {
   const [phone, setPhone] = useState("");
   const [relation, setRelation] = useState<Relation>("friend");
   const filled = useRef(false);
+  const [tried, setTried] = useState(false);
+  const [picking, setPicking] = useState<number | null>(null);
+  const usernameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (!existing || filled.current) return;
@@ -48,10 +61,18 @@ export default function NewPerson() {
   }, [existing]);
 
   const saving = save.isPending || tagPerson.isPending;
-  const canSave =
+  const usernameOk = /^@?[a-zA-Z0-9_]{3,20}$/.test(username.trim());
+  const missing =
     mode === "username"
-      ? /^@?[a-zA-Z0-9_]{3,20}$/.test(username.trim())
-      : name.trim().length > 0;
+      ? usernameOk
+        ? null
+        : username.trim()
+          ? "Pick them from the list, or type their exact @username"
+          : "Search for them, or type their @username"
+      : name.trim()
+        ? null
+        : "Add their name";
+  const people = usePeople().data;
   const done = {
     onSuccess: (row: unknown) => {
       if (!id) handBack(p.pick, idOf(row));
@@ -59,7 +80,17 @@ export default function NewPerson() {
     },
   };
   const submit = () => {
-    if (!canSave) return;
+    if (saving) return;
+    if (missing) {
+      haptic("warning");
+      setTried(true);
+      // After the ✓ press has settled, or the focus doesn't move.
+      setTimeout(
+        () => (mode === "username" ? usernameRef : nameRef).current?.focus(),
+        80,
+      );
+      return;
+    }
     if (mode === "username") tagPerson.mutate(username.trim(), done);
     else
       save.mutate(
@@ -84,7 +115,7 @@ export default function NewPerson() {
     >
       <SheetHeader
         title={id ? "Edit person" : "Add a person"}
-        canSave={canSave}
+        canSave={!saving}
         saving={saving}
         onSave={submit}
       />
@@ -100,6 +131,7 @@ export default function NewPerson() {
           }
           onChange={(v) => {
             setMode(v as "username" | "name");
+            setTried(false);
           }}
         />
       ) : null}
@@ -108,27 +140,48 @@ export default function NewPerson() {
         <>
           <Card>
             <Field
-              label="THEIR USERNAME"
+              ref={usernameRef}
+              label="FIND THEM"
               value={username}
               onChangeText={setUsername}
-              placeholder="@username"
+              placeholder="@username, name or email"
               autoCapitalize="none"
               autoCorrect={false}
+              autoComplete="off"
               autoFocus
               returnKeyType="done"
               onSubmitEditing={submit}
+              error={tried ? missing : null}
             />
           </Card>
+          <UserResults
+            text={username}
+            busyId={picking}
+            note={(u) =>
+              people?.some((x) => x.linkedUserId === u.id) ? "Added" : null
+            }
+            onPick={(u) => {
+              if (saving) return;
+              haptic("select");
+              setPicking(u.id);
+              tagPerson.mutate(u.username, {
+                ...done,
+                onSettled: () => setPicking(null),
+              });
+            }}
+          />
           <Text style={{ color: c.muted, fontSize: 13, marginHorizontal: 4 }}>
-            The exact username they picked (Settings on their app). They see the
-            bills you add with them, can chat with you and record payments too.
+            They see the bills you add with them, can chat with you and record
+            payments too.
           </Text>
         </>
       ) : (
         <>
           <Card>
             <Field
+              ref={nameRef}
               label="NAME"
+              error={tried ? missing : null}
               value={name}
               onChangeText={setName}
               placeholder="Rahul, Mum…"

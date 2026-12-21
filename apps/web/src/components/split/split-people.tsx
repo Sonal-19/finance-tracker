@@ -4,12 +4,12 @@ import { useState } from "react";
 
 import { blankSplit, idOf, keyOf, type SplitKey } from "@/_definitions/split.z";
 import { withForm } from "@/components/forms/app-form";
+import { PersonFace } from "@/components/split/person-face";
 import { Button } from "@/components/ui/button";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
 import { cn } from "@/lib/utils";
 
 import { type EditablePerson, PersonSheet } from "./person-sheet";
-import { PersonAvatar } from "./split-common";
 
 export const splitFormOptions = formOptions({ defaultValues: blankSplit() });
 
@@ -147,9 +147,9 @@ export const SplitParticipants = withForm({
                             : "text-muted-foreground hover:bg-muted",
                         )}
                       >
-                        <PersonAvatar
+                        <PersonFace
                           name={nameOf(k)}
-                          id={idOf(k)}
+                          personId={idOf(k)}
                           className="size-7 text-[10px]"
                         />
                         {nameOf(k)}

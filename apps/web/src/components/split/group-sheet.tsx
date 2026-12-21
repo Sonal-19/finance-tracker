@@ -12,13 +12,13 @@ import {
 import { CategoryIcon, COLORS } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
+import { PersonFace } from "@/components/split/person-face";
 import { Button } from "@/components/ui/button";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { type GroupInput, usePeople, useSaveGroup } from "@/hooks/use-splits";
 import { cn } from "@/lib/utils";
 
 import { type EditablePerson, PersonSheet } from "./person-sheet";
-import { PersonAvatar } from "./split-common";
 
 const GROUP_ICONS = [
   "users",
@@ -188,9 +188,9 @@ function GroupForm({
                             : "border-transparent hover:bg-muted",
                         )}
                       >
-                        <PersonAvatar
+                        <PersonFace
                           name={p.name}
-                          id={p.id}
+                          personId={p.id}
                           className="size-8 text-xs"
                         />
                         <span className="flex-1 truncate text-sm font-medium">

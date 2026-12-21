@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { MeAvatar } from "@/components/avatar/me-avatar";
 import { ChatFabHost } from "@/components/chat-fab/chat-fab-host";
 import { Logo } from "@/components/common/logo";
 import { ScanButton, ScannerHost } from "@/components/scan/scan-button";
@@ -44,7 +45,7 @@ import { InstallButton } from "./install-app";
 import { navFor } from "./nav-items";
 import { ShortcutKeys, ShortcutsDialog } from "./shortcuts";
 import { SyncStatus } from "./sync-status";
-import { Avatar, UserMenu, useSignOut } from "./user-menu";
+import { UserMenu, useSignOut } from "./user-menu";
 
 /** Every keyboard shortcut's effect. */
 function useShortcutHandlers() {
@@ -321,7 +322,7 @@ export function AppShell({
             collapsed ? "flex-col p-2" : "p-4",
           )}
         >
-          <Avatar name={user.name} />
+          <MeAvatar name={user.name} />
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{user.name}</p>

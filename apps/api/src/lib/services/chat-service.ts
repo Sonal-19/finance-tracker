@@ -22,6 +22,7 @@ import type {
 import { and, eq, sql } from "drizzle-orm";
 
 import { attachmentService } from "./attachment-service";
+import { avatarService, type Face } from "./avatar-service";
 import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
 import {
   announceOnline,
@@ -590,6 +591,7 @@ export async function roomsFor(userId: number) {
     ? await usersByIdsQuery.execute({ ids: otherIds })
     : [];
   const userById = new Map(users.map((u) => [u.id, u]));
+  const faces = await avatarService.faces(otherIds);
   const online = await onlineSet(
     userId,
     rooms
@@ -614,6 +616,8 @@ export async function roomsFor(userId: number) {
     color: string | null;
     userId: number | null;
     username: string | null;
+    /** Direct chats: the other person's avatar. */
+    avatar: Face | null;
     /** Direct chats: the other person is in the app now (when both show it). */
     online: boolean;
   };
@@ -646,6 +650,7 @@ export async function roomsFor(userId: number) {
           color: g.color,
           userId: null,
           username: null,
+          avatar: null,
           online: false,
         },
       ];
@@ -659,6 +664,7 @@ export async function roomsFor(userId: number) {
         color: null,
         userId: other?.id ?? null,
         username: other?.username ?? null,
+        avatar: other ? (faces.get(other.id) ?? null) : null,
         online: !!other && online.has(other.id),
       },
     ];
@@ -937,7 +943,11 @@ export async function roomBalance(
 /** Members of a room with names (for the header and "who's typing"). */
 export async function memberProfiles(ids: number[]) {
   if (!ids.length) return [];
-  return usersByIdsQuery.execute({ ids });
+  const [rows, faces] = await Promise.all([
+    usersByIdsQuery.execute({ ids }),
+    avatarService.faces(ids),
+  ]);
+  return rows.map((u) => ({ ...u, avatar: faces.get(u.id) ?? null }));
 }
 
 /* ============================ disputes ============================ */

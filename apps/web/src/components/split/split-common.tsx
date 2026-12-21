@@ -12,15 +12,58 @@ const AVATAR_COLORS = [
   "#b45309",
 ];
 
+/** Someone's avatar as the API sends it (people, chat rooms, members). */
+export type Face = {
+  kind: "initials" | "emoji" | "photo";
+  emoji: string | null;
+  bg: string | null;
+  photo: string | null;
+};
+
+/**
+ * A person's avatar: their own photo or emoji (`face`) when they're on
+ * SpentOwl and set one (the photo needs their `userId`), else initials on a
+ * colour picked by `id`.
+ */
 export function PersonAvatar({
   name,
   id,
+  face,
+  userId,
   className,
 }: {
   name: string;
   id?: number | null;
+  face?: Face | null;
+  userId?: number | null;
   className?: string;
 }) {
+  const box = cn(
+    "grid size-10 shrink-0 place-items-center overflow-hidden rounded-full text-sm font-semibold text-white",
+    className,
+  );
+  if (face?.kind === "photo" && face.photo && userId)
+    return (
+      <span className={box}>
+        <img
+          src={`/api/users/${userId}/avatar/${face.photo}`}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover"
+        />
+      </span>
+    );
+  if (face?.kind === "emoji" && face.emoji)
+    return (
+      <span
+        className={cn(box, "bg-primary [container-type:size]")}
+        style={face.bg ? { backgroundColor: face.bg } : undefined}
+      >
+        <span className="text-[56cqw] leading-none" aria-hidden>
+          {face.emoji}
+        </span>
+      </span>
+    );
   const initials = name
     .replace(/[^\p{L}\s]/gu, "")
     .split(/\s+/)
@@ -30,13 +73,7 @@ export function PersonAvatar({
     .join("");
   const color = id ? AVATAR_COLORS[id % AVATAR_COLORS.length] : "#64748b";
   return (
-    <span
-      className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white",
-        className,
-      )}
-      style={{ backgroundColor: color }}
-    >
+    <span className={box} style={{ backgroundColor: color }}>
       {initials || "?"}
     </span>
   );

@@ -1,6 +1,8 @@
+import { avatarService } from "$/lib/services/avatar-service";
 import { profileService } from "$/lib/services/profile-service";
 import { ok } from "$/lib/utils";
 import {
+  AvatarSchema,
   BlockSchema,
   ChangePasswordSchema,
   DeleteAccountSchema,
@@ -28,6 +30,17 @@ export const profileController = new Elysia({
     async ({ user, body }) =>
       ok(await profileService.updateConfig(user.id, body), "Saved"),
     { body: UpdateUserConfigSchema },
+  )
+  /** Their own photo (`USER_CONFIG.AVATAR`): upload replaces, delete drops it. */
+  .get("/avatar", ({ user }) => avatarService.bytes(user.id))
+  .post(
+    "/avatar",
+    async ({ user, body }) =>
+      ok(await avatarService.put(user.id, body.file), "Photo saved"),
+    { body: AvatarSchema },
+  )
+  .delete("/avatar", async ({ user }) =>
+    ok(await avatarService.remove(user.id), "Photo removed"),
   )
   .get("/blocks", async ({ user }) => ok(await profileService.blocks(user.id)))
   .post(

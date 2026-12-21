@@ -123,6 +123,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "text.alignleft": "notes",
   "questionmark.circle": "help",
   "person.2.badge.plus": "group_add",
+  "plus.bubble": "add_comment",
   "person.2.fill": "group",
   "person.2": "group",
   "person.3": "groups",

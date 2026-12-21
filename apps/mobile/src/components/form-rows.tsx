@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import {
   StyleSheet,
   Text,
@@ -37,15 +37,28 @@ function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
 
 /** Label on the left, a right-aligned text field. */
 export function TextRow(
-  props: TextInputProps & { label: string; first?: boolean; invalid?: boolean },
+  props: TextInputProps & {
+    label: string;
+    first?: boolean;
+    /** Red text and label (a bad value, or empty after a save was tried). */
+    invalid?: boolean;
+    ref?: Ref<ComponentRef<typeof TextInput>>;
+  },
 ) {
   const c = useColors();
   const { label, first, invalid, style, ...rest } = props;
   return (
     <Row first={first}>
-      <Text style={[styles.label, { color: c.foreground }]}>{label}</Text>
+      <Text
+        style={[
+          styles.label,
+          { color: invalid ? c.destructive : c.foreground },
+        ]}
+      >
+        {label}
+      </Text>
       <TextInput
-        placeholderTextColor={c.muted}
+        placeholderTextColor={invalid ? c.destructive : c.muted}
         clearButtonMode="while-editing"
         {...rest}
         style={[

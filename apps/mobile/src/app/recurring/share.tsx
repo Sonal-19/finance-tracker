@@ -3,16 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Footnote } from "@/components/form-rows";
+import { PersonAvatar } from "@/components/person-avatar";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
-import {
-  Avatar,
-  Card,
-  Empty,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, Empty, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
   formatAmount,
@@ -62,8 +56,10 @@ export default function RecurringShareSheet() {
   const ids = Object.keys(picked).map(Number);
   const total = ids.reduce((s, p) => s + toAmount(picked[p] ?? ""), 0);
   const left = (rule?.amount ?? 0) - total;
-  const valid =
-    !!rule && ids.every((p) => toAmount(picked[p] ?? "") > 0) && left >= 0;
+  const unpriced = ids.some((p) => toAmount(picked[p] ?? "") <= 0);
+  const valid = !!rule && !unpriced && left >= 0;
+  // Save stays tappable; a save that can't go says why.
+  const [tried, setTried] = useState(false);
 
   /** Everyone picked (and you) pay the same. */
   const evenly = (list: number[]) => {
@@ -89,7 +85,11 @@ export default function RecurringShareSheet() {
   };
 
   const submit = () => {
-    if (!valid) return;
+    if (!valid) {
+      haptic("warning");
+      setTried(true);
+      return;
+    }
     save.mutate(
       {
         id,
@@ -114,7 +114,6 @@ export default function RecurringShareSheet() {
     >
       <SheetHeader
         title="Share recurring"
-        canSave={valid}
         saving={save.isPending}
         onSave={submit}
       />
@@ -156,7 +155,12 @@ export default function RecurringShareSheet() {
                     size={24}
                     tintColor={on ? c.primary : c.muted}
                   />
-                  <Avatar name={p.name} linked size={32} />
+                  <PersonAvatar
+                    personId={p.id}
+                    name={p.name}
+                    linked
+                    size={32}
+                  />
                   <View style={{ flex: 1 }}>
                     <Text
                       style={{ color: c.foreground, fontSize: 16 }}
@@ -225,10 +229,12 @@ export default function RecurringShareSheet() {
       )}
 
       {rule && ids.length ? (
-        <Footnote error={left < 0}>
+        <Footnote error={left < 0 || (tried && unpriced)}>
           {left < 0
             ? `That's ${formatAmount(-left)} more than the whole amount.`
-            : `Your part: ${formatAmount(left)} of ${formatAmount(rule.amount)}.`}
+            : tried && unpriced
+              ? "Give everyone you picked an amount."
+              : `Your part: ${formatAmount(left)} of ${formatAmount(rule.amount)}.`}
         </Footnote>
       ) : rule?.shares.length ? (
         <Footnote>Saving with nobody picked stops sharing it.</Footnote>

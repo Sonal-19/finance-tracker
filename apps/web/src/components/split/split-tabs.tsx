@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CategoryIcon } from "@/components/common/category-icon";
 import { EmptyState, PageLoader } from "@/components/common/states";
+import { PersonFace } from "@/components/split/person-face";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -17,7 +18,6 @@ import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { SharedCategorySheet } from "./shared-category-sheet";
-import { PersonAvatar } from "./split-common";
 import { SplitRow } from "./split-row";
 
 // The Split page's other tabs: groups, activity and "Shared with me".
@@ -51,10 +51,10 @@ export function GroupsTab({ onAdd }: { onAdd: () => void }) {
             </p>
             <div className="mt-1.5 flex -space-x-2">
               {g.members.slice(0, 5).map((m) => (
-                <PersonAvatar
+                <PersonFace
                   key={m.id}
                   name={m.name}
-                  id={m.id}
+                  personId={m.id}
                   className="size-6 text-[9px] ring-2 ring-card"
                 />
               ))}

@@ -15,7 +15,7 @@ import { ZoomLink } from "@/components/zoom-link";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
-import { useRipple } from "@/lib/press";
+import { useRipple, useTapGuard } from "@/lib/press";
 import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
@@ -51,6 +51,7 @@ function ago(at: unknown) {
  */
 export default function NotificationsScreen() {
   const c = useColors();
+  const tap = useTapGuard();
   const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
   const q = useInbox();
@@ -149,7 +150,11 @@ export default function NotificationsScreen() {
         renderItem={({ item: n }) => (
           <ZoomLink href={target(n)} onPress={() => markRead(n)}>
             <Pressable
-              onPress={target(n) ? undefined : () => markRead(n)}
+              onPressIn={tap.onPressIn}
+              onPress={(e) => {
+                if (tap.moved(e)) e.preventDefault();
+                else if (!target(n)) markRead(n);
+              }}
               onLongPress={() => menu(n)}
               delayLongPress={300}
               android_ripple={ripple}

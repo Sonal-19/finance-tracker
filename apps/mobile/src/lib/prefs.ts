@@ -17,6 +17,9 @@ type Prefs = {
   liveActivity: boolean;
   /** Share choices without an account (with one they're in user_config). */
   guestShare: Partial<SharePrefs>;
+  /** The avatar without an account (with one it's `USER_CONFIG.AVATAR`):
+   * an emoji, or a photo kept on this phone (a local file URI). */
+  guestAvatar: { emoji?: string; photo?: string; bg?: string };
   set: (patch: Partial<Omit<Prefs, "set">>) => void;
 };
 
@@ -28,6 +31,7 @@ export const usePrefs = create<Prefs>()(
       swipe: true,
       liveActivity: false,
       guestShare: {},
+      guestAvatar: {},
       set: (patch) => set(patch),
     }),
     {

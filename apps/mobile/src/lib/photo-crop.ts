@@ -17,7 +17,13 @@ import type { Attachment, AttachOwner } from "./attachments";
  * Requests live in memory only: the screen is modal and short-lived.
  */
 type Request =
-  | { kind: "local"; uri: string; resolve: (uri: string | null) => void }
+  | {
+      kind: "local";
+      uri: string;
+      /** 1:1, moved and scaled (avatars) instead of four free corners. */
+      square?: boolean;
+      resolve: (uri: string | null) => void;
+    }
   | {
       kind: "saved";
       txnId: number;
@@ -43,10 +49,10 @@ export function settleCrop(key: string, result: string | boolean | null) {
   else r.resolve(result === true);
 }
 
-export function cropLocalPhoto(uri: string) {
+export function cropLocalPhoto(uri: string, opts?: { square?: boolean }) {
   return new Promise<string | null>((resolve) => {
     const key = String(++seq);
-    requests.set(key, { kind: "local", uri, resolve });
+    requests.set(key, { kind: "local", uri, square: opts?.square, resolve });
     router.push({ pathname: "/crop", params: { key } });
   });
 }

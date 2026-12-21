@@ -20,6 +20,7 @@ import { useSaveAccount } from "@/lib/manage";
 import { handBack, idOf } from "@/lib/pick-return";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useAccounts } from "@/lib/queries";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
 /** Add or edit a payment method. */
@@ -63,9 +64,10 @@ export default function EditAccount() {
     if (t.value === "credit_card") setOwes(true);
   };
 
-  const canSave = name.trim().length > 0;
+  const guard = useSaveGuard();
+  const missing = !name.trim() ? guard.need("name", "Add a name") : null;
   const submit = () => {
-    if (!canSave) return;
+    if (!guard.ok(missing)) return;
     const paise = toAmount(opening);
     save.mutate(
       {
@@ -96,7 +98,6 @@ export default function EditAccount() {
     >
       <SheetHeader
         title={id ? "Edit payment method" : "New payment method"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -105,7 +106,9 @@ export default function EditAccount() {
       </View>
       <Card>
         <Field
+          ref={guard.ref("name")}
           label="NAME"
+          error={guard.error("name", missing)}
           value={name}
           onChangeText={setName}
           placeholder="HDFC savings, Cash, Amex…"

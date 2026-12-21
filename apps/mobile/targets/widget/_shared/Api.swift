@@ -64,15 +64,43 @@ enum Api {
     return try await send(req)
   }
 
-  /** Creates a transaction (`body` as the API takes it) and shows it on the
-   * widgets at once; the app refreshes the real numbers next time. */
-  static func addTransaction(_ body: JSON, category: SnapshotCategory) async throws -> Int {
+  /**
+   Creates a transaction (`body` as the API takes it), local first: it's
+   written to the App Group inbox (`IntentInbox`) before it's sent, so the
+   app shows it the moment it's opened (it queues the inbox in its outbox
+   under the same `clientId`, which the API dedupes) and sends it itself
+   when this couldn't. The widgets get it at once too. Returns the saved id,
+   or nil when offline and `offline` allows keeping it for the app.
+   */
+  static func addTransaction(
+    _ body: JSON, category: SnapshotCategory, offline: Bool = false
+  ) async throws -> Int? {
     var json = body
-    json["clientId"] = UUID().uuidString.lowercased()
-    let saved = try await post("/transactions", json: json)
+    let clientId = UUID().uuidString.lowercased()
+    json["clientId"] = clientId
+    IntentInbox.add(json)
+    let saved: JSON
+    do {
+      saved = try await post("/transactions", json: json)
+    } catch let error as URLError {
+      guard offline else {
+        IntentInbox.remove(clientId)
+        throw error
+      }
+      showOnWidgets(body, paise: body["amount"] as? Int ?? 0, id: 0, category: category)
+      return nil
+    } catch {
+      IntentInbox.remove(clientId)
+      throw error
+    }
     let id = saved["id"] as? Int ?? 0
     // The stored amount is INR (a USD bill is converted by the server).
-    let paise = saved["amount"] as? Int ?? (body["amount"] as? Int ?? 0)
+    showOnWidgets(body, paise: saved["amount"] as? Int ?? (body["amount"] as? Int ?? 0), id: id, category: category)
+    return id
+  }
+
+  /** Adds a new entry to the widget snapshot until the app refreshes it. */
+  private static func showOnWidgets(_ body: JSON, paise: Int, id: Int, category: SnapshotCategory) {
     let type = body["type"] as? String ?? "debit"
     let date = body["date"] as? String ?? FT.today()
     if var s = Snapshot.load() {
@@ -98,7 +126,36 @@ enum Api {
       s.save()
     }
     WidgetCenter.shared.reloadAllTimelines()
-    return id
+  }
+}
+
+/**
+ Transactions an intent logged, waiting for the app (`useIntentInbox` in
+ src/lib/shared.ts): a JSON array of API bodies, each with its `clientId`,
+ under `intentTxns` in the App Group. The app moves them into its outbox
+ and takes them off this list.
+ */
+enum IntentInbox {
+  static let key = "intentTxns"
+
+  static func all() -> [Api.JSON] {
+    guard let text = FT.defaults?.string(forKey: key), let data = text.data(using: .utf8),
+      let list = (try? JSONSerialization.jsonObject(with: data)) as? [Api.JSON]
+    else { return [] }
+    return list
+  }
+
+  private static func save(_ list: [Api.JSON]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: list),
+      let text = String(data: data, encoding: .utf8)
+    else { return }
+    FT.defaults?.set(text, forKey: key)
+  }
+
+  static func add(_ body: Api.JSON) { save(all() + [body]) }
+
+  static func remove(_ clientId: String) {
+    save(all().filter { $0["clientId"] as? String != clientId })
   }
 }
 

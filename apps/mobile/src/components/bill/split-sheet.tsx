@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
+import { PersonAvatar } from "@/components/person-avatar";
 import { RowDivider } from "@/components/row-divider";
 import { SymbolView } from "@/components/symbol";
 import { CURRENCY_SYMBOL, formatAmount } from "@/lib/format";
@@ -20,8 +21,6 @@ import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-
-import { Avatar } from "../ui";
 
 /*
  * Step two of the bill sheet: how it's split. A page sheet with the method
@@ -77,7 +76,15 @@ export function SplitSheet(props: {
     return (
       <ChoiceRow
         first={first}
-        left={<Avatar name={name} linked={linked} size={34} />}
+        left={
+          <PersonAvatar
+            me={k === ME}
+            personId={k === ME ? null : Number(k)}
+            name={name}
+            linked={linked}
+            size={34}
+          />
+        }
         title={name}
         subtitle={ticked && amount ? formatAmount(amount) : undefined}
         on={ticked}

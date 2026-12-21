@@ -32,6 +32,7 @@ import { splitGroupsController } from "./split-groups-controller";
 import { splitsController } from "./splits-controller";
 import { systemConfigController } from "./system-config-controller";
 import { transactionsController } from "./transactions-controller";
+import { usersController } from "./users-controller";
 
 /** Logged-in routes. Grouped so protectedUser's scoped hooks stop here
  * and never leak onto the public auth routes. */
@@ -49,6 +50,7 @@ const userControllers = new Elysia({ name: "user_controllers" })
   .use(goalsController)
   .use(fxController)
   .use(peopleController)
+  .use(usersController)
   .use(splitGroupsController)
   .use(splitsController)
   .use(settlementsController)

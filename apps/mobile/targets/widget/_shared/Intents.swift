@@ -123,8 +123,9 @@ enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
  amount, then the category (only that type's, most used first) unless the
  shortcut already set one: everything landing in "Other" made the reports
  useless. Without an account (guest) or a connection it can't save from
- here, so it opens the add form filled in and the app saves it (offline
- too, through its outbox).
+ here, so it opens the add form filled in and the app saves it. Offline
+ it's kept on the phone (`IntentInbox`) and the app sends it; online it's
+ saved here and also shown by the app at once (same `clientId`).
  */
 struct AddTransactionIntent: AppIntent {
   static var title: LocalizedStringResource = "Log Transaction"
@@ -189,17 +190,14 @@ struct AddTransactionIntent: AppIntent {
     ]
     if let paidWith { body["accountId"] = paidWith.id }
     if let note, !note.isEmpty { body["note"] = note }
-    do {
-      _ = try await Api.addTransaction(body, category: cat)
-    } catch is URLError {
-      try await finishInApp(paise, cat, why: "You're offline. Finish in SpentOwl? It saves once you're back online.")
-      return .result(dialog: "It's filled in. Tap Save in SpentOwl.")
-    }
+    // Offline it's kept on the phone and the app sends it (local first).
+    let id = try await Api.addTransaction(body, category: cat, offline: true)
 
     let what = kind == .expense ? "expense" : "income"
     var line = "Added \(Money.format(paise)) \(what) in \(cat.name)"
     if let paidWith { line += ", paid with \(paidWith.name)" }
     line += "."
+    if id == nil { line += " You're offline: it syncs when SpentOwl is back online." }
     if kind == .expense, let s = Snapshot.load() {
       line += " That's \(Money.format(s.spentToday)) today"
       if let budget = s.budget, budget > 0 {
@@ -308,7 +306,7 @@ struct ScanReceiptIntent: AppIntent {
     if let accountId = (scan["account"] as? Api.JSON)?["id"] as? Int { body["accountId"] = accountId }
     if let text { body["note"] = String(text.prefix(500)) }
 
-    let id = try await Api.addTransaction(body, category: cat)
+    guard let id = try await Api.addTransaction(body, category: cat) else { throw IntentFailure.openApp }
     var attached = true
     do {
       _ = try await Api.upload(

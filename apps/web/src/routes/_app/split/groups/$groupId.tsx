@@ -13,11 +13,12 @@ import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, PageLoader } from "@/components/common/states";
 import { GroupSheet } from "@/components/split/group-sheet";
+import { PersonFace } from "@/components/split/person-face";
 import {
   SettleSheet,
   type SettleTarget,
 } from "@/components/split/settle-sheet";
-import { BalanceLabel, PersonAvatar } from "@/components/split/split-common";
+import { BalanceLabel } from "@/components/split/split-common";
 import { SplitRow } from "@/components/split/split-row";
 import { Button } from "@/components/ui/button";
 import {
@@ -140,7 +141,7 @@ function GroupPage() {
                   params={{ personId: String(m.id) }}
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
-                  <PersonAvatar name={m.name} id={m.id} />
+                  <PersonFace name={m.name} personId={m.id} />
                   <span className="truncate font-medium">{m.name}</span>
                 </Link>
                 <BalanceLabel net={m.balance.net} />

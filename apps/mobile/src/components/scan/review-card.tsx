@@ -218,8 +218,13 @@ export function ReviewCard(props: {
           label={type === "credit" ? "Add income" : "Add expense"}
           color={tint}
           ink={onColor(tint)}
-          disabled={!canSave || s.phase === "saved"}
-          onPress={props.onSave}
+          disabled={s.phase === "saved"}
+          onPress={() => {
+            if (canSave) return props.onSave();
+            // Something's missing: the details form shows what.
+            haptic("warning");
+            props.onEdit();
+          }}
           style={styles.primary}
         />
       </View>

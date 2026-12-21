@@ -10,6 +10,7 @@ import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
 import { useRipple } from "@/lib/press";
 import { useBudget, useCategories } from "@/lib/queries";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
 /** Set the overall monthly budget (`?overall=1`) or one category's. */
@@ -47,10 +48,16 @@ export default function EditBudget() {
   };
   const paise = toAmount(amount);
   const saving = saveOne.isPending || saveOverall.isPending;
-  const canSave = (overall || !!categoryId) && paise > 0;
+  const guard = useSaveGuard();
+  const missing =
+    paise <= 0
+      ? guard.need("amount", "Add an amount")
+      : !overall && !categoryId
+        ? guard.need("category", "Pick a category", () => {})
+        : null;
 
   const submit = () => {
-    if (!canSave) return;
+    if (!guard.ok(missing)) return;
     const done = { onSuccess: () => router.back() };
     if (overall) saveOverall.mutate(paise, done);
     else if (categoryId) saveOne.mutate({ categoryId, amount: paise }, done);
@@ -67,12 +74,13 @@ export default function EditBudget() {
     >
       <SheetHeader
         title={overall ? "Monthly budget" : "Category budget"}
-        canSave={canSave}
         saving={saving}
         onSave={submit}
       />
       <Card>
         <Field
+          ref={guard.ref("amount")}
+          error={guard.error("amount", missing)}
           label={`EVERY MONTH (${CURRENCY_SYMBOL})`}
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
@@ -98,6 +106,13 @@ export default function EditBudget() {
       {!overall ? (
         <>
           <SectionLabel>CATEGORY</SectionLabel>
+          {guard.error("category", missing) ? (
+            <Text
+              style={{ color: c.expense, fontSize: 13, marginHorizontal: 4 }}
+            >
+              {guard.error("category", missing)}
+            </Text>
+          ) : null}
           {/* The add sheet's picker: the choice, a line of the most used,
               the full searchable grid and "New category". */}
           <CategoryPicker

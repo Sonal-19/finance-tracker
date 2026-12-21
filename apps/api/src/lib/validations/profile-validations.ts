@@ -1,4 +1,5 @@
 import {
+  AVATAR_KINDS,
   CHAT_PRIVACY,
   DASHBOARD_ACCOUNTS,
   DASHBOARD_HEROES,
@@ -40,6 +41,17 @@ const tPalette = t.Record(t.String(), t.String({ maxLength: 9 }));
 // patches. Each group is optional; inside one, every key is optional too and
 // replaces the saved value as a whole.
 export const UpdateUserConfigSchema = t.Object({
+  /** Initials or an emoji; "photo" goes back to the uploaded one (PHOTO is
+   * only set by `POST /profile/avatar`). */
+  AVATAR: t.Optional(
+    t.Partial(
+      t.Object({
+        KIND: tEnum(AVATAR_KINDS),
+        EMOJI: t.String({ maxLength: 16 }),
+        BG: t.String({ pattern: "^(#[0-9a-fA-F]{6})?$" }),
+      }),
+    ),
+  ),
   /** action id → keys; only the differences from the admin's defaults */
   SHORTCUTS: t.Optional(t.Record(t.String(), t.String({ maxLength: 40 }))),
   THEME: t.Optional(
@@ -95,6 +107,8 @@ export const UpdateUserConfigSchema = t.Object({
     ),
   ),
 });
+
+export const AvatarSchema = t.Object({ file: t.File() });
 
 export const BlockSchema = t.Object({ username: t.String({ maxLength: 40 }) });
 export const ChangePasswordSchema = t.Object({

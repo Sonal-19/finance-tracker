@@ -20,6 +20,7 @@ import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { EVENT_ICONS } from "@/lib/icons";
 import { useRipple } from "@/lib/press";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
@@ -57,9 +58,14 @@ export default function EditEvent() {
   }, [existing]);
 
   const endBeforeStart = !!end && end < start;
-  const canSave = name.trim().length > 0 && !endBeforeStart;
+  const guard = useSaveGuard();
+  const missing = !name.trim()
+    ? guard.need("name", "Add a name")
+    : endBeforeStart
+      ? guard.need("end", "It ends before it starts", () => {})
+      : null;
   const submit = () => {
-    if (!canSave) return;
+    if (!guard.ok(missing)) return;
     const paise = toAmount(budget);
     save.mutate(
       {
@@ -88,7 +94,6 @@ export default function EditEvent() {
     >
       <SheetHeader
         title={id ? "Edit event" : "New event"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -97,7 +102,9 @@ export default function EditEvent() {
       </View>
       <Card>
         <Field
+          ref={guard.ref("name")}
           label="NAME"
+          error={guard.error("name", missing)}
           value={name}
           onChangeText={setName}
           placeholder="Goa trip, Diwali, Riya's wedding…"

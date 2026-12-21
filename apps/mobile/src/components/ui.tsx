@@ -2,6 +2,7 @@ import { type Href, router } from "expo-router";
 import {
   type ComponentRef,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useRef,
@@ -18,16 +19,18 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { FaceView } from "@/components/avatar";
 import { MaybeMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
 import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
+import { type Face, faceLook } from "@/lib/avatar";
 import { haptic } from "@/lib/haptics";
 import { COLORS, hasSymbol, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { ANDROID } from "@/lib/platform";
-import { rippleClip, useRipple } from "@/lib/press";
+import { rippleClip, useRipple, useTapGuard } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -70,40 +73,24 @@ export function EntityIcon(props: {
   );
 }
 
-/** Initials in a circle; filled when the person is on SpentOwl. */
+/** Someone's avatar: their own photo or emoji when they're on SpentOwl and
+ * set one (`face`, with their `userId` for the photo), else initials,
+ * filled when they're on SpentOwl. */
 export function Avatar(props: {
   name: string;
   linked?: boolean;
   size?: number;
+  face?: Face | null;
+  userId?: number | null;
 }) {
   const c = useColors();
-  const size = props.size ?? 36;
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: props.linked ? c.primary : c.border,
-      }}
-    >
-      <Text
-        style={{
-          color: props.linked ? c.onPrimary : c.foreground,
-          fontWeight: "700",
-          fontSize: size * 0.4,
-        }}
-      >
-        {props.name
-          .split(" ")
-          .map((w) => w[0] ?? "")
-          .slice(0, 2)
-          .join("")
-          .toUpperCase()}
-      </Text>
-    </View>
+    <FaceView
+      look={faceLook(props.face, props.userId, props.name)}
+      size={props.size ?? 36}
+      initialsBg={props.linked ? c.primary : c.border}
+      initialsColor={props.linked ? c.onPrimary : c.foreground}
+    />
   );
 }
 
@@ -142,11 +129,17 @@ export function ListRow(props: {
   const c = useColors();
   const inset = useTextInset();
   const ripple = useRipple();
+  // A drag that began on the row (closing the screen, scrolling) isn't a tap.
+  const tap = useTapGuard();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
         android_ripple={ripple}
-        onPress={props.zoomHref ? undefined : props.onPress}
+        onPressIn={tap.onPressIn}
+        onPress={(e) => {
+          if (tap.moved(e)) e.preventDefault();
+          else if (!props.zoomHref) props.onPress?.();
+        }}
         onLongPress={
           props.onLongPress &&
           (() => {
@@ -207,17 +200,31 @@ export function ListRow(props: {
 }
 
 /** A labelled text field inside a card. */
-export function Field(props: TextInputProps & { label: string }) {
+/** A labelled text field. `error` (after a save with it missing) turns the
+ * label red and says what's needed under it; `ref` lets the form focus it. */
+export function Field(
+  props: TextInputProps & {
+    label: string;
+    ref?: Ref<ComponentRef<typeof TextInput>>;
+    error?: string | null;
+  },
+) {
   const c = useColors();
-  const { label, style, ...rest } = props;
+  const { label, style, error, ...rest } = props;
   return (
     <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: c.muted }]}>{label}</Text>
+      <Text style={[styles.fieldLabel, { color: error ? c.expense : c.muted }]}>
+        {label}
+      </Text>
       <TextInput
         placeholderTextColor={c.muted}
+        accessibilityHint={error ?? undefined}
         {...rest}
         style={[styles.fieldInput, { color: c.foreground }, style]}
       />
+      {error ? (
+        <Text style={[styles.fieldError, { color: c.expense }]}>{error}</Text>
+      ) : null}
     </View>
   );
 }
@@ -522,6 +529,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 16 },
   rowSub: { fontSize: 13 },
   field: { paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
+  fieldError: { fontSize: 13, marginTop: 4 },
   fieldLabel: { fontSize: 12, fontWeight: "600" },
   fieldInput: { fontSize: 17, paddingVertical: 2 },
   header: {

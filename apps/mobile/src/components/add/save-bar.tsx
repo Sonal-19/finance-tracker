@@ -16,7 +16,6 @@ export function SaveBar(props: {
   barStyle: AnimatedStyle<ViewStyle>;
   kbUp: boolean;
   hidden: number;
-  canSave: boolean;
   tint: string;
   label: string;
   onSave: () => void;
@@ -49,7 +48,6 @@ export function SaveBar(props: {
         ink={onColor(props.tint)}
         size="regular"
         wide={ANDROID}
-        disabled={!props.canSave}
         onPress={props.onSave}
         style={ANDROID ? styles.saveWide : undefined}
       />

@@ -5,6 +5,7 @@ import { SectionCard } from "@/components/app/section-card";
 import { useSignOut } from "@/components/app/user-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { AppearanceCard } from "@/components/settings/appearance-card";
+import { AvatarCard } from "@/components/settings/avatar-card";
 import { PasskeysCard } from "@/components/settings/passkeys-card";
 import {
   AppCard,
@@ -39,6 +40,7 @@ function SettingsPage() {
         description="Your profile, security and preferences."
       />
       <ProfileCard />
+      <AvatarCard />
       <UsernameCard />
       <UpiCard />
       <ChatPrivacyCard />

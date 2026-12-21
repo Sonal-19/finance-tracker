@@ -44,10 +44,10 @@ export type * from "./outbox/types";
 /** The op being sent right now (its create can't be folded into an edit). */
 let inFlight: string | null = null;
 
-function push(data: OpData, label: string) {
+function push(data: OpData, label: string, opId: string = uuid.v4()) {
   const op = {
     ...data,
-    opId: uuid.v4(),
+    opId,
     at: new Date().toISOString(),
     label,
     status: "pending",
@@ -124,6 +124,21 @@ export function queueSaveTxn(
   return push(
     { kind: "txn.update", id: edit.id, body, base: edit.base },
     `Edit ${txnLabel(body).toLowerCase()}`,
+  );
+}
+
+/**
+ * A transaction Siri / Shortcuts logged (the App Group inbox, `useIntentInbox`
+ * in `lib/shared.ts`), queued under the intent's own `clientId`: shown at
+ * once, and when the intent already saved it the API answers with that row
+ * instead of adding it twice. Already queued (or sent) ids are skipped.
+ */
+export function queueIntentTxn(body: TxnBody, clientId: string) {
+  if (get().ops.some((o) => o.opId === clientId)) return;
+  push(
+    { kind: "txn.create", tempId: newTempId(), body },
+    `Add ${txnLabel(body).toLowerCase()}`,
+    clientId,
   );
 }
 

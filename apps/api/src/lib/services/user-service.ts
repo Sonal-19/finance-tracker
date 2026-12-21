@@ -11,6 +11,7 @@ import { eq, inArray, or } from "drizzle-orm";
 
 import { accountService } from "./account-service";
 import { attachmentService } from "./attachment-service";
+import { avatarService } from "./avatar-service";
 import { bookService } from "./book-service";
 import { coreAuthService } from "./core-auth-service";
 import { seedDefaultCategories } from "./default-categories";
@@ -64,6 +65,7 @@ export async function createUser(
 export async function deleteUser(user: { id: number; username: string }) {
   // The attachment rows cascade away with the user, so note their files first.
   const storedKeys = await attachmentService.keysOf(user.id);
+  await avatarService.forget(user.id);
   // One cascade from `users` can't do it all, so some rows go first, in the
   // same transaction:
   // - splits (and their shares) and settlements point at the user's people

@@ -25,10 +25,23 @@ export type DashboardAccounts = (typeof DASHBOARD_ACCOUNTS)[number];
 export const CHAT_PRIVACY = ["shown", "hidden"] as const;
 export type ChatPrivacy = (typeof CHAT_PRIVACY)[number];
 export const ON_OFF = ["on", "off"] as const;
+export const AVATAR_KINDS = ["initials", "emoji", "photo"] as const;
+export type AvatarKind = (typeof AVATAR_KINDS)[number];
 export type OnOff = (typeof ON_OFF)[number];
 
 /** Code defaults. The live value is this merged with the user's row. */
 export const USER_CONFIG = {
+  /** The picture beside their name (the phone's Home, Settings): their
+   * initials, an emoji, or a photo they uploaded (`POST /api/profile/avatar`;
+   * PHOTO is its file's id, set only by the API, "" = none). A "photo" with
+   * no PHOTO shows the initials. BG is the emoji's disc ("#rrggbb"; "" =
+   * the viewer's accent). Shown to people they split and chat with. */
+  AVATAR: {
+    KIND: "initials" as AvatarKind,
+    EMOJI: "",
+    PHOTO: "",
+    BG: "",
+  },
   /** The user's own keyboard shortcut changes over the admin's defaults
    * (action id → keys, "" = off); only differences are stored. */
   SHORTCUTS: {} as Partial<ShortcutMap>,

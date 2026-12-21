@@ -4,26 +4,27 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { askForAccount } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
+import { MeAvatar } from "@/components/avatar";
 import { useBookMenu } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
 import { EventCard } from "@/components/event-card";
 import { ActionButton } from "@/components/native/action-button";
 import { NativeButton } from "@/components/native/button";
-import { NativeSwitch } from "@/components/native/switch";
 import { PullRefresh } from "@/components/pull-refresh";
 import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
+import { TopCategories } from "@/components/top-categories";
 import { TxnList } from "@/components/txns/txn-list";
+import { ZoomLink } from "@/components/zoom-link";
 import { useBookScope } from "@/lib/book-scope";
 import { formatAmount, formatAmountShort } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
 import { ANDROID, PHONE } from "@/lib/platform";
-import { usePrefs } from "@/lib/prefs";
-import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
+import { pressedStyle, rippleClip, useRipple, useTapGuard } from "@/lib/press";
 import {
   useBudget,
   useMe,
@@ -34,7 +35,6 @@ import {
 } from "@/lib/queries";
 import { useSeasonScene } from "@/lib/season-scene";
 import { useIsGuest } from "@/lib/session";
-import { liveActivitiesAvailable } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
@@ -49,8 +49,7 @@ export default function HomeScreen() {
   const budget = useBudget(bookId);
   const recent = useTransactions(bookId);
   const guest = useIsGuest();
-  const liveActivity = usePrefs((s) => s.liveActivity);
-  const setPrefs = usePrefs((s) => s.set);
+  const tap = useTapGuard();
   const unread = useInbox().data?.unread ?? 0;
   const bookMenu = useBookMenu();
   const tb_bell = useToolbarIcon(unread ? "bell.badge" : "bell");
@@ -73,9 +72,9 @@ export default function HomeScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{ title: firstName ? `Hi, ${firstName}` : "Home" }}
-      />
+      {/* The page draws its own title (avatar + name, top left), which
+          opens Settings with the zoom: a nav-bar item has no zoom source. */}
+      <Stack.Screen options={{ title: "", headerLargeTitle: false }} />
       <Stack.Toolbar placement="right">
         {bookMenu}
         {guest ? null : (
@@ -112,6 +111,30 @@ export default function HomeScreen() {
         // for a scroll rather than share frames with it.
         onScrollBeginDrag={ANDROID ? stopScene : undefined}
       >
+        <ZoomLink href="/settings">
+          <Pressable
+            onPressIn={tap.onPressIn}
+            onPress={(e) => {
+              if (tap.moved(e)) e.preventDefault();
+              else haptic("tap");
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${me.data?.name ?? "You"}. Settings`}
+          >
+            {({ pressed }) => (
+              <View style={[styles.me, pressedStyle(pressed, 0.7)]}>
+                <MeAvatar size={44} morph />
+                <Text
+                  style={[styles.meName, { color: c.foreground }]}
+                  numberOfLines={1}
+                >
+                  {firstName ?? "Home"}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        </ZoomLink>
+
         {guest ? (
           <Pressable
             android_ripple={ripple}
@@ -215,30 +238,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        {liveActivitiesAvailable() ? (
-          <View style={[styles.live, { backgroundColor: c.card }]}>
-            <SymbolView
-              name="bolt.badge.clock.fill"
-              size={24}
-              tintColor={c.primary}
-            />
-            <View style={styles.flex}>
-              <Text style={[styles.liveTitle, { color: c.foreground }]}>
-                Today on Lock Screen
-              </Text>
-              <Text style={[styles.liveSub, { color: c.muted }]}>
-                Live Activity with today's spending and the Dynamic Island
-              </Text>
-            </View>
-            <NativeSwitch
-              value={liveActivity}
-              onChange={(v) => {
-                haptic(v ? "success" : "light");
-                setPrefs({ liveActivity: v });
-              }}
-            />
-          </View>
-        ) : null}
+        <TopCategories categories={summary.data?.expenseByCategory} />
 
         <SyncBanner />
 
@@ -298,6 +298,8 @@ const styles = StyleSheet.create({
   nudgeTitle: { fontSize: 15, fontWeight: "600" },
   nudgeText: { fontSize: 13, marginTop: 2 },
   flex: { flex: 1 },
+  me: { flexDirection: "row", alignItems: "center", gap: 12 },
+  meName: { flex: 1, fontSize: 30, fontWeight: "700" },
   more: { alignSelf: "center" },
   content: { padding: 16, gap: 16, paddingBottom: 160 },
   hero: { borderRadius: 24, padding: 20, gap: 8 },
@@ -329,15 +331,6 @@ const styles = StyleSheet.create({
   },
   alignEnd: { alignItems: "flex-end" },
   quickRow: { flexDirection: "row", gap: 12 },
-  live: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderRadius: 16,
-    padding: 14,
-  },
-  liveTitle: { fontSize: 16, fontWeight: "600" },
-  liveSub: { fontSize: 13 },
   sectionRow: {
     flexDirection: "row",
     justifyContent: "space-between",

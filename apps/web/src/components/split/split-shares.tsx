@@ -5,6 +5,7 @@ import { inputToAmount } from "@/_definitions/form-fields.z";
 import { idOf, splitPreview } from "@/_definitions/split.z";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { withForm } from "@/components/forms/app-form";
+import { PersonFace } from "@/components/split/person-face";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/hooks/use-categories";
@@ -12,7 +13,6 @@ import { formatAmount } from "@/lib/format";
 import { SPLIT_METHODS } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
-import { PersonAvatar } from "./split-common";
 import { splitFormOptions, useNameOf } from "./split-people";
 
 /** How it's split, each person's input and resulting share. */
@@ -54,9 +54,9 @@ export const SplitShareRows = withForm({
             <ul className="divide-y rounded-xl border">
               {selected.map((k) => (
                 <li key={k} className="flex items-center gap-3 px-3 py-2">
-                  <PersonAvatar
+                  <PersonFace
                     name={nameOf(k)}
-                    id={idOf(k)}
+                    personId={idOf(k)}
                     className="size-8 text-xs"
                   />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">

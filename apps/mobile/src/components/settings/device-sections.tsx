@@ -71,62 +71,68 @@ export function GesturesSection() {
   );
 }
 
-/** Live Activities, widgets, Control Center and Siri are iPhone-only. */
-export function IphoneExtrasSections() {
+/** Live Activities, widgets and Control Center are iPhone-only. "Today on
+ * Lock Screen" used to be a card on Home; it lives here now, above App
+ * Icon. */
+export function LockScreenSection() {
   const { prefs, toggle } = useToggle();
   if (!IOS) return null;
   return (
-    <>
-      <Section title="LOCK SCREEN & WIDGETS">
-        <Row
-          first
-          symbol="bolt.badge.clock"
-          title="Live Activity"
-          subtitle={
-            liveActivitiesAvailable()
-              ? "Today's spending on the Lock Screen and Dynamic Island"
-              : "Turn on Live Activities for SpentOwl in iOS Settings"
-          }
-          right={
-            <NativeSwitch
-              value={prefs.liveActivity}
-              onChange={toggle("liveActivity")}
-              disabled={!liveActivitiesAvailable()}
-            />
-          }
-        />
-        <Row
-          symbol="square.grid.2x2"
-          title="Widgets"
-          subtitle="Spending, Quick Add and Recent: press and hold the Home Screen, tap Edit → Add Widget"
-        />
-        <Row
-          symbol="switch.2"
-          title="Control Center"
-          subtitle="Add Expense / Add Income buttons: open Control Center and tap +"
-        />
-      </Section>
+    <Section title="LOCK SCREEN & WIDGETS">
+      <Row
+        first
+        symbol="bolt.badge.clock.fill"
+        title="Today on Lock Screen"
+        subtitle={
+          liveActivitiesAvailable()
+            ? "A Live Activity with today's spending on the Lock Screen and Dynamic Island"
+            : "Turn on Live Activities for SpentOwl in iOS Settings"
+        }
+        right={
+          <NativeSwitch
+            value={prefs.liveActivity}
+            onChange={toggle("liveActivity")}
+            disabled={!liveActivitiesAvailable()}
+          />
+        }
+      />
+      <Row
+        symbol="square.grid.2x2"
+        title="Widgets"
+        subtitle="Spending, Quick Add and Recent: press and hold the Home Screen, tap Edit → Add Widget"
+      />
+      <Row
+        symbol="switch.2"
+        title="Control Center"
+        subtitle="Add Expense / Add Income buttons: open Control Center and tap +"
+      />
+    </Section>
+  );
+}
 
-      <Section title="SIRI & SHORTCUTS">
-        <Row
-          first
-          symbol="mic.fill"
-          title={'"Log an expense in SpentOwl"'}
-          subtitle="Logs it without opening the app"
-        />
-        <Row
-          symbol="chart.bar.fill"
-          title={'"How much did I spend in SpentOwl"'}
-          subtitle="This month, today and what's left of the budget"
-        />
-        <Row
-          symbol="square.stack.3d.up.fill"
-          title="Open Shortcuts"
-          subtitle="Use these in automations or on the Action button"
-          onPress={() => void Linking.openURL("shortcuts://")}
-        />
-      </Section>
-    </>
+/** Siri and Shortcuts are iPhone-only. */
+export function SiriSection() {
+  if (!IOS) return null;
+  return (
+    <Section title="SIRI & SHORTCUTS">
+      <Row
+        first
+        symbol="mic.fill"
+        title={'"Log an expense in SpentOwl"'}
+        subtitle="Logs it without opening the app"
+      />
+      <Row
+        symbol="chart.bar.fill"
+        title={'"How much did I spend in SpentOwl"'}
+        subtitle="This month, today and what's left of the budget"
+      />
+      <Row
+        symbol="square.stack.3d.up.fill"
+        title="Open Shortcuts"
+        subtitle="Use these in automations or on the Action button"
+        onPress={() => void Linking.openURL("shortcuts://")}
+      />
+    </Section>
   );
 }
 

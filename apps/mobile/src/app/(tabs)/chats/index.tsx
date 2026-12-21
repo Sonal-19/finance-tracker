@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useDeferredValue, useMemo, useState } from "react";
 import {
   FlatList,
@@ -12,6 +12,7 @@ import {
 
 import { AccountNeeded } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
+import { MeToolbar } from "@/components/avatar";
 import { EmptyAction } from "@/components/empty-action";
 import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -28,6 +29,7 @@ import { IOS } from "@/lib/platform";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 /** "14:05" today, "Mon" this week, else "4 Dec". */
 function when(at: unknown) {
@@ -78,7 +80,13 @@ function Row({ room }: { room: ChatRoomItem }) {
                     size={48}
                   />
                 ) : (
-                  <Avatar name={room.title} linked size={48} />
+                  <Avatar
+                    name={room.title}
+                    linked
+                    size={48}
+                    face={room.avatar}
+                    userId={room.userId}
+                  />
                 )}
                 {room.online ? (
                   <View style={[styles.dot, { borderColor: c.background }]} />
@@ -207,6 +215,7 @@ function matches(room: ChatRoomItem, words: string[]) {
 /** Chats with people you split with (tagged on SpentOwl) and your groups. */
 function ChatsScreenSigned() {
   const c = useColors();
+  const tb_newChat = useToolbarIcon("plus.bubble");
   const q = useChatRooms();
   const [filter, setFilter] = useState<Filter>("all");
   const [text, setText] = useState("");
@@ -295,6 +304,18 @@ function ChatsScreenSigned() {
 
   return (
     <>
+      <MeToolbar />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon={tb_newChat}
+          tintColor={c.primary}
+          accessibilityLabel="New chat"
+          onPress={() => {
+            haptic("tap");
+            router.push("/chat/new");
+          }}
+        />
+      </Stack.Toolbar>
       {/* iPhone: the system search bar under the large title. */}
       {IOS ? (
         <Stack.SearchBar

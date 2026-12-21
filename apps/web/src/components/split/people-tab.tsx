@@ -173,7 +173,12 @@ export function PeopleTab({
               onPointerDown={() => p.balance.net > 0.004 && prefetchLinks(p.id)}
               className="flex items-center gap-3 bg-card px-4 py-3 active:bg-muted md:hover:bg-muted/60"
             >
-              <PersonAvatar name={p.name} id={p.id} />
+              <PersonAvatar
+                name={p.name}
+                id={p.id}
+                face={p.avatar}
+                userId={p.linkedUserId}
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{p.name}</p>
                 <p className="truncate text-xs text-muted-foreground">

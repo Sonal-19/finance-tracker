@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut, Monitor, Moon, MoonStar, Settings, Sun } from "lucide-react";
 import { toast } from "sonner";
 
+import { initials, MeAvatar } from "@/components/avatar/me-avatar";
 import { confirm } from "@/components/common/confirm-dialog";
 import {
   DropdownMenu,
@@ -20,15 +21,6 @@ import type { AppUser } from "@/stores/auth-store";
 import type { Theme } from "@/stores/theme-store";
 
 import { ShortcutKeys } from "./shortcuts";
-
-export function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
-}
 
 export function Avatar({
   name,
@@ -85,7 +77,7 @@ export function UserMenu({ user }: { user: AppUser }) {
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Account menu"
       >
-        <Avatar name={user.name} />
+        <MeAvatar name={user.name} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel>

@@ -19,6 +19,7 @@ import type {
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import { type AttachmentInfo, attachmentService } from "./attachment-service";
+import { avatarService } from "./avatar-service";
 import { rateLimitService } from "./rate-limit-service";
 import { recurringShareService } from "./recurring-share-service";
 import { splitBalanceService } from "./split-balance-service";
@@ -191,9 +192,16 @@ class PeopleService {
       splitBalanceService.combined(userId),
       pendingClaimsQuery.execute({ userId }),
     ]);
+    const faces = await avatarService.faces(
+      rows.map((r) => r.person.linkedUserId),
+    );
     return rows.map(({ person, username }) => ({
       ...person,
       username,
+      /** A tagged person's own avatar (null = not on SpentOwl). */
+      avatar: person.linkedUserId
+        ? (faces.get(person.linkedUserId) ?? null)
+        : null,
       balance: splitBalanceService.toRupees(balances.get(person.id)),
       pendingClaims: claims.find((c) => c.personId === person.id)?.count ?? 0,
     }));

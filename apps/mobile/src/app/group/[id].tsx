@@ -4,9 +4,9 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmptyAction } from "@/components/empty-action";
 import { groupMorph, Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
+import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
-  Avatar,
   Card,
   Empty,
   EntityIcon,
@@ -74,7 +74,7 @@ export default function GroupScreen() {
                   first={i === 0}
                   left={
                     <Morph id={personMorph(m.id, "avatar")}>
-                      <Avatar name={m.name} linked={!!m.linkedUserId} />
+                      <PersonAvatar personId={m.id} name={m.name} />
                     </Morph>
                   }
                   title={m.name}

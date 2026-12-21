@@ -17,6 +17,7 @@ import {
 import { useSaveCategory } from "@/lib/manage";
 import { handBack, idOf } from "@/lib/pick-return";
 import { useCategories } from "@/lib/queries";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
 /** Add or edit a category (the type can't change once it exists). */
@@ -51,9 +52,10 @@ export default function EditCategory() {
     setColor(existing.color);
   }, [existing]);
 
-  const canSave = name.trim().length > 0;
+  const guard = useSaveGuard();
+  const missing = !name.trim() ? guard.need("name", "Add a name") : null;
   const submit = () => {
-    if (!canSave) return;
+    if (!guard.ok(missing)) return;
     save.mutate(
       { id: id || undefined, name: name.trim(), type, icon, color },
       {
@@ -76,7 +78,6 @@ export default function EditCategory() {
     >
       <SheetHeader
         title={id ? "Edit category" : "New category"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -100,7 +101,9 @@ export default function EditCategory() {
       ) : null}
       <Card>
         <Field
+          ref={guard.ref("name")}
           label="NAME"
+          error={guard.error("name", missing)}
           value={name}
           onChangeText={setName}
           placeholder="Groceries, Salary…"

@@ -1,7 +1,7 @@
 import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { type ComponentRef, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
@@ -71,6 +71,11 @@ export default function BillScreen() {
   });
 
   const [description, setDescription] = useState("");
+  // Save stays tappable; a save with something missing marks it and puts
+  // the cursor (or the split step) on it instead of a dead grey ✓.
+  const [tried, setTried] = useState(false);
+  const amountRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const whatRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [total, setTotal] = useState("");
   const [date, setDate] = useState(toYmd(new Date()));
   const [groupId, setGroupId] = useState<number | null>(
@@ -168,12 +173,14 @@ export default function BillScreen() {
 
   // Someone else paid: you must be in it. You paid: someone else must be.
   const whoOk = payer === ME ? others.length > 0 : who.includes(ME);
-  const canSave =
-    description.trim().length > 0 &&
-    paise > 0 &&
-    whoOk &&
-    !preview.error &&
-    !saving;
+  const missing =
+    paise <= 0
+      ? "amount"
+      : !description.trim()
+        ? "what"
+        : !whoOk || preview.error
+          ? "who"
+          : null;
 
   const methodLabel =
     method === "equal"
@@ -208,8 +215,19 @@ export default function BillScreen() {
   });
 
   const submit = async () => {
-    if (!canSave) {
+    if (saving) return;
+    if (missing) {
       haptic("warning");
+      setTried(true);
+      // After the ✓ press has settled, or the focus doesn't move.
+      if (missing === "amount")
+        setTimeout(() => amountRef.current?.focus(), 80);
+      else if (missing === "what")
+        setTimeout(() => whatRef.current?.focus(), 80);
+      else {
+        Keyboard.dismiss();
+        setSplitOpen(true);
+      }
       return;
     }
     if (!editId) {
@@ -281,7 +299,7 @@ export default function BillScreen() {
     >
       <SheetHeader
         title={editId ? "Edit bill" : fromTxn ? "Split expense" : "New bill"}
-        canSave={canSave}
+        canSave={!saving}
         saving={saving}
         onSave={() => void submit()}
       />
@@ -290,26 +308,46 @@ export default function BillScreen() {
           {CURRENCY_SYMBOL}
         </Text>
         <TextInput
+          ref={amountRef}
           value={total}
           onChangeText={(v) => setTotal(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"
-          placeholderTextColor={c.muted}
+          placeholderTextColor={tried && paise <= 0 ? c.expense : c.muted}
           keyboardType="decimal-pad"
           autoFocus={!editId && !fromTxn}
           style={[styles.amount, { color: c.foreground }]}
           accessibilityLabel="Amount"
         />
       </View>
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        placeholder="What was it for?"
-        placeholderTextColor={c.muted}
-        maxLength={120}
-        returnKeyType="done"
-        style={[styles.what, { color: c.foreground, backgroundColor: c.card }]}
-        accessibilityLabel="What for"
-      />
+      <View style={{ gap: 6 }}>
+        <TextInput
+          ref={whatRef}
+          value={description}
+          onChangeText={setDescription}
+          placeholder="What was it for?"
+          placeholderTextColor={c.muted}
+          maxLength={120}
+          returnKeyType="done"
+          style={[
+            styles.what,
+            {
+              color: c.foreground,
+              backgroundColor: c.card,
+              borderColor:
+                tried && !description.trim() ? c.expense : "transparent",
+            },
+          ]}
+          accessibilityLabel="What for"
+          accessibilityHint={
+            tried && !description.trim() ? "Needed to save the bill" : undefined
+          }
+        />
+        {tried && !description.trim() ? (
+          <Text style={[styles.need, { color: c.expense }]}>
+            Add what it was for
+          </Text>
+        ) : null}
+      </View>
 
       <Card>
         <MenuRow
@@ -472,7 +510,8 @@ const styles = StyleSheet.create({
     minWidth: 80,
     textAlign: "center",
   },
-  what: { borderRadius: 14, padding: 16, fontSize: 17 },
+  what: { borderRadius: 14, padding: 16, fontSize: 17, borderWidth: 1.5 },
+  need: { fontSize: 13, marginHorizontal: 16 },
   line: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
   splitRow: {
     flexDirection: "row",

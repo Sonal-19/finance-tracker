@@ -25,6 +25,7 @@ import { RoomToolbars } from "@/components/chat/room-toolbars";
 import { SwipeReply } from "@/components/chat/swipe-reply";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
+import { Avatar } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
 import { queryClient } from "@/lib/cache";
 import {
@@ -55,6 +56,8 @@ export default function ChatRoomScreen() {
   const c = useColors();
   const ripple = useRipple();
   const { key } = useLocalSearchParams<{ key: string }>();
+  // A direct chat's other person (`u<id>`), whose avatar leads the title.
+  const otherId = key?.startsWith("u") ? Number(key.slice(1)) : 0;
   const q = useChatRoom(key);
   const typers = useChatLive((s) => s.typing[key]);
   const ops = useOutbox((s) => s.ops);
@@ -71,6 +74,9 @@ export default function ChatRoomScreen() {
   // composer sits on whichever is higher, frame by frame.
   const lift = useKeyboardLift();
   const d = q.data;
+  const other = otherId
+    ? d?.room.members.find((m) => m.id === otherId)
+    : undefined;
 
   // Newest at the bottom; the list is inverted.
   const items = useMemo(() => [...q.messages].reverse(), [q.messages]);
@@ -267,24 +273,35 @@ export default function ChatRoomScreen() {
                 </Text>
               )
             : () => (
-                <View style={{ alignItems: "center" }}>
-                  <Text
-                    style={{
-                      color: c.foreground,
-                      fontSize: 17,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {d?.room.title ?? ""}
-                  </Text>
-                  <Text
-                    style={{
-                      color: typing.length ? c.primary : c.muted,
-                      fontSize: 12,
-                    }}
-                  >
-                    {typing.length ? "typing…" : (d?.room.subtitle ?? "")}
-                  </Text>
+                <View style={styles.headTitle}>
+                  {other ? (
+                    <Avatar
+                      name={other.name}
+                      linked
+                      size={30}
+                      face={other.avatar}
+                      userId={other.id}
+                    />
+                  ) : null}
+                  <View style={{ alignItems: other ? "flex-start" : "center" }}>
+                    <Text
+                      style={{
+                        color: c.foreground,
+                        fontSize: 17,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {d?.room.title ?? ""}
+                    </Text>
+                    <Text
+                      style={{
+                        color: typing.length ? c.primary : c.muted,
+                        fontSize: 12,
+                      }}
+                    >
+                      {typing.length ? "typing…" : (d?.room.subtitle ?? "")}
+                    </Text>
+                  </View>
                 </View>
               ),
         }}
@@ -356,6 +373,7 @@ export default function ChatRoomScreen() {
 }
 
 const styles = StyleSheet.create({
+  headTitle: { flexDirection: "row", alignItems: "center", gap: 8 },
   pickRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AccountNeeded } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
+import { MeToolbar } from "@/components/avatar";
 import { Link } from "@/components/menu-link";
 import { groupMorph, Morph, personMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { useRipple } from "@/lib/press";
+import { useRipple, useTapGuard } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import {
@@ -35,6 +36,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 /** Split & share: who owes whom, groups, and a quick way to add a bill. */
 function SplitScreenSigned() {
   const c = useColors();
+  const tap = useTapGuard();
   const ripple = useRipple();
   const me = useMe();
   const people = usePeople();
@@ -63,6 +65,7 @@ function SplitScreenSigned() {
 
   return (
     <>
+      <MeToolbar />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon={tb_addPerson}
@@ -150,13 +153,24 @@ function SplitScreenSigned() {
                     <Link.AppleZoom>
                       <Pressable
                         android_ripple={ripple}
-                        onPressIn={() => haptic("select")}
+                        onPressIn={(e) => {
+                          tap.onPressIn(e);
+                          haptic("select");
+                        }}
+                        onPress={(e) => {
+                          if (tap.moved(e)) e.preventDefault();
+                        }}
                       >
                         <ListRow
                           first={i === 0}
                           left={
                             <Morph id={personMorph(p.id, "avatar")}>
-                              <Avatar name={p.name} linked={!!p.linkedUserId} />
+                              <Avatar
+                                name={p.name}
+                                linked={!!p.linkedUserId}
+                                face={p.avatar}
+                                userId={p.linkedUserId}
+                              />
                             </Morph>
                           }
                           title={p.name}
@@ -251,7 +265,13 @@ function SplitScreenSigned() {
                     <Link.AppleZoom>
                       <Pressable
                         android_ripple={ripple}
-                        onPressIn={() => haptic("select")}
+                        onPressIn={(e) => {
+                          tap.onPressIn(e);
+                          haptic("select");
+                        }}
+                        onPress={(e) => {
+                          if (tap.moved(e)) e.preventDefault();
+                        }}
                       >
                         <ListRow
                           first={i === 0}

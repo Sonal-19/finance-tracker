@@ -21,7 +21,7 @@ import { haptic } from "@/lib/haptics";
 import { useHint } from "@/lib/hints";
 import { ANDROID } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
-import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
+import { pressedStyle, rippleClip, useRipple, useTapGuard } from "@/lib/press";
 import { type Txn, useDeleteTransaction } from "@/lib/queries";
 import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
@@ -244,10 +244,11 @@ export function TxnLink({
 }) {
   const { edit, duplicate, remove, share, copyAmount, canSplit } =
     useTxnActions(txn);
-  // In the iPhone's native list a swipe belongs to the list, but React
-  // Native still sees the lift as a tap: a finger that went sideways
-  // doesn't open the transaction (the link skips a prevented press).
-  const downX = useRef(0);
+  // In the iPhone's native list a swipe belongs to the list, and a zoomed
+  // screen's drag-down close takes the finger too, but React Native still
+  // sees the lift as a tap: a finger that moved doesn't open the
+  // transaction (the link skips a prevented press).
+  const tap = useTapGuard();
   const ripple = useRipple();
   return (
     <Link href={`/transaction/${txn.id}`} asChild>
@@ -258,12 +259,11 @@ export function TxnLink({
           <Pressable
             android_ripple={ripple}
             onPressIn={(e) => {
-              downX.current = e.nativeEvent.pageX;
+              tap.onPressIn(e);
               haptic("select");
             }}
             onPress={(e) => {
-              if (Math.abs(e.nativeEvent.pageX - downX.current) > 10)
-                e.preventDefault();
+              if (tap.moved(e)) e.preventDefault();
             }}
             style={({ pressed }) => [styles.full, pressedStyle(pressed)]}
           >

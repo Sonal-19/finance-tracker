@@ -1,5 +1,5 @@
 import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type LayoutRectangle,
   Pressable,
@@ -18,7 +18,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { NativeButton } from "@/components/native/button";
@@ -33,10 +33,15 @@ import { TurnedImage } from "./turned-image";
 import type { CropView } from "./use-crop";
 
 const APath = Animated.createAnimatedComponent(Path);
+const ACircle = Animated.createAnimatedComponent(Circle);
 const LOUPE = 112;
 const ZOOM = 3;
 /** How near (points) a touch must be to grab a corner or an edge. */
 const GRAB = 44;
+/** Smallest square (points) in `square` mode. */
+const MIN_SIDE = 64;
+/** `active` while the square is dragged by its inside. */
+const MOVE = 8;
 
 const flat = (q: Quad) => q.flat();
 const unflat = (v: number[]): Quad => [
@@ -73,6 +78,52 @@ function focus(v: number[], active: number) {
   return [(v[i * 2]! + v[j * 2]!) / 2, (v[i * 2 + 1]! + v[j * 2 + 1]!) / 2];
 }
 
+/** The biggest square that fits, centred, as a quad on a `fw`×`fh` frame. */
+function centredSquare(fw: number, fh: number, k = 0.9): Quad {
+  const side = Math.min(fw, fh) * k;
+  const x = (fw - side) / 2 / fw;
+  const y = (fh - side) / 2 / fh;
+  const w = side / fw;
+  const h = side / fh;
+  return [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ];
+}
+
+/** The biggest square inside a quad's box, as a quad. */
+function squared(v: number[], fw: number, fh: number): Quad {
+  const xs = [v[0]!, v[2]!, v[4]!, v[6]!].map((x) => x * fw);
+  const ys = [v[1]!, v[3]!, v[5]!, v[7]!].map((y) => y * fh);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const side = Math.min(Math.max(...xs) - x, Math.max(...ys) - y);
+  return unflat(squareQuad(x, y, side, fw, fh));
+}
+
+/** A square's quad (TL, TR, BR, BL) from its top-left and side, in points. */
+function squareQuad(
+  x: number,
+  y: number,
+  side: number,
+  fw: number,
+  fh: number,
+) {
+  "worklet";
+  return [
+    x / fw,
+    y / fh,
+    (x + side) / fw,
+    y / fh,
+    (x + side) / fw,
+    (y + side) / fh,
+    x / fw,
+    (y + side) / fh,
+  ];
+}
+
 /**
  * A point `k` of the way from `a` to `b`. Its own worklet: inside the grid's
  * worklet it captured nothing, so the React Compiler hoisted it out of the
@@ -96,7 +147,11 @@ export function CropEditor(props: {
   auto: Quad | null;
   onCancel: () => void;
   onApply: (crop: { quad: Quad; turns: number }, view: CropView) => void;
+  /** A 1:1 square instead of four free corners (avatars): drag inside to
+   * move it, a corner to resize; a circle shows what the avatar keeps. */
+  square?: boolean;
 }) {
+  const square = !!props.square;
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { original } = props;
@@ -149,6 +204,11 @@ export function CropEditor(props: {
   const fy = frame ? frame.y - (area?.y ?? 0) : 0;
   const fw = frame?.w ?? 1;
   const fh = frame?.h ?? 1;
+  // The square starts once the photo's on-screen size is known.
+  // (again after a turn, which changes its shape).
+  useEffect(() => {
+    if (square && frame) q.set(flat(centredSquare(fw, fh)));
+  }, [square, fw, fh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grab = () => haptic("select");
   const pan = usePanGesture({
@@ -158,6 +218,35 @@ export function CropEditor(props: {
       const v = q.value;
       let best = -1;
       let bestD = GRAB;
+      if (square) {
+        for (let i = 0; i < 4; i++) {
+          const d = Math.hypot(
+            e.x - fx - v[i * 2]! * fw,
+            e.y - fy - v[i * 2 + 1]! * fh,
+          );
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        }
+        const px = e.x - fx;
+        const py = e.y - fy;
+        if (
+          best < 0 &&
+          px > v[0]! * fw &&
+          px < v[4]! * fw &&
+          py > v[1]! * fh &&
+          py < v[5]! * fh
+        )
+          best = MOVE;
+        active.set(best);
+        start.set([...v]);
+        if (best >= 0) {
+          held.set(withTiming(1, { duration: 140 }));
+          scheduleOnRN(grab);
+        }
+        return;
+      }
       for (let i = 0; i < 4; i++) {
         const d = Math.hypot(
           e.x - fx - v[i * 2]! * fw,
@@ -190,6 +279,44 @@ export function CropEditor(props: {
       "worklet";
       const a = active.value;
       if (a < 0) return;
+      if (square) {
+        const b = start.value;
+        const x0 = b[0]! * fw;
+        const y0 = b[1]! * fh;
+        const x1 = b[4]! * fw;
+        const y1 = b[5]! * fh;
+        if (a === MOVE) {
+          const side = x1 - x0;
+          const x = Math.min(fw - side, Math.max(0, x0 + e.translationX));
+          const y = Math.min(fh - side, Math.max(0, y0 + e.translationY));
+          q.set(squareQuad(x, y, side, fw, fh));
+          return;
+        }
+        // The opposite corner stays put; the side follows the finger.
+        const cx = a === 1 || a === 2 ? x1 : x0;
+        const cy = a >= 2 ? y1 : y0;
+        const ox = cx === x1 ? x0 : x1;
+        const oy = cy === y1 ? y0 : y1;
+        const sx = cx > ox ? 1 : -1;
+        const sy = cy > oy ? 1 : -1;
+        const px = cx + e.translationX;
+        const py = cy + e.translationY;
+        const most = Math.min(sx > 0 ? fw - ox : ox, sy > 0 ? fh - oy : oy);
+        const side = Math.min(
+          most,
+          Math.max(MIN_SIDE, sx * (px - ox), sy * (py - oy)),
+        );
+        q.set(
+          squareQuad(
+            sx > 0 ? ox : ox - side,
+            sy > 0 ? oy : oy - side,
+            side,
+            fw,
+            fh,
+          ),
+        );
+        return;
+      }
       const dx = e.translationX / fw;
       const dy = e.translationY / fh;
       const moved = [...start.value];
@@ -227,6 +354,11 @@ export function CropEditor(props: {
   };
   const rotate = () => {
     haptic("tap");
+    if (square) {
+      // The frame changes shape; the effect above re-centres the square.
+      setTurns((t) => (t + 1) % 4);
+      return;
+    }
     q.set(flat(rotateQuad(unflat(q.value), 1)));
     setTurns((t) => (t + 1) % 4);
   };
@@ -234,7 +366,9 @@ export function CropEditor(props: {
     if (!frame || busy) return;
     setBusy(true);
     haptic("medium");
-    const quad = unflat(q.value);
+    // A square that hadn't been placed yet (Done in the first frame) is
+    // squared up here, so an avatar is always 1:1.
+    const quad = square ? squared(q.value, fw, fh) : unflat(q.value);
     props.onApply(
       { quad, turns },
       {
@@ -260,6 +394,11 @@ export function CropEditor(props: {
       d: `M${v[0]} ${v[1]} L${v[2]} ${v[3]} L${v[4]} ${v[5]} L${v[6]} ${v[7]} Z`,
     };
   });
+  // What an avatar keeps: the circle inside the square.
+  const ringProps = useAnimatedProps(() => {
+    const r = square ? ((q.value[4]! - q.value[0]!) * fw) / 2 : 0;
+    return { cx: q.value[0]! * fw + r, cy: q.value[1]! * fh + r, r };
+  });
   // Thirds, warped with the shape, while dragging.
   const gridProps = useAnimatedProps(() => {
     const v = q.value.map((n, i) => n * (i % 2 ? fh : fw));
@@ -278,6 +417,7 @@ export function CropEditor(props: {
     };
   });
   const loupeStyle = useAnimatedStyle(() => {
+    if (square) return { opacity: 0 };
     const on = active.value >= 0;
     const [x] = on ? focus(q.value, active.value) : [0.5, 0.5];
     return {
@@ -287,6 +427,7 @@ export function CropEditor(props: {
     };
   });
   const loupeInner = useAnimatedStyle(() => {
+    if (square) return {};
     const [x, y] =
       active.value >= 0 ? focus(q.value, active.value) : [0.5, 0.5];
     return {
@@ -306,9 +447,13 @@ export function CropEditor(props: {
     >
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.titles}>
-          <Text style={styles.title}>Crop the photo</Text>
+          <Text style={styles.title}>
+            {square ? "Move and scale" : "Crop the photo"}
+          </Text>
           <Text style={styles.hint} numberOfLines={1}>
-            Drag the corners onto the bill's edges.
+            {square
+              ? "Drag the photo's square, or a corner to resize."
+              : "Drag the corners onto the bill's edges."}
           </Text>
         </View>
         <NativeButton
@@ -357,6 +502,12 @@ export function CropEditor(props: {
                     strokeWidth={1}
                     fill="none"
                   />
+                  <ACircle
+                    animatedProps={ringProps}
+                    stroke="rgba(255,255,255,0.8)"
+                    strokeWidth={1.5}
+                    fill="none"
+                  />
                   <APath
                     animatedProps={lineProps}
                     stroke="#fff"
@@ -365,7 +516,7 @@ export function CropEditor(props: {
                     fill="none"
                   />
                 </Svg>
-                {[0, 1, 2, 3].map((i) => (
+                {(square ? [] : [0, 1, 2, 3]).map((i) => (
                   <Edge
                     key={`e${i}`}
                     i={i}
@@ -411,17 +562,27 @@ export function CropEditor(props: {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <View style={styles.tools}>
-          <Tool
-            icon="wand.and.stars"
-            label="Auto"
-            disabled={!props.auto}
-            onPress={() => props.auto && set(rotateQuad(props.auto, turns))}
-          />
-          <Tool
-            icon="arrow.up.left.and.arrow.down.right"
-            label="Whole photo"
-            onPress={() => set(FULL)}
-          />
+          {square ? (
+            <Tool
+              icon="arrow.up.left.and.arrow.down.right"
+              label="Biggest"
+              onPress={() => set(centredSquare(fw, fh, 1))}
+            />
+          ) : (
+            <>
+              <Tool
+                icon="wand.and.stars"
+                label="Auto"
+                disabled={!props.auto}
+                onPress={() => props.auto && set(rotateQuad(props.auto, turns))}
+              />
+              <Tool
+                icon="arrow.up.left.and.arrow.down.right"
+                label="Whole photo"
+                onPress={() => set(FULL)}
+              />
+            </>
+          )}
           <Tool icon="rotate.right" label="Rotate" onPress={rotate} />
         </View>
         <View style={styles.buttons}>

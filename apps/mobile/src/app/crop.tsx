@@ -59,6 +59,7 @@ export default function CropScreen() {
   const reduce = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const square = request?.kind === "local" && !!request.square;
 
   const [image, setImage] = useState<ReceiptImage | null>(null);
   const [auto, setAuto] = useState<Quad | null>(null);
@@ -104,6 +105,7 @@ export default function CropScreen() {
         }
         if (!live) return;
         setImage(img);
+        if (square) return;
         const q = await detectPaper(img.uri);
         if (live) setAuto(q);
       } catch (e) {
@@ -230,6 +232,7 @@ export default function CropScreen() {
           original={image}
           initial={null}
           auto={auto}
+          square={square}
           onCancel={close}
           onApply={(next, view) => void apply(next, view)}
         />

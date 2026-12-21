@@ -34,7 +34,12 @@ import { useTransactions } from "@/lib/queries";
 import { forgetReceiptImage } from "@/lib/receipt";
 import { useSession } from "@/lib/session";
 import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
-import { shareSession, usePendingOpen, useWidgetSync } from "@/lib/shared";
+import {
+  shareSession,
+  useIntentInbox,
+  usePendingOpen,
+  useWidgetSync,
+} from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useThemeSync } from "@/lib/theme-sync";
 
@@ -56,6 +61,7 @@ function ChatSocket() {
 function InApp() {
   useWidgetSync();
   usePendingOpen();
+  useIntentInbox();
   const recent = useTransactions();
   const last = recent.data?.pages[0]?.items.find((t) => t.type === "debit");
 
@@ -296,6 +302,7 @@ export default function RootLayout() {
                 options={zoomed("Categories")}
               />
               <Stack.Screen name="categories/edit" options={sheet} />
+              <Stack.Screen name="settings" options={zoomed("Settings")} />
               <Stack.Screen name="books/index" options={zoomed("Books")} />
               <Stack.Screen name="books/edit" options={sheet} />
               <Stack.Screen name="books/[id]" options={zoomed("")} />
@@ -317,6 +324,7 @@ export default function RootLayout() {
               <Stack.Screen name="events/edit" options={sheet} />
               <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
+              <Stack.Screen name="avatar" options={sheet} />
               <Stack.Screen name="payment" options={sheet} />
               <Stack.Screen
                 name="attachments"
@@ -335,6 +343,7 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen name="person/new" options={sheet} />
+              <Stack.Screen name="chat/new" options={sheet} />
               <Stack.Screen name="person/link" options={sheet} />
               <Stack.Screen name="recurring/edit" options={sheet} />
               <Stack.Screen name="recurring/share" options={sheet} />

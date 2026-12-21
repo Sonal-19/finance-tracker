@@ -17,6 +17,7 @@ import {
   useSaveBookLink,
 } from "@/lib/links";
 import { useBooks } from "@/lib/manage";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 import { toYmd } from "@/lib/ymd";
 
@@ -73,10 +74,17 @@ export default function BookLinkSheet() {
   const periodOk = !fromDate || !toDate || toDate >= fromDate;
   const passwordOk = !password || password.length >= 4;
   const hasPassword = editing?.protection === "password";
-  const canSave = upiOk && periodOk && passwordOk && bookId > 0;
+  const guard = useSaveGuard();
+  const missing = !periodOk
+    ? guard.need("period", "The period ends before it starts", () => {})
+    : !passwordOk
+      ? guard.need("password", "At least 4 characters")
+      : !upiOk
+        ? guard.need("upi", "Check the UPI ID")
+        : null;
 
   const submit = () => {
-    if (!canSave) return;
+    if (!(bookId > 0) || !guard.ok(missing)) return;
     save.mutate(
       {
         id: id || undefined,
@@ -111,7 +119,6 @@ export default function BookLinkSheet() {
     >
       <SheetHeader
         title={id ? "Edit link" : "Share book"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -178,6 +185,7 @@ export default function BookLinkSheet() {
           onChange={setExpires}
         />
         <TextRow
+          ref={guard.ref("password")}
           label={hasPassword ? "New password" : "Password"}
           value={password}
           onChangeText={setPassword}
@@ -210,6 +218,7 @@ export default function BookLinkSheet() {
       <Card>
         <TextRow
           first
+          ref={guard.ref("upi")}
           label="UPI ID"
           value={upiId}
           onChangeText={setUpi}

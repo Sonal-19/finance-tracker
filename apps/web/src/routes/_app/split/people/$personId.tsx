@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { confirm } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, PageLoader } from "@/components/common/states";
+import { PersonFace } from "@/components/split/person-face";
 import { PersonLinks, SettlementClaims } from "@/components/split/person-links";
 import { SettlementRow, TheirSplitRow } from "@/components/split/person-rows";
 import {
@@ -26,7 +27,6 @@ import {
   SettleSheet,
   type SettleTarget,
 } from "@/components/split/settle-sheet";
-import { PersonAvatar } from "@/components/split/split-common";
 import { SplitRow } from "@/components/split/split-row";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -87,9 +87,9 @@ function PersonPage() {
 
       <div className="rounded-3xl border bg-card p-5">
         <div className="flex items-center gap-4">
-          <PersonAvatar
+          <PersonFace
             name={person.name}
-            id={person.id}
+            personId={person.id}
             className="size-14 text-lg"
           />
           <div className="min-w-0 flex-1">

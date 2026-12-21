@@ -16,6 +16,7 @@ import {
   usePersonLinks,
   useSavePersonLink,
 } from "@/lib/links";
+import { useSaveGuard } from "@/lib/save-guard";
 import { usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { toYmd } from "@/lib/ymd";
@@ -63,10 +64,15 @@ export default function PersonLinkSheet() {
   const upiOk = !upi || UPI_ID.test(upi);
   const passwordOk = !password || password.length >= 4;
   const hasPassword = editing?.protection === "password";
-  const canSave = upiOk && passwordOk && personId > 0;
+  const guard = useSaveGuard();
+  const missing = !passwordOk
+    ? guard.need("password", "At least 4 characters")
+    : !upiOk
+      ? guard.need("upi", "Check the UPI ID")
+      : null;
 
   const submit = () => {
-    if (!canSave) return;
+    if (!(personId > 0) || !guard.ok(missing)) return;
     save.mutate(
       {
         id: id || undefined,
@@ -98,7 +104,6 @@ export default function PersonLinkSheet() {
     >
       <SheetHeader
         title={id ? "Edit link" : "Share with link"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -136,6 +141,7 @@ export default function PersonLinkSheet() {
           onChange={setExpires}
         />
         <TextRow
+          ref={guard.ref("password")}
           label={hasPassword ? "New password" : "Password"}
           value={password}
           onChangeText={setPassword}
@@ -168,6 +174,7 @@ export default function PersonLinkSheet() {
       <Card>
         <TextRow
           first
+          ref={guard.ref("upi")}
           label="UPI ID"
           value={upiId}
           onChangeText={setUpi}

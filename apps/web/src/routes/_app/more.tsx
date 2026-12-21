@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, LogOut } from "lucide-react";
 
 import { navFor } from "@/components/app/nav-items";
-import { Avatar, useSignOut } from "@/components/app/user-menu";
+import { useSignOut } from "@/components/app/user-menu";
+import { MeAvatar } from "@/components/avatar/me-avatar";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_app/more")({
@@ -23,7 +24,7 @@ function MorePage() {
           to="/settings"
           className="flex items-center gap-3 rounded-2xl border bg-card p-4"
         >
-          <Avatar name={user.name} className="size-12 text-base" />
+          <MeAvatar name={user.name} className="size-12 text-base" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{user.name}</p>
             <p className="truncate text-sm text-muted-foreground">

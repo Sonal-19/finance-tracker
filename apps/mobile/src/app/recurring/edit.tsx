@@ -22,7 +22,6 @@ import {
   fromAmount,
   toAmount,
 } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
 import { useBooks } from "@/lib/manage";
 import { useCreateAndPick } from "@/lib/pick-return";
 import { PHONE } from "@/lib/platform";
@@ -36,6 +35,7 @@ import {
   useRuleStatus,
   useSaveRule,
 } from "@/lib/recurring";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
@@ -130,17 +130,22 @@ export default function RecurringEditSheet() {
 
   const paise = toAmount(amount);
   const datesOk = !endDate || endDate >= startDate;
-  const canSave = paise > 0 && !!categoryId && datesOk && (!id || !!rule);
+  const guard = useSaveGuard();
+  const missing =
+    paise <= 0
+      ? guard.need("amount", "Add an amount")
+      : !categoryId
+        ? guard.need("category", "Pick a category", () => {})
+        : !datesOk
+          ? guard.need("dates", "It ends before it starts", () => {})
+          : null;
   const tint = type === "credit" ? c.income : c.expense;
   const ended = rule?.status === "completed";
   const paused = rule?.status === "paused";
   const pastStart = !id && startDate < toYmd(new Date());
 
   const submit = () => {
-    if (!canSave || !categoryId) {
-      haptic("warning");
-      return;
-    }
+    if ((id && !rule) || !guard.ok(missing) || !categoryId) return;
     const reminderFields = {
       reminder,
       ...(reminder === "custom"
@@ -191,7 +196,6 @@ export default function RecurringEditSheet() {
     >
       <SheetHeader
         title={id ? "Edit recurring" : "New recurring"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
@@ -222,10 +226,13 @@ export default function RecurringEditSheet() {
       <View style={styles.amountRow}>
         <Text style={[styles.rupee, { color: tint }]}>{CURRENCY_SYMBOL}</Text>
         <TextInput
+          ref={guard.ref("amount")}
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}
           placeholder="0"
-          placeholderTextColor={c.muted}
+          placeholderTextColor={
+            guard.error("amount", missing) ? c.expense : c.muted
+          }
           keyboardType="decimal-pad"
           autoFocus={!id}
           editable={!copy}
@@ -244,6 +251,11 @@ export default function RecurringEditSheet() {
         }}
       />
 
+      {guard.error("category", missing) ? (
+        <Text style={{ color: c.expense, fontSize: 13, marginHorizontal: 4 }}>
+          {guard.error("category", missing)}
+        </Text>
+      ) : null}
       <CategoryPicker
         categories={options}
         value={categoryId}

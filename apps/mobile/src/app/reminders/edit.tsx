@@ -23,6 +23,7 @@ import {
   useSaveReminder,
   whenLabel,
 } from "@/lib/reminders";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
@@ -70,10 +71,15 @@ export default function ReminderEditSheet() {
 
   const when = at(date, time);
   const past = repeat === "once" && when.getTime() <= now;
-  const canSave = title.trim().length > 0 && !past && (!id || !!existing);
+  const guard = useSaveGuard();
+  const missing = !title.trim()
+    ? guard.need("title", "Add a title")
+    : past
+      ? guard.need("when", "That time has passed", () => {})
+      : null;
 
   const submit = () => {
-    if (!canSave) return;
+    if ((id && !existing) || !guard.ok(missing)) return;
     save.mutate(
       {
         id: id || undefined,
@@ -100,14 +106,15 @@ export default function ReminderEditSheet() {
     >
       <SheetHeader
         title={id ? "Edit reminder" : "New reminder"}
-        canSave={canSave}
         saving={save.isPending}
         onSave={submit}
       />
       <Card>
         <TextRow
           first
+          ref={guard.ref("title")}
           label="Title"
+          invalid={!!guard.error("title", missing)}
           value={title}
           onChangeText={setTitle}
           placeholder="Pay the electricity bill"

@@ -15,6 +15,7 @@ import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, PageLoader } from "@/components/common/states";
+import { PersonFace } from "@/components/split/person-face";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Input } from "@/components/ui/input";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
@@ -203,6 +204,8 @@ export function ChatList() {
                         <PersonAvatar
                           name={r.title}
                           id={r.userId}
+                          face={r.avatar}
+                          userId={r.userId}
                           className="size-11"
                         />
                       </OnlineDot>
@@ -283,9 +286,9 @@ export function ChatList() {
                       className="size-12"
                     />
                   ) : (
-                    <PersonAvatar
+                    <PersonFace
                       name={s.title}
-                      id={s.id}
+                      personId={s.id}
                       className="size-12"
                     />
                   )}

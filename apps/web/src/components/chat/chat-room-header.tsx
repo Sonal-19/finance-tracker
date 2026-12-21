@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
+import { PersonFace } from "@/components/split/person-face";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,7 +50,11 @@ export function MemberPicker({
             className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-muted md:hover:bg-muted/60"
             onClick={() => onPick(m)}
           >
-            <PersonAvatar name={m.name} id={m.personId} className="size-8" />
+            <PersonFace
+              name={m.name}
+              personId={m.personId}
+              className="size-8"
+            />
             <span className="min-w-0 flex-1 truncate font-medium">
               {m.name}
             </span>
@@ -119,6 +124,8 @@ export function RoomHeader({
           <PersonAvatar
             name={room.title}
             id={balance.other.id}
+            face={room.members.find((m) => m.id === balance.other.id)?.avatar}
+            userId={balance.other.id}
             className="size-9"
           />
         </OnlineDot>

@@ -48,7 +48,12 @@ export const TXN_HEADER_H = 56;
  * the page background and the buttons sit beside it, as in Notes.
  *
  * Swipe right: Edit. Swipe left: Delete · Copy · Share (a split's own share
- * has Open bill instead of Delete). Android: `txn-list.android.tsx`.
+ * has Open bill instead of Delete). Delete has no `role="destructive"`:
+ * with that role SwiftUI slides the row out as soon as it's tapped (or
+ * fully swiped), before the "Delete this transaction?" question, and
+ * answering Cancel left it gone; the red tint alone keeps the look and the
+ * row springs back until the delete really happens.
+ * Android: `txn-list.android.tsx`.
  *
  * The list doesn't scroll itself: it sits in the screen's scroll view at
  * the height of its rows, so the large title, pull to refresh and paging
@@ -164,7 +169,6 @@ function Row(p: {
             <Button
               label="Delete"
               systemImage="trash"
-              role="destructive"
               modifiers={[tint(c.destructive)]}
               onPress={run(a.remove)}
             />

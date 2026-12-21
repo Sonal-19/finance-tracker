@@ -3,7 +3,8 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useChatUnread } from "@/lib/chat";
 import { useColors } from "@/lib/theme";
 
-/** Native UITabBar: Liquid Glass on iOS 26, Material on Android. */
+/** Native UITabBar: Liquid Glass on iOS 26, Material on Android. Four
+ * tabs; Settings opens from the avatar at Home's top left. */
 const android = process.env.EXPO_OS === "android";
 
 export default function TabsLayout() {
@@ -48,10 +49,6 @@ export default function TabsLayout() {
         {unread ? (
           <NativeTabs.Trigger.Badge>{String(unread)}</NativeTabs.Trigger.Badge>
         ) : null}
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

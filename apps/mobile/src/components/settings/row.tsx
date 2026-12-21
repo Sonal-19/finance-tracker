@@ -6,7 +6,7 @@ import { MaybeMorph } from "@/components/morph";
 import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { ZoomLink } from "@/components/zoom-link";
-import { pressedStyle, useRipple } from "@/lib/press";
+import { pressedStyle, useRipple, useTapGuard } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
 /** One settings row: icon, title, optional subtitle and a control. */
@@ -22,14 +22,19 @@ export function Row(props: {
   titleMorph?: string;
   first?: boolean;
 }) {
+  const tap = useTapGuard();
   const c = useColors();
   const inset = useTextInset();
   const ripple = useRipple();
   return (
     <ZoomLink href={props.zoomHref} onPress={props.onPress}>
       <Pressable
+        onPressIn={tap.onPressIn}
         android_ripple={ripple}
-        onPress={props.zoomHref ? undefined : props.onPress}
+        onPress={(e) => {
+          if (tap.moved(e)) e.preventDefault();
+          else if (!props.zoomHref) props.onPress?.();
+        }}
         disabled={!props.onPress && !props.zoomHref}
       >
         {({ pressed }) => (

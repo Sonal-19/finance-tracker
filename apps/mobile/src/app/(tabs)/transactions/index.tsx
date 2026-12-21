@@ -7,6 +7,7 @@ import {
 } from "react-native";
 
 import { AddFab } from "@/components/add-fab";
+import { MeToolbar } from "@/components/avatar";
 import { EmptyAction } from "@/components/empty-action";
 import { OwlLoader } from "@/components/owl";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -36,6 +37,7 @@ export default function TransactionsScreen() {
 
   return (
     <>
+      <MeToolbar />
       <TxnsToolbar v={v} />
       {/* First view of the screen, so the nav bar tracks its scrolling. */}
       <FlatList

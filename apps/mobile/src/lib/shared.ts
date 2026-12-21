@@ -9,6 +9,8 @@ import {
   FtSession,
 } from "../../modules/ft-native";
 import { API_URL } from "./config";
+import { queueIntentTxn, type TxnBody, useOutbox } from "./outbox";
+import { refetchMoney } from "./outbox/send";
 import { usePrefs } from "./prefs";
 import {
   useAccounts,
@@ -50,6 +52,7 @@ export function shareSession(token: string | null, signedOut = false) {
     FtSession?.setSession(token, API_URL, APP_GROUP);
     if (signedOut) {
       storage?.remove("snapshot");
+      storage?.remove(INTENT_INBOX);
       void FtLiveActivity?.endActivity();
       ExtensionStorage.reloadWidget();
     }
@@ -315,6 +318,68 @@ async function syncActivity(on: boolean, state: ActivityState) {
 
 export const liveActivitiesAvailable = () =>
   !!FtLiveActivity && FtLiveActivity.areActivitiesEnabled();
+
+const INTENT_INBOX = "intentTxns";
+type InboxTxn = TxnBody & { clientId: string; currency?: string };
+
+/**
+ * Siri / Shortcuts "Log Transaction" writes each entry to the App Group
+ * (`IntentInbox` in targets/widget/_shared/Api.swift) before sending it. On
+ * launch and whenever the app comes to the front they're moved into the
+ * outbox under the intent's `clientId`, so they show at once and are sent
+ * from here when the intent was offline (the API dedupes one it already
+ * saved). A non-INR entry (a USD receipt) only refreshes the lists: the
+ * outbox overlay would show its dollars as rupees.
+ */
+export function useIntentInbox() {
+  useEffect(() => {
+    if (!storage) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const take = () => {
+      // Queued before the outbox is read back from disk, it'd be lost.
+      if (!useOutbox.getState().hydrated) {
+        clearTimeout(wait);
+        wait = setTimeout(take, 150);
+        return;
+      }
+      const raw = storage.get(INTENT_INBOX);
+      if (!raw) return;
+      let list: InboxTxn[] = [];
+      try {
+        list = JSON.parse(raw) as InboxTxn[];
+      } catch {
+        storage.remove(INTENT_INBOX);
+        return;
+      }
+      if (!list.length) return;
+      let refresh = false;
+      for (const { clientId, currency, ...body } of list) {
+        if (currency && currency !== "INR") refresh = true;
+        else queueIntentTxn(body, clientId);
+      }
+      // Leave anything the intent added while we read.
+      const taken = new Set(list.map((t) => t.clientId));
+      const now = storage.get(INTENT_INBOX);
+      const rest = now
+        ? (JSON.parse(now) as InboxTxn[]).filter((t) => !taken.has(t.clientId))
+        : [];
+      if (rest.length) storage.set(INTENT_INBOX, JSON.stringify(rest));
+      else storage.remove(INTENT_INBOX);
+      if (refresh) void refetchMoney();
+    };
+    take();
+    // A cold start for the intent can mount us before it has written.
+    const timers = [400, 1200, 2500].map((ms) => setTimeout(take, ms));
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") take();
+    });
+    return () => {
+      sub.remove();
+      clearTimeout(wait);
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
+}
 
 /**
  * Opens the screen an App Intent left in the App Group (`pendingOpen`, e.g.

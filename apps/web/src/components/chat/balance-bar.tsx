@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { PersonAvatar } from "@/components/split/split-common";
+import { PersonFace } from "@/components/split/person-face";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { RoomBalance } from "@/lib/chat/chat-api";
@@ -118,9 +118,9 @@ export function BalanceBar({
           {groupOwner &&
             balance.members.map((m) => (
               <div key={m.personId} className="flex items-center gap-2">
-                <PersonAvatar
+                <PersonFace
                   name={m.name}
-                  id={m.personId}
+                  personId={m.personId}
                   className="size-6 text-[10px]"
                 />
                 <span className="min-w-0 flex-1 truncate">{m.name}</span>

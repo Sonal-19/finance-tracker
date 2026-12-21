@@ -16,6 +16,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { queueSettlement } from "@/lib/outbox";
 import { rippleClip, useRipple } from "@/lib/press";
+import { useSaveGuard } from "@/lib/save-guard";
 import { useIsGuest } from "@/lib/session";
 import { balanceText, usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
@@ -85,9 +86,10 @@ export default function SettleScreen() {
   }
 
   const paise = toAmount(amount);
-  const canSave = paise > 0 && !!person;
+  const guard = useSaveGuard();
+  const missing = paise <= 0 ? guard.need("amount", "Add an amount") : null;
   const submit = () => {
-    if (!canSave || !person) return;
+    if (!person || !guard.ok(missing)) return;
     queueSettlement(
       {
         personId,
@@ -113,12 +115,7 @@ export default function SettleScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="interactive"
     >
-      <SheetHeader
-        title="Settle up"
-        canSave={canSave}
-        saving={false}
-        onSave={submit}
-      />
+      <SheetHeader title="Settle up" saving={false} onSave={submit} />
       <View style={{ alignItems: "center", gap: 4, paddingVertical: 6 }}>
         <Text style={{ color: c.foreground, fontSize: 20, fontWeight: "600" }}>
           {person?.name ?? "…"}
@@ -140,6 +137,8 @@ export default function SettleScreen() {
       />
       <Card>
         <Field
+          ref={guard.ref("amount")}
+          error={guard.error("amount", missing)}
           label={`AMOUNT (${CURRENCY_SYMBOL})`}
           value={amount}
           onChangeText={(v) => setAmount(v.replace(/[^0-9.]/g, ""))}

@@ -12,15 +12,9 @@ import {
 import { ClaimList, LinkList } from "@/components/link-list";
 import { Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
+import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
-import {
-  Avatar,
-  Card,
-  Empty,
-  ListRow,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
+import { Card, Empty, ListRow, SectionLabel, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -242,11 +236,7 @@ export default function PersonScreen() {
         <PageTitle title={person?.name ?? ""} morph={personMorph(id, "name")} />
         <View style={styles.hero}>
           <Morph id={personMorph(id, "avatar")}>
-            <Avatar
-              name={person?.name ?? "?"}
-              linked={!!person?.linkedUserId}
-              size={64}
-            />
+            <PersonAvatar personId={id} name={person?.name ?? "?"} size={64} />
           </Morph>
           {person?.username ? (
             <Text style={{ color: c.muted, fontSize: 15 }}>

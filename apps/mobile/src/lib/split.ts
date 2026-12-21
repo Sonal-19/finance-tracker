@@ -1,5 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Linking, Share } from "react-native";
 
 import { api, call } from "./api";
@@ -20,6 +25,40 @@ export const RELATIONS: { value: Relation; label: string }[] = [
   { value: "family", label: "Family" },
   { value: "other", label: "Other" },
 ];
+
+/** Letters typed before other users are searched (`GET /api/users/search`). */
+export const USER_SEARCH_MIN = 4;
+
+const searchUsers = (q: string) => call(api.users.search.get({ query: { q } }));
+export type FoundUser = Awaited<ReturnType<typeof searchUsers>>[number];
+
+/**
+ * SpentOwl users whose username or name holds what was typed, or whose
+ * email it is (≥ `USER_SEARCH_MIN` letters, a beat after typing stops).
+ */
+export function useUserSearch(text: string) {
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(text.trim().replace(/^@/, "")), 250);
+    return () => clearTimeout(t);
+  }, [text]);
+  const on = term.length >= USER_SEARCH_MIN;
+  const q = useQuery({
+    queryKey: ["user-search", term.toLowerCase()],
+    queryFn: () => searchUsers(term),
+    enabled: on,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+  return {
+    results: on ? (q.data ?? []) : [],
+    searching: on && q.isFetching,
+    /** Typed enough and the answer for it is in. */
+    settled: on && !q.isFetching && !q.isPlaceholderData,
+    tooShort: text.trim().replace(/^@/, "").length < USER_SEARCH_MIN,
+    error: q.error,
+  };
+}
 
 const fetchPeople = () => call(api.people.get());
 export type Person = Awaited<ReturnType<typeof fetchPeople>>[number];
