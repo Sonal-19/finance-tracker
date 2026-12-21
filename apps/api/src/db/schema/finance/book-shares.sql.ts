@@ -1,4 +1,5 @@
 import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { booksTable } from "./books.sql";
 

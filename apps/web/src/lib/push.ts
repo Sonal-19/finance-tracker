@@ -149,5 +149,7 @@ export async function resetPush() {
     const reg = await navigator.serviceWorker?.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     await sub?.unsubscribe();
-  } catch {}
+  } catch {
+    // Best effort: the server drops the subscription on logout anyway.
+  }
 }

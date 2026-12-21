@@ -5,7 +5,8 @@ import {
   Text,
 } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
-import { Pressable, Text as RNText, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text as RNText, View } from "react-native";
+
 import {
   selectedItemColors,
   ThemedHost,
@@ -13,6 +14,7 @@ import {
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+
 import type { SelectMenuProps } from "./select-menu";
 
 /** The choice with a ▾, opening a Material 3 dropdown anchored to it. */

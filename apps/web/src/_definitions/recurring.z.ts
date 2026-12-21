@@ -1,8 +1,10 @@
+import { MAX_DAYS_BEFORE } from "$/lib/utils/reminders";
 import { z } from "zod";
+
 import type { RecurringInput, RecurringRule } from "@/hooks/use-recurring";
 import type { TxnType } from "@/hooks/use-transactions";
 import { fromAmount, todayStr, ymd } from "@/lib/format";
-import { MAX_DAYS_BEFORE } from "$/lib/utils/reminders";
+
 import {
   inputToAmount,
   isRangeOk,

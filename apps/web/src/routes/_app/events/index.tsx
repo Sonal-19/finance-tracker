@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, PartyPopper, Plus } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
 import { Progress } from "@/components/common/progress";

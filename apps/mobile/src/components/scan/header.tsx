@@ -1,13 +1,15 @@
+import { onColor } from "$/lib/utils/theme";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { formatAmount, toAmount } from "@/lib/format";
 import { PHONE } from "@/lib/platform";
 import { useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
-import { onColor } from "$/lib/utils/theme";
+
 import { GLOW, HEADER } from "./geometry";
 
 /** Close, what's happening now, and "scan again". */

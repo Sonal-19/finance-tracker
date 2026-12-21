@@ -2,6 +2,7 @@ import { Crop, FileText, Paperclip, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+
 import { Spinner } from "@/components/common/states";
 import { Label } from "@/components/ui/label";
 import {

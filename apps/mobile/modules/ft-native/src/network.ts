@@ -1,4 +1,5 @@
 import type { EventSubscription } from "expo";
+
 import { load } from "./load";
 
 /** ios/Network, android/…/network. */

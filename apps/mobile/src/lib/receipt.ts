@@ -1,11 +1,10 @@
-import type { InfiniteData } from "@tanstack/react-query";
 import type { ReceiptScan } from "$/lib/services/receipt-service";
 import type { Quad } from "$/lib/utils/crop";
 import {
   type Box,
   normalizeWord,
-  type ReceiptFields,
   readReceipt,
+  type ReceiptFields,
   receiptNote,
 } from "$/lib/utils/receipt";
 import {
@@ -13,6 +12,8 @@ import {
   guessAccount,
   guessCategoryByWords,
 } from "$/lib/utils/receipt-guess";
+import type { InfiniteData } from "@tanstack/react-query";
+
 import {
   type AiStatus,
   FtReceiptAI,
@@ -21,7 +22,7 @@ import {
   type OcrResult,
   type ReceiptImage,
 } from "../../modules/ft-native";
-import { APP_HEADERS, api, call } from "./api";
+import { api, APP_HEADERS, call } from "./api";
 import { queryClient } from "./cache";
 import { API_URL } from "./config";
 import { useDraftStore } from "./drafts";

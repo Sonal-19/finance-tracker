@@ -1,3 +1,4 @@
+import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
 import { useState } from "react";
 import {
   type LayoutRectangle,
@@ -19,12 +20,13 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { NativeButton } from "@/components/native/button";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { FULL, type Quad, rotateQuad } from "$/lib/utils/crop";
+
 import type { ReceiptImage } from "../../../modules/ft-native";
 import type { Rect } from "./geometry";
 import { TurnedImage } from "./turned-image";

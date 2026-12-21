@@ -7,6 +7,7 @@
  */
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import {
   OWL_BEAK,
   OWL_EYE_R,

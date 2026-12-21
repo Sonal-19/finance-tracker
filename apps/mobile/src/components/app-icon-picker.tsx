@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+
 import { FtAppIcon } from "../../modules/ft-native";
 
 /** Same ids as `brand/build.ts` (assets/icons/variants.json). Classic is the main icon; the rest

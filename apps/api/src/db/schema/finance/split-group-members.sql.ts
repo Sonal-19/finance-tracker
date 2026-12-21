@@ -1,4 +1,5 @@
 import { index, primaryKey, snakeCase } from "drizzle-orm/pg-core";
+
 import { peopleTable } from "./people.sql";
 import { splitGroupsTable } from "./split-groups.sql";
 

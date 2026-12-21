@@ -1,7 +1,7 @@
+import type { SharePrefs } from "$/lib/utils/share";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { SharePrefs } from "$/lib/utils/share";
 
 /**
  * Device-only preferences (the web keeps its equivalents in

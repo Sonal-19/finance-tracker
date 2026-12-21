@@ -1,12 +1,12 @@
-import { eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import {
-  type AdminPermission,
   adminGrantsTable,
+  type AdminPermission,
   adminPermissions,
   type SelectUser,
 } from "$/db/schema";
+import { eq } from "drizzle-orm";
 
 type Person = Pick<SelectUser, "id" | "role" | "masterSince">;
 

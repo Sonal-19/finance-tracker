@@ -1,6 +1,8 @@
 import { type ReactNode, useId } from "react";
+
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+
 import { useFieldContext } from "./form-context";
 
 /** A labelled on/off row (label, hint, switch) for a boolean field. */

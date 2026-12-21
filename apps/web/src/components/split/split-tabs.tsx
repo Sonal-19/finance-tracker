@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, MessagesSquare, Users } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { EmptyState, PageLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
 } from "@/hooks/use-splits";
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
 import { SharedCategorySheet } from "./shared-category-sheet";
 import { PersonAvatar } from "./split-common";
 import { SplitRow } from "./split-row";

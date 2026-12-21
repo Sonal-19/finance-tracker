@@ -6,7 +6,6 @@
 //
 // Relative import: vite.config.ts loads this file, and its bundler has no `$/` alias.
 import {
-  OWL_MOTION as M,
   OWL_BEAK,
   OWL_CLASSIC,
   OWL_EYE_R,
@@ -15,6 +14,7 @@ import {
   OWL_FEET,
   OWL_HEAD,
   OWL_HOLE,
+  OWL_MOTION as M,
   OWL_TALLY,
   OWL_TALLY_LEN,
   OWL_VIEWBOX,

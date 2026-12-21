@@ -4,6 +4,10 @@ set -euo pipefail
 # Deploys the API to prod (hishivam): build, pg_dump backup, schema push through an SSH tunnel,
 # upload a new release, swap `current`, restart, health check, roll back if it doesn't come up.
 # `--rollback` points `current` at the previous release and restarts.
+#
+# The release is one file, `spentowl-api`: a standalone executable from `bun build --compile
+# --trim` (Bun's runtime with the APIs the API never calls left out), built for linux-x64, so the
+# server needs no Bun at all.
 
 cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.."
 . scripts/prod-env.sh
@@ -28,8 +32,9 @@ if [ "${1:-}" = "--rollback" ]; then
   ssh "$REMOTE" bash <<REMOTE_EOF
     set -e
     live="\$(readlink -f $APP_DIR/current)"
-    prev="\$(ls -1dt $APP_DIR/releases/*/ | sed 's#/\$##' | while read -r d; do [ "\$(readlink -f "\$d")" != "\$live" ] && echo "\$d"; done | head -1)"
-    [ -n "\$prev" ] || { echo "❌ No other release to roll back to"; exit 1; }
+    # Only compiled releases: the unit runs ./$BINARY (older ones held server.js for bun run).
+    prev="\$(ls -1dt $APP_DIR/releases/*/ | sed 's#/\$##' | while read -r d; do [ "\$(readlink -f "\$d")" != "\$live" ] && [ -x "\$d/$BINARY" ] && echo "\$d"; done | head -1)"
+    [ -n "\$prev" ] || { echo "❌ No other compiled release to roll back to"; exit 1; }
     ln -sfn "releases/\$(basename "\$prev")" $APP_DIR/current.tmp && mv -T $APP_DIR/current.tmp $APP_DIR/current
     echo "current → \$(basename "\$prev") (was \$(basename "\$live"))"
 REMOTE_EOF
@@ -37,9 +42,10 @@ REMOTE_EOF
   exit 0
 fi
 
-log "📦 Building server..."
-(cd apps/api && bun run build)
-[ -f apps/api/server.js ] || { err "❌ Build failed! server.js not found."; exit 1; }
+log "📦 Building server ($BUILD_TARGET)..."
+rm -f "apps/api/dist/$BINARY"
+(cd apps/api && bun run build --target="$BUILD_TARGET")
+[ -x "apps/api/dist/$BINARY" ] || { err "❌ Build failed! dist/$BINARY not found."; exit 1; }
 
 # ====== DATABASE: backup, then push schema (via SSH tunnel to prod postgres) ======
 # Never seeds: `db:seed` truncates every table. Use `bun run deploy:seed` once for demo data.
@@ -57,17 +63,19 @@ log "✅ Database schema up to date"
 REL="$(date -u +%Y%m%d-%H%M%S)"
 log "📤 Uploading release $REL to $REMOTE..."
 ssh "$REMOTE" "install -d -m755 $APP_DIR/releases/$REL"
-scp -q apps/api/server.js "$REMOTE:$APP_DIR/releases/$REL/server.js"
+scp -q "apps/api/dist/$BINARY" "$REMOTE:$APP_DIR/releases/$REL/$BINARY"
 scp -q "deploy/$SERVICE.service" "$REMOTE:/tmp/$SERVICE.service"
 
 log "🔄 Switching to $REL and restarting..."
 ssh "$REMOTE" bash <<REMOTE_EOF
   set -e
-  chmod 644 $APP_DIR/releases/$REL/server.js
+  chmod 755 $APP_DIR/releases/$REL/$BINARY
   UNIT=/etc/systemd/system/$SERVICE.service
-  # Install/refresh the unit only when it changed.
+  rm -f /tmp/$SERVICE.service.prev
+  # Install/refresh the unit only when it changed; keep the old one for the put-back below.
   if ! cmp -s /tmp/$SERVICE.service "\$UNIT"; then
     echo "📝 Updating systemd unit"
+    [ -f "\$UNIT" ] && cp "\$UNIT" /tmp/$SERVICE.service.prev
     mv /tmp/$SERVICE.service "\$UNIT"
     systemctl daemon-reload
     systemctl enable $SERVICE
@@ -80,7 +88,18 @@ REMOTE_EOF
 
 if ! restart_and_check; then
   err "⏪ New release unhealthy; putting the previous one back..."
-  ssh "$REMOTE" "prev=\$(cat /tmp/$SERVICE.prev) && [ -n \"\$prev\" ] && ln -sfn \"\$prev\" $APP_DIR/current.tmp && mv -T $APP_DIR/current.tmp $APP_DIR/current && rm -rf $APP_DIR/releases/$REL && systemctl restart $SERVICE && echo \"current → \$prev\""
+  ssh "$REMOTE" bash <<REMOTE_EOF
+    set -e
+    prev="\$(cat /tmp/$SERVICE.prev)"; [ -n "\$prev" ]
+    # The unit changed with this release: the previous release needs the previous unit.
+    if [ -f /tmp/$SERVICE.service.prev ]; then
+      mv /tmp/$SERVICE.service.prev /etc/systemd/system/$SERVICE.service && systemctl daemon-reload
+    fi
+    ln -sfn "\$prev" $APP_DIR/current.tmp && mv -T $APP_DIR/current.tmp $APP_DIR/current
+    rm -rf $APP_DIR/releases/$REL
+    systemctl restart $SERVICE
+    echo "current → \$prev"
+REMOTE_EOF
   exit 1
 fi
 

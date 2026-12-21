@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+
 import { haptic } from "@/lib/haptics";
 
 export type PressPoint = { x: number; y: number };

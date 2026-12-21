@@ -1,3 +1,4 @@
+import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
@@ -10,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { AddAttachments, useFormFiles } from "@/components/add/add-attachments";
 import { ME, SplitSheet } from "@/components/bill/split-sheet";
 import { NativeButton } from "@/components/native/button";
@@ -33,7 +35,6 @@ import { useIsGuest } from "@/lib/session";
 import { usePeople, useSplitGroups } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
-import { previewShares, type SplitMethod } from "$/lib/utils/split-shares";
 
 const keyOf = (personId: number | null) =>
   personId === null ? ME : String(personId);

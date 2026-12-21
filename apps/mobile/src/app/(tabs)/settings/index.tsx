@@ -1,6 +1,7 @@
 import * as Application from "expo-application";
 import * as WebBrowser from "expo-web-browser";
 import { ScrollView, StyleSheet, Text } from "react-native";
+
 import { AddFab } from "@/components/add-fab";
 import { AppIconPicker } from "@/components/app-icon-picker";
 import { pageMorph } from "@/components/morph";

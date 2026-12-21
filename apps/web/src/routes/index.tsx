@@ -1,5 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+
 import { homeFor } from "@/components/app/nav-items";
 import { AppInstallBanner } from "@/components/common/app-install-banner";
 import { AnimatedHero } from "@/components/landing/animated-hero";

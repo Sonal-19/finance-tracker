@@ -1,4 +1,5 @@
 import { index, primaryKey, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { chatMessagesTable } from "./chat-messages.sql";
 

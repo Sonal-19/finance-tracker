@@ -1,14 +1,14 @@
-import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
 import {
   type DarkStyle,
   type GlassStyle,
   resolvePalette,
   type ThemeChoice,
   type ThemeColors,
-  type ThemeMode,
   themeCss,
+  type ThemeMode,
 } from "$/lib/utils/theme";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 export type Theme = ThemeChoice;
 export type ThemeVars = Record<ThemeMode, Record<string, string>>;

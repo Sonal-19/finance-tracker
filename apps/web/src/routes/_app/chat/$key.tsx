@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { ChatRoom } from "@/components/chat/chat-room";
 
 /** `$key` is the room as this user names it: `u<userId>` (a person) or

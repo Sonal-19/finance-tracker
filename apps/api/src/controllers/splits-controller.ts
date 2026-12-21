@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { splitService } from "$/lib/services/split-service";
 import { splitTaggingService } from "$/lib/services/split-tagging-service";
 import { ok } from "$/lib/utils";
@@ -10,6 +9,7 @@ import {
   UpdateSplitSchema,
 } from "$/lib/validations/split-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const splitsController = new Elysia({
   name: "splits_controller",

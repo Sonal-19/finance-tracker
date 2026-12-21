@@ -1,12 +1,13 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * What's waiting to sync: hidden when nothing is. Offline / waiting is

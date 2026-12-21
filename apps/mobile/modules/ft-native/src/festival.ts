@@ -1,4 +1,5 @@
 import type { FestivalTheme } from "$/lib/utils/festivals";
+
 import { load } from "./load";
 
 /** ios/Festival, android/…/festival. */

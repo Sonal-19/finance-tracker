@@ -1,4 +1,6 @@
+import { type ShortcutMap, shortcutProblems } from "$/lib/utils/shortcuts";
 import { useSelector } from "@tanstack/react-form";
+
 import { SectionCard } from "@/components/app/section-card";
 import { ShortcutEditor } from "@/components/app/shortcuts";
 import { useAppForm } from "@/components/forms/app-form";
@@ -6,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { useAdminShortcuts, useShortcutMap } from "@/hooks/use-shortcuts";
 import { useSaveUserConfig } from "@/hooks/use-user-config";
 import { useUiStore } from "@/stores/ui-store";
-import { type ShortcutMap, shortcutProblems } from "$/lib/utils/shortcuts";
 
 const same = (a: ShortcutMap, b: ShortcutMap) =>
   JSON.stringify(a) === JSON.stringify(b);

@@ -1,4 +1,5 @@
 import { useSelector } from "@tanstack/react-form";
+
 import {
   type AcceptShareFormValues,
   isAcceptReady,
@@ -15,6 +16,7 @@ import {
 } from "@/hooks/use-recurring";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { formatAmount, shortDate } from "@/lib/format";
+
 import { FREQ_LABEL } from "./recurring-labels";
 
 /** Accept a recurring entry someone shared with me, choosing where it's

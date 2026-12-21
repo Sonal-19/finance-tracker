@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+
 import type { AppEvent, Transfer, TransferInput } from "@/hooks/use-accounts";
 import type { Book } from "@/hooks/use-books";
 import type { Category } from "@/hooks/use-categories";
@@ -6,6 +7,7 @@ import type { Person, Split, SplitGroup, SplitInput } from "@/hooks/use-splits";
 import type { Txn, TxnInput } from "@/hooks/use-transactions";
 import { qk } from "@/lib/query-keys";
 import { previewShares } from "@/lib/split";
+
 import type { AccountsData } from "./optimistic-patch";
 import type { SyncMark } from "./outbox";
 

@@ -1,12 +1,13 @@
-import * as Application from "expo-application";
-import { useCallback, useEffect, useState } from "react";
-import { AppState, Linking } from "react-native";
 import {
   ANDROID_PACKAGE,
   APP_STORE_URL,
   IOS_APP_STORE_ID,
   PLAY_STORE_URL,
 } from "$/lib/utils/app-stores";
+import * as Application from "expo-application";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Linking } from "react-native";
+
 import { FtAppUpdate } from "../../modules/ft-native";
 import { useOutbox } from "./outbox";
 import { ANDROID } from "./platform";

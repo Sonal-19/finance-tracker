@@ -1,8 +1,9 @@
-import { timeLabel } from "@/components/common/time-input";
 import {
   DEFAULT_RECURRING_REMINDER,
   type ReminderCadence,
 } from "$/lib/utils/reminders";
+
+import { timeLabel } from "@/components/common/time-input";
 
 export type RecurringReminderSettings = {
   reminder: "default" | "custom" | "off";

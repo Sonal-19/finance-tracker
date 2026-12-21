@@ -1,13 +1,14 @@
-import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import {
-  splitDisputesTable as D,
   type SelectSplit,
+  splitDisputesTable as D,
   splitsTable,
   usersTable,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
+import { and, eq } from "drizzle-orm";
+
 import { disputeRooms, postMessage, splitForParticipant } from "./chat-service";
 
 const SPLIT_NOT_FOUND = "Split not found";

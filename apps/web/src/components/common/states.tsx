@@ -1,7 +1,8 @@
 import { CloudOff, Loader2 } from "lucide-react";
 import * as React from "react";
+
 import { ApiError } from "@/lib/api";
-import { type OwlTone, owlSvg } from "@/lib/owl-anim";
+import { owlSvg, type OwlTone } from "@/lib/owl-anim";
 import { cn } from "@/lib/utils";
 
 export function Spinner({ className }: { className?: string }) {

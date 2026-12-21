@@ -1,8 +1,9 @@
+import { byDateDesc, type DayTotal } from "$/lib/utils/day-totals";
 import type { QueryKey } from "@tanstack/react-query";
+
 import type { Account, Transfer } from "@/hooks/use-accounts";
 import type { Txn, TxnSummary } from "@/hooks/use-transactions";
 import { qk } from "@/lib/query-keys";
-import { byDateDesc, type DayTotal } from "$/lib/utils/day-totals";
 
 // Pure functions that put a local change into the cached server responses,
 // so lists, totals and balances update the moment the user saves. The same

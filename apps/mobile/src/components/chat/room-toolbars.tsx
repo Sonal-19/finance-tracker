@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+
 import type { RoomData } from "@/components/chat/types";
 import type { ShownMessage } from "@/lib/chat";
 import { copyText } from "@/lib/clipboard";

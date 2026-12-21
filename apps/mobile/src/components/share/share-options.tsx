@@ -1,20 +1,21 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { NativeButton } from "@/components/native/button";
-import { Segmented } from "@/components/native/segmented";
-import { SymbolView } from "@/components/symbol";
-import { haptic } from "@/lib/haptics";
-import { useColors } from "@/lib/theme";
 import {
   QR_STYLE_LABEL,
   type QrStyle,
+  sendsPhoto,
   SHARE_FIELD_LABEL,
   SHARE_QR_STYLES,
   type ShareField,
   type ShareFormat,
   type SharePrefs,
   type ShareTemplate,
-  sendsPhoto,
 } from "$/lib/utils/share";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { NativeButton } from "@/components/native/button";
+import { Segmented } from "@/components/native/segmented";
+import { SymbolView } from "@/components/symbol";
+import { haptic } from "@/lib/haptics";
+import { useColors } from "@/lib/theme";
 
 export const FORMAT_OPTIONS: { value: ShareFormat; label: string }[] = [
   { value: "photo", label: "Picture" },

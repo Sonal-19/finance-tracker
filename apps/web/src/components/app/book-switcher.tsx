@@ -1,4 +1,5 @@
 import { BookOpen, Check, ChevronDown } from "lucide-react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import {
   DropdownMenu,

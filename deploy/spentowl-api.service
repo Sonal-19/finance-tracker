@@ -1,9 +1,10 @@
 # /etc/systemd/system/spentowl-api.service on hishivam, installed by scripts/deploy-backend.sh.
-# Releases live in /opt/spentowl/releases/<UTC timestamp>/server.js; `current` is swapped atomically.
+# Releases live in /opt/spentowl/releases/<UTC timestamp>/spentowl-api, a standalone executable from
+# `bun build --compile --trim` (no Bun needed on the server); `current` is swapped atomically.
 # Env (DATABASE_URL, S3, VAPID, APNs, SMTP...) is /etc/spentowl/env (root, 600); systemd reads it, so
 # the process never needs to read a file with secrets. Logs go to the journal: journalctl -u spentowl-api.
 [Unit]
-Description=SpentOwl API (Bun)
+Description=SpentOwl API (Bun, compiled)
 After=network-online.target postgresql.service
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -15,7 +16,7 @@ Group=spentowl
 EnvironmentFile=/etc/spentowl/env
 Environment=NODE_ENV=production
 WorkingDirectory=/opt/spentowl/current
-ExecStart=/usr/local/bin/bun run server.js
+ExecStart=/opt/spentowl/current/spentowl-api
 Restart=always
 RestartSec=2
 KillSignal=SIGTERM

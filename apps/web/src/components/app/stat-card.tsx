@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type * as React from "react";
+
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

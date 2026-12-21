@@ -1,11 +1,12 @@
-import { useEffect, useEffectEvent, useMemo } from "react";
-import { usePublicConfig } from "@/hooks/use-passkeys";
-import { useUserConfig } from "@/hooks/use-user-config";
 import {
   resolveShortcuts,
   type ShortcutAction,
   type ShortcutMap,
 } from "$/lib/utils/shortcuts";
+import { useEffect, useEffectEvent, useMemo } from "react";
+
+import { usePublicConfig } from "@/hooks/use-passkeys";
+import { useUserConfig } from "@/hooks/use-user-config";
 
 export const isMac =
   typeof navigator !== "undefined" &&

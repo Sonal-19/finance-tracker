@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+
 import { AccountPicker } from "@/components/app/pickers";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { DateInput } from "@/components/common/date-input";
@@ -26,6 +27,7 @@ import type { ReceiptScan } from "@/hooks/use-receipt-scan";
 import type { Currency, TxnType } from "@/hooks/use-transactions";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
 import type { FieldRefs } from "./reveal-targets";
 
 export type ScanForm = {

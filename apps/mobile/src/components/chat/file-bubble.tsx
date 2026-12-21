@@ -1,13 +1,14 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { type Attachment, imageSource, openFile } from "@/lib/attachments";
 import type { ShownMessage } from "@/lib/chat";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 const MAX_W = 240;
 const kb = (n: number) =>

@@ -1,4 +1,6 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
+
 import { inputToAmount } from "@/_definitions/form-fields.z";
 import { idOf, splitPreview } from "@/_definitions/split.z";
 import { CategoryIcon } from "@/components/common/category-icon";
@@ -9,7 +11,7 @@ import { useCategories } from "@/hooks/use-categories";
 import { formatAmount } from "@/lib/format";
 import { SPLIT_METHODS } from "@/lib/split";
 import { cn } from "@/lib/utils";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+
 import { PersonAvatar } from "./split-common";
 import { splitFormOptions, useNameOf } from "./split-people";
 

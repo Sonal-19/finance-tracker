@@ -1,3 +1,4 @@
+import type { ShortcutAction } from "$/lib/utils/shortcuts";
 import {
   ArrowLeftRight,
   BellRing,
@@ -15,7 +16,6 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import type { ShortcutAction } from "$/lib/utils/shortcuts";
 
 /** `shortcut` is the "Go to" action shown beside the item on desktop. */
 export const NAV = [

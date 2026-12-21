@@ -1,6 +1,7 @@
+import type { AppInfo } from "$/lib/utils/device";
 import { sql } from "drizzle-orm";
 import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
-import type { AppInfo } from "$/lib/utils/device";
+
 import { usersTable } from "./users.sql";
 
 /**
@@ -38,7 +39,9 @@ export const authsTable = snakeCase.table(
   (t) => [
     index("auths_user_idx").on(t.userId),
     // Boot loads only live sessions; revoked/expired rows pile up over time.
-    index("auths_active_idx").on(t.expiresAt).where(sql`${t.state} = 'active'`),
+    index("auths_active_idx")
+      .on(t.expiresAt)
+      .where(sql`${t.state} = 'active'`),
   ],
 );
 

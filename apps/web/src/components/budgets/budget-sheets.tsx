@@ -1,4 +1,6 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
+
 import {
   type BudgetFormValues,
   isBudgetReady,
@@ -14,7 +16,6 @@ import { useCategories } from "@/hooks/use-categories";
 import { useUpdateProfile } from "@/hooks/use-profile";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { fromAmount } from "@/lib/format";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 export type BudgetTarget = { categoryId?: number; amount?: number };
 

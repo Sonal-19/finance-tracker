@@ -1,4 +1,3 @@
-import { t } from "elysia";
 import {
   frequencies,
   recurringReminderModes,
@@ -7,6 +6,8 @@ import {
 } from "$/db/schema";
 import { MAX_DAYS_BEFORE, TIME_PATTERN } from "$/lib/utils/reminders";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tDate, tNote } from "./_common";
 
 export const CreateRuleSchema = t.Object({

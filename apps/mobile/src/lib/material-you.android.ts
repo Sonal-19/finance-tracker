@@ -1,8 +1,8 @@
+import type { PaletteOverrides } from "$/lib/utils/theme";
 import {
   getMaterialColors,
   isDynamicColorAvailable,
 } from "@expo/ui/jetpack-compose";
-import type { PaletteOverrides } from "$/lib/utils/theme";
 
 /** Wallpaper colours (Material You) exist on Android 12+ only. */
 export const materialYouAvailable = isDynamicColorAvailable;

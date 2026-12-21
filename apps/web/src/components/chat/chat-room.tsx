@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+
 import { ErrorState, Spinner } from "@/components/common/states";
 import {
   SettleSheet,
@@ -20,6 +21,7 @@ import {
   useChatSocket,
 } from "@/lib/chat/chat-sync";
 import { useSplitSheet } from "@/stores/split-sheet-store";
+
 import { BalanceBar, PaySheet, type PayTarget } from "./balance-bar";
 import type { CardActions } from "./chat-cards";
 import { Composer } from "./chat-composer";

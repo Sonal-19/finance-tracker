@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import type { useActiveAccounts } from "@/hooks/use-accounts";
 import { formatAmount } from "@/lib/format";

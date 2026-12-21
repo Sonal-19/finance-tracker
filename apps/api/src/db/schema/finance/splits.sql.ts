@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { accountsTable } from "./accounts.sql";
 import { booksTable } from "./books.sql";
@@ -65,7 +66,9 @@ export const splitsTable = snakeCase.table(
   }),
   (t) => [
     index("splits_user_date_idx").on(t.userId, t.date, t.id),
-    index("splits_book_idx").on(t.bookId).where(sql`${t.bookId} is not null`),
+    index("splits_book_idx")
+      .on(t.bookId)
+      .where(sql`${t.bookId} is not null`),
     index("splits_group_idx")
       .on(t.groupId)
       .where(sql`${t.groupId} is not null`),

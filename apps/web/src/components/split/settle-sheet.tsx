@@ -1,7 +1,9 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
 import { ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+
 import {
   isSettleReady,
   type SettleFormValues,
@@ -16,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { MAX_ATTACHMENT_BYTES } from "@/hooks/use-attachments";
 import { useAddSettlement } from "@/hooks/use-splits";
 import { formatAmount, fromAmount, todayStr } from "@/lib/format";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 export type SettleTarget = {
   personId: number;

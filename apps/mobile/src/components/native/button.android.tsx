@@ -1,3 +1,4 @@
+import { onColor, withAlpha } from "$/lib/utils/theme";
 import {
   ActivityIndicator,
   Pressable,
@@ -5,10 +6,11 @@ import {
   Text,
   View,
 } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
-import { onColor, withAlpha } from "$/lib/utils/theme";
+
 import type { NativeButtonProps } from "./button";
 
 /** Material 3 Filled / Tonal / Text button, with the same props as iOS. */

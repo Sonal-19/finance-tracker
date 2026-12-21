@@ -1,10 +1,11 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { StyleSheet, Text, View } from "react-native";
+
 import { DisputeNotice, PaymentCard, SplitCard } from "@/components/chat/cards";
 import { FileBubble } from "@/components/chat/file-bubble";
 import type { RoomData } from "@/components/chat/types";
 import type { ShownMessage } from "@/lib/chat";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 const clock = (at: unknown) =>
   new Date(String(at)).toLocaleTimeString("en-IN", {

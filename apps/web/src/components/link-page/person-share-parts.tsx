@@ -1,5 +1,6 @@
 import { ChevronDown, HandCoins, Receipt } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import type { PublicPersonShare } from "@/hooks/use-person-shares";
 import { dayLabel, formatAmount } from "@/lib/format";

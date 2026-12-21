@@ -1,8 +1,3 @@
-import { useEffect, useState } from "react";
-import { AppState, useColorScheme } from "react-native";
-import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { materialYouAvailable, materialYouColors } from "@/lib/material-you";
 import {
   type DarkStyle,
   DEFAULT_PRESET,
@@ -10,9 +5,16 @@ import {
   resolvePalette,
   type ThemeChoice,
   type ThemeColors,
-  type ThemeMode,
   themeCss,
+  type ThemeMode,
 } from "$/lib/utils/theme";
+import { useEffect, useState } from "react";
+import { AppState, useColorScheme } from "react-native";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+import { materialYouAvailable, materialYouColors } from "@/lib/material-you";
+
 import { kv } from "./kv";
 
 /**

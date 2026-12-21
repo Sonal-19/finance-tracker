@@ -1,5 +1,6 @@
 import cors from "@elysiajs/cors";
 import Elysia from "elysia";
+
 import { mainController } from "./controllers";
 import { connectionTest } from "./db/connect";
 import { ALLOWED_ORIGIN_HOSTS, IS_PROD, PORT } from "./env";

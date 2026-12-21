@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+
 import { pushBackHandler } from "@/lib/back-stack";
+
 import { pickImage } from "./scan-image";
 
 /** While the scanner is open: back button / Esc close it, and a pasted

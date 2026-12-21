@@ -1,8 +1,8 @@
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { notificationsTable as N } from "$/db/schema";
 import { AppError } from "$/lib/errors";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 const INBOX_SIZE = 50;
 

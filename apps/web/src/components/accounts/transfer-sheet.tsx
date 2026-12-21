@@ -1,10 +1,12 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
 import { ArrowDown } from "lucide-react";
 import { useState } from "react";
+
 import {
   isTransferReady,
-  type TransferFormValues,
   toTransferPayload,
+  type TransferFormValues,
   zTransferAmount,
   zTransferDate,
   zTransferNote,
@@ -13,7 +15,6 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { useActiveAccounts, useAddTransfer } from "@/hooks/use-accounts";
 import { todayStr } from "@/lib/format";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 /** Move money between two accounts (ATM withdrawal, paying a card bill…). */
 export function TransferSheet({

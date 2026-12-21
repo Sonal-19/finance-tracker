@@ -1,6 +1,8 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { RotateCcw, Users, X } from "lucide-react";
+
 import { inputToAmount } from "@/_definitions/form-fields.z";
 import {
   isShareRuleReady,
@@ -20,7 +22,7 @@ import { useSheetSession } from "@/hooks/use-sheet-session";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
 import { formatAmount, fromAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+
 import { STATUS_LABEL } from "./recurring-labels";
 
 /** Pick tagged people (or a group's) and each one's share of a rule. */

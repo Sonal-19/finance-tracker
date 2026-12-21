@@ -8,6 +8,7 @@ import {
 import { Keyboard, type ScrollView, useWindowDimensions } from "react-native";
 import { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { ANDROID } from "@/lib/platform";
 
 /**

@@ -1,7 +1,8 @@
-import { t } from "elysia";
 import { settlementDirections } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
 import { tClientId } from "$/lib/utils/sync";
+import { t } from "elysia";
+
 import { tAmount, tDate, tNote } from "./_common";
 
 export const CreateSettlementSchema = t.Object({

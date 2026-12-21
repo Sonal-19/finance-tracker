@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Pressable, Text, View } from "react-native";
+
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
 import { Card, ListRow, SectionLabel, SheetHeader, ui } from "@/components/ui";

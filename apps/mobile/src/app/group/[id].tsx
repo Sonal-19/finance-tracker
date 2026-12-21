@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { EmptyAction } from "@/components/empty-action";
 import { groupMorph, Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";

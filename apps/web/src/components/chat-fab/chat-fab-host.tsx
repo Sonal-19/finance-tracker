@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+
 import { useChatUnread } from "@/hooks/use-chat-unread";
 
 // The bubble is a separate chunk, fetched only the first time there is

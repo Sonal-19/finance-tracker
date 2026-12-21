@@ -2,9 +2,11 @@ import { useSelector } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, X } from "lucide-react";
 import { useMemo } from "react";
+
 import { zUsername } from "@/_definitions/auth.z";
 import { usernameAvailability } from "@/hooks/use-auth-actions";
 import { normalizeUsername, USERNAME_MAX } from "@/lib/username";
+
 import { useFieldContext, useFieldError } from "./form-context";
 import { TextField } from "./text-fields";
 

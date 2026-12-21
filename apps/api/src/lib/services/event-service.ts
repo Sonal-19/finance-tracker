@@ -1,4 +1,3 @@
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
 import {
@@ -14,6 +13,7 @@ import type {
   CreateEvent,
   UpdateEvent,
 } from "$/lib/validations/event-validations";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 const NOT_FOUND = "Event not found";
 

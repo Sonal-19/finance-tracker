@@ -1,4 +1,5 @@
 import { t } from "elysia";
+
 import { tColor, tDate, tIcon, tId, tNote } from "./_common";
 
 export const CreateGoalSchema = t.Object({

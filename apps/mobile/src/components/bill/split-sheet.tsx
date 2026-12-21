@@ -1,3 +1,4 @@
+import type { SplitMethod } from "$/lib/utils/split-shares";
 import { type ReactNode, useState } from "react";
 import {
   FlatList,
@@ -9,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { RowDivider } from "@/components/row-divider";
@@ -18,7 +20,7 @@ import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import type { SplitMethod } from "$/lib/utils/split-shares";
+
 import { Avatar } from "../ui";
 
 /*

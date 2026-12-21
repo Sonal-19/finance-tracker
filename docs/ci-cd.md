@@ -6,8 +6,8 @@ Proton Pass; GitHub holds one read-only Proton Pass token, scoped to the
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `ci.yml` | pull requests; called first by the two below | lint, typecheck (api/web/mobile), `bun test` in `apps/api`. No secrets. |
-| `deploy.yml` | push to `main` touching `apps/api`, `apps/web`, `bun.lock`, deploy scripts; manual run (all / backend / frontend) | `scripts/deploy-backend.sh` (build, `pg_dump` backup, `db:push`, restart) and/or `scripts/deploy-frontend.sh` (build, rsync). Backend first. |
+| `ci.yml` | pull requests; called first by the two below | `bun lint`, `bun fmt --check`, `expo lint` (mobile), typecheck (`bun check`, api/web/mobile), `bun test` in `apps/api`. Bun pinned to 1.5.0. No secrets. |
+| `deploy.yml` | push to `main` touching `apps/api`, `apps/web`, `bun.lock`, deploy scripts; manual run (all / backend / frontend) | `scripts/deploy-backend.sh` (`bun build --compile --trim` to one linux-x64 executable, `pg_dump` backup, `db:push`, restart) and/or `scripts/deploy-frontend.sh` (build, rsync). Backend first. |
 | `mobile-release.yml` | push to `main` touching `apps/mobile` or shared utils → Android to Play **internal** + iOS to **TestFlight**; GitHub release → both, attached to the release; manual run | builds, signs, uploads. Build numbers: max(store's next free, app.json) (`scripts/play.sh`, `scripts/asc.sh`). |
 
 ## How the secrets flow

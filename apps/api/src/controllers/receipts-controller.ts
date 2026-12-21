@@ -1,8 +1,8 @@
-import Elysia from "elysia";
 import { receiptService } from "$/lib/services/receipt-service";
 import { ok } from "$/lib/utils";
 import { ScanReceiptSchema } from "$/lib/validations/receipt-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 /** Reads a photo of a bill and suggests the transaction (nothing is saved:
  * the photo is attached through /attachments once the entry is). */

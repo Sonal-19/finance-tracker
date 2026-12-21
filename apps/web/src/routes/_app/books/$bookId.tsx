@@ -1,3 +1,4 @@
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Archive,
@@ -11,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
+
 import { SectionCard } from "@/components/app/section-card";
 import { BookSheet, type EditableBook } from "@/components/books/book-sheet";
 import { PaymentClaims } from "@/components/books/payment-claims";
@@ -30,7 +32,6 @@ import {
 import { useTransactions } from "@/hooks/use-transactions";
 import { formatAmount } from "@/lib/format";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
-import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/books/$bookId")({
   component: BookPage,

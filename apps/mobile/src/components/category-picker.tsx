@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
@@ -17,6 +18,7 @@ import { useCreateAndPick } from "@/lib/pick-return";
 import { ANDROID } from "@/lib/platform";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
+
 import { EntityIcon } from "./ui";
 
 export type PickerCategory = {

@@ -1,5 +1,6 @@
 import { DOCAI } from "$/env";
 import type { Box, OcrPage, OcrWord } from "$/lib/utils/receipt";
+
 import { GoogleAuthError, GoogleServiceAccount } from "./google-auth";
 
 // Google Document AI over plain HTTPS: no Google SDK. Auth is the service

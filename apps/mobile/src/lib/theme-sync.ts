@@ -1,8 +1,9 @@
+import type { ThemeColors } from "$/lib/utils/theme";
 import { useQuery } from "@tanstack/react-query";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
 import { Alert, Appearance } from "react-native";
-import type { ThemeColors } from "$/lib/utils/theme";
+
 import { api, call } from "./api";
 import { queryClient } from "./cache";
 import { haptic } from "./haptics";

@@ -1,9 +1,9 @@
-import Elysia from "elysia";
 import { settlementService } from "$/lib/services/settlement-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
 import { CreateSettlementSchema } from "$/lib/validations/settlement-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const settlementsController = new Elysia({
   name: "settlements_controller",

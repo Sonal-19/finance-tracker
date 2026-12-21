@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { MaybeMorph } from "@/components/morph";
 import { RowDivider, useTextInset } from "@/components/row-divider";
 import { type SFSymbol, SymbolView } from "@/components/symbol";

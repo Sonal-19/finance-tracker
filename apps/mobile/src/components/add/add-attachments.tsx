@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "react-native";
+
 import { AttachmentStrip } from "@/components/attachment-strip";
 import {
+  attachFrom,
   type AttachOwner,
   type AttachSource,
-  attachFrom,
   isLocalPdf,
   localPdfName,
   MAX_ATTACHMENTS,

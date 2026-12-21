@@ -1,12 +1,13 @@
+import { isHex, mix, onColor, QR_COLORS } from "$/lib/utils/theme";
 import { Copy, Download, QrCode, Share2 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useRef } from "react";
 import { toast } from "sonner";
+
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { formatAmount } from "@/lib/format";
-import { isHex, mix, onColor, QR_COLORS } from "$/lib/utils/theme";
 
 /** Who a link's pay QR pays: the link's own UPI ID (and name on it),
  * else the profile's. */

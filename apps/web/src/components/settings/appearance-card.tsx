@@ -1,6 +1,8 @@
+import type { GlassStyle, ThemeChoice, ThemeColors } from "$/lib/utils/theme";
 import { useSelector } from "@tanstack/react-form";
 import { Monitor, Moon, MoonStar, Sun } from "lucide-react";
 import { useEffect } from "react";
+
 import { SectionCard } from "@/components/app/section-card";
 import {
   EMPTY_THEME,
@@ -18,7 +20,6 @@ import {
   useUserConfig,
 } from "@/hooks/use-user-config";
 import { glassOf, modeOf, useThemePreview } from "@/stores/theme-store";
-import type { GlassStyle, ThemeChoice, ThemeColors } from "$/lib/utils/theme";
 
 const MODES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },

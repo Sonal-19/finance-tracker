@@ -394,13 +394,7 @@ const atRowEnd = (row: Row, m: Money) =>
 // Labels
 
 type Kind =
-  | "total"
-  | "subtotal"
-  | "discount"
-  | "charge"
-  | "round"
-  | "saved"
-  | "paid";
+  "total" | "subtotal" | "discount" | "charge" | "round" | "saved" | "paid";
 
 const LABELS: { kind: Kind; re: RegExp; score: number; name: string }[] = [
   {

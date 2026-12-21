@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { recurringRuleService } from "$/lib/services/recurring-rule-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -9,6 +8,7 @@ import {
   UpdateRuleSchema,
 } from "$/lib/validations/recurring-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const recurringController = new Elysia({
   name: "recurring_controller",

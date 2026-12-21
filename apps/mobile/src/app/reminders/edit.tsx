@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+
 import { AreaRow, Footnote, TextRow } from "@/components/form-rows";
 import { DateField } from "@/components/native/date-field";
 import { SheetScrollView } from "@/components/sheet-scroll";
@@ -14,11 +15,11 @@ import {
 } from "@/components/ui";
 import { PHONE } from "@/lib/platform";
 import {
-  REPEATS,
   type Repeat,
+  REPEATS,
   useDeleteReminder,
-  useReminderStatus,
   useReminders,
+  useReminderStatus,
   useSaveReminder,
   whenLabel,
 } from "@/lib/reminders";

@@ -1,3 +1,4 @@
+import { onColor } from "$/lib/utils/theme";
 import type { ComponentRef, RefObject } from "react";
 import {
   Pressable,
@@ -7,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { CategoryPicker } from "@/components/category-picker";
 import { NativeButton } from "@/components/native/button";
 import { DateField } from "@/components/native/date-field";
@@ -26,7 +28,7 @@ import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
-import { onColor } from "$/lib/utils/theme";
+
 import { Landing } from "./fx";
 
 export type FieldTargets = RefObject<

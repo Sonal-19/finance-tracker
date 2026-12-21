@@ -1,4 +1,3 @@
-import { and, count, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import {
@@ -11,6 +10,8 @@ import type {
   BrowserSubscription,
   NativeToken,
 } from "$/lib/validations/push-validations";
+import { and, count, eq } from "drizzle-orm";
+
 import { apnsService } from "./apns-service";
 import { fcmService } from "./fcm-service";
 import { pushService } from "./push-service";

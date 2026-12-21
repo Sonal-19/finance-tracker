@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+
 import { Logo } from "@/components/common/logo";
 
 export const SUPPORT_EMAIL = "support@spentowl.com";

@@ -1,11 +1,12 @@
-import { cn } from "@/lib/utils";
 import {
   type Palette,
   simulateCvd,
-  type ThemeMode,
   themeCss,
+  type ThemeMode,
   type Vision,
 } from "$/lib/utils/theme";
+
+import { cn } from "@/lib/utils";
 
 const VISIONS: { id: Vision | "normal"; label: string }[] = [
   { id: "normal", label: "Normal" },

@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PageLoader } from "@/components/common/states";

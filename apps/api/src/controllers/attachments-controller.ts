@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { attachmentService } from "$/lib/services/attachment-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -8,6 +7,7 @@ import {
   UploadAttachmentSchema,
 } from "$/lib/validations/attachment-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 /** Bills and receipts kept with a transaction (images and PDFs). */
 export const attachmentsController = new Elysia({

@@ -11,7 +11,7 @@ track savings goals. Responsive, installable (PWA), and built to feel like a nat
 | Runtime / workspaces | Bun workspaces (`apps/*`) |
 | API | Elysia + TypeBox validation, Drizzle ORM (1.0 rc) + PostgreSQL, nodemailer |
 | Web | Vite 8, React 19, TanStack Router (file-based) + Query, Eden Treaty client, Tailwind v4, Radix UI, Recharts, vaul (bottom sheets), sonner |
-| Tooling | TypeScript 7, Biome |
+| Tooling | Bun 1.5 (`bun lint`, `bun fmt`, `bun check`, `bun build --compile`), Expo ESLint for mobile |
 
 ## First run
 

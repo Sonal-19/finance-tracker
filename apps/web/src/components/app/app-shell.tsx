@@ -13,6 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import * as React from "react";
+
 import { ChatFabHost } from "@/components/chat-fab/chat-fab-host";
 import { Logo } from "@/components/common/logo";
 import { ScanButton, ScannerHost } from "@/components/scan/scan-button";
@@ -37,6 +38,7 @@ import { useScanStore } from "@/stores/scan-store";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
 import { useUiStore } from "@/stores/ui-store";
+
 import { BookSwitcher } from "./book-switcher";
 import { InstallButton } from "./install-app";
 import { navFor } from "./nav-items";

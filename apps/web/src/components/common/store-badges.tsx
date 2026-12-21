@@ -1,10 +1,11 @@
-import { Apple, Play } from "lucide-react";
-import { cn } from "@/lib/utils";
 import {
   APP_STORE_URL,
   IOS_APP_LIVE,
   PLAY_STORE_URL,
 } from "$/lib/utils/app-stores";
+import { Apple, Play } from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 /**
  * "Get it on Google Play" / "Download on the App Store" pills. Until

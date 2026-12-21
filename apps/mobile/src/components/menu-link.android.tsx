@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
+
 import { ThemedHost } from "@/components/native/themed-host";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";

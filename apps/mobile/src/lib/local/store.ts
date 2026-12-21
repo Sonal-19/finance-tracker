@@ -1,10 +1,11 @@
-import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
 import {
   DEFAULT_ACCOUNTS,
   DEFAULT_BOOK,
   DEFAULT_CATEGORIES,
 } from "$/lib/utils/defaults";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
 import type { AccountType } from "../icons";
 import { kv } from "../kv";
 
@@ -159,9 +160,12 @@ export function seedLocal(name = "") {
   let seq = 0;
   const at = now();
   const categories = (["credit", "debit"] as const).flatMap((type) =>
-    DEFAULT_CATEGORIES[type].map(
-      (c): LocalCategory => ({ ...c, id: ++seq, type, origin: "system" }),
-    ),
+    DEFAULT_CATEGORIES[type].map((c): LocalCategory => ({
+      ...c,
+      id: ++seq,
+      type,
+      origin: "system",
+    })),
   );
   const accounts = DEFAULT_ACCOUNTS.map(
     ({ isDefault, ...a }): LocalAccount => ({

@@ -1,9 +1,9 @@
-import Elysia from "elysia";
 import { fxService } from "$/lib/services/fx-service";
 import { ok } from "$/lib/utils";
 import { today } from "$/lib/utils/period";
 import { FxRateQuerySchema } from "$/lib/validations/fx-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const fxController = new Elysia({ name: "fx_controller", prefix: "/fx" })
   .use(protectedUser)

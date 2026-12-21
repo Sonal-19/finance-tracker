@@ -1,6 +1,7 @@
+import { DATABASE_URL, DB_POOL_MAX } from "$/env";
 import { type BunSQLQueryResultHKT, drizzle } from "drizzle-orm/bun-sql";
 import type { PgAsyncTransaction } from "drizzle-orm/pg-core";
-import { DATABASE_URL, DB_POOL_MAX } from "$/env";
+
 import { relations } from "./relations";
 
 // Bun.SQL prepares every parameterised query per connection; `.prepare(name)`

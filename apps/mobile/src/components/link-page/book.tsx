@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { EntityIcon } from "@/components/ui";
@@ -23,6 +24,7 @@ import {
   useReportPayment,
 } from "@/lib/public-links";
 import { useColors } from "@/lib/theme";
+
 import { ClaimCard, monthLabel, Panel, PayCard, s, Tile } from "./common";
 
 // A book someone shared by link (`/s/<token>`), the native twin of the

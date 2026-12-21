@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { pushDeviceService } from "$/lib/services/push-device-service";
 import { ok } from "$/lib/utils";
 import { readAppInfo } from "$/lib/utils/device";
@@ -9,6 +8,7 @@ import {
   RemoveNativeSchema,
 } from "$/lib/validations/push-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 const ON = "Notifications are on for this device";
 const OFF = "Notifications are off for this device";

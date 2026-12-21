@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+
 import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { PageHeader } from "@/components/common/page-header";
@@ -26,6 +27,7 @@ import {
 import { useChatLive, useChatSocket } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
+
 import { OnlineDot } from "./presence";
 import { TypingLine } from "./typing";
 

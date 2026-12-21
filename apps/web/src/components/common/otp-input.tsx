@@ -1,4 +1,5 @@
 import { OTPInput, type SlotProps } from "input-otp";
+
 import { cn } from "@/lib/utils";
 
 function Slot({ char, hasFakeCaret, isActive }: SlotProps) {

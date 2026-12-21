@@ -17,6 +17,7 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useMemo, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+
 import { ActionSheetHost } from "@/components/action-sheet-host";
 import { ForceUpdate } from "@/components/force-update";
 import { OwlSplash } from "@/components/owl";

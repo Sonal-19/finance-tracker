@@ -1,5 +1,3 @@
-import { eq, sql } from "drizzle-orm";
-import webpush, { WebPushError } from "web-push";
 import { db } from "$/db";
 import { anyOf, p } from "$/db/prepared";
 import {
@@ -10,6 +8,9 @@ import {
 } from "$/db/schema";
 import { VAPID } from "$/env";
 import type { PushChannel } from "$/lib/utils/push-channels";
+import { eq, sql } from "drizzle-orm";
+import webpush, { WebPushError } from "web-push";
+
 import { apnsService, type SendResult } from "./apns-service";
 import { fcmService } from "./fcm-service";
 

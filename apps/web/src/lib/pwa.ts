@@ -1,6 +1,7 @@
-import { registerSW } from "virtual:pwa-register";
 import { toast } from "sonner";
+import { registerSW } from "virtual:pwa-register";
 import { create } from "zustand";
+
 import { useOutbox } from "./offline/outbox";
 
 /** Chromium's install offer (`beforeinstallprompt`); not in TS's DOM lib. */

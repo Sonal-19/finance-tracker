@@ -1,12 +1,14 @@
+import type { QrStyle, ShareUpi } from "$/lib/utils/share";
+import { onColor, QR_COLORS } from "$/lib/utils/theme";
 import { Image } from "expo-image";
 import type { Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
+
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
 import { formatAmount } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import type { Palette } from "@/lib/theme";
-import type { QrStyle, ShareUpi } from "$/lib/utils/share";
-import { onColor, QR_COLORS } from "$/lib/utils/theme";
+
 import { Qr } from "./qr";
 
 const ICON = require("@/assets/icons/classic-thumb.png");

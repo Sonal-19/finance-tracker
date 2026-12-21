@@ -1,8 +1,8 @@
-import { eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { p, param } from "$/db/prepared";
 import { USER_CONFIG, type UserConfig, userConfigTable } from "$/db/schema";
-import { applyPatch, type DeepPartial, deepMerge } from "$/lib/utils/config";
+import { applyPatch, deepMerge, type DeepPartial } from "$/lib/utils/config";
+import { eq, sql } from "drizzle-orm";
 
 export type UserConfigPatch = DeepPartial<UserConfig>;
 

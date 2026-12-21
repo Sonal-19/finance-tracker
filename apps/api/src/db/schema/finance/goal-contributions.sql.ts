@@ -1,4 +1,5 @@
 import { index, snakeCase } from "drizzle-orm/pg-core";
+
 import { goalsTable } from "./goals.sql";
 
 /** Money put toward (positive) or taken out of (negative) a goal. */

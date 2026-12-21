@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { ArrowDown, Receipt } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
 import { Spinner } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import {
   pendingResolves,
 } from "@/lib/chat/chat-sync";
 import { dayLabel } from "@/lib/format";
+
 import type { CardActions } from "./chat-cards";
 import { MessageRow, PendingBubble, type Tick } from "./chat-message-row";
 import { MessageGestures } from "./message-gestures";
@@ -128,6 +130,7 @@ export function Timeline({
       el.scrollTop = el.scrollHeight - prevHeight.current;
       restoring.current = false;
     } else if (atBottom) el.scrollTop = el.scrollHeight;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the item count changes, not when the reader scrolls
   }, [count]);
 
   useEffect(() => {

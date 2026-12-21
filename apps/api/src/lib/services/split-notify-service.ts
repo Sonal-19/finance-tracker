@@ -1,8 +1,9 @@
-import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { peopleTable, splitSharesTable, splitsTable } from "$/db/schema";
 import { formatAmount } from "$/lib/utils/money";
+import { and, eq, isNotNull } from "drizzle-orm";
+
 import { dateText } from "./recurring-share-service";
 import { deliver } from "./reminder-service";
 

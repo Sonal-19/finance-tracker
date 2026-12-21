@@ -1,10 +1,12 @@
+import { SCENE_KEYS, type SceneName } from "$/lib/utils/festivals";
 import { Sparkles } from "lucide-react";
+
 import { SectionCard } from "@/components/app/section-card";
 import { playChristmasScene } from "@/components/christmas-scene/christmas-scene";
 import { playFestival } from "@/components/festival-scene/festival-scene";
 import { withForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
-import { SCENE_KEYS, type SceneName } from "$/lib/utils/festivals";
+
 import { systemConfigOptions } from "./system-config-sections";
 
 type SceneKey = (typeof SCENE_KEYS)[SceneName];

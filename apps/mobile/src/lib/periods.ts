@@ -192,7 +192,7 @@ export function previousSpan(
 export function barKeys(r: Range, unit: "day" | "month") {
   const out: string[] = [];
   if (unit === "month") {
-    for (let d = r.from.slice(0, 7); d <= r.to.slice(0, 7); ) {
+    for (let d = r.from.slice(0, 7); d <= r.to.slice(0, 7);) {
       out.push(d);
       const [y, m] = d.split("-").map(Number) as [number, number];
       d = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;

@@ -1,5 +1,6 @@
 import { HandCoins, Plus, Receipt, SendHorizonal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { enqueue, stopTyping, typingInput } from "@/lib/chat/chat-sync";
+
 import { cancelReply, useChatUi } from "./message-actions";
 import { ReplyPreview } from "./message-bars";
 

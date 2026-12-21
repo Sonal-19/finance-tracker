@@ -7,12 +7,7 @@
  * gestures (`USER_CONFIG.GESTURES.HAPTICS`), synced by `setHapticsEnabled`.
  */
 export type HapticKind =
-  | "selection"
-  | "light"
-  | "medium"
-  | "success"
-  | "warning"
-  | "error";
+  "selection" | "light" | "medium" | "success" | "warning" | "error";
 
 const PATTERNS: Record<HapticKind, number | number[]> = {
   selection: 6,

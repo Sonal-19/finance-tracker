@@ -27,12 +27,23 @@ jobs:
           persist-credentials: false
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0 # bun lint / fmt / check and --compile --trim need >= 1.5.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Biome (lint + formatting + import order) and Expo's ESLint.
+      # Bun's built-in linter and formatter (bunfig.toml); apps/mobile is
+      # linted by Expo's ESLint instead.
+      # --no-script: the root package.json "lint" script would run instead.
       - name: Lint
+        run: bun lint --no-script --format github
+
+      - name: Format
+        run: bun fmt --check
+
+      - name: Lint (mobile, expo lint)
+        working-directory: apps/mobile
         run: bun run lint
 
       - name: Typecheck

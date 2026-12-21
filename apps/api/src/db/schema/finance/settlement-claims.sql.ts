@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { paymentClaimStatusEnum } from "./payment-claims.sql";
 import { peopleTable } from "./people.sql";

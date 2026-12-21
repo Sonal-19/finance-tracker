@@ -1,7 +1,8 @@
+import type { Server } from "$";
 import { treaty } from "@elysiajs/eden";
 import * as Application from "expo-application";
 import { Platform } from "react-native";
-import type { Server } from "$";
+
 import { API_URL } from "./config";
 import { currentToken, useSession } from "./session";
 

@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { canUseCamera } from "@/lib/receipt";
 import { useScanStore } from "@/lib/scan-store";

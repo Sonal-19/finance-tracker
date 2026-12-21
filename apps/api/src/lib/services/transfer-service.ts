@@ -1,5 +1,3 @@
-import { and, desc, eq, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { accountsTable, transfersTable as TR } from "$/db/schema";
@@ -10,6 +8,9 @@ import type {
   CreateTransfer,
   ListTransfersQuery,
 } from "$/lib/validations/account-validations";
+import { and, desc, eq, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+
 import { accountService } from "./account-service";
 
 const fromAcc = alias(accountsTable, "from_acc");

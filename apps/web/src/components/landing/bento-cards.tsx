@@ -5,8 +5,10 @@ import {
   SmartphoneNfc,
   Zap,
 } from "lucide-react";
+
 import { formatAmount, toAmount } from "@/lib/format";
-import { BUDGET_LIMIT, RAILS, type RailData, type RailId } from "./bento-data";
+
+import { BUDGET_LIMIT, type RailData, type RailId, RAILS } from "./bento-data";
 
 // The feature bento's five cards. State lives in FeatureBento so the phone
 // tabs and the desktop grid share it.

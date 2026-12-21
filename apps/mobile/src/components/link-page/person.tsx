@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { Avatar, EntityIcon } from "@/components/ui";
 import { CURRENCY_SYMBOL, formatAmount, formatDay } from "@/lib/format";
@@ -7,6 +8,7 @@ import { haptic } from "@/lib/haptics";
 import { rippleClip, useRipple } from "@/lib/press";
 import { type PublicPerson, useReportSettlement } from "@/lib/public-links";
 import { useColors } from "@/lib/theme";
+
 import { ClaimCard, monthLabel, Panel, PayCard, s, Tile } from "./common";
 
 // Everything someone split with one person, shared by link (`/p/<token>`),

@@ -1,4 +1,6 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
+
 import {
   type ContributionFormValues,
   type GoalFormValues,
@@ -18,7 +20,6 @@ import { useAppForm } from "@/components/forms/app-form";
 import { type Goal, useGoalContribution, useSaveGoal } from "@/hooks/use-goals";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { fromAmount, todayStr, ymd } from "@/lib/format";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 const GOAL_ICONS = [
   "piggy-bank",

@@ -1,6 +1,7 @@
 import { Receipt, ShieldCheck, Zap } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
+
 import {
   BudgetControls,
   GoalControls,

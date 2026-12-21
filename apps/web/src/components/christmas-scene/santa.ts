@@ -12,6 +12,7 @@
  */
 
 import * as THREE from "three";
+
 import {
   BOX,
   CONE,
@@ -20,8 +21,8 @@ import {
   FUR,
   GLOSS,
   METAL,
-  SKIN,
   santaParts,
+  SKIN,
   TOR,
 } from "./santa-parts";
 

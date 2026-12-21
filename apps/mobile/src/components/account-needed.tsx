@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";

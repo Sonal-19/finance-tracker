@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
+
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Logo } from "@/components/common/logo";
 import { Spinner } from "@/components/common/states";

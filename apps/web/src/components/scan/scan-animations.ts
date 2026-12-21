@@ -1,6 +1,8 @@
 import type { RefObject } from "react";
 import { flushSync } from "react-dom";
+
 import type { ReceiptScan } from "@/hooks/use-receipt-scan";
+
 import type { Crop, CropView } from "./crop-editor";
 import type { CropFx } from "./crop-fx";
 import { prefersReducedMotion, type ScanFx } from "./scan-fx";

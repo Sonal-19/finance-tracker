@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from "react-native";
+
 import { askForAccount } from "@/components/account-needed";
 import { NativeButton } from "@/components/native/button";
 import { PHONE } from "@/lib/platform";
 import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
+
 import { SettingsCard } from "./row";
 
 /** Who's signed in, or (no account) what an account adds and the way in. */

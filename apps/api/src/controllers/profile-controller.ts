@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { profileService } from "$/lib/services/profile-service";
 import { ok } from "$/lib/utils";
 import {
@@ -9,6 +8,7 @@ import {
   UpdateUserConfigSchema,
 } from "$/lib/validations/profile-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const profileController = new Elysia({
   name: "profile_controller",

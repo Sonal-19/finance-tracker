@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+
 import type { StepButtonsProps } from "./step-buttons";
 
 /** Material tonal icon buttons for ‹ ›, in the app's colours. */

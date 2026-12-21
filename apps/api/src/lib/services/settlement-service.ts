@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { settlementsTable as ST } from "$/db/schema";
@@ -6,6 +5,8 @@ import { AppError } from "$/lib/errors";
 import { formatAmount } from "$/lib/utils/money";
 import { today } from "$/lib/utils/period";
 import type { CreateSettlement } from "$/lib/validations/settlement-validations";
+import { and, eq } from "drizzle-orm";
+
 import {
   markSettlementCardsRemoved,
   postSettlementCard,

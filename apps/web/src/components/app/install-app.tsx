@@ -1,5 +1,6 @@
 import { Download, Share, SquarePlus, X } from "lucide-react";
 import { useState } from "react";
+
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { canOfferInstall, installApp, isIOS, usePwa } from "@/lib/pwa";
@@ -82,7 +83,9 @@ export function InstallCard() {
     setHidden(true);
     try {
       localStorage.setItem(DISMISSED, "1");
-    } catch {}
+    } catch {
+      // Storage off (private mode): hidden for this visit only.
+    }
   };
   return (
     <div className="flex items-center gap-3 rounded-2xl border bg-accent/50 p-3 pr-2">

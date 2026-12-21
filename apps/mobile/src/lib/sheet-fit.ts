@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Dimensions, Keyboard, type ScrollView } from "react-native";
+
 import { ANDROID } from "./platform";
 
 /**

@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { type SelectUser, usersTable } from "$/db/schema";
+import { eq, sql } from "drizzle-orm";
 
 /** How long a cached row is trusted. Bounds staleness from changes made
  * outside this process (e.g. `db:make-admin`). */

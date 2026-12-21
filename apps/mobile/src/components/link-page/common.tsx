@@ -1,3 +1,5 @@
+import { QR_COLORS } from "$/lib/utils/theme";
+import { upiLink } from "$/lib/utils/upi";
 import { router, Stack } from "expo-router";
 import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useState } from "react";
@@ -10,6 +12,7 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
+
 import { NativeButton } from "@/components/native/button";
 import { OwlLoader } from "@/components/owl";
 import { PasswordInput } from "@/components/password-input";
@@ -26,8 +29,6 @@ import {
 import { haptic } from "@/lib/haptics";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { QR_COLORS } from "$/lib/utils/theme";
-import { upiLink } from "$/lib/utils/upi";
 
 // The parts both public link screens share (`app/s/[token].tsx`,
 // `app/p/[token].tsx`): the frame, the UPI pay card and "I've paid".

@@ -8,6 +8,7 @@ import {
   MailCheck,
   User,
 } from "lucide-react";
+
 import { zFullName } from "@/_definitions/auth.z";
 import {
   matches,
@@ -17,6 +18,7 @@ import {
 } from "@/_definitions/form-fields.z";
 import { withForm } from "@/components/forms/app-form";
 import { useUsernameValidators } from "@/components/forms/username-field";
+
 import { DevOtpHint, PasswordStrength, ResendCode } from "./auth-bits";
 
 export const registerOptions = formOptions({

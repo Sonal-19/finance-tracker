@@ -1,4 +1,5 @@
 import { uuid } from "expo";
+
 import type { AccountType } from "../icons";
 import {
   type Data,

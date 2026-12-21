@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+
 import { useBookScope, useBookScopeStore } from "@/lib/book-scope";
 import { haptic } from "@/lib/haptics";
 import { symbolFor } from "@/lib/icons";

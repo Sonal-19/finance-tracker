@@ -1,3 +1,4 @@
+import { withAlpha } from "$/lib/utils/theme";
 import {
   router,
   Stack,
@@ -16,6 +17,7 @@ import {
   View,
 } from "react-native";
 import Animated from "react-native-reanimated";
+
 import { BalanceStrip } from "@/components/chat/balance-strip";
 import { Composer, type Quote } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -43,7 +45,6 @@ import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { usePrefs } from "@/lib/prefs";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * A chat room: messages, bill and payment cards, the balance between you.

@@ -1,11 +1,13 @@
 import { requireNativeView } from "expo";
 import { Stack } from "expo-router";
 import type { NativeSyntheticEvent, ViewProps } from "react-native";
+
 import { openScan } from "@/components/account-needed";
 import { GLOW } from "@/components/scan/geometry";
 import { haptic } from "@/lib/haptics";
 import { canScan, canUseCamera } from "@/lib/receipt";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
+
 import { FtScanButton } from "../../modules/ft-native";
 
 type Source = "camera" | "photos";

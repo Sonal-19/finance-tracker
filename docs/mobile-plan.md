@@ -8,7 +8,7 @@ Goal: native iOS app (`apps/mobile`, Expo SDK 58) with the web's features, fully
 - **Works without an account**: a new screen either reads/writes through `either()` + `lib/local.ts` (add the `localApi` reader, keep its shape checked in `local-check.ts`) or is gated with `useIsGuest()` → `AccountNeeded` / `askForAccount()`. Account-only routes go in the `!!token` guard in `_layout.tsx`.
 - **Offline with an account**: daily-entry writes go through `lib/outbox.ts` (`clientId`, `baseUpdatedAt`/`editedAt`); screens overlay pending ops.
 - Check the versioned Expo docs before touching an Expo API (`apps/mobile/AGENTS.md`). Add native libs with `bunx expo install <pkg>@<version at least 2 weeks old>`.
-- Done = `bun run typecheck` + `bunx biome check` clean, built and tried in the Simulator (Release build: `xcodebuild … -configuration Release -sdk iphonesimulator -allowProvisioningUpdates`, signed: `CODE_SIGNING_ALLOWED=NO` drops the entitlements, so the Keychain, sign-in and App Group fail; `EXPO_PUBLIC_API_URL=http://localhost:4300` points it at the local API; needs `LANG=en_US.UTF-8` for `pod install`), `CLAUDE.md` updated in one line if a rule changed.
+- Done = `bun run typecheck` + `bun run lint` clean, built and tried in the Simulator (Release build: `xcodebuild … -configuration Release -sdk iphonesimulator -allowProvisioningUpdates`, signed: `CODE_SIGNING_ALLOWED=NO` drops the entitlements, so the Keychain, sign-in and App Group fail; `EXPO_PUBLIC_API_URL=http://localhost:4300` points it at the local API; needs `LANG=en_US.UTF-8` for `pod install`), `CLAUDE.md` updated in one line if a rule changed.
 - Keep each task to one PR; don't mix two queue items.
 
 ## Release: still open

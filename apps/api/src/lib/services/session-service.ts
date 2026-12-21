@@ -1,8 +1,9 @@
-import type { Cookie } from "elysia";
 import type { SelectUser } from "$/db/schema";
 import { IS_PROD, SESSION_DAYS } from "$/env";
 import { readAppInfo } from "$/lib/utils/device";
 import { amountOf } from "$/lib/utils/money";
+import type { Cookie } from "elysia";
+
 import { coreAuthService } from "./core-auth-service";
 
 /** Issues a session token and stores it in the httpOnly `token` cookie. */

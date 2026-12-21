@@ -9,6 +9,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+
 import { haptic } from "@/lib/haptics";
 
 /**

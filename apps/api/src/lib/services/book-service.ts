@@ -1,13 +1,3 @@
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  type Placeholder,
-  type SQL,
-  sql,
-} from "drizzle-orm";
 import { db, type Executor } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
 import {
@@ -25,6 +15,16 @@ import type {
   CreateBook,
   UpdateBook,
 } from "$/lib/validations/book-validations";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  type Placeholder,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 const DUPLICATE = "You already have a book with this name";
 const NOT_FOUND = "Book not found";

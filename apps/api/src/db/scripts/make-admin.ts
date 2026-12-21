@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
 import { db } from "$/db";
 import { type UserRole, userRoles, usersTable } from "$/db/schema";
 import { normalizeEmail } from "$/lib/utils";
+import { eq } from "drizzle-orm";
 
 // Usage: bun run --cwd apps/api db:make-admin <email> [user|admin]
 // Sets a user's role. Admins get the system-config page.

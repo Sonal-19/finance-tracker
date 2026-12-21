@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { FileText, Image as ImageIcon, X } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { Button } from "@/components/ui/button";
 import type { PublicShare } from "@/hooks/use-shares";

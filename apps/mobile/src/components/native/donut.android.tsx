@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+
 import type { DonutProps } from "./donut";
 
 /** Same look as the iOS chart: a ring (62% inner radius) with small gaps. */

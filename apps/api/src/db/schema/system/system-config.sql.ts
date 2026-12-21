@@ -1,7 +1,7 @@
-import { snakeCase } from "drizzle-orm/pg-core";
 import { FX_FALLBACK_USD_INR } from "$/env";
 import { DEFAULT_SHORTCUTS } from "$/lib/utils/shortcuts";
 import { DEFAULT_PRESET, type ThemeColors } from "$/lib/utils/theme";
+import { snakeCase } from "drizzle-orm/pg-core";
 
 // NOTE TO FUTURE EDITORS: this is the app's single runtime-editable config
 // object. Adding a key means touching every place below, in lockstep - see

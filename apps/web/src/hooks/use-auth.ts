@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { ApiError, api, call } from "@/lib/api";
+
+import { api, ApiError, call } from "@/lib/api";
 import { claimDevice, forgetDevice } from "@/lib/offline/sync";
 import { resetPush } from "@/lib/push";
 import { qk } from "@/lib/query-keys";

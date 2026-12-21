@@ -6,7 +6,9 @@ import {
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
+
 import { formatAmount, toAmount } from "@/lib/format";
+
 import {
   BUDGET_CAP,
   budgetPctOf,

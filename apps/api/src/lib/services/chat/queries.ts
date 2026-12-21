@@ -1,13 +1,12 @@
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, p, param } from "$/db/prepared";
 import {
   categoriesTable,
   chatMessageHidesTable,
-  chatReadsTable,
   chatMessagesTable as M,
-  peopleTable,
+  chatReadsTable,
   chatRoomsTable as R,
+  peopleTable,
   settlementsTable,
   splitDisputesTable,
   splitGroupMembersTable,
@@ -17,6 +16,8 @@ import {
   userBlocksTable,
   usersTable,
 } from "$/db/schema";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+
 import { notHiddenFor } from "../chat-presence";
 
 /** Chat's prepared statements: every read, and the writes each message or read makes. */

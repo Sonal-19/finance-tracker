@@ -1,6 +1,7 @@
 import { requireNativeView } from "expo";
 import type { ReactNode } from "react";
 import { type StyleProp, View, type ViewStyle } from "react-native";
+
 import { FtMorph } from "../../modules/ft-native";
 
 type NativeProps = {

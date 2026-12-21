@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+
 import { formatAmount, toAmount } from "@/lib/format";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useLatest } from "@/lib/use-latest";
+
 import { HOP_STAGGER } from "./fx";
 import { type FieldGroup, prettyDate, type Rect, unionBox } from "./geometry";
 import type { FieldTargets } from "./review-card";

@@ -1,4 +1,3 @@
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, clientColumns, omitOwner, p } from "$/db/prepared";
 import {
@@ -17,6 +16,8 @@ import type {
   CreatePerson,
   UpdatePerson,
 } from "$/lib/validations/people-validations";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+
 import { type AttachmentInfo, attachmentService } from "./attachment-service";
 import { rateLimitService } from "./rate-limit-service";
 import { recurringShareService } from "./recurring-share-service";
@@ -324,8 +325,7 @@ class PeopleService {
         settlement: {
           ...st,
           direction: (st.direction === "received" ? "paid" : "received") as
-            | "paid"
-            | "received",
+            "paid" | "received",
           amount: amountOf(st.amount),
           recordedBy: "them" as "me" | "them",
           // Their file: only its owner may open it.

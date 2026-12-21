@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useState } from "react";
+
 import { EmptyState } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export function useSearchText(onSettle?: () => void) {
       onSettle?.();
     }, 300);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- settle on typing only; a new onSettle each render must not restart the timer
   }, [text]);
   return { text, setText, q };
 }

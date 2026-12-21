@@ -1,4 +1,5 @@
 import { Share } from "react-native";
+
 import { FtShare } from "../../../modules/ft-native";
 
 /**

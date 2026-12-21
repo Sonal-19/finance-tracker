@@ -9,6 +9,7 @@ import {
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { SFSymbol } from "expo-symbols";
 import type { StyleProp, ViewStyle } from "react-native";
+
 import { haptic } from "@/lib/haptics";
 
 /**

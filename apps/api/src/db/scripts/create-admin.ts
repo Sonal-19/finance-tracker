@@ -1,4 +1,3 @@
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { adminGrantsTable, usersTable } from "$/db/schema";
 import { createUser } from "$/lib/services/user-service";
@@ -7,6 +6,7 @@ import {
   validateUsername,
 } from "$/lib/services/username-service";
 import { normalizeEmail } from "$/lib/utils";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 
 // Usage: bun run --cwd apps/api db:create-admin <email> <username> [name] [--master]
 // Creates an admin account (or promotes an existing one with that email).

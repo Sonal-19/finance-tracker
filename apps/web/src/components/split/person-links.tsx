@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
+
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
 import { LinkQrButton, LinkQrSheet } from "@/components/common/link-qr-sheet";
@@ -23,6 +24,7 @@ import {
 } from "@/hooks/use-person-shares";
 import { useShares } from "@/hooks/use-shares";
 import { formatAmount, shortDate } from "@/lib/format";
+
 import { PersonLinkSheet } from "./person-link-sheet";
 import { copyPersonLink } from "./person-link-utils";
 

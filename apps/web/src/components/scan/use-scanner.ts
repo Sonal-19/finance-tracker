@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
 import { useActiveBooks, useBookScope } from "@/hooks/use-books";
 import { type ReceiptScan, scanReceipt } from "@/hooks/use-receipt-scan";
@@ -7,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import { fromAmount, toAmount, todayStr } from "@/lib/format";
 import { useScanStore } from "@/stores/scan-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
+
 import type { Crop, CropView } from "./crop-editor";
 import { revealTargets } from "./reveal-targets";
 import type { ScanForm } from "./review-card";

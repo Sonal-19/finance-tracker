@@ -1,4 +1,3 @@
-import { eq, inArray, or } from "drizzle-orm";
 import { type DB, db, type TX } from "$/db";
 import {
   chatRoomsTable,
@@ -8,6 +7,8 @@ import {
   type UserRole,
   usersTable,
 } from "$/db/schema";
+import { eq, inArray, or } from "drizzle-orm";
+
 import { accountService } from "./account-service";
 import { attachmentService } from "./attachment-service";
 import { bookService } from "./book-service";

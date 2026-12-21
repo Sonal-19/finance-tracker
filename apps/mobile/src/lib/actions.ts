@@ -1,4 +1,5 @@
 import { Alert } from "react-native";
+
 import { haptic } from "./haptics";
 
 /** Deletes are never one-tap: a swipe or menu only gets you here. */

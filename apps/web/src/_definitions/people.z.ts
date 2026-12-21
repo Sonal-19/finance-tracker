@@ -1,6 +1,8 @@
 import { z } from "zod";
+
 import type { GroupInput, PersonInput } from "@/hooks/use-splits";
 import { normalizeUsername, usernameProblem } from "@/lib/username";
+
 import { zNameInput } from "./form-fields.z";
 
 // Mirrors apps/api/src/lib/validations/people-validations.ts and

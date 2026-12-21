@@ -8,6 +8,7 @@ import {
   type TextStyle,
   View,
 } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useRipple } from "@/lib/press";

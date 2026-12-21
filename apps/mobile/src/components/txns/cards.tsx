@@ -1,6 +1,8 @@
+import { onColor, withAlpha } from "$/lib/utils/theme";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+
 import { Donut } from "@/components/native/donut";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { formatAmount } from "@/lib/format";
@@ -8,7 +10,6 @@ import { haptic } from "@/lib/haptics";
 import { EASE, easeLayout } from "@/lib/motion";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
-import { onColor, withAlpha } from "$/lib/utils/theme";
 
 /** A rounded module with a small-caps title, like the Weather app's. */
 export function Module(props: {

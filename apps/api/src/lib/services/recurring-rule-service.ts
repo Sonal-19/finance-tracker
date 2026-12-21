@@ -1,4 +1,3 @@
-import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { categoriesTable as C, recurringRulesTable as R } from "$/db/schema";
@@ -10,6 +9,8 @@ import type {
   SetRuleShares,
   UpdateRule,
 } from "$/lib/validations/recurring-validations";
+import { and, asc, eq, sql } from "drizzle-orm";
+
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";

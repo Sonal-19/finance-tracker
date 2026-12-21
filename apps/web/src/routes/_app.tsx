@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
+
 import { AppShell } from "@/components/app/app-shell";
 import { OwlLoader } from "@/components/common/states";
 import { useAuth } from "@/hooks/use-auth";

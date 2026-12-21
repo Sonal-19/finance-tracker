@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+
 import type { Crop } from "./crop-editor";
 import { loadCrop, type Original } from "./scan-animations";
 

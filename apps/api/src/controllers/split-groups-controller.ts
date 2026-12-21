@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { splitGroupService } from "$/lib/services/split-group-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -7,6 +6,7 @@ import {
   UpdateSplitGroupSchema,
 } from "$/lib/validations/split-group-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const splitGroupsController = new Elysia({
   name: "split_groups_controller",

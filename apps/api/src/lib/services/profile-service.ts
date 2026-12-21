@@ -1,4 +1,3 @@
-import { and, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { type SelectUser, userBlocksTable, usersTable } from "$/db/schema";
@@ -13,6 +12,8 @@ import type {
   UpdateProfile,
   UpdateUserConfig,
 } from "$/lib/validations/profile-validations";
+import { and, eq } from "drizzle-orm";
+
 import { authService } from "./auth-service";
 import { coreAuthService } from "./core-auth-service";
 import { publicUser } from "./session-service";

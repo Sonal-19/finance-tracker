@@ -1,7 +1,3 @@
-import { AlertTriangle, Check, CircleX } from "lucide-react";
-import { useState } from "react";
-import { Segmented } from "@/components/common/segmented";
-import { cn } from "@/lib/utils";
 import {
   contrast,
   MODE_LABEL,
@@ -12,9 +8,15 @@ import {
   type ThemeColors,
   type ThemeMode,
   type ThemeProblem,
-  type ThemeToken,
   themeProblems,
+  type ThemeToken,
 } from "$/lib/utils/theme";
+import { AlertTriangle, Check, CircleX } from "lucide-react";
+import { useState } from "react";
+
+import { Segmented } from "@/components/common/segmented";
+import { cn } from "@/lib/utils";
+
 import { ThemePreview } from "./theme-preview";
 import { TokenRow } from "./theme-token-row";
 

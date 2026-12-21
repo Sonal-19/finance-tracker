@@ -1,6 +1,7 @@
-import { t } from "elysia";
 import { bookStatuses, bookTotals } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tColor, tIcon, tNote } from "./_common";
 
 export const CreateBookSchema = t.Object({

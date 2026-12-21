@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import {

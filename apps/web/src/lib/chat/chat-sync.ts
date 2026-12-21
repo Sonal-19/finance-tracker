@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+
 import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
-import { ApiError, api, call } from "@/lib/api";
+import { api, ApiError, call } from "@/lib/api";
 import { CHAT_OUTBOX_KEY, idbStorage } from "@/lib/offline/idb";
 import { useAuthStore } from "@/stores/auth-store";
+
 import {
   addMessages,
   type ChatMessage,

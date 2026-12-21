@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
+
 import type { ActionButtonProps } from "./action-button";
 
 /** A tonal card button with a tinted icon (Material 3 feel). */

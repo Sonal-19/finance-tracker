@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { type SelectUser, usersTable } from "$/db/schema";
@@ -11,6 +10,8 @@ import type {
   Register,
   ResetPassword,
 } from "$/lib/validations/auth-validations";
+import { eq } from "drizzle-orm";
+
 import { coreAuthService } from "./core-auth-service";
 import { otpService } from "./otp-service";
 import { passkeyService } from "./passkey-service";

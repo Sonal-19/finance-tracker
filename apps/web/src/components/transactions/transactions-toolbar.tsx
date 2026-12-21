@@ -7,6 +7,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+
 import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { TxnFilters } from "@/hooks/use-transactions";
-import { MODE, MODES, type Mode } from "@/lib/txn-period";
+import { MODE, type Mode, MODES } from "@/lib/txn-period";
 
 /** Previous / next period, how much is shown at once, and back to today. */
 export function PeriodBar({

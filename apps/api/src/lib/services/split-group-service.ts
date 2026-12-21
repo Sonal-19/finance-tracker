@@ -1,10 +1,9 @@
-import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, clientColumns, p } from "$/db/prepared";
 import {
-  splitGroupsTable as G,
-  splitGroupMembersTable as GM,
   peopleTable,
+  splitGroupMembersTable as GM,
+  splitGroupsTable as G,
   splitsTable,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
@@ -13,6 +12,8 @@ import type {
   CreateSplitGroup,
   UpdateSplitGroup,
 } from "$/lib/validations/split-group-validations";
+import { and, desc, eq, sql } from "drizzle-orm";
+
 import { peopleService } from "./people-service";
 import { splitBalanceService } from "./split-balance-service";
 import { splitService } from "./split-service";

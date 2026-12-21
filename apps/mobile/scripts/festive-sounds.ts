@@ -29,6 +29,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { $ } from "bun";
 
 const SR = 32000;
@@ -1060,13 +1061,13 @@ for (const [id, make] of Object.entries(TRACKS)) {
   const web = join(WEB, `festive-${id.replace("_", "-")}.mp3`);
   // Encoders ring past the WAV's peaks on sharp hits (Holi's dhol, the New
   // Year bangs): trim any file whose true peak goes over −1 dBTP.
-  for (let trim = 0; ; ) {
+  for (let trim = 0; ;) {
     await $`ffmpeg -y -loglevel error -i ${w} -af volume=${trim}dB,lowpass=f=15000 -c:a aac -b:a 112k -movflags +faststart ${app}`;
     const over = (await peak(app)) + 1;
     if (over <= 0 || trim < -6) break;
     trim -= over + 0.2;
   }
-  for (let scale = 1; ; ) {
+  for (let scale = 1; ;) {
     await $`lame --quiet -b 128 --lowpass 15 --scale ${scale} ${w} ${web}`;
     const over = (await peak(web)) + 1;
     if (over <= 0 || scale < 0.5) break;

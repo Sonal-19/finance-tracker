@@ -2,6 +2,7 @@ import { ExtensionStorage } from "@bacons/apple-targets";
 import { type Href, router } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
 import { AppState, Platform } from "react-native";
+
 import {
   type ActivityState,
   FtLiveActivity,

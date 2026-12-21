@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+
 import { queryPersister } from "@/lib/offline/idb";
 
 const DAY = 24 * 60 * 60_000;

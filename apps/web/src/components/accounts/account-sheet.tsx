@@ -1,5 +1,7 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
 import { useState } from "react";
+
 import {
   type AccountFormValues,
   toAccountPayload,
@@ -14,7 +16,6 @@ import { type AccountInput, useSaveAccount } from "@/hooks/use-accounts";
 import { ACCOUNT_TYPES } from "@/lib/accounts";
 import { fromAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 export type EditableAccount = AccountInput & { id?: number };
 

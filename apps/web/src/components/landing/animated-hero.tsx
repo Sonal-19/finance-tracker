@@ -7,7 +7,9 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+
 import { StoreBadges } from "@/components/common/store-badges";
+
 import { FIRST_HERO, landingImage } from "./landing-image";
 
 interface AnimatedHeroProps {

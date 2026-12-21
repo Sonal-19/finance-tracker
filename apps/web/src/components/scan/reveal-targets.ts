@@ -1,5 +1,7 @@
 import type { RefObject } from "react";
+
 import type { ReceiptScan } from "@/hooks/use-receipt-scan";
+
 import type { FxTarget } from "./scan-fx";
 
 /** The form fields the scanner fills, as reveal targets. */

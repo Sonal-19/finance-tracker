@@ -1,4 +1,6 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
+
 import {
   isClaimReady,
   type PaymentClaimValues,
@@ -15,7 +17,6 @@ import { SubmitButton } from "@/components/forms/form-parts";
 import { Button } from "@/components/ui/button";
 import { useReportSettlement } from "@/hooks/use-person-shares";
 import { useReportPayment } from "@/hooks/use-shares";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 /*
  * The "I've paid" forms of the public pages. Lazy (see claim-card.tsx), so

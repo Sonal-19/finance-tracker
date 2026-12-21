@@ -1,5 +1,6 @@
-import { t } from "elysia";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tColor, tDate, tIcon, tNote } from "./_common";
 
 export const CreateEventSchema = t.Object({

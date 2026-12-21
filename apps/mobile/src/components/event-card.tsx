@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+
 import { EntityIcon, Meter } from "@/components/ui";
 import { useActiveEvent, useSetEventActive } from "@/lib/events";
 import { formatAmount } from "@/lib/format";

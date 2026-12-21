@@ -1,12 +1,3 @@
-import { useId, useMemo } from "react";
-import Svg, {
-  Defs,
-  G,
-  LinearGradient,
-  Path,
-  Rect,
-  Stop,
-} from "react-native-svg";
 import {
   OWL_BEAK,
   OWL_CLASSIC,
@@ -20,6 +11,16 @@ import {
 } from "$/lib/utils/owl-mark";
 import { DEFAULT_QR_STYLE, type QrStyle } from "$/lib/utils/share";
 import { QR_COLORS } from "$/lib/utils/theme";
+import { useId, useMemo } from "react";
+import Svg, {
+  Defs,
+  G,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from "react-native-svg";
+
 import { FtQr } from "../../../modules/ft-native";
 
 const FINDER = 7;

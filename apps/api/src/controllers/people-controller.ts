@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { peopleService } from "$/lib/services/people-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -8,6 +7,7 @@ import {
   UpdatePersonSchema,
 } from "$/lib/validations/people-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const peopleController = new Elysia({
   name: "people_controller",

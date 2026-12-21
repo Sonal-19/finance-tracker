@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { pgEnum, snakeCase, unique, uniqueIndex } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 
 /** Where money lives. Payment method (UPI, card…) is *how* it was paid. */

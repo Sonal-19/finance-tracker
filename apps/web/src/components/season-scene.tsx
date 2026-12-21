@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+
 import { usePublicConfig } from "@/hooks/use-passkeys";
+
 import {
   playChristmasScene,
   stopChristmasScene,

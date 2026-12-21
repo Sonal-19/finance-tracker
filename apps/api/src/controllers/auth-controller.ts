@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { authService } from "$/lib/services/auth-service";
 import { clientIp } from "$/lib/services/rate-limit-service";
 import { publicUser, signIn } from "$/lib/services/session-service";
@@ -13,6 +12,7 @@ import {
   UsernameQuerySchema,
 } from "$/lib/validations/auth-validations";
 import { authProcessor } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const authController = new Elysia({
   name: "auth_controller",

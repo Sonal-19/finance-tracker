@@ -1,4 +1,5 @@
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+
 import { invalidate, qk } from "@/lib/query-keys";
 
 /** What a ledger change (category, recurring entry…) can move. */

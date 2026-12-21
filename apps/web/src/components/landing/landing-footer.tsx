@@ -1,5 +1,6 @@
 import { ArrowRight, Zap } from "lucide-react";
 import { motion } from "motion/react";
+
 import { Logo } from "@/components/common/logo";
 import type { AuthMode } from "@/components/landing/auth-card";
 import { type Theme, useThemeStore } from "@/stores/theme-store";

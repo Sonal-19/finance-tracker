@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { HintBubble } from "@/components/hint-bubble";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";

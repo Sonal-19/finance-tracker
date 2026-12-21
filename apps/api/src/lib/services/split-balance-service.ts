@@ -1,13 +1,13 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { p, variants } from "$/db/prepared";
 import {
   peopleTable as P,
-  splitsTable as S,
-  splitSharesTable as SS,
   settlementsTable as ST,
+  splitSharesTable as SS,
+  splitsTable as S,
 } from "$/db/schema";
 import { amountOf } from "$/lib/utils/money";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 export type Balance = {
   owedToMe: number;

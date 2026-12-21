@@ -1,6 +1,7 @@
-import { t } from "elysia";
 import { adminPermissions, userRoles, userStatuses } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tEmail, tPassword, tUsername } from "./auth-validations";
 
 export const AdminIdParams = t.Object({ id: t.Numeric({ minimum: 1 }) });

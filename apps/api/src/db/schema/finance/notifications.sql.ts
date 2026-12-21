@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { recurringRulesTable } from "./recurring.sql";
 import { remindersTable } from "./reminders.sql";

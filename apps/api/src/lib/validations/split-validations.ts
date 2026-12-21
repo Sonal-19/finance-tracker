@@ -1,7 +1,8 @@
-import { t } from "elysia";
 import { ownShareModes, sharedSplitDecisions, splitMethods } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
 import { tClientId, tSyncMeta } from "$/lib/utils/sync";
+import { t } from "elysia";
+
 import { tAmount, tDate, tNote } from "./_common";
 
 const nullableId = t.Optional(t.Nullable(t.Integer({ minimum: 1 })));

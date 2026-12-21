@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+
 import { NativeSwitch } from "@/components/native/switch";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import {

@@ -1,6 +1,7 @@
-import { t } from "elysia";
 import { txnTypes } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tColor, tIcon, tId } from "./_common";
 
 const name = t.String({ minLength: 1, maxLength: 40 });

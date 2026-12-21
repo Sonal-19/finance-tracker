@@ -1,8 +1,10 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+
 import type { Transfer } from "@/hooks/use-accounts";
 import type { Split } from "@/hooks/use-splits";
 import type { Txn, TxnSummary } from "@/hooks/use-transactions";
 import { qk } from "@/lib/query-keys";
+
 import { buildSplit, buildTransfer, buildTxn } from "./optimistic-build";
 import {
   type Filters,
@@ -10,9 +12,9 @@ import {
   patchBalancesQuery,
   patchPage,
   patchSummary,
-  type TxnPage,
   transferBalanceDeltas,
   txnBalanceDeltas,
+  type TxnPage,
 } from "./optimistic-patch";
 import type { Op } from "./outbox";
 

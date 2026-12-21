@@ -1,5 +1,5 @@
-import Elysia, { type ValidationError } from "elysia";
 import { fail } from "$/lib/utils";
+import Elysia, { type ValidationError } from "elysia";
 
 /** Expected failure: becomes `status(code, fail(message, data))`. */
 export class AppError extends Error {

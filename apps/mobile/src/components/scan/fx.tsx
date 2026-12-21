@@ -15,8 +15,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { gradient } from "@/lib/gradient";
 import { useLatest } from "@/lib/use-latest";
+
 import { GLOW, type Rect } from "./geometry";
 
 /** A turning rainbow rim around the photo while it's being read. */

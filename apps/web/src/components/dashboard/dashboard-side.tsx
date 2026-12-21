@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Users } from "lucide-react";
+
 import { SectionCard } from "@/components/app/section-card";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { Progress } from "@/components/common/progress";

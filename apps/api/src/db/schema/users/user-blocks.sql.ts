@@ -1,4 +1,5 @@
 import { index, primaryKey, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 /** `userId` won't let `blockedUserId` tag them on splits. */

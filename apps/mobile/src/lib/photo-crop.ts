@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+
 import { FtReceipts } from "../../modules/ft-native";
 import type { Attachment, AttachOwner } from "./attachments";
 

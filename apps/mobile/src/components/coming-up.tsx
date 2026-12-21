@@ -1,6 +1,8 @@
+import { onColor } from "$/lib/utils/theme";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { formatSignedAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -15,7 +17,6 @@ import {
 } from "@/lib/reminders";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
-import { onColor } from "$/lib/utils/theme";
 
 /** Re-renders once a minute so "in 5 min" counts down and items come and
  * go on their own. */

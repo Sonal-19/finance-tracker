@@ -1,10 +1,11 @@
+import { onColor } from "$/lib/utils/theme";
 import type { ViewStyle } from "react-native";
 import { Keyboard, StyleSheet } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
+
 import { NativeButton } from "@/components/native/button";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
-import { onColor } from "$/lib/utils/theme";
 
 /**
  * Rides on top of the keyboard so Save is always in reach (`keyboard.ts`

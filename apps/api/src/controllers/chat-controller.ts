@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { chatHub } from "$/lib/services/chat-hub";
 import {
   announceOnline,
@@ -21,6 +20,7 @@ import {
   SendMessageSchema,
 } from "$/lib/validations/chat-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const chatController = new Elysia({
   name: "chat_controller",

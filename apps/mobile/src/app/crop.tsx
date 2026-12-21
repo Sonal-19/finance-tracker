@@ -1,3 +1,4 @@
+import type { Quad } from "$/lib/utils/crop";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { CropEditor } from "@/components/scan/crop-editor";
 import { CropPlayer } from "@/components/scan/crop-fx";
 import { fit, type Rect } from "@/components/scan/geometry";
@@ -26,7 +28,7 @@ import { haptic } from "@/lib/haptics";
 import { cropRequest, settleCrop } from "@/lib/photo-crop";
 import { cropReceipt, detectPaper, forgetReceiptImage } from "@/lib/receipt";
 import type { CropJob } from "@/lib/scan-store";
-import type { Quad } from "$/lib/utils/crop";
+
 import type { ReceiptImage } from "../../modules/ft-native";
 
 const corners = (r: Rect): CropJob["to"] => [

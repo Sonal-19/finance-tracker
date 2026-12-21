@@ -1,4 +1,3 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, p } from "$/db/prepared";
 import {
@@ -11,8 +10,10 @@ import type {
   ListAttachmentsQuery,
   UploadAttachment,
 } from "$/lib/validations/attachment-validations";
-import { roomQuery } from "./chat/queries";
+import { and, eq, isNull, sql } from "drizzle-orm";
+
 import { roomMembers } from "./chat-service";
+import { roomQuery } from "./chat/queries";
 import { storageService } from "./storage-service";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -78,7 +79,7 @@ function cleanFileName(name: string, type: AttachmentType) {
   const base =
     name
       .replace(/\.[a-z0-9]{1,5}$/i, "")
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
+      // eslint-disable-next-line no-control-regex -- stripping them is the point
       .replace(/[\x00-\x1f\x7f/\\]/g, "")
       .trim()
       .slice(0, 80) || "attachment";

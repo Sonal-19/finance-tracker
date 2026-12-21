@@ -1,4 +1,3 @@
-import { t } from "elysia";
 import {
   CHAT_PRIVACY,
   DASHBOARD_ACCOUNTS,
@@ -15,6 +14,7 @@ import {
   SHARE_VISIBILITY,
 } from "$/lib/utils/share";
 import { DARK_STYLES, GLASS_STYLES, THEME_CHOICES } from "$/lib/utils/theme";
+import { t } from "elysia";
 
 export const UpdateProfileSchema = t.Object({
   username: t.Optional(t.String({ pattern: USERNAME_PATTERN })),

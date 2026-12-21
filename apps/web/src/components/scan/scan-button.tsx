@@ -1,5 +1,6 @@
 import { Camera, ScanLine } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
+
 import { useScanAvailable } from "@/hooks/use-receipt-scan";
 import { cn } from "@/lib/utils";
 import { useScanStore } from "@/stores/scan-store";

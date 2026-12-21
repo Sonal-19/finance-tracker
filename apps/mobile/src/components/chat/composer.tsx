@@ -8,10 +8,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { ChatAttachButton } from "@/components/chat/attach-button";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
-import { type AttachSource, attachFrom } from "@/lib/attachments";
+import { attachFrom, type AttachSource } from "@/lib/attachments";
 import { stopTyping, typingInput } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
 import { queueChat, queueChatFile } from "@/lib/outbox";

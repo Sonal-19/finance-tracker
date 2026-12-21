@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
@@ -8,8 +9,8 @@ import { haptic } from "@/lib/haptics";
 import { handBack, idOf } from "@/lib/pick-return";
 import { rippleClip, useRipple } from "@/lib/press";
 import {
-  RELATIONS,
   type Relation,
+  RELATIONS,
   usePeople,
   useSavePerson,
   useTagPerson,

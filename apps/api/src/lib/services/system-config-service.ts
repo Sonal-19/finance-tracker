@@ -7,7 +7,7 @@ import {
 } from "$/db/schema";
 import { IS_PROD } from "$/env";
 import { AppError } from "$/lib/errors";
-import { applyPatch, type DeepPartial, deepMerge } from "$/lib/utils/config";
+import { applyPatch, deepMerge, type DeepPartial } from "$/lib/utils/config";
 import {
   cleanShortcuts,
   resolveShortcuts,
@@ -19,6 +19,7 @@ import {
   themeErrors,
 } from "$/lib/utils/theme";
 import type { UpdateSystemConfig } from "$/lib/validations/system-config-validations";
+
 import { mailService } from "./mail-service";
 
 export type SystemConfigPatch = DeepPartial<SystemConfig>;

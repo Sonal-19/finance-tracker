@@ -1,6 +1,8 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
 import { History, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+
 import { inputToAmount } from "@/_definitions/form-fields.z";
 import {
   blankSplit,
@@ -29,7 +31,7 @@ import {
 import { fromAmount, ymd } from "@/lib/format";
 import { getDraft, useDraftStore } from "@/stores/draft-store";
 import type { SplitPrefill } from "@/stores/split-sheet-store";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+
 import {
   SplitGroupPicker,
   SplitPaidBy,

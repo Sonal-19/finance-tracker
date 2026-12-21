@@ -10,8 +10,8 @@
 //    paper can't be told from the background.
 
 import {
-  type CropWord,
   contains,
+  type CropWord,
   isConvex,
   type Pt,
   type Quad,
@@ -188,7 +188,7 @@ export function autoQuad(
   words: CropWord[],
 ): { quad: Quad; from: "paper" | "text" } | null {
   const text = textQuad(words, width, height);
-  let paper: Quad | null = null;
+  let paper: Quad | null;
   try {
     paper = paperQuad(img, width, height);
   } catch {

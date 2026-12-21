@@ -1,4 +1,6 @@
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 import { useEffect, useMemo, useState } from "react";
+
 import type { Bar } from "@/components/txns/period-chart";
 import { useBookScope } from "@/lib/book-scope";
 import { formatAmount } from "@/lib/format";
@@ -8,8 +10,8 @@ import {
   barKeys,
   dayLabel,
   dayOfMonth,
-  dayShort,
   daysBetween,
+  dayShort,
   type Mode,
   monthShort,
   offsetOf,
@@ -26,7 +28,6 @@ import {
   useTxnList,
   useTxnSummary,
 } from "@/lib/queries";
-import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const MODES: { value: Mode; label: string }[] = [
   { value: "day", label: "D" },

@@ -1,4 +1,5 @@
 import { Moon, Sun } from "lucide-react";
+
 import { Logo } from "@/components/common/logo";
 import type { AuthMode } from "@/components/landing/auth-card";
 import { Button } from "@/components/ui/button";

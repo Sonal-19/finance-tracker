@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+
 import { personShareUrl } from "@/hooks/use-person-shares";
 
 export async function copyPersonLink(token: string) {

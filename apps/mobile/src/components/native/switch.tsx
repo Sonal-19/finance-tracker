@@ -1,6 +1,7 @@
 import { Host, Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden, tint } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
+
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 

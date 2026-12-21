@@ -1,9 +1,9 @@
-import Elysia from "elysia";
 import { lacks } from "$/lib/services/admin-access-service";
 import { systemConfigService } from "$/lib/services/system-config-service";
 import { fail, ok } from "$/lib/utils";
 import { UpdateSystemConfigSchema } from "$/lib/validations/system-config-validations";
 import { protectedAdmin } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const systemConfigController = new Elysia({
   name: "system_config_controller",

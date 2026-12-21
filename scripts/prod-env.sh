@@ -1,6 +1,7 @@
 # Sourced by the deploy-* scripts: where prod lives and how to reach its database.
 # Prod is hishivam (Tailscale SSH, tailnet bombay-beaufort). Layout:
-#   /opt/spentowl/releases/<UTC ts>/server.js, /opt/spentowl/current → live API release
+#   /opt/spentowl/releases/<UTC ts>/spentowl-api, /opt/spentowl/current → live API release
+#     (a standalone `bun build --compile --trim` executable; the server needs no Bun)
 #   /var/www/spentowl.com/releases/<UTC ts>/, /var/www/spentowl.com/current → live web release
 #   /etc/spentowl/env (root, 600): the API's env, read by systemd (EnvironmentFile)
 #   systemd unit spentowl-api (deploy/spentowl-api.service), user spentowl, port 4300 on localhost
@@ -9,6 +10,8 @@
 REMOTE="${REMOTE:-root@hishivam}"
 SERVICE="spentowl-api"
 APP_DIR="/opt/spentowl"
+BINARY="spentowl-api"
+BUILD_TARGET="bun-linux-x64" # hishivam: x86_64 with AVX2
 WEB_DIR="/var/www/spentowl.com"
 ENV_FILE="/etc/spentowl/env"
 DB_NAME="spentowl"

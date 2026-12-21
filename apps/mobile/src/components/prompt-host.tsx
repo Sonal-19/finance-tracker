@@ -1,3 +1,4 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -8,11 +9,11 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { PasswordInput } from "@/components/password-input";
 import { useRipple } from "@/lib/press";
 import { usePrompt } from "@/lib/prompt";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * Android's text prompt (`lib/prompt.ts`): a Material 3 dialog with one

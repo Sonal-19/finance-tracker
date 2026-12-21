@@ -1,9 +1,10 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { StyleSheet, Text, View } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import type { ShownMessage } from "@/lib/chat";
 import { formatAmount, formatDay } from "@/lib/format";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /** A bill card: what it was, who paid, and what it means for you. */
 export function SplitCard({ m }: { m: ShownMessage }) {

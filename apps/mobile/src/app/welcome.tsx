@@ -17,6 +17,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { type SFSymbol, SymbolView } from "@/components/symbol";
 import { gradient } from "@/lib/gradient";

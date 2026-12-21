@@ -1,6 +1,7 @@
 import type { AiPatch, Scan } from "@/lib/receipt";
 import type { FieldKey } from "@/lib/scan-store";
 import { fromYmd } from "@/lib/ymd";
+
 import type { ReceiptImage } from "../../../modules/ft-native";
 
 /** The assistant glow, same as the web's scan-fx. Decorative only (never

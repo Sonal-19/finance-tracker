@@ -1,5 +1,6 @@
 import type { ComponentRef, RefObject } from "react";
 import { findNodeHandle, type View } from "react-native";
+
 import { FtSnapshot } from "../../modules/ft-native";
 
 /** The view as a JPEG in the cache (its file URI). The share cards have no transparency, so JPEG is ~5× smaller than PNG. */

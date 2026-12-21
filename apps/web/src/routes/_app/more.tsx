@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, LogOut } from "lucide-react";
+
 import { navFor } from "@/components/app/nav-items";
 import { Avatar, useSignOut } from "@/components/app/user-menu";
 import { useAuth } from "@/hooks/use-auth";

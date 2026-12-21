@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
+
 import { Segmented } from "@/components/native/segmented";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
@@ -18,6 +19,7 @@ import { rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { balanceText, usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
+
 import { FtReceipts } from "../../modules/ft-native";
 
 /**

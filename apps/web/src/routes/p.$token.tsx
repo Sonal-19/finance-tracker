@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import { CircleCheck, Download, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { EmptyState } from "@/components/common/states";
 import { ReportSettlement } from "@/components/link-page/claim-card";

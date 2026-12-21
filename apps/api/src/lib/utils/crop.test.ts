@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { type CropWord, textQuad } from "./crop";
 
 /** Word boxes [l, t, r, b] (0–1) laid out like a payment app's receipt

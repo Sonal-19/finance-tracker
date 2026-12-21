@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
+
 import { SectionCard } from "@/components/app/section-card";
 import { confirm } from "@/components/common/confirm-dialog";
 import { LinkQrButton, LinkQrSheet } from "@/components/common/link-qr-sheet";

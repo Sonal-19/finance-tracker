@@ -1,13 +1,11 @@
-import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { db } from "$/db";
 import { p, variants } from "$/db/prepared";
 import {
-  type AdminActionType,
-  type AdminPermission,
   accountsTable,
   adminActionsTable,
+  type AdminActionType,
   adminGrantsTable,
+  type AdminPermission,
   attachmentsTable,
   authsTable,
   booksTable,
@@ -18,13 +16,13 @@ import {
   splitsTable,
   transactionsTable,
   type UserRole,
-  type UserStatus,
   usersTable,
+  type UserStatus,
 } from "$/db/schema";
 import { APP_TZ } from "$/env";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import { normalizeEmail } from "$/lib/utils";
-import { type DeviceKind, describeDevice } from "$/lib/utils/device";
+import { describeDevice, type DeviceKind } from "$/lib/utils/device";
 import { addDays, today } from "$/lib/utils/period";
 import type {
   AdminPermissionList,
@@ -33,6 +31,9 @@ import type {
   ListSessionsQuery,
   ListUsersQuery,
 } from "$/lib/validations/admin-validations";
+import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+
 import {
   adminPermissionsOf,
   isMaster,

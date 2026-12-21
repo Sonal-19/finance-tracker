@@ -1,13 +1,12 @@
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, p, param, variants } from "$/db/prepared";
 import {
-  settlementClaimsTable as C,
   categoriesTable,
-  personSharesTable as P,
   peopleTable,
+  personSharesTable as P,
   type SelectPersonShare,
   type SelectSettlementClaim,
+  settlementClaimsTable as C,
   settlementsTable,
   splitGroupsTable,
   splitSharesTable,
@@ -22,19 +21,21 @@ import type {
   PersonShareBody,
   SettlementClaim,
 } from "$/lib/validations/person-share-validations";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+
 import { peopleService } from "./people-service";
 import { rateLimitService } from "./rate-limit-service";
 import { deliver } from "./reminder-service";
 import {
-  type CookieReader,
   checkSharePassword,
   claimAttempt,
+  type CookieReader,
   insertWithToken,
   isExpired,
   isUnlocked,
   LINK_NOT_FOUND,
-  LOCKED,
   linkValues,
+  LOCKED,
   lookupFrom,
   newShareSecret,
   safeFileName,

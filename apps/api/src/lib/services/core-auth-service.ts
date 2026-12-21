@@ -1,4 +1,3 @@
-import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { db } from "$/db";
 import {
   authsTable,
@@ -7,6 +6,7 @@ import {
 } from "$/db/schema";
 import { SESSION_DAYS } from "$/env";
 import { type AppInfo, describeDevice } from "$/lib/utils/device";
+import { and, eq, gt, inArray, lte } from "drizzle-orm";
 
 /** A browser's push subscription belongs to the session it was made in:
  * when that session ends, the browser stops getting the account's

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+
 import { ClaimList, LinkList } from "@/components/link-list";
 import { Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";

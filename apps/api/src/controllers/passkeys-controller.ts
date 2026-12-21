@@ -1,9 +1,9 @@
-import Elysia from "elysia";
 import { passkeyService } from "$/lib/services/passkey-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
 import { RegisterPasskeySchema } from "$/lib/validations/passkey-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 /** Self-service passkey management for the logged-in user. Login with a
  * passkey is public and lives in auth-controller. */

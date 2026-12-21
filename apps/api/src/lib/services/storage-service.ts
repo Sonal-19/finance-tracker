@@ -1,6 +1,6 @@
 import { mkdir, unlink } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
-import { S3Client } from "bun";
+
 import {
   LOCAL_STORAGE_DIR,
   S3_ACCESS_KEY_ID,
@@ -10,6 +10,7 @@ import {
   S3_REGION,
   S3_SECRET_ACCESS_KEY,
 } from "$/env";
+import { S3Client } from "bun";
 
 const SAFE_KEY = /^[a-zA-Z0-9][a-zA-Z0-9/_\-.]*$/;
 

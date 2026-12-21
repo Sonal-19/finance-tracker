@@ -1,6 +1,6 @@
-import { t } from "elysia";
 import { apnsEnvironments, pushProviders } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
 
 export const BrowserSubscriptionSchema = t.Object({
   endpoint: t.String({ format: "uri", maxLength: 2048 }),

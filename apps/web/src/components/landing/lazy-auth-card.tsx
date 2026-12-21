@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+
 import type { AuthMode } from "@/components/landing/auth-card";
 
 const loadAuthCard = () => import("@/components/landing/auth-card");

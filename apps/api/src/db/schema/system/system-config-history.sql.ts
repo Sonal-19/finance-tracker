@@ -1,4 +1,5 @@
 import { snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import type { SystemConfig } from "./system-config.sql";
 

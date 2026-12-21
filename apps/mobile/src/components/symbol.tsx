@@ -1,4 +1,5 @@
 import { SymbolView as Base, type SymbolViewProps } from "expo-symbols";
+
 import { mdFor } from "@/lib/md-symbols";
 
 export type { SFSymbol, SymbolViewProps } from "expo-symbols";

@@ -1,12 +1,10 @@
-import { and, desc, eq, notInArray, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import { db, type Executor, type TX } from "$/db";
 import { anyOf, p } from "$/db/prepared";
 import {
   categoriesTable as C,
-  sharedSplitPrefsTable as PREFS,
   peopleTable,
   sharedCategoryRulesTable as RULES,
+  sharedSplitPrefsTable as PREFS,
   splitDisputesTable,
   splitSharesTable,
   splitsTable,
@@ -17,6 +15,9 @@ import {
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import type { SplitDecision } from "$/lib/validations/split-validations";
+import { and, desc, eq, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
@@ -31,10 +32,7 @@ export const SHARED_CATEGORY = {
  * split, a `remembered` rule, the `same_name` as the owner's, or
  * `unmatched` (it falls back to "Shared expenses" and the web asks). */
 export type SharedCategoryMatch =
-  | "picked"
-  | "remembered"
-  | "same_name"
-  | "unmatched";
+  "picked" | "remembered" | "same_name" | "unmatched";
 
 type SplitRef = {
   id: number;

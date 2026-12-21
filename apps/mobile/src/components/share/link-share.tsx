@@ -1,3 +1,5 @@
+import type { QrStyle, ShareTemplate } from "$/lib/utils/share";
+import { upiLink } from "$/lib/utils/upi";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
@@ -8,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
@@ -23,8 +26,7 @@ import {
   useThemeMode,
   useThemeStore,
 } from "@/lib/theme";
-import type { QrStyle, ShareTemplate } from "$/lib/utils/share";
-import { upiLink } from "$/lib/utils/upi";
+
 import { QrCard } from "./qr-card";
 import { sendShare } from "./send";
 import { QR_STYLE_OPTIONS, TEMPLATE_OPTIONS } from "./share-options";

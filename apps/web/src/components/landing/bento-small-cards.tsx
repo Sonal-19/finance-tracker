@@ -7,7 +7,8 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { PERIOD_DATA, type Period } from "./bento-data";
+
+import { type Period, PERIOD_DATA } from "./bento-data";
 
 export function TripSplitCard({
   isSettled,

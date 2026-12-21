@@ -1,15 +1,16 @@
-import type {
-  AuthenticationJSON,
-  RegistrationJSON,
-} from "@passwordless-id/webauthn";
-import { server } from "@passwordless-id/webauthn";
-import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { passkeysTable } from "$/db/schema";
 import { ANDROID_ORIGINS, RP_ALLOWED_ORIGINS, RP_ID } from "$/env";
 import { AppError } from "$/lib/errors";
 import type { RegisterPasskey } from "$/lib/validations/passkey-validations";
+import type {
+  AuthenticationJSON,
+  RegistrationJSON,
+} from "@passwordless-id/webauthn";
+import { server } from "@passwordless-id/webauthn";
+import { and, count, desc, eq } from "drizzle-orm";
+
 import { systemConfigService } from "./system-config-service";
 
 type ChallengeEntry = {

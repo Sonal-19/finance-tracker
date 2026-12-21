@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, UserPlus } from "lucide-react";
 import { useState } from "react";
+
 import {
   ago,
   count,
@@ -23,7 +24,7 @@ import {
   Spinner,
 } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
-import { type UserFilter, useAdminCan, useAdminUsers } from "@/hooks/use-admin";
+import { useAdminCan, useAdminUsers, type UserFilter } from "@/hooks/use-admin";
 import { formatDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_admin/admin/users/")({

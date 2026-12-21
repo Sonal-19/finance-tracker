@@ -5,7 +5,6 @@ import ReactDOM from "react-dom/client";
 import * as TanStackQueryProvider from "./integrations/tanstack-query/root-provider.tsx";
 import { startSync } from "./lib/offline/sync";
 import { listenForInstall } from "./lib/pwa";
-
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
 

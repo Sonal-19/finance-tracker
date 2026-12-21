@@ -3,8 +3,10 @@
 
 import { Sparkles, X } from "lucide-react";
 import { lazy, Suspense } from "react";
+
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
 import { ReviewCard } from "./review-card";
 import { prefersReducedMotion } from "./scan-fx";
 import { pickImage } from "./scan-image";

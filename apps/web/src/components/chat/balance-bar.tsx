@@ -1,8 +1,10 @@
+import { upiLink } from "$/lib/utils/upi";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Copy, HandCoins, Smartphone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { toast } from "sonner";
+
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import type { RoomBalance } from "@/lib/chat/chat-api";
 import { formatAmount, fromAmount, toAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { upiLink } from "$/lib/utils/upi";
 
 const settled = (n: number) => Math.abs(n) < 1;
 

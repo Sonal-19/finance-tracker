@@ -1,8 +1,10 @@
+import type { Quad } from "$/lib/utils/crop";
 import { create } from "zustand";
+
 import { fromAmount } from "@/lib/format";
 import type { AiPatch, Scan, Word } from "@/lib/receipt";
 import { toYmd } from "@/lib/ymd";
-import type { Quad } from "$/lib/utils/crop";
+
 import type { ReceiptImage } from "../../modules/ft-native";
 
 export type ScanPhase =

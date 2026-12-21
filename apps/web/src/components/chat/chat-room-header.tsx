@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, WifiOff } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PersonAvatar } from "@/components/split/split-common";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/chat/chat-api";
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
 import { OnlineDot, presenceLabel } from "./presence";
 import { TypingLine, useTypers } from "./typing";
 

@@ -1,8 +1,3 @@
-import { RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import {
   contrast,
   normalizeHex,
@@ -10,6 +5,12 @@ import {
   type ThemeProblem,
   type ThemeToken,
 } from "$/lib/utils/theme";
+import { RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 /** The number shown beside a colour: its contrast where it's used. */
 function measure(token: ThemeToken, p: Palette) {

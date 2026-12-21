@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { chatMessagesTable } from "./chat-messages.sql";
 import { recurringRulesTable } from "./recurring.sql";

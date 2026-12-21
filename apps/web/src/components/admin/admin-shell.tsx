@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type * as React from "react";
+
 import { Avatar, UserMenu, useSignOut } from "@/components/app/user-menu";
 import { Logo } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";

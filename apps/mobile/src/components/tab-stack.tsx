@@ -1,5 +1,6 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack } from "expo-router";
+
 import { IOS } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 

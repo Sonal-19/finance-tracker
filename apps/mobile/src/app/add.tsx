@@ -1,3 +1,4 @@
+import { onColor } from "$/lib/utils/theme";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useMemo } from "react";
@@ -9,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { openScan } from "@/components/account-needed";
 import { AddAttachments } from "@/components/add/add-attachments";
 import { DetailsCard } from "@/components/add/details-card";
@@ -38,7 +40,6 @@ import { useIsGuest } from "@/lib/session";
 import { useSheetFit } from "@/lib/sheet-fit";
 import { playSaved } from "@/lib/sounds";
 import { useColors } from "@/lib/theme";
-import { onColor } from "$/lib/utils/theme";
 
 /**
  * Add / edit / duplicate a transaction. Opened as a sheet from the app, and

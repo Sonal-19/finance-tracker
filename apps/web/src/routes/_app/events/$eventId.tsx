@@ -1,7 +1,9 @@
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+
 import { SectionCard } from "@/components/app/section-card";
 import { CategoryDonut } from "@/components/charts/category-donut";
 import { ChartTooltip, EXPENSE_COLOR } from "@/components/charts/chart-tooltip";
@@ -21,7 +23,6 @@ import { dateRangeLabel } from "@/lib/accounts";
 import { dayLabel, formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
-import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/events/$eventId")({
   component: EventPage,

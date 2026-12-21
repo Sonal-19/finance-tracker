@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
+
 import { LinkFrame } from "@/components/link-page/common";
 import { SharedWithPerson } from "@/components/link-page/person";
 import { usePublicPerson, useUnlockPerson } from "@/lib/public-links";

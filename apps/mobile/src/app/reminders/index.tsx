@@ -1,5 +1,6 @@
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { AccountNeeded } from "@/components/account-needed";
 import { EmptyAction } from "@/components/empty-action";
 import { Footnote } from "@/components/form-rows";
@@ -15,12 +16,12 @@ import { useRipple } from "@/lib/press";
 import {
   COMING_UP_CHOICES,
   comingUpLabel,
-  REPEATS,
   type Reminder,
+  REPEATS,
   useComingUpDays,
   useDeleteReminder,
-  useReminderStatus,
   useReminders,
+  useReminderStatus,
   useUpcomingReminders,
   whenLabel,
 } from "@/lib/reminders";

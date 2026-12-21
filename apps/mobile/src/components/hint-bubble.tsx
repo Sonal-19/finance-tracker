@@ -1,5 +1,6 @@
 import { StyleSheet, Text } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
+
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
 

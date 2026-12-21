@@ -2,6 +2,7 @@ import { CategoryIcon } from "@/components/common/category-icon";
 import { CollapsibleGrid } from "@/components/common/collapsible-grid";
 import type { Category } from "@/hooks/use-categories";
 import { cn } from "@/lib/utils";
+
 import { useFieldContext } from "./form-context";
 
 /** A visible (or screen-reader-only) group caption, styled like a Label. */

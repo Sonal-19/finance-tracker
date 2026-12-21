@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { transactionService } from "$/lib/services/transaction-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -10,6 +9,7 @@ import {
   UpdateTxnSchema,
 } from "$/lib/validations/transaction-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const transactionsController = new Elysia({
   name: "transactions_controller",

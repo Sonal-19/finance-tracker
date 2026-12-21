@@ -1,4 +1,3 @@
-import { and, eq, gte, isNull } from "drizzle-orm";
 import { db } from "$/db";
 import {
   attachmentsTable,
@@ -10,6 +9,7 @@ import {
   acceptedShares,
   postSharedOccurrence,
 } from "$/lib/services/recurring-service";
+import { and, eq, gte, isNull } from "drizzle-orm";
 
 // Usage: bun run --cwd apps/api db:split-shared-recurring [--apply]
 // Before shared expense rules posted as splits, each occurrence was booked

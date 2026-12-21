@@ -1,4 +1,6 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { useSelector } from "@tanstack/react-form";
+
 import {
   BAD_RANGE,
   type EventFormValues,
@@ -16,7 +18,6 @@ import { type EventInput, useSaveEvent } from "@/hooks/use-accounts";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { EVENT_ICONS } from "@/lib/accounts";
 import { fromAmount, todayStr } from "@/lib/format";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 
 export type EditableEvent = EventInput & { id?: number };
 

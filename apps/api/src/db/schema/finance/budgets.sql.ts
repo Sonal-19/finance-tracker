@@ -1,4 +1,5 @@
 import { snakeCase, unique } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 import { categoriesTable } from "./categories.sql";
 

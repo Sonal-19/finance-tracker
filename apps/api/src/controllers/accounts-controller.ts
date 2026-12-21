@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { accountService } from "$/lib/services/account-service";
 import { transferService } from "$/lib/services/transfer-service";
 import { ok } from "$/lib/utils";
@@ -10,6 +9,7 @@ import {
   UpdateAccountSchema,
 } from "$/lib/validations/account-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 const accountsController = new Elysia({
   name: "accounts_controller",

@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { adminService } from "$/lib/services/admin-service";
 import { ok } from "$/lib/utils";
 import {
@@ -15,6 +14,7 @@ import {
   StatusSchema,
 } from "$/lib/validations/admin-validations";
 import { protectedAdmin } from "$/pre-processor";
+import Elysia from "elysia";
 
 /** The admin console. The only routes that read across users; they never
  * return anyone's amounts (see admin-service.ts). */

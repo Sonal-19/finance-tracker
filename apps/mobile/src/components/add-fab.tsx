@@ -8,11 +8,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 // Moving with the bar: ease-in-out over about the bar's own morph time.
 import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
+
 import { FtTabBar } from "../../modules/ft-native";
 
 /** Gap above the tab bar. Inside native tabs the bottom safe-area inset

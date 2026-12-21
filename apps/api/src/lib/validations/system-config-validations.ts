@@ -1,6 +1,6 @@
-import { t } from "elysia";
 import { scanAvailabilities } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
 
 /** A dashboard scene's switch and its optional days. */
 const sceneSchema = t.Object({

@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { SCAN_REASON } from "@/components/account-needed";
 import { CropBar } from "@/components/scan/crop-bar";
 import { CropEditor } from "@/components/scan/crop-editor";

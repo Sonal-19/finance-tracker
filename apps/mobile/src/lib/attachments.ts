@@ -4,9 +4,11 @@ import type { SFSymbol } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { Alert } from "react-native";
+
 import { showActionSheet } from "@/lib/action-sheet";
+
 import { FtReceipts, type ReceiptImage } from "../../modules/ft-native";
-import { APP_HEADERS, api, call } from "./api";
+import { api, APP_HEADERS, call } from "./api";
 import { API_URL } from "./config";
 import { haptic } from "./haptics";
 import { isLocalPdf } from "./local-files";

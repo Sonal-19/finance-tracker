@@ -1,15 +1,16 @@
-import { SectionCard } from "@/components/app/section-card";
-import { Segmented } from "@/components/common/segmented";
-import { useSaveUserConfig, useUserConfig } from "@/hooks/use-user-config";
 import {
   QR_STYLE_LABEL,
+  sendsPhoto,
   SHARE_FIELD_LABEL,
   SHARE_FIELDS,
   SHARE_QR_STYLES,
   type ShareFormat,
   type ShareTemplate,
-  sendsPhoto,
 } from "$/lib/utils/share";
+
+import { SectionCard } from "@/components/app/section-card";
+import { Segmented } from "@/components/common/segmented";
+import { useSaveUserConfig, useUserConfig } from "@/hooks/use-user-config";
 
 const FORMATS: { value: ShareFormat; label: string }[] = [
   { value: "photo", label: "Picture" },

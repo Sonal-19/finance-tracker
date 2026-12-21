@@ -1,4 +1,5 @@
 import { Alert, Linking } from "react-native";
+
 import { NativeSwitch } from "@/components/native/switch";
 import { haptic } from "@/lib/haptics";
 import { resetHints } from "@/lib/hints";
@@ -6,6 +7,7 @@ import { IOS } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import { liveActivitiesAvailable } from "@/lib/shared";
 import { playSaved } from "@/lib/sounds";
+
 import { FtTiles } from "../../../modules/ft-native";
 import { Row, Section } from "./row";
 

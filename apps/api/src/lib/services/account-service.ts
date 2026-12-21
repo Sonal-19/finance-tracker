@@ -1,4 +1,3 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, type Executor } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
 import {
@@ -14,6 +13,7 @@ import type {
   CreateAccount,
   UpdateAccount,
 } from "$/lib/validations/account-validations";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 const DUPLICATE = "You already have an account with this name";
 const NOT_FOUND = "Account not found";

@@ -1,17 +1,17 @@
-import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
 import {
   categoriesTable,
   recurringRulesTable,
-  type TxnType,
   transactionsTable,
+  type TxnType,
 } from "$/db/schema";
 import { AppError, unique } from "$/lib/errors";
 import type {
   CreateCategory,
   UpdateCategory,
 } from "$/lib/validations/category-validations";
+import { and, eq, sql } from "drizzle-orm";
 
 const DUPLICATE = "A category with this name already exists";
 

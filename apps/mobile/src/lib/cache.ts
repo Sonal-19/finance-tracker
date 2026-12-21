@@ -2,6 +2,7 @@ import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persi
 import { focusManager, QueryClient } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { AppState, Platform } from "react-native";
+
 import { kv } from "./kv";
 
 const DAY = 24 * 60 * 60_000;

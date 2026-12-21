@@ -1,4 +1,5 @@
 import type { SplitMethod } from "$/lib/utils/split-shares";
+
 import { formatAmount } from "./format";
 
 export type { SplitMethod };

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+
 import { Footnote } from "@/components/form-rows";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";

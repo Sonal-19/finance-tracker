@@ -1,5 +1,5 @@
-import nodemailer from "nodemailer";
 import { IS_PROD, SMTP } from "$/env";
+import nodemailer from "nodemailer";
 
 class MailService {
   #transport = SMTP.host

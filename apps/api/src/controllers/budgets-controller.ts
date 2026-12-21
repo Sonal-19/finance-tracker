@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { budgetService } from "$/lib/services/budget-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -7,6 +6,7 @@ import {
   SaveBudgetSchema,
 } from "$/lib/validations/budget-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const budgetsController = new Elysia({
   name: "budgets_controller",

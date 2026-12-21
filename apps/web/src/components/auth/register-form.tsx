@@ -1,14 +1,16 @@
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+
 import { useAppForm } from "@/components/forms/app-form";
 import { useRegister, useSendRegisterOtp } from "@/hooks/use-auth-actions";
 import { usePublicConfig } from "@/hooks/use-passkeys";
+
 import { useCountdown, useOnAuthed } from "./auth-bits";
 import {
   RegisterDetails,
-  RegisterVerify,
   registerOptions,
+  RegisterVerify,
 } from "./register-steps";
 
 /** Sign-up: details, then (when the server asks) the emailed code. One form

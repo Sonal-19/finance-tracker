@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { eventService } from "$/lib/services/event-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -7,6 +6,7 @@ import {
   UpdateEventSchema,
 } from "$/lib/validations/event-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const eventsController = new Elysia({
   name: "events_controller",

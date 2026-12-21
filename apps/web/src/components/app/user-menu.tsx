@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut, Monitor, Moon, MoonStar, Settings, Sun } from "lucide-react";
 import { toast } from "sonner";
+
 import { confirm } from "@/components/common/confirm-dialog";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import { useThemeChoice } from "@/hooks/use-user-config";
 import { pendingCount } from "@/lib/offline/sync";
 import type { AppUser } from "@/stores/auth-store";
 import type { Theme } from "@/stores/theme-store";
+
 import { ShortcutKeys } from "./shortcuts";
 
 export function initials(name: string) {

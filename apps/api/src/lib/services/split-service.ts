@@ -1,4 +1,3 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, type TX } from "$/db";
 import { anyOf, p, variants } from "$/db/prepared";
 import {
@@ -6,12 +5,12 @@ import {
   categoriesTable,
   type OwnShareMode,
   peopleTable,
-  splitsTable as S,
   type SelectSplit,
-  type SplitMethod,
-  splitSharesTable as SS,
   splitDisputesTable,
   splitGroupsTable,
+  type SplitMethod,
+  splitSharesTable as SS,
+  splitsTable as S,
   transactionsTable as T,
   usersTable,
 } from "$/db/schema";
@@ -23,6 +22,8 @@ import type {
   ListSplitsQuery,
   UpdateSplit,
 } from "$/lib/validations/split-validations";
+import { and, desc, eq, inArray } from "drizzle-orm";
+
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";

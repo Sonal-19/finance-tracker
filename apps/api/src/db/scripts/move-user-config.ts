@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
 import { db } from "$/db";
+import { sql } from "drizzle-orm";
 
 // One-off, safe to re-run: moves `users.shortcuts` into the `user_config`
 // table and drops the column (db:push refuses to drop a non-empty one). Run it before db:push (the

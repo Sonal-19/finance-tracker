@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+
 import { useColors } from "@/lib/theme";
 
 /** Where a row's text starts, for its `RowDivider`. Put `onLayout` on the

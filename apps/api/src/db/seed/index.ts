@@ -1,4 +1,3 @@
-import { eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import {
   accountsTable,
@@ -19,6 +18,8 @@ import { seedDefaultCategories } from "$/lib/services/default-categories";
 import { createUser } from "$/lib/services/user-service";
 import { rupees } from "$/lib/utils/money";
 import { addDays, addMonths, today } from "$/lib/utils/period";
+import { eq, sql } from "drizzle-orm";
+
 import { seedSplits } from "./split-data";
 
 // Safety check: prevent accidental seeding on production.

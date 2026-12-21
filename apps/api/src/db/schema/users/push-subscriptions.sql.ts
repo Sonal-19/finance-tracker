@@ -1,4 +1,5 @@
 import { index, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 /** A browser that receives Web Push reminders. Tied to the login session it

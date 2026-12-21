@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, snakeCase, unique } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 
 /** People the user splits money with. They don't need an account. */

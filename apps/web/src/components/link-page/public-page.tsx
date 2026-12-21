@@ -1,4 +1,5 @@
 import { lazy, type ReactNode, Suspense, useEffect } from "react";
+
 import { Logo } from "@/components/common/logo";
 import { EmptyState, PageLoader } from "@/components/common/states";
 

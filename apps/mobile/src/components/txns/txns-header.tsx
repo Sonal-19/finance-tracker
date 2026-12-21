@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import type { SearchBarCommands } from "react-native-screens";
+
 import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
 import { StepButtons } from "@/components/native/step-buttons";
@@ -19,6 +20,7 @@ import { IOS } from "@/lib/platform";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
+
 import { big, MODES, type TxnPeriod } from "./use-txn-period";
 
 /**

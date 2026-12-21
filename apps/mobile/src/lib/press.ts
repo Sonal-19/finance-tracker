@@ -1,7 +1,8 @@
+import { withAlpha } from "$/lib/utils/theme";
 import type { PressableAndroidRippleConfig, ViewStyle } from "react-native";
+
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 /**
  * Touch feedback that matches each phone. Android: the Material ripple

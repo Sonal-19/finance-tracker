@@ -1,5 +1,3 @@
-import { X } from "lucide-react";
-import { useEffect, useState } from "react";
 import {
   ANDROID_PACKAGE,
   APP_SCHEME,
@@ -7,6 +5,8 @@ import {
   IOS_APP_LIVE,
   PLAY_STORE_URL,
 } from "$/lib/utils/app-stores";
+import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 /**
  * Opens the app when it is installed; otherwise Chrome follows the fallback

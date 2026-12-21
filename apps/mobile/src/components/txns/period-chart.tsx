@@ -1,3 +1,4 @@
+import { withAlpha } from "$/lib/utils/theme";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -9,11 +10,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { formatAmountShort } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
-import { withAlpha } from "$/lib/utils/theme";
 
 const H = 168;
 // Android's Roboto runs wider than SF: give the labels more room.

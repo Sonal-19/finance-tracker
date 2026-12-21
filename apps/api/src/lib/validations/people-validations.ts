@@ -1,6 +1,6 @@
-import { t } from "elysia";
 import { personRelations } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
 
 export const CreatePersonSchema = t.Object({
   name: t.String({ minLength: 1, maxLength: 60 }),

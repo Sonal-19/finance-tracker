@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { categoryService } from "$/lib/services/category-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -8,6 +7,7 @@ import {
   UpdateCategorySchema,
 } from "$/lib/validations/category-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const categoriesController = new Elysia({
   name: "categories_controller",

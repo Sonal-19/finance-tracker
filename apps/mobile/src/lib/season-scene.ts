@@ -1,8 +1,9 @@
+import { celebratedYear } from "$/lib/utils/festivals";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { celebratedYear } from "$/lib/utils/festivals";
+
 import { FtChristmas, FtFestival } from "../../modules/ft-native";
 import { api, call } from "./api";
 

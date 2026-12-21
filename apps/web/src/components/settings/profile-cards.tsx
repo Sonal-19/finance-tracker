@@ -1,4 +1,5 @@
 import { useSelector } from "@tanstack/react-form";
+
 import {
   toProfileUpi,
   zProfileName,
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { useUpdateProfile } from "@/hooks/use-profile";
+
 import { BlockedUsers } from "./blocked-users";
 
 /** Name (email is shown, not editable). */

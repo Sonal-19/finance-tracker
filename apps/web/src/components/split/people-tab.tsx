@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+
 import { ActionRow, type RowAction } from "@/components/common/action-row";
 import { EmptyState, PageLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
@@ -23,14 +24,15 @@ import {
 import { usePeople } from "@/hooks/use-splits";
 import { formatAmount } from "@/lib/format";
 import {
-  RELATIONS,
   type Relation,
   relationLabel,
+  RELATIONS,
   reminderText,
   sendReminder,
 } from "@/lib/split";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
+
 import type { EditablePerson } from "./person-sheet";
 import { SettleSheet, type SettleTarget } from "./settle-sheet";
 import { BalanceLabel, PersonAvatar } from "./split-common";

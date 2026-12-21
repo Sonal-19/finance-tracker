@@ -1,5 +1,5 @@
-import { t } from "elysia";
 import { USERNAME_PATTERN } from "$/lib/services/username-service";
+import { t } from "elysia";
 
 export const tEmail = t.String({ format: "email", maxLength: 254 });
 export const tPassword = t.String({ minLength: 8, maxLength: 128 });

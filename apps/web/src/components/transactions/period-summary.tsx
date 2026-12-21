@@ -6,6 +6,7 @@ import {
 } from "date-fns";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+
 import {
   ChartTooltip,
   EXPENSE_COLOR,

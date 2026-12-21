@@ -1,8 +1,9 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "$/db";
 import { p } from "$/db/prepared";
 import { emailOtpsTable, type OtpPurpose } from "$/db/schema";
 import { DEV_OTP, IS_PROD } from "$/env";
+import { and, desc, eq, isNull } from "drizzle-orm";
+
 import { mailService } from "./mail-service";
 
 const OTP_TTL_MS = 10 * 60 * 1000;

@@ -1,3 +1,15 @@
+import {
+  sendsPhoto,
+  sendsText,
+  SHARE_FIELDS,
+  type ShareField,
+  type SharePrefs,
+  type ShareSubject,
+  shareText,
+  type ShareUpi,
+  shareUpi,
+  visibleTxn,
+} from "$/lib/utils/share";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import {
@@ -9,10 +21,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { NativeButton } from "@/components/native/button";
-import { LinkShare } from "@/components/share/link-share";
-import { sendShare } from "@/components/share/send";
-import { ShareOptions } from "@/components/share/share-options";
 import {
   CARD_H,
   CARD_W,
@@ -20,6 +30,9 @@ import {
   type CardRef,
   ShareCard,
 } from "@/components/share-card";
+import { LinkShare } from "@/components/share/link-share";
+import { sendShare } from "@/components/share/send";
+import { ShareOptions } from "@/components/share/share-options";
 import { SheetHeader } from "@/components/ui";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -34,18 +47,6 @@ import {
   useThemeMode,
   useThemeStore,
 } from "@/lib/theme";
-import {
-  SHARE_FIELDS,
-  type ShareField,
-  type SharePrefs,
-  type ShareSubject,
-  type ShareUpi,
-  sendsPhoto,
-  sendsText,
-  shareText,
-  shareUpi,
-  visibleTxn,
-} from "$/lib/utils/share";
 
 /**
  * `/share-card?txn=<id>` or `?person=<id>`: share a transaction or a balance

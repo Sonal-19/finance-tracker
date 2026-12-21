@@ -7,12 +7,14 @@ import {
 } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+
 import {
   selectedItemColors,
   ThemedHost,
 } from "@/components/native/themed-host";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
+
 import type { PickMenuProps } from "./pick-menu";
 
 /**

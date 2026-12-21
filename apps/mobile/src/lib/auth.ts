@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Platform } from "react-native";
 import { Passkey } from "react-native-passkey";
+
 import { PHONE } from "@/lib/platform";
-import { ApiError, api, call } from "./api";
+
+import { api, ApiError, call } from "./api";
 import { forgetCache, queryClient } from "./cache";
 import { haptic } from "./haptics";
 import { useSession } from "./session";

@@ -1,4 +1,3 @@
-import { and, eq, or, type Placeholder, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { anyOf, p, param } from "$/db/prepared";
 import {
@@ -12,6 +11,8 @@ import {
   splitGroupMembersTable,
   splitGroupsTable,
 } from "$/db/schema";
+import { and, eq, or, type Placeholder, sql } from "drizzle-orm";
+
 import { chatHub } from "./chat-hub";
 import { userConfigService } from "./user-config-service";
 

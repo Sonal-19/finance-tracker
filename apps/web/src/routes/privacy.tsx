@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { LegalPage, SUPPORT_EMAIL } from "@/components/landing/legal-page";
 
 export const Route = createFileRoute("/privacy")({

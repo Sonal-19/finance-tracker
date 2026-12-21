@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+
 import { AddAttachments, useFormFiles } from "@/components/add/add-attachments";
 import { CategoryPicker } from "@/components/category-picker";
 import { Footnote, OptionalDateRow, TextRow } from "@/components/form-rows";

@@ -1,4 +1,5 @@
 import type { SettlementInput } from "@/hooks/use-splits";
+
 import {
   inputToAmount,
   toNote,

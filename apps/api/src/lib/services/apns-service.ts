@@ -1,5 +1,6 @@
 import { createPrivateKey, createSign, type KeyObject } from "node:crypto";
 import http2 from "node:http2";
+
 import type { ApnsEnvironment } from "$/db/schema";
 import { APNS } from "$/env";
 
@@ -174,7 +175,9 @@ class ApnsService {
         let reason = "";
         try {
           reason = (JSON.parse(body) as { reason?: string }).reason ?? "";
-        } catch {}
+        } catch {
+          // Not JSON: no reason to act on.
+        }
         // A stale provider token: make a new one for the next send.
         if (status === 403 && reason === "ExpiredProviderToken")
           this.#jwt = null;

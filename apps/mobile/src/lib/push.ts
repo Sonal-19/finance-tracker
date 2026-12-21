@@ -1,10 +1,11 @@
+import { PUSH_CHANNELS } from "$/lib/utils/push-channels";
 import * as Application from "expo-application";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
-import { PUSH_CHANNELS } from "$/lib/utils/push-channels";
+
 import { api, call } from "./api";
 
 /**

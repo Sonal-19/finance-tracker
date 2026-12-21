@@ -1,7 +1,9 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { EmptyState } from "@/components/common/states";
 import { formatAmount, formatAmountShort } from "@/lib/format";
+
 import { ChartTooltip } from "./chart-tooltip";
 
 type Row = {

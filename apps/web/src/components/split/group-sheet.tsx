@@ -1,6 +1,7 @@
 import { useSelector } from "@tanstack/react-form";
 import { Check, UserPlus } from "lucide-react";
 import { useState } from "react";
+
 import { firstError } from "@/_definitions/form-fields.z";
 import {
   type GroupFormValues,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { type GroupInput, usePeople, useSaveGroup } from "@/hooks/use-splits";
 import { cn } from "@/lib/utils";
+
 import { type EditablePerson, PersonSheet } from "./person-sheet";
 import { PersonAvatar } from "./split-common";
 

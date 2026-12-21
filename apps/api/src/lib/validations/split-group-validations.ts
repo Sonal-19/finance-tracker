@@ -1,4 +1,5 @@
 import { t } from "elysia";
+
 import { tColor, tIcon } from "./_common";
 
 export const CreateSplitGroupSchema = t.Object({

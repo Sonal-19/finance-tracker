@@ -1,6 +1,7 @@
 import { router, Stack, useIsPreview, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { Morph, txnMorph } from "@/components/morph";
 import { OwlLoader } from "@/components/owl";

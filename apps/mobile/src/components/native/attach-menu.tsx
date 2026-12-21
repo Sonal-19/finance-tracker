@@ -17,6 +17,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import type { StyleProp, ViewStyle } from "react-native";
+
 import {
   ATTACH_SOURCES,
   type AttachSource,

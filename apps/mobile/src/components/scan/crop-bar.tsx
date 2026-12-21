@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useScanStore } from "@/lib/scan-store";
+
 import type { Rect } from "./geometry";
 
 /** Under the scanned photo: what was cropped, and the crop tools. */

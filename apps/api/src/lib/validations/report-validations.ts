@@ -1,6 +1,7 @@
-import { t } from "elysia";
 import { periods } from "$/lib/utils/period";
 import { tEnum } from "$/lib/utils/schema";
+import { t } from "elysia";
+
 import { tDate, tMonth } from "./_common";
 
 /** Narrows a report to one account, event and/or book (default: books that count in totals). */

@@ -1,6 +1,7 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { StyleProp, ViewStyle } from "react-native";
+
 import { haptic } from "@/lib/haptics";
 
 /**

@@ -1,11 +1,13 @@
 import { formOptions, useSelector } from "@tanstack/react-form";
 import { Check, UserPlus } from "lucide-react";
 import { useState } from "react";
+
 import { blankSplit, idOf, keyOf, type SplitKey } from "@/_definitions/split.z";
 import { withForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
 import { usePeople, useSplitGroups } from "@/hooks/use-splits";
 import { cn } from "@/lib/utils";
+
 import { type EditablePerson, PersonSheet } from "./person-sheet";
 import { PersonAvatar } from "./split-common";
 

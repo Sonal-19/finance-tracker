@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+
 import type { RoomData } from "@/components/chat/types";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";

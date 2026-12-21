@@ -7,8 +7,9 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+
 import { RadarCard, UpiCard } from "./bento-cards";
-import { type Period, RAILS, type RailData, type RailId } from "./bento-data";
+import { type Period, type RailData, type RailId, RAILS } from "./bento-data";
 import { AutopilotCard, DeltaCard, TripSplitCard } from "./bento-small-cards";
 
 /** Five interactive feature cards: tabs on phones, a bento grid on wider

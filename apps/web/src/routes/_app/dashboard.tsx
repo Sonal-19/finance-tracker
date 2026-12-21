@@ -6,6 +6,7 @@ import {
   Plus,
   Wallet,
 } from "lucide-react";
+
 import { InstallCard } from "@/components/app/install-app";
 import { SectionCard } from "@/components/app/section-card";
 import { StatCard } from "@/components/app/stat-card";

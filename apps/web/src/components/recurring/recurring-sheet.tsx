@@ -1,5 +1,7 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { formOptions, useSelector } from "@tanstack/react-form";
 import { Bell } from "lucide-react";
+
 import {
   BAD_END,
   blankRecurring,
@@ -22,7 +24,7 @@ import { useCategories } from "@/hooks/use-categories";
 import { type RecurringRule, useSaveRecurring } from "@/hooks/use-recurring";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 import { describeReminder } from "@/lib/reminders";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+
 import { FREQ_LABEL } from "./recurring-labels";
 
 const FREQ_OPTIONS = Object.entries(FREQ_LABEL).map(([value, label]) => ({

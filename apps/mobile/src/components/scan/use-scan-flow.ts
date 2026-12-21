@@ -1,4 +1,12 @@
+import {
+  AUTO_CROP_BELOW,
+  coverage,
+  FULL,
+  pickQuad,
+  type Quad,
+} from "$/lib/utils/crop";
 import { useCallback, useEffect, useRef } from "react";
+
 import { haptic } from "@/lib/haptics";
 import { useOutbox } from "@/lib/outbox";
 import { useAccounts, useCategories } from "@/lib/queries";
@@ -19,13 +27,7 @@ import {
 import { takeHandedPhoto, useScanStore } from "@/lib/scan-store";
 import { takeSharedReceipt } from "@/lib/share-in";
 import { useLatest } from "@/lib/use-latest";
-import {
-  AUTO_CROP_BELOW,
-  coverage,
-  FULL,
-  pickQuad,
-  type Quad,
-} from "$/lib/utils/crop";
+
 import type { ReceiptImage } from "../../../modules/ft-native";
 import { fit, type Rect } from "./geometry";
 

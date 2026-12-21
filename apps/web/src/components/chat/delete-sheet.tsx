@@ -1,8 +1,10 @@
 import { EyeOff, Trash2 } from "lucide-react";
+
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import type { ChatMessage } from "@/lib/chat/chat-api";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+
 import {
   canDeleteForAll,
   clearSelection,

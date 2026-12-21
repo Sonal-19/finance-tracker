@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text } from "react-native";
+
 import { SymbolView } from "@/components/symbol";
 import { showActionSheet } from "@/lib/action-sheet";
 import { ATTACH_SOURCES, attachSources } from "@/lib/attachments";
 import { haptic } from "@/lib/haptics";
+
 import type { AttachMenuProps } from "./attach-menu";
 
 /** The row opens a Material bottom sheet of sources. */

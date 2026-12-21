@@ -1,4 +1,5 @@
 import { today } from "$/lib/utils/period";
+
 import { systemConfigService } from "./system-config-service";
 
 export const foreignCurrencies = ["USD"] as const;

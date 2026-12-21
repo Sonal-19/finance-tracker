@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { notificationService } from "$/lib/services/notification-service";
 import { reminderService } from "$/lib/services/reminder-service";
 import { ok } from "$/lib/utils";
@@ -10,6 +9,7 @@ import {
   UpdateReminderSchema,
 } from "$/lib/validations/reminder-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 /** The user's own reminders (Reminders tab). */
 export const remindersController = new Elysia({

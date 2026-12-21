@@ -1,5 +1,6 @@
 import { CheckCircle2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
 

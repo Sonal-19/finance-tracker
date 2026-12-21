@@ -1,7 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
-import { goalsTable as G, goalContributionsTable as GC } from "$/db/schema";
+import { goalContributionsTable as GC, goalsTable as G } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import { today } from "$/lib/utils/period";
@@ -10,6 +9,7 @@ import type {
   CreateGoal,
   UpdateGoal,
 } from "$/lib/validations/goal-validations";
+import { and, eq, sql } from "drizzle-orm";
 
 const NOT_FOUND = "Goal not found";
 

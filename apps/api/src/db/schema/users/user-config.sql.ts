@@ -1,4 +1,3 @@
-import { snakeCase } from "drizzle-orm/pg-core";
 import { SHARE_DEFAULTS, type SharePrefs } from "$/lib/utils/share";
 import type { ShortcutMap } from "$/lib/utils/shortcuts";
 import type {
@@ -7,6 +6,8 @@ import type {
   PaletteOverrides,
   ThemeChoice,
 } from "$/lib/utils/theme";
+import { snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 // NOTE TO FUTURE EDITORS: a user's own preferences, one JSONB row per user,

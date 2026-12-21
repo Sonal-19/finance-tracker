@@ -1,4 +1,6 @@
+import { sendsPhoto, SHARE_FIELD_LABEL, SHARE_FIELDS } from "$/lib/utils/share";
 import { StyleSheet, Text, View } from "react-native";
+
 import { Segmented } from "@/components/native/segmented";
 import { NativeSwitch } from "@/components/native/switch";
 import {
@@ -8,7 +10,7 @@ import {
 } from "@/components/share/share-options";
 import { useSharePrefs } from "@/lib/share-prefs";
 import { useColors } from "@/lib/theme";
-import { SHARE_FIELD_LABEL, SHARE_FIELDS, sendsPhoto } from "$/lib/utils/share";
+
 import { Row, Section } from "./row";
 
 const FIELD_SUB = {

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --watch src/index.ts",
-    "build": "NODE_ENV=production bun build --minify-whitespace --minify-syntax --target bun --outfile server.js ./src/index.ts",
+    "build": "NODE_ENV=production bun build --compile --trim --no-compile-autoload-dotenv --minify-whitespace --minify-syntax --outfile dist/spentowl-api ./src/index.ts",
     "typecheck": "bun check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -26,12 +26,10 @@
     "web-push": "3.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
     "@types/bun": "^1.4.1",
     "@types/nodemailer": "^8.0.1",
     "@types/web-push": "3.6.4",
     "drizzle-kit": "catalog:",
-    "pg": "latest",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
+    "pg": "latest"
   }
 }

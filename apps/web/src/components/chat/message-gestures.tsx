@@ -1,10 +1,12 @@
 import { Reply } from "lucide-react";
 import { useRef } from "react";
+
 import { useLongPress } from "@/hooks/use-long-press";
 import { useUserConfig } from "@/hooks/use-user-config";
 import type { ChatMessage } from "@/lib/chat/chat-api";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+
 import { startReply, toggleSelect, useChatUi } from "./message-actions";
 
 /* --------------------------- swipe to reply --------------------------- */
@@ -92,7 +94,9 @@ function useSwipeReply(onReply: () => void, enabled: boolean) {
           try {
             // Keeps the drag ours if the finger wanders off the row.
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-          } catch {}
+          } catch {
+            // The pointer is already gone; the drag still works without it.
+          }
         }
         const pull = Math.max(0, dx - SLOP);
         // Follows the finger up to the reply point, then resists.

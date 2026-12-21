@@ -1,4 +1,5 @@
 import { MessageCircle } from "lucide-react";
+
 import { FloatBubble } from "./float-bubble";
 
 /** Unread chats as a bubble: opens the chat when they're all in one, else

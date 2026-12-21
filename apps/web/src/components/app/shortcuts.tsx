@@ -1,11 +1,3 @@
-import { Link } from "@tanstack/react-router";
-import { Keyboard, RotateCcw, X } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
-import { ResponsiveSheet } from "@/components/common/responsive-sheet";
-import { Button } from "@/components/ui/button";
-import { bindingKeys, stepOf, useShortcutMap } from "@/hooks/use-shortcuts";
-import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/ui-store";
 import {
   bindingProblem,
   normalizeBinding,
@@ -15,6 +7,15 @@ import {
   type ShortcutMap,
   shortcutProblems,
 } from "$/lib/utils/shortcuts";
+import { Link } from "@tanstack/react-router";
+import { Keyboard, RotateCcw, X } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+
+import { ResponsiveSheet } from "@/components/common/responsive-sheet";
+import { Button } from "@/components/ui/button";
+import { bindingKeys, stepOf, useShortcutMap } from "@/hooks/use-shortcuts";
+import { cn } from "@/lib/utils";
+import { useUiStore } from "@/stores/ui-store";
 
 export function Kbd({
   children,

@@ -1,4 +1,5 @@
 import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 /** What an admin did to an account, shown on the admin Activity page. */

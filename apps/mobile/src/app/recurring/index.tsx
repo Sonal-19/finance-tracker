@@ -1,5 +1,6 @@
 import { router, Stack } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { AccountNeeded } from "@/components/account-needed";
 import { Link } from "@/components/menu-link";
 import { pageMorph } from "@/components/morph";

@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
+
 import { NativeButton } from "@/components/native/button";
 import { useAppUpdate } from "@/lib/app-update";
 import { ANDROID } from "@/lib/platform";

@@ -11,6 +11,7 @@
  */
 
 import { basename, join, relative } from "node:path";
+
 import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "../modules/ft-native");
@@ -104,8 +105,7 @@ for (const file of await files("src/*.ts")) {
     /((?:\s*\/\*\*[\s\S]*?\*\/)?)\s*\n {2}(\w+)\??\(/g,
   )) {
     const tag = /@platform (ios|android)/.exec(m[1] ?? "")?.[1] as
-      | Platform
-      | undefined;
+      Platform | undefined;
     fns.set(m[2]!, tag ?? null);
   }
   handles.set(name, { file, fns });

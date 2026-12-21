@@ -14,14 +14,16 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, {
   Defs,
+  LinearGradient as SvgGradient,
   Path,
   Stop,
-  LinearGradient as SvgGradient,
 } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { type CropJob, useScanStore } from "@/lib/scan-store";
+
 import { GLOW } from "./geometry";
 import { TurnedImage } from "./turned-image";
 

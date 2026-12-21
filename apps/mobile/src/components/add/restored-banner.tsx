@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";

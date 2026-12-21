@@ -1,5 +1,6 @@
 import { Check, Inbox, Users, X } from "lucide-react";
 import { useState } from "react";
+
 import { CategoryIcon } from "@/components/common/category-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
 } from "@/hooks/use-recurring";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
 import { AcceptShareSheet } from "./accept-share-sheet";
 import { FREQ_LABEL, ownerOf, STATUS_LABEL } from "./recurring-labels";
 

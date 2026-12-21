@@ -1,9 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
 import { db } from "$/db";
 import {
   type ChatMessageKind,
-  type ChatMeta,
   chatMessagesTable,
+  type ChatMeta,
   chatRoomsTable,
   type DisputeStatus,
   peopleTable,
@@ -20,7 +19,19 @@ import type {
   SendAttachment,
   SendMessage,
 } from "$/lib/validations/chat-validations";
+import { and, eq, sql } from "drizzle-orm";
+
 import { attachmentService } from "./attachment-service";
+import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
+import {
+  announceOnline,
+  markDelivered,
+  onlineSet,
+  presenceOf,
+  receipts,
+  touchPresence,
+  unreadSummary,
+} from "./chat-presence";
 import {
   bumpRoomQuery,
   cardDisputesQuery,
@@ -35,9 +46,9 @@ import {
   groupNameQuery,
   groupQuery,
   groupRoomQuery,
+  groupsByIdsQuery,
   groupSettlementsQuery,
   groupSplitsQuery,
-  groupsByIdsQuery,
   hideQuery,
   inRoomQuery,
   lastMessagesQuery,
@@ -71,16 +82,6 @@ import {
   userNameQuery,
   usersByIdsQuery,
 } from "./chat/queries";
-import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
-import {
-  announceOnline,
-  markDelivered,
-  onlineSet,
-  presenceOf,
-  receipts,
-  touchPresence,
-  unreadSummary,
-} from "./chat-presence";
 import { pushService } from "./push-service";
 import { rateLimitService } from "./rate-limit-service";
 import { splitBalanceService } from "./split-balance-service";
@@ -91,8 +92,7 @@ export { PAGE };
 
 /** A room as one viewer names it: `u<otherUserId>` (direct) or `g<groupId>`. */
 export type RoomRef =
-  | { kind: "direct"; otherId: number }
-  | { kind: "group"; groupId: number };
+  { kind: "direct"; otherId: number } | { kind: "group"; groupId: number };
 
 export function parseKey(key: string): RoomRef | null {
   const m = /^([ug])(\d{1,9})$/.exec(key);
@@ -596,22 +596,19 @@ export async function roomsFor(userId: number) {
       .filter((r) => r.kind === "direct")
       .map((r) => (r.userLo === userId ? r.userHi! : r.userLo!)),
   );
-  const base0 = {
-    key: "",
-    kind: "direct" as SelectChatRoom["kind"],
-    lastMessageAt: new Date(),
-    unread: 0,
-    last: null as {
-      /** The newest message (display order), for "mark read" from the list. */
+  type Item = {
+    key: string;
+    kind: SelectChatRoom["kind"];
+    lastMessageAt: Date;
+    unread: number;
+    /** The newest message (display order), for "mark read" from the list. */
+    last: {
       id: number;
       text: string;
       mine: boolean;
       senderName: string | null;
       kind: ChatMessageKind;
-    } | null,
-  };
-
-  type Item = typeof base0 & {
+    } | null;
     title: string;
     icon: string | null;
     color: string | null;

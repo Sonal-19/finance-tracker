@@ -1,0 +1,40 @@
+# Bun's built-in linter and formatter (`bun lint`, `bun fmt`; Bun >= 1.5.0).
+# Typecheck is `bun check` in each workspace (reads that package's tsconfig).
+# apps/mobile is linted by `expo lint` (ESLint) instead, formatted by `bun fmt`.
+
+[lint]
+maxWarnings = 0
+ignorePatterns = [
+  # Linted by `expo lint` (apps/mobile/eslint.config.js), kept as is.
+  "/apps/mobile/",
+  "**/dist/",
+  "**/drizzle/",
+  "**/uploads/",
+  "**/public/",
+  "**/routeTree.gen.ts",
+]
+
+[lint.rules]
+"prefer-template" = "warn"
+"no-param-reassign" = "error"
+"typescript/default-param-last" = "error"
+"typescript/prefer-enum-initializers" = "error"
+"typescript/prefer-as-const" = "error"
+"typescript/no-inferrable-types" = "error"
+"react/self-closing-comp" = "error"
+"one-var" = ["error", "never"]
+"no-else-return" = "error"
+"no-console" = ["warn", { allow = ["error", "assert", "info", "warn"] }]
+
+[fmt]
+sortImports = true
+ignorePatterns = [
+  "**/dist/",
+  "**/drizzle/",
+  "**/uploads/",
+  "**/public/",
+  "**/routeTree.gen.ts",
+  "*.md",
+  "*.yml",
+  "*.html",
+]

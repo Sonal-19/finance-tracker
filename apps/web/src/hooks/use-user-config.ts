@@ -1,6 +1,8 @@
+import { resolvePalette, THEME_MODES, themeCss } from "$/lib/utils/theme";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
+
 import { usePublicConfig } from "@/hooks/use-passkeys";
 import { api, call, callMsg } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
@@ -10,7 +12,6 @@ import {
   useThemePreview,
   useThemeStore,
 } from "@/stores/theme-store";
-import { resolvePalette, THEME_MODES, themeCss } from "$/lib/utils/theme";
 
 type ConfigPatch = NonNullable<Parameters<typeof api.profile.config.patch>[0]>;
 export type UserConfig = NonNullable<
@@ -105,6 +106,7 @@ export function useThemeSync() {
   const key = JSON.stringify(vars);
   useEffect(() => {
     if (JSON.stringify(useThemeStore.getState().vars) !== key) setVars(vars);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is `vars` serialised: only a real change re-applies the theme
   }, [key]);
 }
 

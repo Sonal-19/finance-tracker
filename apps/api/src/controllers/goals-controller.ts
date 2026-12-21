@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { goalService } from "$/lib/services/goal-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -9,6 +8,7 @@ import {
   UpdateGoalSchema,
 } from "$/lib/validations/goal-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const goalsController = new Elysia({
   name: "goals_controller",

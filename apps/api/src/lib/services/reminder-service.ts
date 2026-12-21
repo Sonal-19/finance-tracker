@@ -1,4 +1,3 @@
-import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
 import { db } from "$/db";
 import { clientColumns, p } from "$/db/prepared";
 import {
@@ -28,6 +27,8 @@ import type {
   CreateReminder,
   UpdateReminder,
 } from "$/lib/validations/reminder-validations";
+import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
+
 import { pushService } from "./push-service";
 
 const CHECK_EVERY_MS = 60_000;

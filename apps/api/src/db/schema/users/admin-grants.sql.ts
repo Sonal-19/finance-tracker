@@ -1,4 +1,5 @@
 import { index, pgEnum, primaryKey, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 /** What a non-master admin may do, granted one by one by the master admin.

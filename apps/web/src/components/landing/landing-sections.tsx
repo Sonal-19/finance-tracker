@@ -1,7 +1,9 @@
 import { CheckCircle2, Layers, Receipt, ShieldCheck } from "lucide-react";
 import { motion } from "motion/react";
 import type { Ref } from "react";
+
 import { FeatureBento } from "@/components/landing/feature-bento";
+
 import { PaymentSlipSimulator } from "./slip-simulator/payment-slip";
 import { WealthCalculator } from "./wealth-calculator";
 

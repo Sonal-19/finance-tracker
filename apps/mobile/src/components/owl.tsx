@@ -1,3 +1,18 @@
+import {
+  OWL_BEAK,
+  OWL_BOX,
+  OWL_CLASSIC,
+  OWL_EYE_R,
+  OWL_EYES,
+  OWL_FACE,
+  OWL_FEET,
+  OWL_HEAD,
+  OWL_HOLE,
+  OWL_MOTION as M,
+  OWL_TALLY_X,
+  OWL_VIEWBOX,
+} from "$/lib/utils/owl-mark";
+import { onColor } from "$/lib/utils/theme";
 // The animated SpentOwl owl ("Count it in"), the twin of the web's
 // `lib/owl-anim.ts`: shapes and timings from `$/lib/utils/owl-mark`.
 //   <OwlSplash ready />  plays once at launch over the native splash, then goes.
@@ -25,22 +40,8 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { useColors } from "@/lib/theme";
-import {
-  OWL_MOTION as M,
-  OWL_BEAK,
-  OWL_BOX,
-  OWL_CLASSIC,
-  OWL_EYE_R,
-  OWL_EYES,
-  OWL_FACE,
-  OWL_FEET,
-  OWL_HEAD,
-  OWL_HOLE,
-  OWL_TALLY_X,
-  OWL_VIEWBOX,
-} from "$/lib/utils/owl-mark";
-import { onColor } from "$/lib/utils/theme";
 
 const { x: VX, y: VY, w: VW, h: VH } = OWL_BOX;
 /** A viewBox point as a transform origin of a full-size layer. */

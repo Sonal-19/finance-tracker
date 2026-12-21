@@ -1,4 +1,3 @@
-import Elysia from "elysia";
 import { bookService } from "$/lib/services/book-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -7,6 +6,7 @@ import {
   UpdateBookSchema,
 } from "$/lib/validations/book-validations";
 import { protectedUser } from "$/pre-processor";
+import Elysia from "elysia";
 
 export const booksController = new Elysia({
   name: "books_controller",

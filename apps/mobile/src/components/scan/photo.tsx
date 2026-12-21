@@ -1,3 +1,4 @@
+import { onColor } from "$/lib/utils/theme";
 import { Image } from "expo-image";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -10,8 +11,9 @@ import Animated, {
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
+
 import { useScanStore } from "@/lib/scan-store";
-import { onColor } from "$/lib/utils/theme";
+
 import { GlowRim, HOP_MS, HOP_STAGGER, Sweep, WordGlow } from "./fx";
 import { type FieldGroup, GLOW, unionBox } from "./geometry";
 

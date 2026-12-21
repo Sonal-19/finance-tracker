@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import type { SystemConfigData } from "@/hooks/use-passkeys";
 
 // Mirrors apps/api/src/lib/validations/system-config-validations.ts.

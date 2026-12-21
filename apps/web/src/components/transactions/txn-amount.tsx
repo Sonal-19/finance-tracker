@@ -1,6 +1,8 @@
+import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
 import { formOptions, useSelector } from "@tanstack/react-form";
 import { ArrowRightLeft, Pencil } from "lucide-react";
 import { useState } from "react";
+
 import { inputToAmount } from "@/_definitions/form-fields.z";
 import { zFxRate, zTxnAmount } from "@/_definitions/transaction.z";
 import { withForm } from "@/components/forms/app-form";
@@ -9,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { type Currency, useFxRate } from "@/hooks/use-transactions";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CURRENCY_SYMBOL } from "$/lib/utils/currency";
+
 import type { TxnSheetValues } from "./transaction-form";
 
 export const txnFormOptions = formOptions({

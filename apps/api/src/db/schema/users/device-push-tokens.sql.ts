@@ -1,4 +1,5 @@
 import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "./users.sql";
 
 /** `apns` = iOS app (token sent straight to Apple), `fcm` = Android app. */

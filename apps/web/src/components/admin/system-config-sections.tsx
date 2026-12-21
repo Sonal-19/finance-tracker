@@ -1,4 +1,10 @@
+import {
+  DEFAULT_SHORTCUTS,
+  resolveShortcuts,
+  shortcutProblems,
+} from "$/lib/utils/shortcuts";
 import { formOptions } from "@tanstack/react-form";
+
 import {
   type SystemConfigFormValues,
   zFxFallback,
@@ -15,11 +21,6 @@ import {
 } from "@/components/app/theme-editor";
 import { withForm } from "@/components/forms/app-form";
 import { useReceiptConfig } from "@/hooks/use-receipt-scan";
-import {
-  DEFAULT_SHORTCUTS,
-  resolveShortcuts,
-  shortcutProblems,
-} from "$/lib/utils/shortcuts";
 
 // One `withForm` per card of the system config form (routes/_admin/
 // system-config.tsx). Every admin-editable SYSTEM_CONFIG key needs a field

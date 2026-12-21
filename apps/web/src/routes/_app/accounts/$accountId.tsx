@@ -1,3 +1,4 @@
+import { dayTotalsByDate } from "$/lib/utils/day-totals";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Archive,
@@ -10,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
 import {
   AccountSheet,
   type EditableAccount,
@@ -40,7 +42,6 @@ import { accountTypeLabel } from "@/lib/accounts";
 import { formatAmount, shortDate, todayStr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
-import { dayTotalsByDate } from "$/lib/utils/day-totals";
 
 export const Route = createFileRoute("/_app/accounts/$accountId")({
   component: AccountPage,

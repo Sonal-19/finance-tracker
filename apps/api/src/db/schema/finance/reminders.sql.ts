@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, snakeCase } from "drizzle-orm/pg-core";
+
 import { usersTable } from "../users/users.sql";
 
 /** How a custom reminder repeats after its first time. */
@@ -49,7 +50,9 @@ export const remindersTable = snakeCase.table(
   (t) => [
     index("reminders_user_idx").on(t.userId),
     // The minute scheduler only reads active reminders that are due.
-    index("reminders_due_idx").on(t.nextAt).where(sql`${t.status} = 'active'`),
+    index("reminders_due_idx")
+      .on(t.nextAt)
+      .where(sql`${t.status} = 'active'`),
   ],
 );
 export type SelectReminder = typeof remindersTable.$inferSelect;
