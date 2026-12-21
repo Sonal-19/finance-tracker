@@ -13,8 +13,8 @@ import { useColors } from "@/lib/theme";
 
 /** Morph id of the user's own avatar: Home's top left ↔ Settings' card. */
 export const ME_AVATAR = "me-avatar";
-/** The nav-bar avatar's size: a bar button's 36 pt circle. */
-const ME_BAR_SIZE = 34;
+/** The nav-bar avatar's size: a glass bar button's 44 pt circle, the same as the buttons on the right. */
+const ME_BAR_SIZE = 44;
 
 /** The face of someone with no name and no pick (a guest): the owl. */
 export const DEFAULT_FACE = "🦉";
@@ -95,8 +95,8 @@ const styles = StyleSheet.create({
   },
   hug: { alignSelf: "flex-start" },
   bar: {
-    width: 36,
-    height: 36,
+    width: ME_BAR_SIZE,
+    height: ME_BAR_SIZE,
     alignItems: "center",
     justifyContent: "center",
   },
