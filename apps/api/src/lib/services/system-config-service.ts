@@ -55,7 +55,7 @@ class SystemConfigService {
 
   /** The admin page's save: checks and cleans shortcuts and colours first. */
   save(body: UpdateSystemConfig, modifiedBy: number) {
-    // Without SMTP no code can be delivered, so this would lock sign-ups.
+    // Without a mail key no code can be delivered, so this would lock sign-ups.
     if (
       body.AUTH?.REGISTRATION_OTP_REQUIRED &&
       IS_PROD &&
@@ -63,7 +63,7 @@ class SystemConfigService {
     )
       throw new AppError(
         400,
-        "Set up SMTP on the server before requiring an email code",
+        "Set U4SERVICE_API_KEY on the server before requiring an email code",
       );
     for (const [name, scene] of [
       ["Christmas scene", body.CHRISTMAS_SCENE],

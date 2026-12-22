@@ -1,7 +1,7 @@
 # /etc/systemd/system/spentowl-api.service on hishivam, installed by scripts/deploy-backend.sh.
 # Releases live in /opt/spentowl/releases/<UTC timestamp>/spentowl-api, a standalone executable from
 # `bun build --compile --trim` (no Bun needed on the server); `current` is swapped atomically.
-# Env (DATABASE_URL, S3, VAPID, APNs, SMTP...) is /etc/spentowl/env (root, 600); systemd reads it, so
+# Env (DATABASE_URL, S3, VAPID, APNs, U4 Services...) is /etc/spentowl/env (root, 600); systemd reads it, so
 # the process never needs to read a file with secrets. Logs go to the journal: journalctl -u spentowl-api.
 [Unit]
 Description=SpentOwl API (Bun, compiled)

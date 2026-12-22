@@ -9,7 +9,7 @@ track savings goals. Responsive, installable (PWA), and built to feel like a nat
 | Layer | Tech |
 | --- | --- |
 | Runtime / workspaces | Bun workspaces (`apps/*`) |
-| API | Elysia + TypeBox validation, Drizzle ORM (1.0 rc) + PostgreSQL, nodemailer |
+| API | Elysia + TypeBox validation, Drizzle ORM (1.0 rc) + PostgreSQL, email through U4 Services |
 | Web | Vite 8, React 19, TanStack Router (file-based) + Query, Eden Treaty client, Tailwind v4, Radix UI, Recharts, vaul (bottom sheets), sonner |
 | Tooling | Bun 1.5 (`bun lint`, `bun fmt`, `bun check`, `bun build --compile`), Expo ESLint for mobile |
 
@@ -28,7 +28,7 @@ Open http://localhost:3300.
 
 - **Demo login** (after seeding): `demo@finance.local` / `Demo@1234`
 - **Dev OTP**: outside production every OTP flow accepts **`123456`**; the real code is also
-  printed in the API log. Set `SMTP_*` in `apps/api/.env` to send real emails.
+  printed in the API log. Set `U4SERVICE_API_KEY` in `apps/api/.env` to send real emails.
 
 ## Features
 

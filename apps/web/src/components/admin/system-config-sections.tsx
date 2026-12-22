@@ -52,7 +52,7 @@ export const SignInSection = withForm({
               <f.SwitchField
                 className={ROW}
                 label="Verify email on sign-up"
-                hint="When on, new users must enter a 6-digit code emailed to them. Needs SMTP set up on the server. When off, accounts are created without verification."
+                hint="When on, new users must enter a 6-digit code emailed to them. Needs the email key set on the server. When off, accounts are created without verification."
               />
             )}
           </form.AppField>
