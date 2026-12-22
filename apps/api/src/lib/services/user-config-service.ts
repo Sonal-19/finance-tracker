@@ -15,17 +15,33 @@ const configQuery = db
   .limit(1)
   .prepare("user_config_get");
 
+/** `::text::jsonb`, not `::jsonb`: with a bare jsonb parameter the driver
+ * encodes the already-stringified config once more and Postgres stores a JSON
+ * string, not an object. `updatedAt` is set here because `$onUpdate` runs once,
+ * when the statement is prepared. */
 const saveQuery = db
   .insert(userConfigTable)
   .values({
     userId: param<number>("userId"),
-    config: sql`${p("config")}::jsonb`,
+    config: sql`${p("config")}::text::jsonb`,
   })
   .onConflictDoUpdate({
     target: userConfigTable.userId,
-    set: { config: sql`excluded.config` },
+    set: { config: sql`excluded.config`, updatedAt: sql`now()` },
   })
   .prepare("user_config_save");
+
+/** Rows saved by the earlier `::jsonb` version hold the config as a JSON string;
+ * read as is they'd count as empty and the next save would wipe them. The
+ * next save stores them as an object again. */
+export function storedConfig(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Each user's preferences (`user_config`, one JSONB row per user) merged
@@ -63,7 +79,7 @@ class UserConfigService {
     const hit = this.#cache.get(userId);
     if (hit) return hit;
     const [row] = await configQuery.execute({ userId });
-    const config = deepMerge(USER_CONFIG, row?.config);
+    const config = deepMerge(USER_CONFIG, storedConfig(row?.config));
     this.#remember(userId, config);
     return config;
   }
