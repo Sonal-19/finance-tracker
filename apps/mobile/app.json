@@ -2,7 +2,7 @@
   "expo": {
     "name": "Finance Tracker",
     "slug": "finance-tracker",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "financetracker",
@@ -16,14 +16,16 @@
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
         "CFBundleDisplayName": "SpentOwl",
+        "CFBundleName": "SpentOwl",
         "NSCameraUsageDescription": "SpentOwl uses the camera to scan receipts. The photo is read on your iPhone."
       },
       "entitlements": {
-        "com.apple.security.application-groups": ["group.lol.u4.ft"]
+        "com.apple.security.application-groups": ["group.lol.u4.ft"],
+        "com.apple.developer.applesignin": ["Default"]
       },
       "appleTeamId": "8TS6Q6LYTG",
-      "version": "1.1.1",
-      "buildNumber": "4",
+      "version": "1.2.0",
+      "buildNumber": "5",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -141,8 +143,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "version": "1.1.1",
-      "versionCode": 12
+      "version": "1.2.0",
+      "versionCode": 13
     },
     "plugins": [
       "expo-router",

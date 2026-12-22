@@ -1,6 +1,7 @@
 import { authService } from "$/lib/services/auth-service";
 import { clientIp } from "$/lib/services/rate-limit-service";
 import { publicUser, signIn } from "$/lib/services/session-service";
+import { socialAuthService } from "$/lib/services/social-auth-service";
 import { fail, ok } from "$/lib/utils";
 import {
   ForgotPasswordSchema,
@@ -11,6 +12,11 @@ import {
   SendRegisterOtpSchema,
   UsernameQuerySchema,
 } from "$/lib/validations/auth-validations";
+import {
+  SocialCallbackSchema,
+  SocialProofSchema,
+  StartSocialSchema,
+} from "$/lib/validations/social-validations";
 import { authProcessor } from "$/pre-processor";
 import Elysia from "elysia";
 
@@ -80,6 +86,40 @@ export const authController = new Elysia({
       );
     },
     { body: PasskeyLoginSchema },
+  )
+  /** "Continue with Apple / Google" (social-auth-service.ts). */
+  .post("/social/nonce", ({ ip }) => ok(authService.socialNonce(ip)))
+  .post(
+    "/social/start",
+    ({ body, ip }) => ok(authService.socialStart(body, ip)),
+    {
+      body: StartSocialSchema,
+    },
+  )
+  /** Apple and Google post their answer here from the person's browser. */
+  .post(
+    "/social/callback",
+    async ({ body, redirect }) =>
+      redirect(await socialAuthService.callback(body), 303),
+    { body: SocialCallbackSchema },
+  )
+  .post(
+    "/social/sign-in",
+    async ({ body, ip, cookie, headers }) => {
+      const res = await authService.socialSignIn(body, ip);
+      if (res.status === "needs_link")
+        return ok(res, "You already have an account with this email");
+      return ok(
+        {
+          status: res.status,
+          user: await signIn(cookie, res.user, { ip, headers }),
+        },
+        res.status === "created"
+          ? "Welcome! Your account is ready"
+          : "Login successful",
+      );
+    },
+    { body: SocialProofSchema },
   )
   .post(
     "/password/forgot",

@@ -127,8 +127,7 @@ class PasskeyService {
   async #assertBelowCap(userId: number) {
     const max = this.#config.MAX_PASSKEYS_PER_USER;
     if (max <= 0) return;
-    const [row] = await countQuery.execute({ userId });
-    if ((row?.n ?? 0) >= max)
+    if ((await this.count(userId)) >= max)
       throw new PasskeyError(
         `You can have at most ${max} passkey${max === 1 ? "" : "s"}`,
       );
@@ -143,6 +142,12 @@ class PasskeyService {
       /** 0 = unlimited */
       max: MAX_PASSKEYS_PER_USER,
     };
+  }
+
+  /** How many the user has. */
+  async count(userId: number) {
+    const [row] = await countQuery.execute({ userId });
+    return row?.n ?? 0;
   }
 
   #list(userId: number) {

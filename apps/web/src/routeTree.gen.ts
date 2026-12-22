@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SocialRouteImport } from './routes/social'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as AdminSystemConfigRouteImport } from './routes/_admin/system-config'
 import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
@@ -66,6 +67,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SocialRoute = SocialRouteImport.update({
+  id: '/social',
+  path: '/social',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
+  '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/system-config': typeof AdminSystemConfigRoute
   '/budgets': typeof AppBudgetsRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
+  '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/system-config': typeof AdminSystemConfigRoute
   '/budgets': typeof AppBudgetsRoute
@@ -296,6 +304,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
+  '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/_admin/system-config': typeof AdminSystemConfigRoute
   '/_app/budgets': typeof AppBudgetsRoute
@@ -333,6 +342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/privacy'
+    | '/social'
     | '/support'
     | '/system-config'
     | '/budgets'
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/privacy'
+    | '/social'
     | '/support'
     | '/system-config'
     | '/budgets'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/forgot-password'
     | '/privacy'
+    | '/social'
     | '/support'
     | '/_admin/system-config'
     | '/_app/budgets'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   PrivacyRoute: typeof PrivacyRoute
+  SocialRoute: typeof SocialRoute
   SupportRoute: typeof SupportRoute
   PTokenRoute: typeof PTokenRoute
   STokenRoute: typeof STokenRoute
@@ -483,6 +496,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/social': {
+      id: '/social'
+      path: '/social'
+      fullPath: '/social'
+      preLoaderRoute: typeof SocialRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -774,6 +794,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   PrivacyRoute: PrivacyRoute,
+  SocialRoute: SocialRoute,
   SupportRoute: SupportRoute,
   PTokenRoute: PTokenRoute,
   STokenRoute: STokenRoute,

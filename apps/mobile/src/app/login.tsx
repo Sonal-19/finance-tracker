@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -20,6 +21,7 @@ import {
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
 import { PasswordInput } from "@/components/password-input";
+import { SocialButton } from "@/components/social-buttons";
 import {
   finishSignIn,
   passkeyLogin,
@@ -33,16 +35,29 @@ import { SITE_URL } from "@/lib/config";
 import { haptic } from "@/lib/haptics";
 import { seedLocal } from "@/lib/local";
 import { useIsGuest, useSession } from "@/lib/session";
+import {
+  linkWith,
+  PROVIDER_NAMES,
+  type SocialProof,
+  type SocialProvider,
+  socialSignIn,
+  useSocialProviders,
+} from "@/lib/social";
 import { useColors } from "@/lib/theme";
 
 const OWL = require("@/assets/images/splash-icon.png");
 
 type Mode = "signin" | "signup";
+type Busy = "password" | "passkey" | SocialProvider;
+/** An Apple / Google account whose email already has a SpentOwl account:
+ * linked as soon as they sign in to that one. */
+type Linking = { provider: SocialProvider; email: string; proof: SocialProof };
 
 /**
- * Sign in (email or username + password, or a passkey) and create an
- * account, on one screen. Reached from the welcome screen, or as a sheet
- * from anywhere in account-free mode when a feature needs an account.
+ * Continue with Apple or Google (first), sign in (email or username +
+ * password, or a passkey) and create an account, on one screen. Reached
+ * from the welcome screen, or as a sheet from anywhere in account-free mode
+ * when a feature needs an account.
  */
 export default function LoginScreen() {
   const c = useColors();
@@ -60,8 +75,10 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [codeSent, setCodeSent] = useState(false);
-  const [busy, setBusy] = useState<null | "password" | "passkey">(null);
+  const [busy, setBusy] = useState<null | Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  const [linking, setLinking] = useState<Linking | null>(null);
+  const providers = useSocialProviders();
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // The last field's keyboard should leave the button under it in view, not
@@ -103,7 +120,7 @@ export default function LoginScreen() {
   const passkeys = config?.passkeyLoginEnabled !== false && passkeySupported();
 
   const run = async (
-    kind: "password" | "passkey",
+    kind: Busy,
     fn: () => Promise<string | null>,
     isNew = false,
   ) => {
@@ -112,8 +129,39 @@ export default function LoginScreen() {
     try {
       const token = await fn();
       if (!token) return;
+      if (linking)
+        await linkWith(token, linking.proof).catch((e: Error) =>
+          // Signed in all the same; they can link in Settings.
+          Alert.alert(
+            `${PROVIDER_NAMES[linking.provider]} isn't linked`,
+            e.message,
+          ),
+        );
       if (router.canDismiss()) router.dismissAll();
       await finishSignIn(token, isNew);
+    } catch (e) {
+      haptic("error");
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const continueWith = async (provider: SocialProvider) => {
+    setBusy(provider);
+    setError(null);
+    try {
+      const res = await socialSignIn(provider);
+      if (!res) return;
+      if (res.status === "needs_link") {
+        haptic("warning");
+        setLinking(res);
+        setMode("signin");
+        setLogin(res.email);
+        return;
+      }
+      if (router.canDismiss()) router.dismissAll();
+      await finishSignIn(res.token, res.isNew);
     } catch (e) {
       haptic("error");
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -222,25 +270,48 @@ export default function LoginScreen() {
               <Image source={OWL} style={styles.owl} contentFit="contain" />
             </View>
             <Text style={[styles.title, { color: c.foreground }]}>
-              {mode === "signin" ? "Welcome back" : "Create your account"}
+              {linking
+                ? "You already have an account"
+                : mode === "signin"
+                  ? "Welcome back"
+                  : "Create your account"}
             </Text>
             <Text style={[styles.subtitle, { color: c.muted }]}>
-              {p.reason ??
-                (mode === "signin"
-                  ? "Sign in to sync your books across devices."
-                  : "Free. Backs up your books and unlocks split & share, chat and receipt scanning.")}
+              {linking
+                ? `${linking.email} has a SpentOwl account. Sign in to it once and ${PROVIDER_NAMES[linking.provider]} is linked for next time.`
+                : (p.reason ??
+                  (mode === "signin"
+                    ? "Sign in to sync your books across devices."
+                    : "Free. Backs up your books and unlocks split & share, chat and receipt scanning."))}
             </Text>
           </View>
 
-          <Segmented
-            value={mode}
-            options={[
-              { value: "signin", label: "Sign in" },
-              { value: "signup", label: "Create account" },
-            ]}
-            onChange={switchMode}
-            style={styles.segment}
-          />
+          {linking || !providers.length ? null : (
+            <>
+              {providers.map((provider) => (
+                <SocialButton
+                  key={provider}
+                  provider={provider}
+                  busy={busy === provider}
+                  disabled={!!busy && busy !== provider}
+                  onPress={() => void continueWith(provider)}
+                />
+              ))}
+              <Or label="or use your email" />
+            </>
+          )}
+
+          {linking ? null : (
+            <Segmented
+              value={mode}
+              options={[
+                { value: "signin", label: "Sign in" },
+                { value: "signup", label: "Create account" },
+              ]}
+              onChange={switchMode}
+              style={styles.segment}
+            />
+          )}
 
           {mode === "signin" ? (
             <>
@@ -369,11 +440,7 @@ export default function LoginScreen() {
 
           {mode === "signin" && passkeys ? (
             <>
-              <View style={styles.or}>
-                <View style={[styles.rule, { backgroundColor: c.border }]} />
-                <Text style={{ color: c.muted }}>or</Text>
-                <View style={[styles.rule, { backgroundColor: c.border }]} />
-              </View>
+              <Or label="or" />
               <NativeButton
                 wide
                 variant="glass"
@@ -397,7 +464,19 @@ export default function LoginScreen() {
             />
           ) : null}
 
-          {!guest ? (
+          {linking ? (
+            <NativeButton
+              variant="plain"
+              label="Not now"
+              color={c.muted}
+              style={styles.link}
+              onPress={() => {
+                setLinking(null);
+                setLogin("");
+                setError(null);
+              }}
+            />
+          ) : !guest ? (
             <NativeButton
               variant="plain"
               label="Use without an account"
@@ -407,7 +486,7 @@ export default function LoginScreen() {
             />
           ) : null}
 
-          {mode === "signup" ? (
+          {mode === "signup" || providers.length ? (
             <Text style={[styles.legal, { color: c.muted }]}>
               By creating an account you agree to the{" "}
               <Text
@@ -424,6 +503,19 @@ export default function LoginScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** A line across with a word in it. */
+function Or({ label }: { label: string }) {
+  const c = useColors();
+  const rule = [styles.rule, { backgroundColor: c.border }];
+  return (
+    <View style={styles.or}>
+      <View style={rule} />
+      <Text style={{ color: c.muted }}>{label}</Text>
+      <View style={rule} />
+    </View>
   );
 }
 

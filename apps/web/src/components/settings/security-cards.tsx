@@ -1,4 +1,5 @@
 import { useSelector } from "@tanstack/react-form";
+import { Link } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 
@@ -9,14 +10,41 @@ import {
   zNewPassword,
 } from "@/_definitions/profile.z";
 import { SectionCard } from "@/components/app/section-card";
+import { ProviderLogo } from "@/components/auth/social-buttons";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { useChangePassword, useDeleteAccount } from "@/hooks/use-profile";
 import { useSheetSession } from "@/hooks/use-sheet-session";
+import {
+  PROVIDER_NAMES,
+  useSocialAccounts,
+  useStartSocial,
+} from "@/hooks/use-social";
 
-/** Change password (other devices are logged out). */
+/** Change password, or how to set one for someone who signed up with Apple
+ * or Google. */
 export function PasswordCard() {
+  const { user } = useAuth();
+  if (user?.hasPassword !== false) return <ChangePasswordCard />;
+  return (
+    <SectionCard title="Password">
+      <p className="mb-3 text-sm text-muted-foreground">
+        You sign in without a password. If you'd like one too, we'll email you a
+        code to set it.
+      </p>
+      <Button asChild variant="outline">
+        <Link to="/forgot-password" search={{ email: user.email }}>
+          Set a password
+        </Link>
+      </Button>
+    </SectionCard>
+  );
+}
+
+/** Other devices are logged out. */
+function ChangePasswordCard() {
   const change = useChangePassword();
   const form = useAppForm({
     defaultValues: { current: "", next: "", confirm: "" },
@@ -107,8 +135,9 @@ export function PasswordCard() {
   );
 }
 
-/** Delete the account, after the password. */
+/** Delete the account, after the password (or Apple / Google again). */
 export function DangerZoneCard() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const { session } = useSheetSession(open);
   return (
@@ -126,9 +155,38 @@ export function DangerZoneCard() {
         title="Delete account permanently?"
         description="All your data will be erased. This cannot be undone."
       >
-        <DeleteAccountForm key={session} />
+        {user?.hasPassword === false ? (
+          <DeleteWithSocial />
+        ) : (
+          <DeleteAccountForm key={session} />
+        )}
       </ResponsiveSheet>
     </SectionCard>
+  );
+}
+
+/** No password to ask for: the provider confirms it's them, and /social asks
+ * once more before deleting. */
+function DeleteWithSocial() {
+  const { data: links } = useSocialAccounts();
+  const start = useStartSocial();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">First confirm it's you.</p>
+      {links?.map(({ provider }) => (
+        <Button
+          key={provider}
+          variant="outline"
+          size="lg"
+          className="w-full"
+          disabled={start.isPending}
+          onClick={() => start.mutate({ provider, intent: "delete" })}
+        >
+          <ProviderLogo provider={provider} />
+          Continue with {PROVIDER_NAMES[provider]}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -138,7 +196,7 @@ function DeleteAccountForm() {
     defaultValues: { password: "" },
     onSubmit: async ({ value }) => {
       try {
-        await del.mutateAsync(value.password);
+        await del.mutateAsync({ password: value.password });
       } catch {
         // onError already told the user
       }

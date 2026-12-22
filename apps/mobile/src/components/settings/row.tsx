@@ -11,7 +11,9 @@ import { useColors } from "@/lib/theme";
 
 /** One settings row: icon, title, optional subtitle and a control. */
 export function Row(props: {
-  symbol: SFSymbol;
+  symbol?: SFSymbol;
+  /** Drawn instead of `symbol` (a brand mark). */
+  icon?: ReactNode;
   title: string;
   subtitle?: string;
   right?: ReactNode;
@@ -36,11 +38,20 @@ export function Row(props: {
           else if (!props.zoomHref) props.onPress?.();
         }}
         disabled={!props.onPress && !props.zoomHref}
+        // A row that only holds a control must not hide it from VoiceOver.
+        accessible={!!props.onPress || !!props.zoomHref || !props.right}
       >
         {({ pressed }) => (
           <View style={[styles.row, pressedStyle(pressed)]}>
             {props.first ? null : <RowDivider left={inset.left} />}
-            <SymbolView name={props.symbol} size={22} tintColor={c.primary} />
+            {props.icon ??
+              (props.symbol ? (
+                <SymbolView
+                  name={props.symbol}
+                  size={22}
+                  tintColor={c.primary}
+                />
+              ) : null)}
             <View style={styles.rowText} onLayout={inset.onLayout}>
               <MaybeMorph id={props.titleMorph}>
                 <Text style={[styles.rowTitle, { color: c.foreground }]}>

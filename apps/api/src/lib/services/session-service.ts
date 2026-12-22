@@ -54,9 +54,11 @@ export function sessionUser(
 }
 
 export function publicUser(user: SelectUser) {
-  const { passwordHash: _passwordHash, monthlyBudget, ...rest } = user;
+  const { passwordHash, monthlyBudget, ...rest } = user;
   return {
     ...rest,
+    /** False = signed up with Apple or Google and never set one. */
+    hasPassword: passwordHash !== null,
     monthlyBudget: monthlyBudget === null ? null : amountOf(monthlyBudget),
   };
 }

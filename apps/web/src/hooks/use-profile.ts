@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
+import type { SocialTicket } from "@/hooks/use-social";
 import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { qk } from "@/lib/query-keys";
@@ -65,13 +66,15 @@ export const useChangePassword = () =>
     onError,
   });
 
-/** Deletes the account, then signs out to the landing page. */
+/** Deletes the account (after the password, or Apple / Google again), then
+ * signs out to the landing page. */
 export function useDeleteAccount() {
   const qc = useQueryClient();
   const clearUser = useAuthStore((s) => s.clearUser);
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: (password: string) => callMsg(api.profile.delete({ password })),
+    mutationFn: (proof: { password: string } | { social: SocialTicket }) =>
+      callMsg(api.profile.delete(proof)),
     onSuccess: ({ message }) => {
       toast.success(message);
       clearUser();

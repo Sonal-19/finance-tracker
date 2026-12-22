@@ -9,6 +9,7 @@ import { PHONE } from "@/lib/platform";
 import { promptText } from "@/lib/prompt";
 import { useMe } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { confirmWithSocial } from "@/lib/social";
 
 /** Settings' account actions: sign out, delete, UPI ID, erase device data. */
 export function useAccountActions() {
@@ -33,6 +34,21 @@ export function useAccountActions() {
     ]);
   };
 
+  const afterDelete = async () => {
+    haptic("success");
+    await signOut();
+  };
+
+  const deleteWithSocial = async () => {
+    try {
+      const social = await confirmWithSocial();
+      if (social) deleteMe.mutate({ social }, { onSuccess: afterDelete });
+    } catch (e) {
+      haptic("error");
+      Alert.alert("Couldn't delete your account", (e as Error).message);
+    }
+  };
+
   // App Store 5.1.1(v) / Play: deleting the account must be possible here.
   const deleteAccount = () => {
     haptic("warning");
@@ -44,7 +60,9 @@ export function useAccountActions() {
         {
           text: "Continue",
           style: "destructive",
-          onPress: () =>
+          onPress: () => {
+            // Signed up with Apple or Google: they confirm it instead.
+            if (me.data?.hasPassword === false) return void deleteWithSocial();
             promptText({
               title: "Enter your password",
               message: "To confirm it's you.",
@@ -53,14 +71,10 @@ export function useAccountActions() {
               secure: true,
               onSubmit: (password) => {
                 if (!password) return;
-                deleteMe.mutate(password, {
-                  onSuccess: async () => {
-                    haptic("success");
-                    await signOut();
-                  },
-                });
+                deleteMe.mutate({ password }, { onSuccess: afterDelete });
               },
-            }),
+            });
+          },
         },
       ],
     );

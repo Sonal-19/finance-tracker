@@ -12,6 +12,7 @@ import type { AccountType } from "./icons";
 import { localApi, localReady, localWrite } from "./local";
 import type { useAccounts, useCategories } from "./queries";
 import { isGuest } from "./session";
+import type { SocialProof } from "./social";
 
 /** On the device in account-free mode, else the API (see `queries.ts`). */
 async function either<T>(remote: () => Promise<T>, local: () => unknown) {
@@ -230,7 +231,8 @@ export const useSaveOverallBudget = () =>
 /** Deletes the user and everything they own (App Store rule 5.1.1(v)). */
 export const useDeleteMyAccount = () =>
   useMutation({
-    mutationFn: (password: string) => call(api.profile.delete({ password })),
+    mutationFn: (proof: { password: string } | { social: SocialProof }) =>
+      call(api.profile.delete(proof)),
     onError: (e) => {
       haptic("error");
       Alert.alert("Couldn't delete your account", e.message);

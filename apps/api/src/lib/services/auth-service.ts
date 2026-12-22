@@ -10,12 +10,17 @@ import type {
   Register,
   ResetPassword,
 } from "$/lib/validations/auth-validations";
+import type {
+  SocialProof,
+  StartSocial,
+} from "$/lib/validations/social-validations";
 import { eq } from "drizzle-orm";
 
 import { coreAuthService } from "./core-auth-service";
 import { otpService } from "./otp-service";
 import { passkeyService } from "./passkey-service";
 import { rateLimitService } from "./rate-limit-service";
+import { socialAuthService } from "./social-auth-service";
 import { systemConfigService } from "./system-config-service";
 import { userCacheService } from "./user-cache-service";
 import { createUser } from "./user-service";
@@ -28,12 +33,14 @@ import {
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const PASSKEY_LIMIT = 30;
+const SOCIAL_LIMIT = 60;
 const HOUR = 3_600_000;
 
 const SUSPENDED = "This account is suspended. Contact the admin.";
 const SIGNUPS_CLOSED = "New sign-ups are closed right now";
 const EMAIL_TAKEN = "An account with this email already exists";
 const TOO_MANY = "Too many requests. Try again later.";
+const TOO_MANY_SIGN_INS = "Too many attempts. Try again in 15 minutes.";
 
 const byEmailQuery = db.query.usersTable
   .findFirst({ where: { email: p("email") } })
@@ -81,6 +88,7 @@ class AuthService {
       registrationEnabled: AUTH.REGISTRATION_ENABLED,
       registrationOtpRequired: AUTH.REGISTRATION_OTP_REQUIRED,
       passkeyLoginEnabled: AUTH.PASSKEY_LOGIN_ENABLED,
+      social: socialAuthService.publicConfig(),
       notice: NOTICE.ENABLED && NOTICE.MESSAGE.trim() ? NOTICE.MESSAGE : null,
       /** The admin's default keyboard shortcuts (users override their own). */
       shortcuts: resolveShortcuts(SHORTCUTS.DEFAULTS, null),
@@ -171,7 +179,8 @@ class AuthService {
     );
     const user = await this.findByLogin(login.trim());
     const valid =
-      user && (await Bun.password.verify(password, user.passwordHash));
+      user?.passwordHash &&
+      (await Bun.password.verify(password, user.passwordHash));
     if (!user || !valid)
       throw new AppError(403, "Invalid email/username or password");
     rateLimitService.reset(key);
@@ -179,12 +188,7 @@ class AuthService {
   }
 
   passkeyOptions(ip: string) {
-    limit(
-      `passkey:${ip}`,
-      PASSKEY_LIMIT,
-      LOGIN_WINDOW_MS,
-      "Too many attempts. Try again in 15 minutes.",
-    );
+    limit(`passkey:${ip}`, PASSKEY_LIMIT, LOGIN_WINDOW_MS, TOO_MANY_SIGN_INS);
     return passkeyService.loginOptions();
   }
 
@@ -193,6 +197,31 @@ class AuthService {
     const user = await byIdQuery.execute({ id: userId });
     if (!user) throw new AppError(403, "This passkey isn't recognised");
     return this.#active(user);
+  }
+
+  /** Before a phone's Apple / Google sheet. */
+  socialNonce(ip: string) {
+    this.#limitSocial(ip);
+    return socialAuthService.nonce();
+  }
+
+  /** Before the Apple / Google page (website, Apple on Android). */
+  socialStart(body: StartSocial, ip: string) {
+    this.#limitSocial(ip);
+    return socialAuthService.start(body);
+  }
+
+  /** Signs in, signs up, or asks to link first. */
+  async socialSignIn(proof: SocialProof, ip: string) {
+    this.#limitSocial(ip);
+    const res = await socialAuthService.signIn(proof);
+    if (res.status !== "needs_link") this.#active(res.user);
+    return res;
+  }
+
+  /** One attempt is two calls (nonce or start, then the sign-in). */
+  #limitSocial(ip: string) {
+    limit(`social:${ip}`, SOCIAL_LIMIT, LOGIN_WINDOW_MS, TOO_MANY_SIGN_INS);
   }
 
   #active(user: SelectUser) {

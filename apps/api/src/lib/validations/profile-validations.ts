@@ -17,6 +17,8 @@ import {
 import { DARK_STYLES, GLASS_STYLES, THEME_CHOICES } from "$/lib/utils/theme";
 import { t } from "elysia";
 
+import { SocialProofSchema } from "./social-validations";
+
 export const UpdateProfileSchema = t.Object({
   username: t.Optional(t.String({ pattern: USERNAME_PATTERN })),
   taggedExpenses: t.Optional(tEnum(taggedExpenseModes)),
@@ -115,9 +117,12 @@ export const ChangePasswordSchema = t.Object({
   currentPassword: t.String({ minLength: 1 }),
   newPassword: t.String({ minLength: 8, maxLength: 128 }),
 });
+/** The password, or Apple / Google again for someone who has none. */
 export const DeleteAccountSchema = t.Object({
-  password: t.String({ minLength: 1 }),
+  password: t.Optional(t.String({ minLength: 1 })),
+  social: t.Optional(SocialProofSchema),
 });
 
+export type DeleteAccount = typeof DeleteAccountSchema.static;
 export type UpdateProfile = typeof UpdateProfileSchema.static;
 export type UpdateUserConfig = typeof UpdateUserConfigSchema.static;

@@ -15,6 +15,7 @@ import {
 import { ProfileCard } from "@/components/settings/profile-card";
 import { Row, Section } from "@/components/settings/row";
 import { SharingSection } from "@/components/settings/sharing-section";
+import { SocialSection } from "@/components/settings/social-section";
 import { ThemePicker } from "@/components/theme-picker";
 import { moveDeviceData } from "@/lib/auth";
 import { API_URL, SITE_URL } from "@/lib/config";
@@ -142,6 +143,8 @@ export default function SettingsScreen() {
       <GesturesSection />
       <SiriSection />
       <QuickSettingsSection />
+
+      {guest ? null : <SocialSection />}
 
       <Section title="ABOUT">
         <Row

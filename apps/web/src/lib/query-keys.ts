@@ -23,6 +23,7 @@ export const qk = {
     blocks: ["profile", "blocks"] as const,
   },
   passkeys: { all: ["passkeys"] as const },
+  social: { all: ["social"] as const },
   categories: { all: ["categories"] as const },
   transactions: {
     all: ["transactions"] as const,

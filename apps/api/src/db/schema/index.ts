@@ -40,6 +40,7 @@ export * from "./users/device-push-tokens.sql";
 export * from "./users/email-otps.sql";
 export * from "./users/passkeys.sql";
 export * from "./users/push-subscriptions.sql";
+export * from "./users/social-accounts.sql";
 export * from "./users/user-blocks.sql";
 export * from "./users/user-config.sql";
 export * from "./users/users.sql";

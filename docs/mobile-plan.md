@@ -40,4 +40,4 @@ Order = what users feel most. Several items are partly built: check the app and 
 6. **Payment method page**: account detail with transfers (create/edit in the outbox).
 7. **Settings parity**: Dashboard (hero/accounts strip), passkeys list/add/remove, sessions / sign out others.
 8. **Shared sync package** (`packages/sync`): one outbox/overlay for web + mobile (adapters for storage, notify, online, files).
-9. **iPhone extras**: Bank SMS via Shortcuts (`lib/utils/bank-sms.ts`), interactive Quick Add widget, delta sync mirror, Spotlight, notification actions, StandBy, Focus filters per book, Sign in with Apple, Watch quick add.
+9. **iPhone extras**: Bank SMS via Shortcuts (`lib/utils/bank-sms.ts`), interactive Quick Add widget, delta sync mirror, Spotlight, notification actions, StandBy, Focus filters per book, Watch quick add.

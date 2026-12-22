@@ -23,6 +23,7 @@ file, a Kotlin file and a typed JS handle with the same function names:
 | Key-value store (replaces expo-sqlite's kv-store) | `ios/Kv/` | `android/…/kv/` | `FtKv` |
 | Connection state + changes | `ios/Network/` | `android/…/network/` | `FtNetwork` |
 | Tab bar minimized / expanded (iOS 26+) | `ios/TabBar/` | — | `FtTabBar` |
+| Continue with Apple / Google (Apple: the sheet and its button, iOS only) | `ios/Social/` | `android/…/social/` | `FtSocial` |
 | AI scan button view (menu + hold) | `ios/ScanButton/` | — | `FtScanButton` |
 
 `android/…` is `android/src/main/java/lol/u4/ft/ftnative`. A handle is `null`

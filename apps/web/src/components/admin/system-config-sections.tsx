@@ -56,6 +56,24 @@ export const SignInSection = withForm({
               />
             )}
           </form.AppField>
+          <form.AppField name="config.AUTH.APPLE_LOGIN_ENABLED">
+            {(f) => (
+              <f.SwitchField
+                className={ROW}
+                label="Continue with Apple"
+                hint="Sign-in, sign-up and linking with Apple. When off, linked accounts are kept but can't be used to sign in."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="config.AUTH.GOOGLE_LOGIN_ENABLED">
+            {(f) => (
+              <f.SwitchField
+                className={ROW}
+                label="Continue with Google"
+                hint="Sign-in, sign-up and linking with Google. When off, linked accounts are kept but can't be used to sign in."
+              />
+            )}
+          </form.AppField>
           <form.AppField name="config.AUTH.PASSKEY_LOGIN_ENABLED">
             {(f) => (
               <f.SwitchField

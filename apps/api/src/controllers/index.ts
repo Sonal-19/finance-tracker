@@ -28,6 +28,7 @@ import {
 import { reportsController } from "./reports-controller";
 import { settlementsController } from "./settlements-controller";
 import { publicSharesController, sharesController } from "./shares-controller";
+import { socialController } from "./social-controller";
 import { splitGroupsController } from "./split-groups-controller";
 import { splitsController } from "./splits-controller";
 import { systemConfigController } from "./system-config-controller";
@@ -39,6 +40,7 @@ import { usersController } from "./users-controller";
 const userControllers = new Elysia({ name: "user_controllers" })
   .use(profileController)
   .use(passkeysController)
+  .use(socialController)
   .use(categoriesController)
   .use(transactionsController)
   .use(reportsController)

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
+import { SocialButtons } from "@/components/auth/social-buttons";
 
 export type AuthMode = "login" | "register";
 
@@ -83,6 +84,8 @@ export function AuthCard({
           </span>
         </button>
       </div>
+
+      <SocialButtons />
 
       {/* Animated Form container */}
       <AnimatePresence mode="wait">

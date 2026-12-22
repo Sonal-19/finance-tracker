@@ -31,6 +31,10 @@ export const SYSTEM_CONFIG = {
     PASSKEY_LOGIN_ENABLED: true,
     /** passkeys one user may register; 0 = unlimited */
     MAX_PASSKEYS_PER_USER: 0,
+    /** "Continue with Apple" / "Continue with Google": sign-in, sign-up and
+     * linking. While off, linked accounts stay listed and removable. */
+    APPLE_LOGIN_ENABLED: true,
+    GOOGLE_LOGIN_ENABLED: true,
   },
   FX: {
     /** USD→INR rate (rupees) used only when every exchange-rate source is

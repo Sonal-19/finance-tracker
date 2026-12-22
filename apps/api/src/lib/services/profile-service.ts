@@ -9,6 +9,7 @@ import {
 } from "$/lib/utils/shortcuts";
 import { cleanThemeColors, themeErrors } from "$/lib/utils/theme";
 import type {
+  DeleteAccount,
   UpdateProfile,
   UpdateUserConfig,
 } from "$/lib/validations/profile-validations";
@@ -17,6 +18,7 @@ import { and, eq } from "drizzle-orm";
 import { authService } from "./auth-service";
 import { coreAuthService } from "./core-auth-service";
 import { publicUser } from "./session-service";
+import { socialAuthService } from "./social-auth-service";
 import { systemConfigService } from "./system-config-service";
 import { userCacheService } from "./user-cache-service";
 import { type UserConfigPatch, userConfigService } from "./user-config-service";
@@ -178,14 +180,22 @@ class ProfileService {
     current: string,
     next: string,
   ) {
+    if (!user.passwordHash)
+      throw new AppError(
+        400,
+        "You don't have a password yet. Use “Forgot password?” to set one",
+      );
     if (!(await Bun.password.verify(current, user.passwordHash)))
       throw new AppError(400, "Current password is incorrect");
     await authService.setPassword(user.id, next);
     await coreAuthService.revokeAllForUser(user.id, token ?? undefined);
   }
 
-  async deleteAccount(user: SelectUser, password: string) {
-    if (!(await Bun.password.verify(password, user.passwordHash)))
+  async deleteAccount(user: SelectUser, { password, social }: DeleteAccount) {
+    if (social) await socialAuthService.confirm(user.id, social);
+    else if (!password || !user.passwordHash)
+      throw new AppError(400, "Confirm it's you first");
+    else if (!(await Bun.password.verify(password, user.passwordHash)))
       throw new AppError(400, "Password is incorrect");
     if (user.masterSince)
       throw new AppError(

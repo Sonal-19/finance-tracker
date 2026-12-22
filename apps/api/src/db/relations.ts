@@ -228,6 +228,13 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.remindersTable.id,
     }),
   },
+  socialAccountsTable: {
+    user: r.one.usersTable({
+      from: r.socialAccountsTable.userId,
+      to: r.usersTable.id,
+      optional: false,
+    }),
+  },
   passkeysTable: {
     user: r.one.usersTable({
       from: r.passkeysTable.userId,

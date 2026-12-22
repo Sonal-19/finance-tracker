@@ -35,7 +35,8 @@ export const usersTable = snakeCase.table(
       withTimezone: true,
     }),
     taggedExpenses: taggedExpenseModeEnum().notNull().default("manual"),
-    passwordHash: pg.text().notNull(),
+    /** Null = signed up with Apple or Google and never set a password. */
+    passwordHash: pg.text(),
     role: userRoleEnum().notNull().default("user"),
     /** Set on the one master admin (an admin who alone changes roles and
      * grants admin permissions); null for everyone else. */

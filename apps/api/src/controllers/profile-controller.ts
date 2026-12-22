@@ -75,7 +75,7 @@ export const profileController = new Elysia({
   .delete(
     "/",
     async ({ user, body, cookie }) => {
-      await profileService.deleteAccount(user, body.password);
+      await profileService.deleteAccount(user, body);
       cookie?.token?.remove();
       return ok(null, "Account deleted");
     },

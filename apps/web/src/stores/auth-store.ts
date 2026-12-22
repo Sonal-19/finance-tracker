@@ -11,6 +11,9 @@ export type AppUser = {
   monthlyBudget: number | null;
   /** Shown to people they split with, for UPI payments. */
   upiId: string | null;
+  /** False = signed up with Apple or Google. Missing in a copy cached by an
+   * older build. */
+  hasPassword?: boolean;
 };
 
 interface AuthState {

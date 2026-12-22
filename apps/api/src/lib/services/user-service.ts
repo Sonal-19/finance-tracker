@@ -2,6 +2,7 @@ import { type DB, db, type TX } from "$/db";
 import {
   chatRoomsTable,
   settlementsTable,
+  socialAccountsTable,
   splitGroupsTable,
   splitsTable,
   type UserConfig,
@@ -18,6 +19,7 @@ import { avatarService } from "./avatar-service";
 import { bookService } from "./book-service";
 import { coreAuthService } from "./core-auth-service";
 import { seedDefaultCategories } from "./default-categories";
+import { revokeApple } from "./social-provider";
 import { userCacheService } from "./user-cache-service";
 import { userConfigService } from "./user-config-service";
 import { usernameService } from "./username-service";
@@ -33,12 +35,14 @@ export async function createUser(
     name: string;
     email: string;
     username: string;
-    password: string;
+    /** Null = signs in with Apple or Google only. */
+    password: string | null;
     role?: UserRole;
   },
   tx?: DB | TX,
 ) {
-  const passwordHash = await Bun.password.hash(input.password);
+  const passwordHash =
+    input.password === null ? null : await Bun.password.hash(input.password);
   const run = async (t: DB | TX) => {
     const [u] = await t
       .insert(usersTable)
@@ -76,6 +80,11 @@ export async function deleteUser(user: { id: number; username: string }) {
   // The attachment rows cascade away with the user, so note their files first.
   const storedKeys = await attachmentService.keysOf(user.id);
   await avatarService.forget(user.id);
+  // Same for the Apple link, revoked once the user is gone.
+  const links = await db
+    .select()
+    .from(socialAccountsTable)
+    .where(eq(socialAccountsTable.userId, user.id));
   // One cascade from `users` can't do it all, so some rows go first, in the
   // same transaction:
   // - splits (and their shares) and settlements point at the user's people
@@ -111,4 +120,5 @@ export async function deleteUser(user: { id: number; username: string }) {
   userConfigService.invalidate(user.id);
   usernameService.remove(user.username);
   attachmentService.deleteStoredObjects(storedKeys).catch(console.error);
+  for (const link of links) void revokeApple(link);
 }

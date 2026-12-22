@@ -21,6 +21,7 @@ export * from "./src/scan-button";
 export * from "./src/session";
 export * from "./src/share";
 export * from "./src/snapshot";
+export * from "./src/social";
 export * from "./src/sounds";
 export * from "./src/tab-bar";
 export * from "./src/tiles";

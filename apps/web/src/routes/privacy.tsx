@@ -8,7 +8,7 @@ export const Route = createFileRoute("/privacy")({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="4 December 2026">
+    <LegalPage title="Privacy policy" updated="22 December 2026">
       <p>
         SpentOwl is an expense tracker for the web and iPhone. This page says
         what we keep about you, why, and how to remove it. Short version: we
@@ -20,8 +20,9 @@ function Privacy() {
       <ul>
         <li>
           <strong>Your account:</strong> name, email address, username, a hashed
-          password, passkeys you add, and an optional UPI ID you choose to show
-          to people you split with.
+          password (if you set one), passkeys you add, the Apple or Google
+          account you link (its ID and email address), and an optional UPI ID
+          you choose to show to people you split with.
         </li>
         <li>
           <strong>What you record:</strong> transactions, transfers, payment
@@ -55,8 +56,10 @@ function Privacy() {
           AI (a receipt photo you choose to scan is sent to read its text; it
           isn't stored there); Apple Push Notification service and Firebase
           Cloud Messaging (to deliver notifications); our email provider
-          (sign-in codes). Currency rates are fetched from open.er-api.com and
-          frankfurter.dev without any of your data.
+          (sign-in codes); Apple and Google, if you choose to sign in with them
+          (they learn that you use SpentOwl, nothing about your money). Currency
+          rates are fetched from open.er-api.com and frankfurter.dev without any
+          of your data.
         </li>
       </ul>
       <p>We don't sell or rent your data and don't use it for advertising.</p>

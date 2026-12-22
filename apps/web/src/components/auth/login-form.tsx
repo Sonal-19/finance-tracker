@@ -17,12 +17,21 @@ import { IS_DEV, useOnAuthed } from "./auth-bits";
 const PRIMARY =
   "group relative h-11 w-full overflow-hidden bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/95 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.99]";
 
-export function LoginForm() {
-  const onAuthed = useOnAuthed();
+/** `initialEmail` / `onAuthed`: when it signs in to link Apple or Google
+ * (`social-return.tsx`) rather than to go straight to the app. */
+export function LoginForm({
+  initialEmail = "",
+  onAuthed: then,
+}: {
+  initialEmail?: string;
+  onAuthed?: ReturnType<typeof useOnAuthed>;
+} = {}) {
+  const goHome = useOnAuthed();
+  const onAuthed = then ?? goHome;
   const login = useLogin(({ data, message }) => onAuthed(data, message));
 
   const form = useAppForm({
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: initialEmail, password: "" },
     onSubmit: async ({ value }) => {
       await login
         .mutateAsync({

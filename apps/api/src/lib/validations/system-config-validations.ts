@@ -24,6 +24,8 @@ export const UpdateSystemConfigSchema = t.Object({
       PASSKEY_LOGIN_ENABLED: t.Boolean(),
       /** 0 = unlimited */
       MAX_PASSKEYS_PER_USER: t.Integer({ minimum: 0, maximum: 1000 }),
+      APPLE_LOGIN_ENABLED: t.Boolean(),
+      GOOGLE_LOGIN_ENABLED: t.Boolean(),
     }),
   ),
   FX: t.Optional(
