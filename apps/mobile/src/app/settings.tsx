@@ -129,12 +129,12 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section title="APPEARANCE">
+      <Section title="APPEARANCE" custom>
         <ThemePicker />
       </Section>
       <LockScreenSection />
       {IOS ? (
-        <Section title="APP ICON">
+        <Section title="APP ICON" custom>
           <AppIconPicker />
         </Section>
       ) : null}

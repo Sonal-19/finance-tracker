@@ -4,10 +4,10 @@ import { StyleSheet, Text } from "react-native";
 
 import { SheetScrollView } from "@/components/sheet-scroll";
 import {
-  Avatar,
   Card,
   Field,
   ListRow,
+  RowCard,
   SectionLabel,
   SheetHeader,
   ui,
@@ -82,20 +82,18 @@ export default function NewChat() {
       {!text.trim() && linked.length ? (
         <>
           <SectionLabel>YOUR PEOPLE ON SPENTOWL</SectionLabel>
-          <Card>
+          <RowCard>
             {linked.map((p, i) => (
               <ListRow
                 key={p.id}
                 first={i === 0}
-                left={
-                  <Avatar
-                    name={p.name}
-                    linked
-                    size={38}
-                    face={p.avatar}
-                    userId={p.linkedUserId}
-                  />
-                }
+                lead={{
+                  person: p.name,
+                  linked: true,
+                  size: 38,
+                  face: p.avatar,
+                  userId: p.linkedUserId,
+                }}
                 title={p.name}
                 subtitle={p.username ? `@${p.username}` : null}
                 href
@@ -105,7 +103,7 @@ export default function NewChat() {
                 }}
               />
             ))}
-          </Card>
+          </RowCard>
         </>
       ) : null}
       {!text.trim() ? (

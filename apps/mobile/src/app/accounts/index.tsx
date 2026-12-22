@@ -4,14 +4,7 @@ import { Alert, ScrollView, Text, View } from "react-native";
 import { pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import {
-  Card,
-  Empty,
-  EntityIcon,
-  ListRow,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -77,21 +70,13 @@ export default function AccountsScreen() {
     <ListRow
       key={a.id}
       first={i === 0}
-      left={<EntityIcon icon={a.icon} color={a.color} />}
+      lead={{ icon: a.icon, color: a.color }}
       title={a.name}
       subtitle={`${accountTypeLabel(a.type)}${a.defaultSince ? " · Default" : ""}`}
-      right={
-        <Text
-          style={{
-            fontSize: 16,
-            fontWeight: "600",
-            fontVariant: ["tabular-nums"],
-            color: a.balance < 0 ? c.expense : c.foreground,
-          }}
-        >
-          {formatAmount(a.balance)}
-        </Text>
-      }
+      value={{
+        text: formatAmount(a.balance),
+        color: a.balance < 0 ? c.expense : c.foreground,
+      }}
       onPress={() => router.push(`/accounts/edit?id=${a.id}`)}
       onLongPress={() => menu(a)}
       dim={a.status === "archived"}
@@ -157,12 +142,12 @@ export default function AccountsScreen() {
             ))}
           </View>
         ) : null}
-        {active.length ? <Card>{active.map(row)}</Card> : null}
+        {active.length ? <RowCard>{active.map(row)}</RowCard> : null}
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
         {archived.length ? (
           <>
             <SectionLabel>ARCHIVED</SectionLabel>
-            <Card>{archived.map(row)}</Card>
+            <RowCard>{archived.map(row)}</RowCard>
           </>
         ) : null}
         <Text style={{ color: c.muted, fontSize: 13, marginHorizontal: 4 }}>

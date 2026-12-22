@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- React Native's Alert in Material 3 clothes: `alertDialogTheme` in the
+       app theme (plugins/with-android.js). -->
+  <style name="FtAlertDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+    <item name="android:windowBackground">@drawable/ft_dialog</item>
+    <item name="colorAccent">@color/ft_dialog_accent</item>
+    <item name="buttonBarPositiveButtonStyle">@style/FtAlertDialog.Button</item>
+    <item name="buttonBarNegativeButtonStyle">@style/FtAlertDialog.Button</item>
+    <item name="buttonBarNeutralButtonStyle">@style/FtAlertDialog.Button</item>
+  </style>
+  <style name="FtAlertDialog.Button" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+    <item name="android:textAllCaps">false</item>
+    <item name="textAllCaps">false</item>
+    <item name="android:textColor">@color/ft_dialog_accent</item>
+    <item name="android:letterSpacing">0.01</item>
+  </style>
+</resources>

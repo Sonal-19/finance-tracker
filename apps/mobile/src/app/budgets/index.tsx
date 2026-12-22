@@ -13,22 +13,24 @@ import { pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
-  Card,
   Empty,
   EntityIcon,
+  ListRow,
   Meter,
+  RowCard,
   SectionLabel,
   ui,
 } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useDeleteBudget } from "@/lib/manage";
+import { ANDROID } from "@/lib/platform";
 import { useRipple } from "@/lib/press";
 import { useBudget } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 function Line(props: {
-  left?: React.ReactNode;
+  icon?: { icon: string | null; color: string | null };
   title: string;
   spent: number;
   budget: number;
@@ -39,6 +41,26 @@ function Line(props: {
   const c = useColors();
   const ripple = useRipple();
   const left = props.budget - props.spent;
+  const state =
+    left < 0 ? `${formatAmount(-left)} over` : `${formatAmount(left)} left`;
+  const sums = `${formatAmount(props.spent)} of ${formatAmount(props.budget)}`;
+  if (ANDROID)
+    return (
+      <ListRow
+        lead={props.icon}
+        symbol="chart.pie.fill"
+        title={props.title}
+        subtitle={sums}
+        value={{
+          text: state,
+          color: left < 0 ? c.expense : c.muted,
+          quiet: true,
+        }}
+        meter={{ value: props.spent, max: props.budget }}
+        onPress={props.onPress}
+        onLongPress={props.onLongPress}
+      />
+    );
   return (
     <Pressable
       android_ripple={ripple}
@@ -54,7 +76,7 @@ function Line(props: {
       ]}
     >
       <View style={styles.top}>
-        {props.left}
+        {props.icon ? <EntityIcon {...props.icon} size={28} /> : null}
         <Text
           style={{ flex: 1, color: c.foreground, fontSize: 16 }}
           numberOfLines={1}
@@ -68,16 +90,14 @@ function Line(props: {
             fontVariant: ["tabular-nums"],
           }}
         >
-          {left < 0
-            ? `${formatAmount(-left)} over`
-            : `${formatAmount(left)} left`}
+          {state}
         </Text>
       </View>
       <Meter value={props.spent} max={props.budget} />
       <Text
         style={{ color: c.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}
       >
-        {formatAmount(props.spent)} of {formatAmount(props.budget)}
+        {sums}
       </Text>
     </Pressable>
   );
@@ -87,7 +107,6 @@ function Line(props: {
 export default function BudgetsScreen() {
   const page = usePageScroll();
   const c = useColors();
-  const ripple = useRipple();
   const q = useBudget();
   const remove = useDeleteBudget();
   const d = q.data;
@@ -118,7 +137,7 @@ export default function BudgetsScreen() {
         {d ? (
           <>
             <SectionLabel>THIS MONTH</SectionLabel>
-            <Card>
+            <RowCard>
               {d.overall.budget !== null ? (
                 <Line
                   first
@@ -128,34 +147,23 @@ export default function BudgetsScreen() {
                   onPress={() => router.push("/budgets/edit?overall=1")}
                 />
               ) : (
-                <Pressable
-                  android_ripple={ripple}
+                <ListRow
+                  first
+                  symbol="plus.circle.fill"
+                  title="Set a monthly budget"
+                  subtitle={`Spent so far: ${formatAmount(d.overall.spent)}`}
                   onPress={() => router.push("/budgets/edit?overall=1")}
-                  style={styles.line}
-                >
-                  <Text style={{ color: c.primary, fontSize: 16 }}>
-                    Set a monthly budget
-                  </Text>
-                  <Text style={{ color: c.muted, fontSize: 13 }}>
-                    Spent so far: {formatAmount(d.overall.spent)}
-                  </Text>
-                </Pressable>
+                />
               )}
-            </Card>
+            </RowCard>
             <SectionLabel>BY CATEGORY</SectionLabel>
             {d.categories.length ? (
-              <Card>
+              <RowCard>
                 {d.categories.map((b, i) => (
                   <Line
                     key={b.id}
                     first={i === 0}
-                    left={
-                      <EntityIcon
-                        icon={b.category.icon}
-                        color={b.category.color}
-                        size={28}
-                      />
-                    }
+                    icon={b.category}
                     title={b.category.name}
                     spent={b.spent}
                     budget={b.amount}
@@ -179,7 +187,7 @@ export default function BudgetsScreen() {
                     }}
                   />
                 ))}
-              </Card>
+              </RowCard>
             ) : (
               <>
                 <Empty>No category budgets yet.</Empty>

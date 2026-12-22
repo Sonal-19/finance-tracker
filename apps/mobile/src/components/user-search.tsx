@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { Avatar, Card, ListRow } from "@/components/ui";
+import { ListRow, RowCard } from "@/components/ui";
+import { IOS } from "@/lib/platform";
 import { type FoundUser, USER_SEARCH_MIN, useUserSearch } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 
@@ -29,39 +30,41 @@ export function UserResults(props: {
   return (
     <>
       {s.results.length ? (
-        <Card>
+        <RowCard>
           {s.results.map((u, i) => {
             const note = props.note?.(u);
+            const busy = props.busyId === u.id;
             return (
               <ListRow
                 key={u.id}
                 first={i === 0}
-                left={
-                  <Avatar
-                    name={u.name}
-                    linked
-                    size={38}
-                    face={u.avatar}
-                    userId={u.id}
-                  />
-                }
+                lead={{
+                  person: u.name,
+                  linked: true,
+                  size: 38,
+                  face: u.avatar,
+                  userId: u.id,
+                }}
                 title={u.name}
                 subtitle={`@${u.username}`}
                 right={
-                  props.busyId === u.id ? (
-                    <ActivityIndicator color={c.muted} />
-                  ) : note ? (
-                    <Text style={[styles.note, { color: c.muted }]}>
-                      {note}
-                    </Text>
-                  ) : null
+                  busy && IOS ? <ActivityIndicator color={c.muted} /> : null
+                }
+                value={
+                  busy
+                    ? IOS
+                      ? null
+                      : { text: "Opening…", quiet: true }
+                    : note
+                      ? { text: note, quiet: true }
+                      : null
                 }
                 href
                 onPress={() => props.onPick(u)}
               />
             );
           })}
-        </Card>
+        </RowCard>
       ) : null}
       {s.searching && !s.results.length ? (
         <View style={styles.wait}>
@@ -76,7 +79,6 @@ export function UserResults(props: {
 }
 
 const styles = StyleSheet.create({
-  note: { fontSize: 14 },
   wait: { paddingVertical: 12 },
   hint: { fontSize: 13, marginHorizontal: 4 },
 });

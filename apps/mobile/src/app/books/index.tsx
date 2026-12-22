@@ -1,17 +1,10 @@
 import { router, Stack } from "expo-router";
 import { Alert, ScrollView, Text } from "react-native";
 
-import { bookMorph, Morph, pageMorph } from "@/components/morph";
+import { bookMorph, pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import {
-  Card,
-  Empty,
-  EntityIcon,
-  ListRow,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -88,32 +81,20 @@ export default function BooksScreen() {
       <ListRow
         key={b.id}
         first={i === 0}
-        left={
-          <Morph id={bookMorph(b.id, "icon")}>
-            <EntityIcon icon={b.icon} color={b.color} />
-          </Morph>
-        }
+        lead={{ icon: b.icon, color: b.color }}
+        leadMorph={bookMorph(b.id, "icon")}
         title={b.name}
         titleMorph={bookMorph(b.id, "name")}
         subtitle={tags.join(" · ")}
-        right={
-          <Morph id={bookMorph(b.id, "amount")}>
-            <Text
-              style={{
-                fontSize: 15,
-                fontWeight: "600",
-                fontVariant: ["tabular-nums"],
-                color: separate && b.outstanding > 0 ? c.expense : c.foreground,
-              }}
-            >
-              {separate
-                ? b.outstanding > 0
-                  ? `${formatAmount(b.outstanding)} due`
-                  : "Paid"
-                : formatAmount(b.spent)}
-            </Text>
-          </Morph>
-        }
+        value={{
+          text: separate
+            ? b.outstanding > 0
+              ? `${formatAmount(b.outstanding)} due`
+              : "Paid"
+            : formatAmount(b.spent),
+          color: separate && b.outstanding > 0 ? c.expense : c.foreground,
+        }}
+        valueMorph={bookMorph(b.id, "amount")}
         zoomHref={`/books/${b.id}`}
         href
         onLongPress={() => menu(b)}
@@ -145,11 +126,11 @@ export default function BooksScreen() {
       >
         <PageTitle title={"Books"} morph={pageMorph("books")} />
         {!q.data ? <Empty>{q.error?.message ?? "Loading…"}</Empty> : null}
-        {active.length ? <Card>{active.map(row)}</Card> : null}
+        {active.length ? <RowCard>{active.map(row)}</RowCard> : null}
         {archived.length ? (
           <>
             <SectionLabel>ARCHIVED</SectionLabel>
-            <Card>{archived.map(row)}</Card>
+            <RowCard>{archived.map(row)}</RowCard>
           </>
         ) : null}
         <Text style={{ color: c.muted, fontSize: 13, marginHorizontal: 4 }}>

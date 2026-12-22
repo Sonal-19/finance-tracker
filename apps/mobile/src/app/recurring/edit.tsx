@@ -12,6 +12,7 @@ import {
   Card,
   ListRow,
   MenuRow,
+  RowCard,
   SectionLabel,
   SheetHeader,
   ui,
@@ -410,7 +411,7 @@ export default function RecurringEditSheet() {
 
       {/* Actions as grouped rows, like the transaction screen. */}
       {rule && !ended ? (
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol={paused ? "play.circle.fill" : "pause.circle.fill"}
@@ -435,10 +436,10 @@ export default function RecurringEditSheet() {
               onPress={() => router.push(`/recurring/share?id=${id}`)}
             />
           )}
-        </Card>
+        </RowCard>
       ) : null}
       {rule ? (
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol="trash"
@@ -446,7 +447,7 @@ export default function RecurringEditSheet() {
             destructive
             onPress={() => remove(rule, () => router.back())}
           />
-        </Card>
+        </RowCard>
       ) : null}
     </SheetScrollView>
   );

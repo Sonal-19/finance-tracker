@@ -23,7 +23,7 @@ Only open work is listed; finished steps are removed (git history has them). Eve
 1. Check `expo-quick-actions` and `expo-system-ui` against a few lines of native code in `modules/ft-native` before keeping them.
 2. Query cache: per-query persistence (`experimental_createQueryPersister` over `lib/kv.ts`) instead of one `query-cache` value holding every query, so a change writes one file, not the whole cache.
 3. Long lists still drawn with `ScrollView` + `.map` (`person/[id]`, `group/[id]`, `books`, `categories`): move the unbounded ones to `FlatList` (LegendList / FlashList only if `FlatList` measurably stutters). Reanimated stays.
-4. Measure the release AAB/IPA (`bundletool get-size total`, Xcode app thinning report) and record it here.
+4. Measure the release AAB/IPA (`bundletool get-size total`, Xcode app thinning report) and record it here. Android release APK (arm64), 2026-12-22: 37.0 MB (was 39.2). Biggest left: `libreactnative` 7.0, JS bundle 5.1, dex 5.3, Hermes 2.7, Reanimated + Worklets 3.0, screens 1.2, AVIF decoder (expo-image) 0.9, react-native-svg 0.8.
 
 ## 4. Code standards (all apps)
 

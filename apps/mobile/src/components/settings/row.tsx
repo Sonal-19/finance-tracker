@@ -1,86 +1,33 @@
-import type { Href } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { MaybeMorph } from "@/components/morph";
-import { RowDivider, useTextInset } from "@/components/row-divider";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
-import { ZoomLink } from "@/components/zoom-link";
-import { pressedStyle, useRipple, useTapGuard } from "@/lib/press";
+import { ListRow, type ListRowProps, RowCard } from "@/components/native/rows";
 import { useColors } from "@/lib/theme";
 
-/** One settings row: icon, title, optional subtitle and a control. */
-export function Row(props: {
-  symbol?: SFSymbol;
-  /** Drawn instead of `symbol` (a brand mark). */
-  icon?: ReactNode;
-  title: string;
-  subtitle?: string;
-  right?: ReactNode;
-  onPress?: () => void;
-  /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
-  zoomHref?: Href;
-  /** Flies into the opened screen's `PageTitle` with this id. */
-  titleMorph?: string;
-  first?: boolean;
-}) {
-  const tap = useTapGuard();
-  const c = useColors();
-  const inset = useTextInset();
-  const ripple = useRipple();
-  return (
-    <ZoomLink href={props.zoomHref} onPress={props.onPress}>
-      <Pressable
-        onPressIn={tap.onPressIn}
-        android_ripple={ripple}
-        onPress={(e) => {
-          if (tap.moved(e)) e.preventDefault();
-          else if (!props.zoomHref) props.onPress?.();
-        }}
-        disabled={!props.onPress && !props.zoomHref}
-        // A row that only holds a control must not hide it from VoiceOver.
-        accessible={!!props.onPress || !!props.zoomHref || !props.right}
-      >
-        {({ pressed }) => (
-          <View style={[styles.row, pressedStyle(pressed)]}>
-            {props.first ? null : <RowDivider left={inset.left} />}
-            {props.icon ??
-              (props.symbol ? (
-                <SymbolView
-                  name={props.symbol}
-                  size={22}
-                  tintColor={c.primary}
-                />
-              ) : null)}
-            <View style={styles.rowText} onLayout={inset.onLayout}>
-              <MaybeMorph id={props.titleMorph}>
-                <Text style={[styles.rowTitle, { color: c.foreground }]}>
-                  {props.title}
-                </Text>
-              </MaybeMorph>
-              {props.subtitle ? (
-                <Text style={[styles.rowSub, { color: c.muted }]}>
-                  {props.subtitle}
-                </Text>
-              ) : null}
-            </View>
-            {props.right}
-          </View>
-        )}
-      </Pressable>
-    </ZoomLink>
-  );
+/** One settings row: icon, title, optional subtitle and a control. `icon` is
+ * drawn instead of `symbol` (a brand mark), only in a `custom` section. */
+export function Row({
+  icon,
+  ...props
+}: Omit<ListRowProps, "left" | "wrap"> & { icon?: ReactNode }) {
+  return <ListRow {...props} left={icon} wrap />;
 }
 
-/** A titled group of rows (title optional). */
-export function Section(props: { title?: string; children: ReactNode }) {
+/** A titled group of rows (title optional). `custom`: it holds more than
+ * `Row`s, so Android can't draw it as one native list. */
+export function Section(props: {
+  title?: string;
+  custom?: boolean;
+  children: ReactNode;
+}) {
   const c = useColors();
+  const Group = props.custom ? SettingsCard : RowCard;
   return (
     <>
       {props.title ? (
         <Text style={[styles.section, { color: c.muted }]}>{props.title}</Text>
       ) : null}
-      <SettingsCard>{props.children}</SettingsCard>
+      <Group>{props.children}</Group>
     </>
   );
 }
@@ -104,14 +51,4 @@ const styles = StyleSheet.create({
   card: { borderRadius: 16, overflow: "hidden" },
   padded: { padding: 16, gap: 4 },
   section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 16 },
-  rowSub: { fontSize: 13 },
 });

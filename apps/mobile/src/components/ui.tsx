@@ -1,4 +1,4 @@
-import { type Href, router } from "expo-router";
+import { router } from "expo-router";
 import {
   type ComponentRef,
   type ReactNode,
@@ -20,58 +20,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FaceView } from "@/components/avatar";
-import { MaybeMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
-import { RowDivider, useTextInset } from "@/components/row-divider";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
-import { ZoomLink } from "@/components/zoom-link";
+import { SymbolView } from "@/components/symbol";
 import { type Face, faceLook } from "@/lib/avatar";
 import { haptic } from "@/lib/haptics";
-import { COLORS, hasSymbol, ICON_NAMES, symbolFor } from "@/lib/icons";
+import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
+import { meterLook } from "@/lib/meter";
 import { ANDROID } from "@/lib/platform";
-import { rippleClip, useRipple, useTapGuard } from "@/lib/press";
+import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/**
- * A category / account / book icon on its colour, like the web's. With no
- * known icon and a `name`, its first letter instead of a plain dot.
- */
-export function EntityIcon(props: {
-  icon?: string | null;
-  color?: string | null;
-  size?: number;
-  name?: string;
-}) {
-  const c = useColors();
-  const size = props.size ?? 36;
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: props.color ?? c.border,
-      }}
-    >
-      {!hasSymbol(props.icon) && props.name?.trim() ? (
-        <Text
-          style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.42 }}
-        >
-          {props.name.trim().slice(0, 1).toUpperCase()}
-        </Text>
-      ) : (
-        <SymbolView
-          name={symbolFor(props.icon)}
-          size={size * 0.5}
-          tintColor="#fff"
-        />
-      )}
-    </View>
-  );
-}
+export { EntityIcon } from "@/components/entity-icon";
+export { ListRow, RowCard } from "@/components/native/rows";
 
 /** Someone's avatar: their own photo or emoji when they're on SpentOwl and
  * set one (`face`, with their `userId` for the photo), else initials,
@@ -100,7 +61,8 @@ export function SectionLabel({ children }: { children: ReactNode }) {
   return <Text style={[styles.section, { color: c.muted }]}>{children}</Text>;
 }
 
-/** iOS inset-grouped card. Rows inside draw their own hairlines. */
+/** Inset-grouped card for forms and mixed content. A card of `ListRow`s only
+ * is a `RowCard`, which Android draws natively. */
 export function Card({ children }: { children: ReactNode }) {
   const c = useColors();
   return (
@@ -108,98 +70,6 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
-export function ListRow(props: {
-  left?: ReactNode;
-  symbol?: SFSymbol;
-  title: string;
-  subtitle?: string | null;
-  right?: ReactNode;
-  /** Shows a chevron. */
-  href?: boolean;
-  onPress?: () => void;
-  /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
-  zoomHref?: Href;
-  onLongPress?: () => void;
-  /** Flies into the opened screen's `PageTitle` with this id. */
-  titleMorph?: string;
-  first?: boolean;
-  destructive?: boolean;
-  dim?: boolean;
-}) {
-  const c = useColors();
-  const inset = useTextInset();
-  const ripple = useRipple();
-  // A drag that began on the row (closing the screen, scrolling) isn't a tap.
-  const tap = useTapGuard();
-  return (
-    <ZoomLink href={props.zoomHref} onPress={props.onPress}>
-      <Pressable
-        android_ripple={ripple}
-        onPressIn={tap.onPressIn}
-        onPress={(e) => {
-          if (tap.moved(e)) e.preventDefault();
-          else if (!props.zoomHref) props.onPress?.();
-        }}
-        onLongPress={
-          props.onLongPress &&
-          (() => {
-            haptic("medium");
-            props.onLongPress?.();
-          })
-        }
-        disabled={!props.onPress && !props.onLongPress && !props.zoomHref}
-      >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.row,
-              // iPhone tints the pressed row; Android ripples instead.
-              pressed && !ripple && { backgroundColor: c.border },
-              props.dim && { opacity: 0.55 },
-            ]}
-          >
-            {props.first ? null : <RowDivider left={inset.left} />}
-            {props.left ??
-              (props.symbol ? (
-                <SymbolView
-                  name={props.symbol}
-                  size={22}
-                  tintColor={props.destructive ? c.expense : c.primary}
-                />
-              ) : null)}
-            <View style={styles.rowText} onLayout={inset.onLayout}>
-              <MaybeMorph id={props.titleMorph}>
-                <Text
-                  style={[
-                    styles.rowTitle,
-                    { color: props.destructive ? c.expense : c.foreground },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {props.title}
-                </Text>
-              </MaybeMorph>
-              {props.subtitle ? (
-                <Text
-                  style={[styles.rowSub, { color: c.muted }]}
-                  numberOfLines={2}
-                >
-                  {props.subtitle}
-                </Text>
-              ) : null}
-            </View>
-            {props.right}
-            {props.href ? (
-              <SymbolView name="chevron.right" size={14} tintColor={c.muted} />
-            ) : null}
-          </View>
-        )}
-      </Pressable>
-    </ZoomLink>
-  );
-}
-
-/** A labelled text field inside a card. */
 /** A labelled text field. `error` (after a save with it missing) turns the
  * label red and says what's needed under it; `ref` lets the form focus it. */
 export function Field(
@@ -482,10 +352,10 @@ export function Empty({ children }: { children: ReactNode }) {
   return <Text style={[styles.empty, { color: c.muted }]}>{children}</Text>;
 }
 
-/** A thin progress bar (budgets). Turns expense-orange past 100%. */
+/** A thin progress bar (budgets), coloured by `meterLook`. */
 export function Meter({ value, max }: { value: number; max: number }) {
   const c = useColors();
-  const ratio = max > 0 ? value / max : 0;
+  const { ratio, color } = meterLook(value, max, c);
   return (
     <View style={[styles.meter, { backgroundColor: c.border }]}>
       <View
@@ -493,8 +363,7 @@ export function Meter({ value, max }: { value: number; max: number }) {
           width: `${Math.min(100, ratio * 100)}%`,
           height: "100%",
           borderRadius: 3,
-          backgroundColor:
-            ratio > 1 ? c.expense : ratio > 0.85 ? "#eab308" : c.income,
+          backgroundColor: color,
         }}
       />
     </View>
@@ -517,17 +386,6 @@ const styles = StyleSheet.create({
   },
   section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
   card: { borderRadius: 16, overflow: "hidden" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 52,
-  },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 16 },
-  rowSub: { fontSize: 13 },
   field: { paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
   fieldError: { fontSize: 13, marginTop: 4 },
   fieldLabel: { fontSize: 12, fontWeight: "600" },

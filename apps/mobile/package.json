@@ -57,7 +57,7 @@
     "ios:boot": "bash scripts/ios.sh boot",
     "ios:prepare": "bash scripts/ios.sh prepare",
     "ios:sim": "bash scripts/ios.sh sim",
-    "typecheck": "bun check && bun scripts/check-native.ts",
+    "typecheck": "bun check && bun scripts/check-native.ts && bun scripts/make-symbols.ts --check",
     "lint": "expo lint",
     "doctor": "expo-doctor",
     "app:version": "bun scripts/app-version.ts"

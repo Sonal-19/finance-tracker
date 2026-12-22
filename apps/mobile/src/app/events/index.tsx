@@ -4,16 +4,10 @@ import { ScrollView, Text } from "react-native";
 import { pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import {
-  Card,
-  Empty,
-  EntityIcon,
-  ListRow,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { type EventItem, useEvents } from "@/lib/events";
 import { formatAmount, formatDay } from "@/lib/format";
+import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
 function when(e: EventItem) {
@@ -36,7 +30,7 @@ export default function EventsScreen() {
     <ListRow
       key={e.id}
       first={i === 0}
-      left={<EntityIcon icon={e.icon} color={e.color} size={32} />}
+      lead={{ icon: e.icon, color: e.color, size: ANDROID ? 40 : 32 }}
       title={e.name}
       subtitle={[
         when(e),
@@ -81,13 +75,13 @@ export default function EventsScreen() {
         {running.length ? (
           <>
             <SectionLabel>HAPPENING NOW</SectionLabel>
-            <Card>{running.map(row)}</Card>
+            <RowCard>{running.map(row)}</RowCard>
           </>
         ) : null}
         {rest.length ? (
           <>
             <SectionLabel>OTHER EVENTS</SectionLabel>
-            <Card>{rest.map(row)}</Card>
+            <RowCard>{rest.map(row)}</RowCard>
           </>
         ) : null}
       </ScrollView>

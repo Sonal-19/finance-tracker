@@ -9,6 +9,7 @@ import {
   Card,
   ListRow,
   MenuRow,
+  RowCard,
   SectionLabel,
   SheetHeader,
   ui,
@@ -163,7 +164,7 @@ export default function ReminderEditSheet() {
 
       {/* Actions as grouped rows, like the transaction screen. */}
       {existing && existing.status !== "done" ? (
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol={
@@ -182,10 +183,10 @@ export default function ReminderEditSheet() {
               )
             }
           />
-        </Card>
+        </RowCard>
       ) : null}
       {existing ? (
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol="trash"
@@ -193,7 +194,7 @@ export default function ReminderEditSheet() {
             destructive
             onPress={() => remove(id, () => router.back())}
           />
-        </Card>
+        </RowCard>
       ) : null}
     </SheetScrollView>
   );

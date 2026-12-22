@@ -5,10 +5,11 @@ import { Link } from "@/components/menu-link";
 import { NativeButton } from "@/components/native/button";
 import { PickMenu } from "@/components/native/pick-menu";
 import { SymbolView } from "@/components/symbol";
-import { Card, Empty, SectionLabel } from "@/components/ui";
+import { Card, Empty, ListRow, RowCard, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { copyLink, shareLink, useAnswerClaim } from "@/lib/links";
+import { ANDROID } from "@/lib/platform";
 import { useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
@@ -91,7 +92,7 @@ export function LinkList(props: {
         />
       </View>
       {props.links.length ? (
-        <Card>
+        <RowCard>
           {props.links.map((l, i) => {
             const url = props.urlOf(l.token);
             const sub = [
@@ -138,6 +139,25 @@ export function LinkList(props: {
                 onPress: () => props.onDelete(l.id),
               },
             ] as const;
+            const title =
+              l.title || l.message || `Link from ${day(l.createdAt)}`;
+            if (ANDROID)
+              return (
+                <ListRow
+                  key={l.id}
+                  symbol={l.protection === "password" ? "lock.fill" : "link"}
+                  title={title}
+                  subtitle={sub}
+                  dim={l.expired}
+                  pushHref={props.editHref(l.id) as never}
+                  menu={actions.map((a) => ({
+                    title: a.label,
+                    icon: a.icon.ios,
+                    destructive: "destructive" in a,
+                    onPress: a.onPress,
+                  }))}
+                />
+              );
             return (
               <View
                 key={l.id}
@@ -175,9 +195,7 @@ export function LinkList(props: {
                               style={{ color: c.foreground, fontSize: 16 }}
                               numberOfLines={1}
                             >
-                              {l.title ||
-                                l.message ||
-                                `Link from ${day(l.createdAt)}`}
+                              {title}
                             </Text>
                             <Text
                               style={{ color: c.muted, fontSize: 13 }}
@@ -217,7 +235,7 @@ export function LinkList(props: {
               </View>
             );
           })}
-        </Card>
+        </RowCard>
       ) : (
         <Text style={[styles.intro, { color: c.muted }]}>{props.intro}</Text>
       )}

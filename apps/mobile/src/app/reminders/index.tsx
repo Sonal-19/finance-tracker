@@ -1,18 +1,22 @@
 import { router, Stack } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { AccountNeeded } from "@/components/account-needed";
 import { EmptyAction } from "@/components/empty-action";
 import { Footnote } from "@/components/form-rows";
-import { Link } from "@/components/menu-link";
 import { pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import { SymbolView } from "@/components/symbol";
-import { Card, Empty, MenuRow, SectionLabel, ui } from "@/components/ui";
+import {
+  Card,
+  Empty,
+  ListRow,
+  MenuRow,
+  RowCard,
+  SectionLabel,
+  ui,
+} from "@/components/ui";
 import { formatDay, formatSignedAmount } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
-import { useRipple } from "@/lib/press";
 import {
   COMING_UP_CHOICES,
   comingUpLabel,
@@ -30,8 +34,6 @@ import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
-  const c = useColors();
-  const ripple = useRipple();
   const status = useReminderStatus();
   const remove = useDeleteReminder();
   const off = r.status !== "active";
@@ -50,71 +52,37 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <Link href={`/reminders/edit?id=${r.id}`} asChild>
-      <Link.Trigger>
-        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
-          {({ pressed }) => (
-            <View
-              style={[
-                styles.row,
-                !first && {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: c.border,
-                },
-                pressed && !ripple && { backgroundColor: c.border },
-                off && { opacity: 0.55 },
-              ]}
-            >
-              <SymbolView
-                name={
-                  r.status === "done"
-                    ? "checkmark.circle.fill"
-                    : r.repeat === "once"
-                      ? "bell.fill"
-                      : "bell.and.waves.left.and.right.fill"
-                }
-                size={22}
-                tintColor={off ? c.muted : c.primary}
-              />
-              <View style={styles.text}>
-                <Text
-                  style={{ color: c.foreground, fontSize: 16 }}
-                  numberOfLines={1}
-                >
-                  {r.title}
-                </Text>
-                <Text
-                  style={{ color: c.muted, fontSize: 13 }}
-                  numberOfLines={2}
-                >
-                  {sub}
-                </Text>
-              </View>
-            </View>
-          )}
-        </Pressable>
-      </Link.Trigger>
-      <Link.Menu>
-        {r.status === "done" ? null : (
-          <Link.MenuAction
-            title={r.status === "paused" ? "Resume" : "Pause"}
-            icon={r.status === "paused" ? "play" : "pause"}
-            onPress={() =>
-              status.mutate({
-                id: r.id,
-                status: r.status === "paused" ? "active" : "paused",
-              })
-            }
-          />
-        )}
-        <Link.MenuAction
-          title="Delete"
-          icon="trash"
-          destructive
-          onPress={() => remove(r.id)}
-        />
-      </Link.Menu>
-    </Link>
+    <ListRow
+      first={first}
+      symbol={
+        r.status === "done"
+          ? "checkmark.circle.fill"
+          : r.repeat === "once"
+            ? "bell.fill"
+            : "bell.and.waves.left.and.right.fill"
+      }
+      title={r.title}
+      subtitle={sub}
+      dim={off}
+      pushHref={`/reminders/edit?id=${r.id}`}
+      menu={[
+        r.status !== "done" && {
+          title: r.status === "paused" ? "Resume" : "Pause",
+          icon: r.status === "paused" ? "play" : "pause",
+          onPress: () =>
+            status.mutate({
+              id: r.id,
+              status: r.status === "paused" ? "active" : "paused",
+            }),
+        },
+        {
+          title: "Delete",
+          icon: "trash",
+          destructive: true,
+          onPress: () => remove(r.id),
+        },
+      ]}
+    />
   );
 }
 
@@ -126,7 +94,6 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
 function RemindersSigned() {
   const page = usePageScroll();
   const c = useColors();
-  const ripple = useRipple();
   const tb_plus = useToolbarIcon("plus");
   const q = useReminders();
   const upcoming = useUpcomingReminders();
@@ -177,11 +144,11 @@ function RemindersSigned() {
 
         <SectionLabel>MY REMINDERS</SectionLabel>
         {active.length ? (
-          <Card>
+          <RowCard>
             {active.map((r, i) => (
               <ReminderRow key={r.id} r={r} first={i === 0} />
             ))}
-          </Card>
+          </RowCard>
         ) : q.isPending ? (
           <Empty>Loading…</Empty>
         ) : (
@@ -194,67 +161,32 @@ function RemindersSigned() {
         {recurring.length ? (
           <>
             <SectionLabel>FROM RECURRING</SectionLabel>
-            <Card>
+            <RowCard>
               {recurring.map((u, i) => {
                 const next = u.slots[0]
                   ? new Date(String(u.slots[0].at))
                   : null;
                 return (
-                  <Link
+                  <ListRow
                     key={u.recurringId}
-                    href={`/recurring/edit?id=${u.recurringId}`}
-                    asChild
-                  >
-                    <Pressable android_ripple={ripple}>
-                      {({ pressed }) => (
-                        <View
-                          style={[
-                            styles.row,
-                            i > 0 && {
-                              borderTopWidth: StyleSheet.hairlineWidth,
-                              borderTopColor: c.border,
-                            },
-                            pressed && !ripple && { backgroundColor: c.border },
-                          ]}
-                        >
-                          <SymbolView
-                            name="arrow.triangle.2.circlepath"
-                            size={20}
-                            tintColor={c.primary}
-                          />
-                          <View style={styles.text}>
-                            <Text
-                              style={{ color: c.foreground, fontSize: 16 }}
-                              numberOfLines={1}
-                            >
-                              {u.title}
-                            </Text>
-                            <Text style={{ color: c.muted, fontSize: 13 }}>
-                              {[
-                                `${u.type === "credit" ? "Expected" : "Due"} ${formatDay(u.runDate)}`,
-                                next ? `reminder ${whenLabel(next)}` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </Text>
-                          </View>
-                          <Text
-                            style={{
-                              color: u.type === "credit" ? c.income : c.expense,
-                              fontSize: 15,
-                              fontWeight: "600",
-                              fontVariant: ["tabular-nums"],
-                            }}
-                          >
-                            {formatSignedAmount(u.amount, u.type)}
-                          </Text>
-                        </View>
-                      )}
-                    </Pressable>
-                  </Link>
+                    first={i === 0}
+                    symbol="arrow.triangle.2.circlepath"
+                    title={u.title}
+                    subtitle={[
+                      `${u.type === "credit" ? "Expected" : "Due"} ${formatDay(u.runDate)}`,
+                      next ? `reminder ${whenLabel(next)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    value={{
+                      text: formatSignedAmount(u.amount, u.type),
+                      color: u.type === "credit" ? c.income : c.expense,
+                    }}
+                    pushHref={`/recurring/edit?id=${u.recurringId}`}
+                  />
                 );
               })}
-            </Card>
+            </RowCard>
             <Footnote>
               Set each one's reminder on the recurring entry itself.
             </Footnote>
@@ -264,11 +196,11 @@ function RemindersSigned() {
         {rest.length ? (
           <>
             <SectionLabel>PAUSED & DONE</SectionLabel>
-            <Card>
+            <RowCard>
               {rest.map((r, i) => (
                 <ReminderRow key={r.id} r={r} first={i === 0} />
               ))}
-            </Card>
+            </RowCard>
           </>
         ) : null}
       </ScrollView>
@@ -296,22 +228,3 @@ export default function RemindersScreen() {
     );
   return <RemindersSigned />;
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 56,
-  },
-  text: { flex: 1, gap: 2 },
-  add: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderRadius: 16,
-    padding: 16,
-  },
-});

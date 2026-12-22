@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AttachmentStrip } from "@/components/attachment-strip";
 import { Morph, txnMorph } from "@/components/morph";
 import { OwlLoader } from "@/components/owl";
-import { Card, EntityIcon, ListRow, SectionLabel } from "@/components/ui";
+import { EntityIcon, ListRow, RowCard, SectionLabel } from "@/components/ui";
 import { confirmDelete } from "@/lib/actions";
 import {
   attachFrom,
@@ -225,7 +225,7 @@ export default function TransactionScreen() {
 
       {/* Actions as grouped rows (like Contacts / Wallet), not a bottom
           toolbar: a bottom Stack.Toolbar stops the zoom's swipe back. */}
-      <Card>
+      <RowCard>
         {actions.split ? (
           <ListRow
             first
@@ -245,9 +245,9 @@ export default function TransactionScreen() {
           title="Copy amount"
           onPress={actions.copy}
         />
-      </Card>
+      </RowCard>
       {actions.remove ? (
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol="trash"
@@ -255,7 +255,7 @@ export default function TransactionScreen() {
             destructive
             onPress={actions.remove}
           />
-        </Card>
+        </RowCard>
       ) : null}
     </ScrollView>
   );

@@ -1,17 +1,21 @@
 import { router, Stack } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AccountNeeded } from "@/components/account-needed";
-import { Link } from "@/components/menu-link";
 import { pageMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
-import { Card, Empty, EntityIcon, SectionLabel, ui } from "@/components/ui";
+import {
+  Empty,
+  EntityIcon,
+  ListRow,
+  RowCard,
+  SectionLabel,
+  ui,
+} from "@/components/ui";
 import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
-import { useRipple } from "@/lib/press";
 import {
   frequencyLabel,
   type Invite,
@@ -30,7 +34,6 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
   const c = useColors();
-  const ripple = useRipple();
   const status = useRuleStatus();
   const remove = useDeleteRule();
   const credit = rule.type === "credit";
@@ -50,104 +53,56 @@ function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
     .join(" · ");
 
   return (
-    <Link href={`/recurring/edit?id=${rule.id}`} asChild>
-      <Link.Trigger>
-        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
-          {({ pressed }) => (
-            <View
-              style={[
-                styles.row,
-                !first && {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: c.border,
-                },
-                pressed && !ripple && { backgroundColor: c.border },
-                (paused || ended) && { opacity: 0.55 },
-              ]}
-            >
-              <View>
-                <EntityIcon
-                  icon={rule.category.icon}
-                  color={rule.category.color}
-                  size={40}
-                />
-                {rule.sharedFrom || rule.shares.length ? (
-                  <View style={[styles.mark, { backgroundColor: c.card }]}>
-                    <SymbolView
-                      name="person.2.fill"
-                      size={10}
-                      tintColor={c.primary}
-                    />
-                  </View>
-                ) : paused ? (
-                  <View style={[styles.mark, { backgroundColor: c.card }]}>
-                    <SymbolView
-                      name="pause.fill"
-                      size={9}
-                      tintColor={c.muted}
-                    />
-                  </View>
-                ) : null}
-              </View>
-              <View style={styles.text}>
-                <Text
-                  style={{ color: c.foreground, fontSize: 16 }}
-                  numberOfLines={1}
-                >
-                  {rule.note || rule.category.name}
-                </Text>
-                <Text
-                  style={{ color: c.muted, fontSize: 13 }}
-                  numberOfLines={2}
-                >
-                  {sub}
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.amount,
-                  { color: credit ? c.income : c.expense },
-                ]}
-              >
-                {formatSignedAmount(rule.amount, rule.type)}
-              </Text>
-            </View>
-          )}
-        </Pressable>
-      </Link.Trigger>
-      <Link.Menu>
-        <Link.MenuAction
-          title="Edit"
-          icon="pencil"
-          onPress={() => router.push(`/recurring/edit?id=${rule.id}`)}
-        />
-        {ended ? null : (
-          <Link.MenuAction
-            title={paused ? "Resume" : "Pause"}
-            icon={paused ? "play" : "pause"}
-            onPress={() =>
-              status.mutate({
-                id: rule.id,
-                status: paused ? "active" : "paused",
-              })
-            }
-          />
-        )}
-        {rule.sharedFrom || ended ? null : (
-          <Link.MenuAction
-            title={rule.shares.length ? "Sharing" : "Share with people"}
-            icon="person.2.badge.plus"
-            onPress={() => router.push(`/recurring/share?id=${rule.id}`)}
-          />
-        )}
-        <Link.MenuAction
-          title="Delete"
-          icon="trash"
-          destructive
-          onPress={() => remove(rule)}
-        />
-      </Link.Menu>
-    </Link>
+    <ListRow
+      first={first}
+      lead={{
+        icon: rule.category.icon,
+        color: rule.category.color,
+        size: 40,
+        mark:
+          rule.sharedFrom || rule.shares.length
+            ? "person.2.fill"
+            : paused
+              ? "pause.fill"
+              : undefined,
+      }}
+      title={rule.note || rule.category.name}
+      subtitle={sub}
+      value={{
+        text: formatSignedAmount(rule.amount, rule.type),
+        color: credit ? c.income : c.expense,
+      }}
+      dim={paused || ended}
+      pushHref={`/recurring/edit?id=${rule.id}`}
+      menu={[
+        {
+          title: "Edit",
+          icon: "pencil",
+          onPress: () => router.push(`/recurring/edit?id=${rule.id}`),
+        },
+        !ended && {
+          title: paused ? "Resume" : "Pause",
+          icon: paused ? "play" : "pause",
+          onPress: () =>
+            status.mutate({
+              id: rule.id,
+              status: paused ? "active" : "paused",
+            }),
+        },
+        !rule.sharedFrom &&
+          !ended && {
+            title: rule.shares.length ? "Sharing" : "Share with people",
+            icon: "person.2.badge.plus",
+            onPress: () => router.push(`/recurring/share?id=${rule.id}`),
+          },
+        {
+          title: "Delete",
+          icon: "trash",
+          destructive: true,
+          onPress: () => remove(rule),
+        },
+      ]}
+    />
   );
 }
 
@@ -242,11 +197,11 @@ function RecurringSigned() {
     list.length ? (
       <>
         <SectionLabel>{title}</SectionLabel>
-        <Card>
+        <RowCard>
           {list.map((r, i) => (
             <RuleRow key={r.id} rule={r} first={i === 0} />
           ))}
-        </Card>
+        </RowCard>
       </>
     ) : null;
 
@@ -368,26 +323,7 @@ export default function RecurringScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 60,
-  },
   text: { flex: 1, gap: 2 },
-  amount: { fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  mark: {
-    position: "absolute",
-    right: -3,
-    bottom: -3,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   summary: { flexDirection: "row", gap: 10 },
   tile: { flex: 1, borderRadius: 16, padding: 14, gap: 4 },
   tileLabel: { fontSize: 13, fontWeight: "500" },

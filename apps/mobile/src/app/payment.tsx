@@ -4,7 +4,13 @@ import { Alert, Pressable, Text, View } from "react-native";
 
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
-import { Card, ListRow, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import {
+  ListRow,
+  RowCard,
+  SectionLabel,
+  SheetHeader,
+  ui,
+} from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
@@ -70,22 +76,22 @@ export default function PaymentScreen() {
               {formatAmount(s.amount)}
             </Text>
           </View>
-          <Card>
+          <RowCard>
             <ListRow
               first
               symbol="calendar"
               title="Date"
-              right={<Value text={formatDay(s.date)} />}
+              value={{ text: formatDay(s.date), quiet: true }}
             />
             <ListRow
               symbol="person.fill"
               title="Recorded by"
-              right={<Value text={mine ? "You" : name} />}
+              value={{ text: mine ? "You" : name, quiet: true }}
             />
             {s.note ? (
               <ListRow symbol="text.alignleft" title="Note" subtitle={s.note} />
             ) : null}
-          </Card>
+          </RowCard>
           {shot ? (
             <>
               <SectionLabel>PAYMENT SCREENSHOT</SectionLabel>
@@ -118,7 +124,7 @@ export default function PaymentScreen() {
             </>
           ) : null}
           {mine ? (
-            <Card>
+            <RowCard>
               <ListRow
                 first
                 symbol="trash"
@@ -126,7 +132,7 @@ export default function PaymentScreen() {
                 destructive
                 onPress={remove.isPending ? undefined : confirmRemove}
               />
-            </Card>
+            </RowCard>
           ) : (
             <Text style={{ color: c.muted, fontSize: 13, textAlign: "center" }}>
               {name} recorded this payment, so only they can change it.
@@ -147,9 +153,4 @@ export default function PaymentScreen() {
       )}
     </SheetScrollView>
   );
-}
-
-function Value({ text }: { text: string }) {
-  const c = useColors();
-  return <Text style={{ color: c.muted, fontSize: 15 }}>{text}</Text>;
 }

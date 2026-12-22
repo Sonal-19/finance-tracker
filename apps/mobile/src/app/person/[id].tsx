@@ -14,7 +14,7 @@ import { Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
-import { Card, Empty, ListRow, SectionLabel, ui } from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -26,7 +26,6 @@ import {
 } from "@/lib/links";
 import { useOutbox } from "@/lib/outbox";
 import { IOS } from "@/lib/platform";
-import { rippleClip, useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import {
   type Activity,
@@ -44,7 +43,6 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 export default function PersonScreen() {
   const page = usePageScroll();
   const c = useColors();
-  const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
   const tb_share = useToolbarIcon("square.and.arrow.up");
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -86,21 +84,13 @@ export default function PersonScreen() {
 
   const row = (a: Activity, i: number) => {
     const effect = a.effect;
-    const amount = (
-      <Text
-        style={{
-          fontSize: 15,
-          fontWeight: "600",
-          fontVariant: ["tabular-nums"],
-          color:
-            Math.abs(effect) < 1 ? c.muted : effect > 0 ? c.income : c.expense,
-        }}
-      >
-        {Math.abs(effect) < 1
-          ? "—"
-          : `${effect > 0 ? "+" : "−"}${formatAmount(Math.abs(effect))}`}
-      </Text>
-    );
+    const value =
+      Math.abs(effect) < 1
+        ? { text: "—", color: c.muted }
+        : {
+            text: `${effect > 0 ? "+" : "−"}${formatAmount(Math.abs(effect))}`,
+            color: effect > 0 ? c.income : c.expense,
+          };
     if (a.kind === "settlement") {
       const s = a.settlement;
       const shot = s.attachments?.[0];
@@ -125,36 +115,29 @@ export default function PersonScreen() {
           ]
             .filter(Boolean)
             .join(" · ")}
+          value={value}
+          marks={shot ? ["paperclip"] : undefined}
           right={
-            shot ? (
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+            shot && IOS ? (
+              // Its own target: the row opens the payment, this the photo.
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel="Open payment screenshot"
+                hitSlop={6}
+                onPress={() =>
+                  router.push({
+                    pathname: "/attachments",
+                    params: { photo: JSON.stringify(shot) },
+                  })
+                }
               >
-                {amount}
-                {/* Its own target: the row opens the payment, this the photo. */}
-                <Pressable
-                  android_ripple={ripple}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel="Open payment screenshot"
-                  hitSlop={6}
-                  style={[rippleClip, { borderRadius: 6 }]}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/attachments",
-                      params: { photo: JSON.stringify(shot) },
-                    })
-                  }
-                >
-                  <Image
-                    source={imageSource(shot)}
-                    style={{ width: 36, height: 36, borderRadius: 6 }}
-                    contentFit="cover"
-                  />
-                </Pressable>
-              </View>
-            ) : (
-              amount
-            )
+                <Image
+                  source={imageSource(shot)}
+                  style={{ width: 36, height: 36, borderRadius: 6 }}
+                  contentFit="cover"
+                />
+              </Pressable>
+            ) : null
           }
           onPress={() =>
             router.push({
@@ -174,7 +157,7 @@ export default function PersonScreen() {
           symbol="person.2.fill"
           title={s.description}
           subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · added by them`}
-          right={amount}
+          value={value}
         />
       );
     }
@@ -186,7 +169,7 @@ export default function PersonScreen() {
         symbol="receipt.fill"
         title={s.description}
         subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · ${s.paidBy ? `${s.paidBy.name} paid` : "You paid"}`}
-        right={amount}
+        value={value}
         zoomHref={`/bill?id=${s.id}`}
       />
     );
@@ -262,7 +245,7 @@ export default function PersonScreen() {
         </View>
 
         {/* Actions as grouped rows, like the transaction screen. */}
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol="plus.circle.fill"
@@ -291,12 +274,12 @@ export default function PersonScreen() {
               onPress={() => router.push(`/chat/${key}`)}
             />
           ) : null}
-        </Card>
+        </RowCard>
 
         {pending.length ? (
           <>
             <SectionLabel>WAITING TO SYNC</SectionLabel>
-            <Card>
+            <RowCard>
               {pending.map((o, i) => (
                 <ListRow
                   key={o.opId}
@@ -308,7 +291,7 @@ export default function PersonScreen() {
                   }
                 />
               ))}
-            </Card>
+            </RowCard>
           </>
         ) : null}
 
@@ -316,7 +299,7 @@ export default function PersonScreen() {
 
         <SectionLabel>ACTIVITY</SectionLabel>
         {q.data?.activity.length ? (
-          <Card>{q.data.activity.map(row)}</Card>
+          <RowCard>{q.data.activity.map(row)}</RowCard>
         ) : (
           <Empty>
             {q.isPending

@@ -17,6 +17,7 @@ import { TxnsHeader, TxnsToolbar } from "@/components/txns/txns-header";
 import { useTxnPeriod } from "@/components/txns/use-txn-period";
 import { formatAmount } from "@/lib/format";
 import { dayLabel } from "@/lib/periods";
+import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -43,10 +44,13 @@ export default function TransactionsScreen() {
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        // One item: every day in one native list (`TxnList`), so only one
-        // row is ever swiped open, like Notes.
-        data={sections.length ? [sections] : []}
-        keyExtractor={() => "days"}
+        // iPhone, one item: every day in one native list (`TxnList`), so only
+        // one row is ever swiped open, like Notes. Android, one per day: a
+        // swiped row springs back, and far-off days aren't drawn.
+        data={
+          ANDROID ? sections.map((s) => [s]) : sections.length ? [sections] : []
+        }
+        keyExtractor={(days) => (ANDROID ? days[0]!.date : "days")}
         renderItem={({ item }) => (
           <TxnList
             groups={item.map((section) => ({

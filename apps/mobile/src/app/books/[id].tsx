@@ -6,7 +6,7 @@ import { ClaimList, LinkList } from "@/components/link-list";
 import { bookMorph, Morph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import { Card, EntityIcon, ListRow, ui } from "@/components/ui";
+import { EntityIcon, ListRow, RowCard, ui } from "@/components/ui";
 import { formatAmount, fromAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import {
@@ -93,19 +93,19 @@ export default function BookScreen() {
         ) : null}
 
         {book && separate ? (
-          <Card>
+          <RowCard>
             <ListRow
               first
               symbol="arrow.up.right.circle.fill"
               title="Spent on their behalf"
-              right={<Amount value={book.spent} />}
+              value={{ text: formatAmount(book.spent) }}
             />
             <ListRow
               symbol="arrow.down.left.circle.fill"
               title="Paid back"
-              right={<Amount value={book.received} />}
+              value={{ text: formatAmount(book.received) }}
             />
-          </Card>
+          </RowCard>
         ) : null}
 
         {book && separate && book.outstanding > 0 ? (
@@ -161,22 +161,6 @@ export default function BookScreen() {
         )}
       </ScrollView>
     </>
-  );
-}
-
-function Amount({ value }: { value: number }) {
-  const c = useColors();
-  return (
-    <Text
-      style={{
-        color: c.foreground,
-        fontSize: 15,
-        fontWeight: "600",
-        fontVariant: ["tabular-nums"],
-      }}
-    >
-      {formatAmount(value)}
-    </Text>
   );
 }
 

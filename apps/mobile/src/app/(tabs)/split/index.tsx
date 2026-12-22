@@ -1,25 +1,16 @@
 import { router, Stack } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AccountNeeded } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { MeToolbar } from "@/components/avatar";
-import { Link } from "@/components/menu-link";
-import { groupMorph, Morph, personMorph } from "@/components/morph";
+import { groupMorph, personMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SyncBanner } from "@/components/sync-banner";
-import {
-  Avatar,
-  Card,
-  Empty,
-  EntityIcon,
-  ListRow,
-  SectionLabel,
-} from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { useRipple, useTapGuard } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import {
@@ -36,8 +27,6 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 /** Split & share: who owes whom, groups, and a quick way to add a bill. */
 function SplitScreenSigned() {
   const c = useColors();
-  const tap = useTapGuard();
-  const ripple = useRipple();
   const me = useMe();
   const people = usePeople();
   const groups = useSplitGroups();
@@ -111,27 +100,19 @@ function SplitScreenSigned() {
             {Math.abs(net) < 1 ? "All settled" : formatAmount(Math.abs(net))}
           </Text>
         </View>
-        <Card>
+        <RowCard>
           <ListRow
             first
             symbol="arrow.down.circle.fill"
             title="Owed to you"
-            right={
-              <Text style={[styles.figure, { color: c.income }]}>
-                {formatAmount(owed)}
-              </Text>
-            }
+            value={{ text: formatAmount(owed), color: c.income }}
           />
           <ListRow
             symbol="arrow.up.circle.fill"
             title="You owe"
-            right={
-              <Text style={[styles.figure, { color: c.expense }]}>
-                {formatAmount(owe)}
-              </Text>
-            }
+            value={{ text: formatAmount(owe), color: c.expense }}
           />
-        </Card>
+        </RowCard>
         <NativeButton
           label="Add a bill"
           symbol="plus"
@@ -143,108 +124,71 @@ function SplitScreenSigned() {
 
         <SectionLabel>PEOPLE</SectionLabel>
         {list.length ? (
-          <Card>
+          <RowCard>
             {list.map((p, i) => {
               const key = chatKeyFor(p);
               return (
-                <Link key={p.id} href={`/person/${p.id}`} asChild>
-                  <Link.Trigger>
-                    {/* The Link drives this Pressable; ListRow only draws. */}
-                    <Link.AppleZoom>
-                      <Pressable
-                        android_ripple={ripple}
-                        onPressIn={(e) => {
-                          tap.onPressIn(e);
-                          haptic("select");
-                        }}
-                        onPress={(e) => {
-                          if (tap.moved(e)) e.preventDefault();
-                        }}
-                      >
-                        <ListRow
-                          first={i === 0}
-                          left={
-                            <Morph id={personMorph(p.id, "avatar")}>
-                              <Avatar
-                                name={p.name}
-                                linked={!!p.linkedUserId}
-                                face={p.avatar}
-                                userId={p.linkedUserId}
-                              />
-                            </Morph>
-                          }
-                          title={p.name}
-                          titleMorph={personMorph(p.id, "name")}
-                          subtitle={p.username ? `@${p.username}` : null}
-                          right={
-                            <Morph id={personMorph(p.id, "balance")}>
-                              <Text
-                                style={{
-                                  fontSize: 14,
-                                  fontWeight: "600",
-                                  color:
-                                    Math.abs(p.balance.net) < 1
-                                      ? c.muted
-                                      : p.balance.net > 0
-                                        ? c.income
-                                        : c.expense,
-                                }}
-                              >
-                                {Math.abs(p.balance.net) < 1
-                                  ? "Settled"
-                                  : `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`}
-                              </Text>
-                            </Morph>
-                          }
-                        />
-                      </Pressable>
-                    </Link.AppleZoom>
-                  </Link.Trigger>
-                  {/* Touch and hold: a peek at the person + the native menu. */}
-                  <Link.Preview />
-                  <Link.Menu
-                    title={`${p.name} · ${balanceText(p.balance.net)}`}
-                  >
-                    <Link.MenuAction
-                      title="Add bill"
-                      icon="plus"
-                      onPress={() => router.push(`/bill?personId=${p.id}`)}
-                    />
-                    <Link.MenuAction
-                      title="Settle up"
-                      icon="indianrupeesign.circle"
-                      onPress={() => router.push(`/settle?personId=${p.id}`)}
-                    />
-                    {p.balance.net >= 1 ? (
-                      <Link.MenuAction
-                        title="Remind"
-                        icon="bell"
-                        onPress={() =>
-                          void sendReminder(
-                            p,
-                            p.balance.net,
-                            me.data?.name ?? "",
-                          )
+                <ListRow
+                  key={p.id}
+                  first={i === 0}
+                  lead={{
+                    person: p.name,
+                    linked: !!p.linkedUserId,
+                    face: p.avatar,
+                    userId: p.linkedUserId,
+                  }}
+                  leadMorph={personMorph(p.id, "avatar")}
+                  title={p.name}
+                  titleMorph={personMorph(p.id, "name")}
+                  subtitle={p.username ? `@${p.username}` : null}
+                  value={
+                    Math.abs(p.balance.net) < 1
+                      ? { text: "Settled", quiet: true }
+                      : {
+                          text: `${p.balance.net > 0 ? "+" : "−"}${formatAmount(Math.abs(p.balance.net))}`,
+                          color: p.balance.net > 0 ? c.income : c.expense,
                         }
-                      />
-                    ) : null}
-                    {key ? (
-                      <Link.MenuAction
-                        title="Chat"
-                        icon="bubble.left.and.bubble.right"
-                        onPress={() => router.push(`/chat/${key}`)}
-                      />
-                    ) : null}
-                    <Link.MenuAction
-                      title="Edit"
-                      icon="pencil"
-                      onPress={() => router.push(`/person/new?id=${p.id}`)}
-                    />
-                  </Link.Menu>
-                </Link>
+                  }
+                  valueMorph={personMorph(p.id, "balance")}
+                  zoomHref={`/person/${p.id}`}
+                  preview
+                  menuTitle={`${p.name} · ${balanceText(p.balance.net)}`}
+                  menu={[
+                    {
+                      title: "Add bill",
+                      icon: "plus",
+                      onPress: () => router.push(`/bill?personId=${p.id}`),
+                    },
+                    {
+                      title: "Settle up",
+                      icon: "indianrupeesign.circle",
+                      onPress: () => router.push(`/settle?personId=${p.id}`),
+                    },
+                    p.balance.net >= 1 && {
+                      title: "Remind",
+                      icon: "bell",
+                      onPress: () =>
+                        void sendReminder(
+                          p,
+                          p.balance.net,
+                          me.data?.name ?? "",
+                        ),
+                    },
+                    !!key && {
+                      title: "Chat",
+                      icon: "bubble.left.and.bubble.right",
+                      onPress: () => router.push(`/chat/${key}`),
+                    },
+                    {
+                      title: "Edit",
+                      icon: "pencil",
+                      onPress: () => router.push(`/person/new?id=${p.id}`),
+                    },
+                  ]}
+                />
               );
             })}
-          </Card>
+          </RowCard>
         ) : (
           <Empty>
             {people.isPending
@@ -257,53 +201,34 @@ function SplitScreenSigned() {
         {groups.data?.length ? (
           <>
             <SectionLabel>GROUPS</SectionLabel>
-            <Card>
+            <RowCard>
               {groups.data.map((g, i) => (
-                <Link key={g.id} href={`/group/${g.id}`} asChild>
-                  <Link.Trigger>
-                    {/* The Link drives this Pressable; ListRow only draws. */}
-                    <Link.AppleZoom>
-                      <Pressable
-                        android_ripple={ripple}
-                        onPressIn={(e) => {
-                          tap.onPressIn(e);
-                          haptic("select");
-                        }}
-                        onPress={(e) => {
-                          if (tap.moved(e)) e.preventDefault();
-                        }}
-                      >
-                        <ListRow
-                          first={i === 0}
-                          left={
-                            <Morph id={groupMorph(g.id, "icon")}>
-                              <EntityIcon icon={g.icon} color={g.color} />
-                            </Morph>
-                          }
-                          title={g.name}
-                          titleMorph={groupMorph(g.id, "name")}
-                          subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
-                          href
-                        />
-                      </Pressable>
-                    </Link.AppleZoom>
-                  </Link.Trigger>
-                  <Link.Preview />
-                  <Link.Menu>
-                    <Link.MenuAction
-                      title="Add bill"
-                      icon="plus"
-                      onPress={() => router.push(`/bill?groupId=${g.id}`)}
-                    />
-                    <Link.MenuAction
-                      title="Chat"
-                      icon="bubble.left.and.bubble.right"
-                      onPress={() => router.push(`/chat/g${g.id}`)}
-                    />
-                  </Link.Menu>
-                </Link>
+                <ListRow
+                  key={g.id}
+                  first={i === 0}
+                  lead={{ icon: g.icon, color: g.color }}
+                  leadMorph={groupMorph(g.id, "icon")}
+                  title={g.name}
+                  titleMorph={groupMorph(g.id, "name")}
+                  subtitle={`${g.members.length} ${g.members.length === 1 ? "person" : "people"} · ${formatAmount(g.totalSpent)} spent`}
+                  href
+                  zoomHref={`/group/${g.id}`}
+                  preview
+                  menu={[
+                    {
+                      title: "Add bill",
+                      icon: "plus",
+                      onPress: () => router.push(`/bill?groupId=${g.id}`),
+                    },
+                    {
+                      title: "Chat",
+                      icon: "bubble.left.and.bubble.right",
+                      onPress: () => router.push(`/chat/g${g.id}`),
+                    },
+                  ]}
+                />
               ))}
-            </Card>
+            </RowCard>
           </>
         ) : null}
         <Text style={[styles.hint, { color: c.muted }]}>
@@ -325,7 +250,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
-  figure: { fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
   hint: { fontSize: 13, textAlign: "center", marginTop: 4 },
 });
 

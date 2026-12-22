@@ -1,48 +1,17 @@
 import { type Href, router, Stack } from "expo-router";
-import {
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 
+import { NoticeRows } from "@/components/notice-rows";
 import { PullRefresh } from "@/components/pull-refresh";
-import { type SFSymbol, SymbolView } from "@/components/symbol";
+import { SymbolView } from "@/components/symbol";
 import { Empty } from "@/components/ui";
-import { ZoomLink } from "@/components/zoom-link";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Notice, useInbox, useInboxChange } from "@/lib/notifications";
-import { useRipple, useTapGuard } from "@/lib/press";
+import { ANDROID } from "@/lib/platform";
 import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
-
-const ICON: Record<string, SFSymbol> = {
-  recurring: "arrow.triangle.2.circlepath",
-  reminder: "bell.fill",
-  payment: "indianrupeesign.circle.fill",
-  shared: "person.2.fill",
-  chat: "bubble.left.fill",
-};
-
-/** "5 min ago", "Yesterday", "3 Dec". */
-function ago(at: unknown) {
-  const d = new Date(String(at));
-  const ms = Date.now() - d.getTime();
-  if (ms < 60_000) return "Just now";
-  if (ms < 3600_000) return `${Math.round(ms / 60_000)} min ago`;
-  if (ms < 86_400_000 && d.getDate() === new Date().getDate())
-    return d.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  if (ms < 2 * 86_400_000) return "Yesterday";
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-}
 
 /**
  * The inbox: every reminder, payment report and shared change that was
@@ -51,8 +20,6 @@ function ago(at: unknown) {
  */
 export default function NotificationsScreen() {
   const c = useColors();
-  const tap = useTapGuard();
-  const ripple = useRipple();
   const tb_ellipsis = useToolbarIcon("ellipsis");
   const q = useInbox();
   const change = useInboxChange();
@@ -134,8 +101,9 @@ export default function NotificationsScreen() {
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        data={items}
-        keyExtractor={(n) => String(n.id)}
+        // Android draws them all as one native list.
+        data={ANDROID ? (items.length ? [items] : []) : items.map((n) => [n])}
+        keyExtractor={(n) => (ANDROID ? "all" : String(n[0]!.id))}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
         ListHeaderComponent={
           // Always there (an empty line when all is read): adding or
@@ -148,73 +116,12 @@ export default function NotificationsScreen() {
           <View style={[styles.sep, { backgroundColor: c.border }]} />
         )}
         renderItem={({ item: n }) => (
-          <ZoomLink href={target(n)} onPress={() => markRead(n)}>
-            <Pressable
-              onPressIn={tap.onPressIn}
-              onPress={(e) => {
-                if (tap.moved(e)) e.preventDefault();
-                else if (!target(n)) markRead(n);
-              }}
-              onLongPress={() => menu(n)}
-              delayLongPress={300}
-              android_ripple={ripple}
-            >
-              {({ pressed }) => (
-                <View
-                  style={[
-                    styles.row,
-                    {
-                      backgroundColor:
-                        pressed && !ripple ? c.border : c.background,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.icon,
-                      { backgroundColor: n.readAt ? c.card : c.primary },
-                    ]}
-                  >
-                    <SymbolView
-                      name={ICON[n.kind] ?? "bell.fill"}
-                      size={18}
-                      tintColor={n.readAt ? c.muted : c.onPrimary}
-                    />
-                  </View>
-                  <View style={styles.text}>
-                    <View style={styles.top}>
-                      <Text
-                        style={[
-                          styles.title,
-                          {
-                            color: c.foreground,
-                            fontWeight: n.readAt ? "500" : "700",
-                          },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {n.title}
-                      </Text>
-                      <Text style={{ color: c.muted, fontSize: 13 }}>
-                        {ago(n.createdAt)}
-                      </Text>
-                    </View>
-                    <Text
-                      style={{ color: c.muted, fontSize: 14 }}
-                      numberOfLines={3}
-                    >
-                      {n.body}
-                    </Text>
-                  </View>
-                  {n.readAt ? null : (
-                    <View
-                      style={[styles.dot, { backgroundColor: c.primary }]}
-                    />
-                  )}
-                </View>
-              )}
-            </Pressable>
-          </ZoomLink>
+          <NoticeRows
+            items={n}
+            target={target}
+            onOpen={markRead}
+            onMenu={menu}
+          />
         )}
         ListEmptyComponent={
           q.isPending ? (
@@ -247,24 +154,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
   },
-  row: {
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    alignItems: "flex-start",
-  },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: { flex: 1, gap: 3 },
-  top: { flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { flex: 1, fontSize: 16 },
-  dot: { width: 9, height: 9, borderRadius: 5, marginTop: 14 },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 64 },
   empty: { alignItems: "center", gap: 8, padding: 40 },
 });

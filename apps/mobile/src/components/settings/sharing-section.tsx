@@ -2,7 +2,6 @@ import { sendsPhoto, SHARE_FIELD_LABEL, SHARE_FIELDS } from "$/lib/utils/share";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Segmented } from "@/components/native/segmented";
-import { NativeSwitch } from "@/components/native/switch";
 import {
   FORMAT_OPTIONS,
   QR_STYLE_OPTIONS,
@@ -30,54 +29,56 @@ export function SharingSection() {
   const c = useColors();
   const { prefs, set } = useSharePrefs();
   return (
-    <Section title="SHARING">
-      <View style={styles.block}>
-        <Text style={[styles.label, { color: c.foreground }]}>Send as</Text>
-        <Segmented
-          style={styles.segment}
-          value={prefs.FORMAT}
-          options={FORMAT_OPTIONS}
-          onChange={(FORMAT) => set({ FORMAT })}
-        />
-        {sendsPhoto(prefs.FORMAT) ? (
-          <>
-            <Text style={[styles.label, { color: c.foreground }]}>
-              Picture look
-            </Text>
-            <Segmented
-              style={styles.segment}
-              value={prefs.TEMPLATE}
-              options={TEMPLATE_OPTIONS}
-              onChange={(TEMPLATE) => set({ TEMPLATE })}
-            />
-            <Text style={[styles.label, { color: c.foreground }]}>
-              QR code style
-            </Text>
-            <Segmented
-              style={styles.segment}
-              value={prefs.QR}
-              options={QR_STYLE_OPTIONS}
-              onChange={(QR) => set({ QR })}
-            />
-          </>
-        ) : null}
-      </View>
-      {SHARE_FIELDS.map((f) => (
-        <Row
-          key={f}
-          symbol={prefs[f] === "shown" ? "eye" : "eye.slash"}
-          title={`Show ${f === "UPI" ? "UPI QR" : SHARE_FIELD_LABEL[f].toLowerCase()}`}
-          subtitle={FIELD_SUB[f]}
-          right={
-            <NativeSwitch
-              value={prefs[f] === "shown"}
-              onChange={(v) => set({ [f]: v ? "shown" : "hidden" })}
-              accessibilityLabel={`Show ${SHARE_FIELD_LABEL[f]}`}
-            />
-          }
-        />
-      ))}
-    </Section>
+    <>
+      <Section title="SHARING" custom>
+        <View style={styles.block}>
+          <Text style={[styles.label, { color: c.foreground }]}>Send as</Text>
+          <Segmented
+            style={styles.segment}
+            value={prefs.FORMAT}
+            options={FORMAT_OPTIONS}
+            onChange={(FORMAT) => set({ FORMAT })}
+          />
+          {sendsPhoto(prefs.FORMAT) ? (
+            <>
+              <Text style={[styles.label, { color: c.foreground }]}>
+                Picture look
+              </Text>
+              <Segmented
+                style={styles.segment}
+                value={prefs.TEMPLATE}
+                options={TEMPLATE_OPTIONS}
+                onChange={(TEMPLATE) => set({ TEMPLATE })}
+              />
+              <Text style={[styles.label, { color: c.foreground }]}>
+                QR code style
+              </Text>
+              <Segmented
+                style={styles.segment}
+                value={prefs.QR}
+                options={QR_STYLE_OPTIONS}
+                onChange={(QR) => set({ QR })}
+              />
+            </>
+          ) : null}
+        </View>
+      </Section>
+      <Section>
+        {SHARE_FIELDS.map((f, i) => (
+          <Row
+            key={f}
+            first={i === 0}
+            symbol={prefs[f] === "shown" ? "eye" : "eye.slash"}
+            title={`Show ${f === "UPI" ? "UPI QR" : SHARE_FIELD_LABEL[f].toLowerCase()}`}
+            subtitle={FIELD_SUB[f]}
+            toggle={{
+              value: prefs[f] === "shown",
+              onChange: (v) => set({ [f]: v ? "shown" : "hidden" }),
+            }}
+          />
+        ))}
+      </Section>
+    </>
   );
 }
 

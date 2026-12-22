@@ -1,6 +1,5 @@
 import { Alert, Linking } from "react-native";
 
-import { NativeSwitch } from "@/components/native/switch";
 import { haptic } from "@/lib/haptics";
 import { resetHints } from "@/lib/hints";
 import { IOS } from "@/lib/platform";
@@ -34,29 +33,25 @@ export function GesturesSection() {
         symbol="iphone.radiowaves.left.and.right"
         title="Haptics"
         subtitle="A tick on taps, swipes and saves"
-        right={
-          <NativeSwitch value={prefs.haptics} onChange={toggle("haptics")} />
-        }
+        toggle={{ value: prefs.haptics, onChange: toggle("haptics") }}
       />
       <Row
         symbol="speaker.wave.2"
         title="Sounds"
         subtitle="A soft chime when income or an expense is added"
-        right={
-          <NativeSwitch
-            value={prefs.saveSound}
-            onChange={(v) => {
-              toggle("saveSound")(v);
-              if (v) playSaved("credit");
-            }}
-          />
-        }
+        toggle={{
+          value: prefs.saveSound,
+          onChange: (v) => {
+            toggle("saveSound")(v);
+            if (v) playSaved("credit");
+          },
+        }}
       />
       <Row
         symbol="hand.draw"
         title="Swipe actions"
         subtitle="Swipe rows for Edit, Copy and Delete"
-        right={<NativeSwitch value={prefs.swipe} onChange={toggle("swipe")} />}
+        toggle={{ value: prefs.swipe, onChange: toggle("swipe") }}
       />
       <Row
         symbol="hand.point.up.left.fill"
@@ -88,13 +83,11 @@ export function LockScreenSection() {
             ? "A Live Activity with today's spending on the Lock Screen and Dynamic Island"
             : "Turn on Live Activities for SpentOwl in iOS Settings"
         }
-        right={
-          <NativeSwitch
-            value={prefs.liveActivity}
-            onChange={toggle("liveActivity")}
-            disabled={!liveActivitiesAvailable()}
-          />
-        }
+        toggle={{
+          value: prefs.liveActivity,
+          onChange: toggle("liveActivity"),
+          disabled: !liveActivitiesAvailable(),
+        }}
       />
       <Row
         symbol="square.grid.2x2"

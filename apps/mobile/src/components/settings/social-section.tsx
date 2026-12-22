@@ -43,7 +43,7 @@ export function SocialSection() {
   };
 
   return (
-    <Section title="CONNECTED ACCOUNTS">
+    <Section title="CONNECTED ACCOUNTS" custom>
       {shown.map((provider, i) => {
         const linked = links.data?.find((l) => l.provider === provider);
         const busy =

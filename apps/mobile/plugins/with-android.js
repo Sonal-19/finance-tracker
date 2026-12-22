@@ -2,6 +2,7 @@ const {
   withAndroidManifest,
   withAppBuildGradle,
   withGradleProperties,
+  withAndroidStyles,
   withStringsXml,
   AndroidConfig,
 } = require("expo/config-plugins");
@@ -20,6 +21,12 @@ const {
  *   `modules/ft-native` copies it in and `lib/share-in.ts` opens the scan.
  * - Gradle: the template's 2 GB heap makes the dex merge fail or crawl on
  *   this project; the build cache lets repeat builds skip unchanged modules.
+ * - Dialogs: React Native's `Alert` in Material 3 (`FtAlertDialog` in
+ *   modules/ft-native/android/src/main/res).
+ * - Size: no Fresco GIF / WebP decoders (only React Native's own `Image`
+ *   uses Fresco and no Android screen does; expo-image has its own, and
+ *   Android reads WebP itself), and only English strings from the libraries
+ *   (they bring 100 languages, the app has one).
  */
 const APP_LABEL = "SpentOwl";
 
@@ -28,6 +35,8 @@ const GRADLE_PROPS = {
     "-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError",
   "org.gradle.caching": "true",
   "org.gradle.parallel": "true",
+  "expo.gif.enabled": "false",
+  "expo.webp.enabled": "false",
 };
 
 function withLabel(config) {
@@ -36,6 +45,18 @@ function withLabel(config) {
       [{ $: { name: "app_name", translatable: "false" }, _: APP_LABEL }],
       cfg.modResults,
     );
+    return cfg;
+  });
+}
+
+function withDialogs(config) {
+  return withAndroidStyles(config, (cfg) => {
+    cfg.modResults = AndroidConfig.Styles.assignStylesValue(cfg.modResults, {
+      add: true,
+      parent: AndroidConfig.Styles.getAppThemeGroup(),
+      name: "alertDialogTheme",
+      value: "@style/FtAlertDialog",
+    });
     return cfg;
   });
 }
@@ -63,7 +84,7 @@ const SIGNING = `
             }
         }`;
 
-function withReleaseSigning(config) {
+function withAppGradle(config) {
   return withAppBuildGradle(config, (cfg) => {
     let g = cfg.modResults.contents;
     if (!g.includes("SPENTOWL_UPLOAD_STORE_FILE")) {
@@ -74,6 +95,11 @@ function withReleaseSigning(config) {
         "$1signingConfig project.hasProperty('SPENTOWL_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug",
       );
     }
+    if (!g.includes("localeFilters"))
+      g = g.replace(
+        /androidResources \{\n/,
+        "androidResources {\n        localeFilters += ['en']\n",
+      );
     cfg.modResults.contents = g;
     return cfg;
   });
@@ -134,5 +160,7 @@ function withShareTarget(config) {
 }
 
 module.exports = function withAndroid(config) {
-  return withShareTarget(withReleaseSigning(withGradle(withLabel(config))));
+  return withShareTarget(
+    withAppGradle(withGradle(withDialogs(withLabel(config)))),
+  );
 };

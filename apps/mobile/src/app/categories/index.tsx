@@ -4,17 +4,11 @@ import { Alert, ScrollView, Text } from "react-native";
 import { pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import {
-  Card,
-  Empty,
-  EntityIcon,
-  ListRow,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
+import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { type Category, useDeleteCategory } from "@/lib/manage";
+import { ANDROID } from "@/lib/platform";
 import { useCategories } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
@@ -75,12 +69,16 @@ export default function CategoriesScreen() {
     return (
       <>
         <SectionLabel>{label}</SectionLabel>
-        <Card>
+        <RowCard>
           {rows.map((cat, i) => (
             <ListRow
               key={cat.id}
               first={i === 0}
-              left={<EntityIcon icon={cat.icon} color={cat.color} size={32} />}
+              lead={{
+                icon: cat.icon,
+                color: cat.color,
+                size: ANDROID ? 40 : 32,
+              }}
               title={cat.name}
               subtitle={
                 cat.txnCount
@@ -92,7 +90,7 @@ export default function CategoriesScreen() {
               onLongPress={() => menu(cat)}
             />
           ))}
-        </Card>
+        </RowCard>
       </>
     );
   };

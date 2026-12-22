@@ -13,145 +13,18 @@ import {
 import { AccountNeeded } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
 import { MeToolbar } from "@/components/avatar";
+import { RoomRows } from "@/components/chat/room-rows";
 import { EmptyAction } from "@/components/empty-action";
-import { Link } from "@/components/menu-link";
 import { PullRefresh } from "@/components/pull-refresh";
 import { SymbolView } from "@/components/symbol";
-import { Avatar, Empty, EntityIcon } from "@/components/ui";
-import {
-  type ChatRoomItem,
-  markRead,
-  useChatLive,
-  useChatRooms,
-} from "@/lib/chat";
+import { Empty } from "@/components/ui";
+import { type ChatRoomItem, useChatRooms } from "@/lib/chat";
 import { haptic } from "@/lib/haptics";
-import { IOS } from "@/lib/platform";
+import { ANDROID, IOS } from "@/lib/platform";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
-
-/** "14:05" today, "Mon" this week, else "4 Dec". */
-function when(at: unknown) {
-  const d = new Date(String(at));
-  const now = new Date();
-  if (d.toDateString() === now.toDateString())
-    return d.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  if (now.getTime() - d.getTime() < 6 * 86_400_000)
-    return d.toLocaleDateString("en-IN", { weekday: "short" });
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-}
-
-function Row({ room }: { room: ChatRoomItem }) {
-  const c = useColors();
-  const ripple = useRipple();
-  const typers = useChatLive((s) => s.typing[room.key]);
-  const typing = Object.values(typers ?? {});
-  const last = room.last;
-  const preview = typing.length
-    ? "typing…"
-    : last
-      ? `${last.mine ? "You: " : room.kind === "group" && last.senderName ? `${last.senderName.split(" ")[0]}: ` : ""}${last.text}`
-      : "No messages yet";
-  return (
-    <Link href={`/chat/${room.key}`} asChild>
-      <Link.Trigger>
-        {/* Layout on an inner view: Link passes props through and
-            can't carry a style function. A plain push, no AppleZoom: a
-            zoomed screen closes on a downward drag, and a chat needs that
-            drag to scroll back through its messages. */}
-        <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
-          {({ pressed }) => (
-            <View
-              style={[
-                styles.row,
-                pressed && !ripple && { backgroundColor: c.border },
-              ]}
-            >
-              <View>
-                {room.kind === "group" ? (
-                  <EntityIcon
-                    icon={room.icon ?? "users"}
-                    color={room.color ?? c.primary}
-                    size={48}
-                  />
-                ) : (
-                  <Avatar
-                    name={room.title}
-                    linked
-                    size={48}
-                    face={room.avatar}
-                    userId={room.userId}
-                  />
-                )}
-                {room.online ? (
-                  <View style={[styles.dot, { borderColor: c.background }]} />
-                ) : null}
-              </View>
-              <View style={styles.middle}>
-                <View style={styles.top}>
-                  <Text
-                    style={[styles.title, { color: c.foreground }]}
-                    numberOfLines={1}
-                  >
-                    {room.title}
-                  </Text>
-                  <Text
-                    style={{
-                      color: room.unread ? c.primary : c.muted,
-                      fontSize: 13,
-                    }}
-                  >
-                    {last ? when(room.lastMessageAt) : ""}
-                  </Text>
-                </View>
-                <View style={styles.top}>
-                  <Text
-                    style={{
-                      flex: 1,
-                      color: typing.length ? c.primary : c.muted,
-                      fontSize: 15,
-                    }}
-                    numberOfLines={2}
-                  >
-                    {preview}
-                  </Text>
-                  {room.unread ? (
-                    <View
-                      style={[styles.badge, { backgroundColor: c.primary }]}
-                    >
-                      <Text style={[styles.badgeText, { color: c.onPrimary }]}>
-                        {room.unread > 99 ? "99+" : room.unread}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-            </View>
-          )}
-        </Pressable>
-      </Link.Trigger>
-      {/* Touch and hold: peek at the chat (not marked read) + actions. */}
-      <Link.Preview />
-      {room.unread && last ? (
-        <Link.Menu>
-          <Link.MenuAction
-            title="Mark as read"
-            icon="checkmark.message"
-            onPress={() => {
-              markRead(room.key, last.id);
-              haptic("success");
-            }}
-          />
-        </Link.Menu>
-      ) : null}
-    </Link>
-  );
-}
 
 type Filter = "all" | "people" | "groups" | "unread";
 
@@ -330,9 +203,10 @@ function ChatsScreenSigned() {
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        data={shown}
-        keyExtractor={(r) => r.key}
-        renderItem={({ item }) => <Row room={item} />}
+        // Android draws them all as one native list.
+        data={ANDROID ? (shown.length ? [shown] : []) : shown.map((r) => [r])}
+        keyExtractor={(rooms) => (ANDROID ? "rooms" : rooms[0]!.key)}
+        renderItem={({ item }) => <RoomRows rooms={item} />}
         ItemSeparatorComponent={() => (
           <View style={[styles.sep, { backgroundColor: c.separator }]} />
         )}
@@ -391,35 +265,6 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 15, fontWeight: "600" },
   chipCount: { fontWeight: "500" },
-  row: {
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  middle: { flex: 1, gap: 2 },
-  top: { flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { flex: 1, fontSize: 17, fontWeight: "600" },
-  badge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
-  badgeText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  dot: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "#22c55e",
-    borderWidth: 2,
-  },
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 76, marginRight: 16 },
 });
 

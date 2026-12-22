@@ -4,20 +4,19 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmptyAction } from "@/components/empty-action";
 import { groupMorph, Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
 import {
-  Card,
   Empty,
   EntityIcon,
   ListRow,
+  RowCard,
   SectionLabel,
   ui,
 } from "@/components/ui";
 import { formatAmount, formatDay } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { IOS } from "@/lib/platform";
-import { balanceText, useSplitGroup } from "@/lib/split";
+import { balanceText, usePeople, useSplitGroup } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
@@ -28,6 +27,7 @@ export default function GroupScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = useSplitGroup(id);
   const d = q.data;
+  const people = usePeople().data;
   const tb_add = useToolbarIcon("plus");
 
   return (
@@ -67,27 +67,32 @@ export default function GroupScreen() {
               </Text>
             </View>
             <SectionLabel>MEMBERS</SectionLabel>
-            <Card>
-              {d.members.map((m, i) => (
-                <ListRow
-                  key={m.id}
-                  first={i === 0}
-                  left={
-                    <Morph id={personMorph(m.id, "avatar")}>
-                      <PersonAvatar personId={m.id} name={m.name} />
-                    </Morph>
-                  }
-                  title={m.name}
-                  titleMorph={personMorph(m.id, "name")}
-                  subtitle={balanceText(m.balance.net)}
-                  href
-                  zoomHref={`/person/${m.id}`}
-                />
-              ))}
-            </Card>
+            <RowCard>
+              {d.members.map((m, i) => {
+                const who = people?.find((p) => p.id === m.id);
+                return (
+                  <ListRow
+                    key={m.id}
+                    first={i === 0}
+                    lead={{
+                      person: m.name,
+                      linked: !!who?.linkedUserId,
+                      face: who?.avatar,
+                      userId: who?.linkedUserId,
+                    }}
+                    leadMorph={personMorph(m.id, "avatar")}
+                    title={m.name}
+                    titleMorph={personMorph(m.id, "name")}
+                    subtitle={balanceText(m.balance.net)}
+                    href
+                    zoomHref={`/person/${m.id}`}
+                  />
+                );
+              })}
+            </RowCard>
             <SectionLabel>BILLS</SectionLabel>
             {d.splits.length ? (
-              <Card>
+              <RowCard>
                 {d.splits.map((s, i) => (
                   <ListRow
                     key={s.id}
@@ -95,22 +100,11 @@ export default function GroupScreen() {
                     symbol="receipt.fill"
                     title={s.description}
                     subtitle={`${formatDay(s.date)} · ${s.paidBy ? `${s.paidBy.name} paid` : "You paid"} · your share ${formatAmount(s.myShare)}`}
-                    right={
-                      <Text
-                        style={{
-                          color: c.foreground,
-                          fontSize: 15,
-                          fontWeight: "600",
-                          fontVariant: ["tabular-nums"],
-                        }}
-                      >
-                        {formatAmount(s.total)}
-                      </Text>
-                    }
+                    value={{ text: formatAmount(s.total) }}
                     zoomHref={`/bill?id=${s.id}`}
                   />
                 ))}
-              </Card>
+              </RowCard>
             ) : (
               <>
                 <Empty>No bills in this group yet.</Empty>
