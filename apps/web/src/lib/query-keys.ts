@@ -89,6 +89,10 @@ export const qk = {
     summary: ["splits", "summary"] as const,
     shared: ["splits", "shared"] as const,
   },
+  settlements: {
+    all: ["settlements"] as const,
+    pending: ["settlements", "pending"] as const,
+  },
   shares: {
     all: ["shares"] as const,
     claims: (bookId: number) => ["shares", "claims", bookId] as const,
@@ -134,6 +138,7 @@ export const MONEY_VIEWS: readonly QueryKey[] = [
   qk.events.all,
   qk.books.all,
   qk.splits.all,
+  qk.settlements.all,
   qk.people.all,
   qk.splitGroups.all,
   qk.categories.all,

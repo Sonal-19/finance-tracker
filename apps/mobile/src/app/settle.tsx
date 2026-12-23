@@ -86,6 +86,8 @@ export default function SettleScreen() {
   }
 
   const paise = toAmount(amount);
+  /** Someone on the app who was paid confirms it before it counts. */
+  const asks = direction === "paid" && !!person?.linkedUserId;
   const guard = useSaveGuard();
   const missing = paise <= 0 ? guard.need("amount", "Add an amount") : null;
   const submit = () => {
@@ -235,7 +237,7 @@ export default function SettleScreen() {
       )}
       {paise > 0 && person ? (
         <Text style={{ color: c.muted, fontSize: 14, textAlign: "center" }}>
-          After this:{" "}
+          {asks ? `Once ${person.name} confirms: ` : "After this: "}
           {balanceText(net + (direction === "received" ? -paise : paise))}
         </Text>
       ) : null}

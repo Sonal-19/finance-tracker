@@ -8,6 +8,7 @@ import {
   chatRoomsTable as R,
   peopleTable,
   settlementsTable,
+  sharedSplitPrefsTable,
   splitDisputesTable,
   splitGroupMembersTable,
   splitGroupsTable,
@@ -351,6 +352,7 @@ export const cardSharesQuery = db
     splitId: splitSharesTable.splitId,
     personId: splitSharesTable.personId,
     amount: splitSharesTable.amount,
+    value: splitSharesTable.value,
     name: peopleTable.name,
     linked: peopleTable.linkedUserId,
     linkedName: usersTable.name,
@@ -377,15 +379,33 @@ export const cardDisputesQuery = db
   .where(anyOf(splitDisputesTable.splitId, "ids"))
   .prepare("chat_card_disputes");
 
+/** Tagged users who still have to agree before the bill counts. */
+export const cardAwaitingQuery = db
+  .select({
+    splitId: sharedSplitPrefsTable.splitId,
+    userId: sharedSplitPrefsTable.userId,
+    name: usersTable.name,
+  })
+  .from(sharedSplitPrefsTable)
+  .innerJoin(usersTable, eq(usersTable.id, sharedSplitPrefsTable.userId))
+  .where(
+    and(
+      anyOf(sharedSplitPrefsTable.splitId, "ids"),
+      eq(sharedSplitPrefsTable.decision, "awaiting"),
+      // Taken off the bill since: nothing left to agree to.
+      sql`exists (select 1 from ${splitSharesTable} ss join ${peopleTable} pp on pp.id = ss.person_id where ss.split_id = ${sharedSplitPrefsTable.splitId} and pp.linked_user_id = ${sharedSplitPrefsTable.userId})`,
+    ),
+  )
+  .prepare("chat_card_awaiting");
+
+/** The split, when this tagged user shares in it or is down as its payer. */
 export const splitForParticipantQuery = db
   .select({ split: splitsTable })
   .from(splitsTable)
-  .innerJoin(splitSharesTable, eq(splitSharesTable.splitId, splitsTable.id))
-  .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
   .where(
     and(
       eq(splitsTable.id, p("splitId")),
-      eq(peopleTable.linkedUserId, p("userId")),
+      sql`exists (select 1 from ${peopleTable} pp where pp.linked_user_id = ${p("userId")} and (pp.id = ${splitsTable.paidByPersonId} or pp.id in (select ss.person_id from ${splitSharesTable} ss where ss.split_id = ${splitsTable.id})))`,
     ),
   )
   .limit(1)

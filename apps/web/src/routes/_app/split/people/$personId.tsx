@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { confirm } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, PageLoader } from "@/components/common/states";
+import { NeedsYou } from "@/components/split/needs-you";
 import { PersonFace } from "@/components/split/person-face";
 import { PersonLinks, SettlementClaims } from "@/components/split/person-links";
 import { SettlementRow, TheirSplitRow } from "@/components/split/person-rows";
@@ -27,6 +28,7 @@ import {
   SettleSheet,
   type SettleTarget,
 } from "@/components/split/settle-sheet";
+import { SplitModeCard } from "@/components/split/split-mode-card";
 import { SplitRow } from "@/components/split/split-row";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -196,7 +198,15 @@ function PersonPage() {
         </div>
       </div>
 
+      {person.linkedUserId && <NeedsYou userId={person.linkedUserId} />}
       <SettlementClaims personId={person.id} name={person.name} />
+      {person.linkedUserId && (
+        <SplitModeCard
+          personId={person.id}
+          first={first ?? person.name}
+          mode={person.splitMode}
+        />
+      )}
       <PersonTag
         personId={person.id}
         name={person.name}

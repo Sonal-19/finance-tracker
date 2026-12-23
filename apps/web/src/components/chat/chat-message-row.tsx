@@ -13,15 +13,11 @@ import type { ChatMessage } from "@/lib/chat/chat-api";
 import { discardOp, retryOp } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
 
-import {
-  type CardActions,
-  type CardOverlay,
-  DisputeNotice,
-  SettlementCard,
-  SplitMediaCard,
-} from "./chat-cards";
+import type { CardActions, CardOverlay } from "./bill-actions";
+import { DisputeNotice, SplitMediaCard } from "./chat-cards";
 import type { Pending } from "./chat-timeline";
 import { HoverMenu, QuoteBlock } from "./message-bars";
+import { SettlementCard } from "./payment-card";
 
 /** A photo or PDF sent from the phone app. The API lets every member of the
  * room read it (`/api/attachments/:id/file` redirects to a signed link). */
@@ -111,9 +107,10 @@ export function MessageRow({
             actions={actions}
             overlay={overlay}
             canPay={canPay}
+            meId={meId}
           />
         ) : (
-          <SettlementCard msg={msg} meId={meId} />
+          <SettlementCard msg={msg} meId={meId} actions={actions} />
         )}
         <span className="mt-0.5 flex items-center gap-1 px-2 text-[10px] text-muted-foreground">
           {time(msg.createdAt)}

@@ -6,8 +6,11 @@ import { categoriesTable } from "./categories.sql";
 import { splitsTable } from "./splits.sql";
 
 /** A tagged user's choice for one split: `added` = keep my share as an
- * expense, `skipped` = don't. No row = follow their `tagged_expenses` setting. */
-export const sharedSplitDecisions = ["added", "skipped"] as const;
+ * expense, `skipped` = don't. `awaiting` = they asked to agree first (people.
+ * split_mode) and haven't yet, so the bill counts in nobody's balance and
+ * isn't an expense; deciding either way is agreeing. No row = it counts, and
+ * the expense follows their `tagged_expenses` setting. */
+export const sharedSplitDecisions = ["added", "skipped", "awaiting"] as const;
 export type SharedSplitDecision = (typeof sharedSplitDecisions)[number];
 export const sharedSplitDecisionEnum = pgEnum(
   "shared_split_decision",

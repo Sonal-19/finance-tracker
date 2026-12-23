@@ -3,6 +3,7 @@ import { p, variants } from "$/db/prepared";
 import {
   peopleTable as P,
   settlementsTable as ST,
+  sharedSplitPrefsTable as PREFS,
   splitSharesTable as SS,
   splitsTable as S,
 } from "$/db/schema";
@@ -39,6 +40,14 @@ function tally() {
   return { map, get };
 }
 
+/** A bill the person's account hasn't agreed to yet (`awaiting`) counts on
+ * neither side, so both people always see the same balance. */
+const agreedBy = (person: typeof SS.personId | typeof S.paidByPersonId) =>
+  sql`not exists (select 1 from ${PREFS} pr join ${P} ap on ap.linked_user_id = pr.user_id where pr.split_id = ${S.id} and ap.id = ${person} and pr.decision = 'awaiting')`;
+
+/** Payments count once the one who was paid has confirmed them. */
+const settledUp = eq(ST.status, "confirmed");
+
 const sum = sql<string>`sum(${SS.amount})`;
 
 // The counterpart's books: what linked users recorded about the person standing for this user.
@@ -47,7 +56,13 @@ const theyPaidQuery = db
   .from(SS)
   .innerJoin(S, eq(S.id, SS.splitId))
   .innerJoin(P, eq(P.id, SS.personId))
-  .where(and(eq(P.linkedUserId, p("userId")), isNull(S.paidByPersonId)))
+  .where(
+    and(
+      eq(P.linkedUserId, p("userId")),
+      isNull(S.paidByPersonId),
+      agreedBy(SS.personId),
+    ),
+  )
   .groupBy(S.userId)
   .prepare("balance_they_paid");
 
@@ -56,7 +71,13 @@ const iPaidForThemQuery = db
   .from(SS)
   .innerJoin(S, eq(S.id, SS.splitId))
   .innerJoin(P, eq(P.id, S.paidByPersonId))
-  .where(and(eq(P.linkedUserId, p("userId")), isNull(SS.personId)))
+  .where(
+    and(
+      eq(P.linkedUserId, p("userId")),
+      isNull(SS.personId),
+      agreedBy(S.paidByPersonId),
+    ),
+  )
   .groupBy(S.userId)
   .prepare("balance_i_paid_for_them");
 
@@ -68,7 +89,7 @@ const theirSettlementsQuery = db
   })
   .from(ST)
   .innerJoin(P, eq(P.id, ST.personId))
-  .where(eq(P.linkedUserId, p("userId")))
+  .where(and(eq(P.linkedUserId, p("userId")), settledUp))
   .groupBy(ST.userId, ST.direction)
   .prepare("balance_their_settlements");
 
@@ -95,6 +116,7 @@ const owedToUserQuery = variants((shape: GroupShape) =>
         eq(S.userId, p("userId")),
         isNull(S.paidByPersonId),
         isNotNull(SS.personId),
+        agreedBy(SS.personId),
         inGroup(shape, S.groupId),
       ),
     )
@@ -113,6 +135,7 @@ const owedByUserQuery = variants((shape: GroupShape) =>
         eq(S.userId, p("userId")),
         isNotNull(S.paidByPersonId),
         isNull(SS.personId),
+        agreedBy(S.paidByPersonId),
         inGroup(shape, S.groupId),
       ),
     )
@@ -128,7 +151,9 @@ const settledQuery = variants((shape: GroupShape) =>
       total: sql<string>`sum(${ST.amount})`,
     })
     .from(ST)
-    .where(and(eq(ST.userId, p("userId")), inGroup(shape, ST.groupId)))
+    .where(
+      and(eq(ST.userId, p("userId")), settledUp, inGroup(shape, ST.groupId)),
+    )
     .groupBy(ST.personId, ST.direction)
     .prepare(`balance_settled_${shape}`),
 );

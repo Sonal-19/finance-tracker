@@ -1,5 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, MessagesSquare, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ChevronRight,
+  MessagesSquare,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 
 import { CategoryIcon } from "@/components/common/category-icon";
@@ -7,6 +13,7 @@ import { EmptyState, PageLoader } from "@/components/common/states";
 import { PersonFace } from "@/components/split/person-face";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useAgreeSplit, useDisputeSplit } from "@/hooks/use-split-answers";
 import {
   type SharedSplit,
   useSetSharedAdded,
@@ -17,7 +24,9 @@ import {
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { type Disputable, DisputeSheet } from "./dispute-sheet";
 import { SharedCategorySheet } from "./shared-category-sheet";
+import { BillPill } from "./split-common";
 import { SplitRow } from "./split-row";
 
 // The Split page's other tabs: groups, activity and "Shared with me".
@@ -90,7 +99,10 @@ export function ActivityTab() {
 export function SharedTab() {
   const { data = [], isLoading } = useSharedSplits();
   const setAdded = useSetSharedAdded();
+  const agree = useAgreeSplit();
+  const dispute = useDisputeSplit();
   const [picking, setPicking] = useState<SharedSplit | null>(null);
+  const [disputing, setDisputing] = useState<Disputable | null>(null);
   if (isLoading) return <PageLoader />;
   if (!data.length)
     return (
@@ -137,10 +149,17 @@ export function SharedTab() {
                 </button>
               )}
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                {s.dispute === "open" && (
-                  <span className="rounded-full bg-warning/15 px-2 py-0.5 font-medium">
-                    Disputed
-                  </span>
+                {s.dispute === "open" ? (
+                  <BillPill>Disputed</BillPill>
+                ) : (
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                    onClick={() => setDisputing(s)}
+                  >
+                    <AlertTriangle className="size-3.5" />
+                    Dispute
+                  </button>
                 )}
                 <Link
                   to="/chat/$key"
@@ -148,7 +167,7 @@ export function SharedTab() {
                   className="inline-flex items-center gap-1 text-primary hover:underline"
                 >
                   <MessagesSquare className="size-3.5" />
-                  {s.dispute === "open" ? "Open chat" : "Chat or dispute"}
+                  Chat
                 </Link>
               </div>
             </div>
@@ -156,26 +175,46 @@ export function SharedTab() {
               <p className="tabular font-semibold text-expense">
                 −{formatAmount(s.myShare)}
               </p>
-              <label className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
-                Add to expenses
-                <Switch
-                  checked={added}
-                  disabled={setAdded.isPending}
-                  onCheckedChange={(on) => {
-                    // Nothing of mine matches their category: ask first.
-                    if (on && !s.suggestedCategoryId) setPicking(s);
-                    else
-                      setAdded.mutate({
-                        id: s.id,
-                        decision: on ? "added" : "skipped",
-                      });
-                  }}
-                />
-              </label>
+              {s.agreement === "awaiting" ? (
+                <Button
+                  size="sm"
+                  className="mt-1"
+                  disabled={agree.isPending}
+                  onClick={() => agree.mutate(s.id)}
+                >
+                  <Check /> Agree
+                </Button>
+              ) : (
+                <label className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
+                  Add to expenses
+                  <Switch
+                    checked={added}
+                    disabled={setAdded.isPending}
+                    onCheckedChange={(on) => {
+                      // Nothing of mine matches their category: ask first.
+                      if (on && !s.suggestedCategoryId) setPicking(s);
+                      else
+                        setAdded.mutate({
+                          id: s.id,
+                          decision: on ? "added" : "skipped",
+                        });
+                    }}
+                  />
+                </label>
+              )}
             </div>
           </div>
         );
       })}
+      <DisputeSheet
+        split={disputing}
+        onClose={() => setDisputing(null)}
+        onSubmit={(reason) => {
+          if (!disputing) return;
+          dispute.mutate({ id: disputing.id, reason });
+          setDisputing(null);
+        }}
+      />
       <SharedCategorySheet split={picking} onClose={() => setPicking(null)} />
     </div>
   );

@@ -15,7 +15,15 @@ import {
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import type { SplitDecision } from "$/lib/validations/split-validations";
-import { and, desc, eq, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { accountService } from "./account-service";
@@ -57,6 +65,7 @@ const sharedWithQuery = db
     ownerName: usersTable.name,
     ownerUsername: usersTable.username,
     dispute: splitDisputesTable.status,
+    choice: PREFS.decision,
     copyId: T.id,
     picked: PREFS.categoryId,
     sourceCategory: {
@@ -117,6 +126,8 @@ const taggedSplitQuery = db
     description: splitsTable.description,
     date: splitsTable.date,
     categoryId: splitsTable.categoryId,
+    groupId: splitsTable.groupId,
+    myShare: splitSharesTable.amount,
   })
   .from(splitsTable)
   .innerJoin(splitSharesTable, eq(splitSharesTable.splitId, splitsTable.id))
@@ -244,6 +255,72 @@ class SplitTaggingService {
     return rows.length;
   }
 
+  /** What each tagged user is being asked to accept: their share and who
+   * paid, by user id. */
+  async termsOf(ex: Executor, splitId: number) {
+    const rows = await ex
+      .select({
+        userId: peopleTable.linkedUserId,
+        amount: splitSharesTable.amount,
+        payer: splitsTable.paidByPersonId,
+      })
+      .from(splitSharesTable)
+      .innerJoin(splitsTable, eq(splitsTable.id, splitSharesTable.splitId))
+      .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
+      .where(
+        and(
+          eq(splitSharesTable.splitId, splitId),
+          isNotNull(peopleTable.linkedUserId),
+        ),
+      );
+    return new Map(
+      rows.map((r) => [r.userId!, `${r.amount}:${r.payer ?? "owner"}`]),
+    );
+  }
+
+  /**
+   * Applies each tagged user's own setting for this owner (`people.split_mode`
+   * in the tagged user's books) to a bill that is new to them. "Agree first"
+   * also asks again when an edit changes their share or who paid, so nobody
+   * is charged more than they agreed to. Run before `syncCopies`; `before` =
+   * `termsOf` before the change (empty for a new bill).
+   */
+  async applyModes(
+    tx: TX,
+    split: { id: number; userId: number },
+    before: Map<number, string>,
+  ) {
+    const now = await this.termsOf(tx, split.id);
+    const ids = [...now].flatMap(([id, t]) => (before.get(id) === t ? [] : id));
+    if (!ids.length) return;
+    const modes = await tx
+      .select({ userId: peopleTable.userId, mode: peopleTable.splitMode })
+      .from(peopleTable)
+      .where(
+        and(
+          eq(peopleTable.linkedUserId, split.userId),
+          inArray(peopleTable.userId, ids),
+          isNotNull(peopleTable.splitMode),
+        ),
+      );
+    for (const { userId, mode } of modes) {
+      const pref = { splitId: split.id, userId };
+      if (mode === "agree")
+        await tx
+          .insert(PREFS)
+          .values({ ...pref, decision: "awaiting" })
+          .onConflictDoUpdate({
+            target: [PREFS.splitId, PREFS.userId],
+            set: { decision: "awaiting", decidedAt: new Date() },
+          });
+      else if (!before.has(userId))
+        await tx
+          .insert(PREFS)
+          .values({ ...pref, decision: "added" })
+          .onConflictDoNothing();
+    }
+  }
+
   /** Which of `linkedIds` have blocked `ownerId` from tagging them. */
   async blockedBy(ownerId: number, linkedIds: number[]) {
     if (!linkedIds.length) return [];
@@ -348,7 +425,7 @@ class SplitTaggingService {
       if (id && !matches.has(id))
         matches.set(id, await this.matchCategory(db, userId, id));
     }
-    return rows.map(({ copyId, total, myShare, picked, ...r }) => {
+    return rows.map(({ copyId, total, myShare, picked, choice, ...r }) => {
       const found = r.sourceCategory ? matches.get(r.sourceCategory.id) : null;
       const match: SharedCategoryMatch = picked
         ? "picked"
@@ -357,6 +434,9 @@ class SplitTaggingService {
         ...r,
         total: amountOf(total),
         myShare: amountOf(myShare),
+        /** `awaiting` = I asked to agree first and haven't: it doesn't count yet. */
+        agreement:
+          choice === "awaiting" ? ("awaiting" as const) : ("counted" as const),
         /** Whether my share is booked as an expense in my own books. */
         decision: copyId !== null ? ("added" as const) : ("skipped" as const),
         /** My category for it: my pick, a remembered rule, the same name as theirs, or `unmatched` (ask me). */
@@ -366,7 +446,8 @@ class SplitTaggingService {
     });
   }
 
-  /** Add or skip my copy; `remember: "always"` also files their future splits in that category here. */
+  /** Add or skip my copy (either one also agrees to a bill that was waiting
+   * for me; `agreed` says it was); `remember: "always"` also files their future splits in that category here. */
   async decide(userId: number, splitId: number, body: SplitDecision) {
     const [split] = await taggedSplitQuery.execute({ id: splitId, userId });
     if (!split) throw new AppError(404, "Split not found");
@@ -382,7 +463,14 @@ class SplitTaggingService {
         "This split has no category of theirs to remember",
       );
     let moved = 0;
+    let agreed = false;
     await db.transaction(async (tx) => {
+      const [was] = await tx
+        .select({ decision: PREFS.decision })
+        .from(PREFS)
+        .where(and(eq(PREFS.splitId, split.id), eq(PREFS.userId, userId)))
+        .for("update");
+      agreed = was?.decision === "awaiting";
       await tx
         .insert(PREFS)
         .values({
@@ -410,9 +498,14 @@ class SplitTaggingService {
         );
       }
     });
-    if (body.decision !== "added") return "Removed from your expenses";
     const where = category ? ` under ${category.name}` : "";
-    return `Added to your expenses${where}${moved ? ` (and moved ${moved} more like it)` : ""}`;
+    const message =
+      body.decision !== "added"
+        ? agreed
+          ? "Agreed. It's not in your expenses"
+          : "Removed from your expenses"
+        : `${agreed ? "Agreed and added" : "Added"} to your expenses${where}${moved ? ` (and moved ${moved} more like it)` : ""}`;
+    return { agreed, split, message };
   }
 }
 

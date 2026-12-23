@@ -7,9 +7,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import type { BillChange } from "../../../lib/utils/bill-changes";
 import { usersTable } from "../users/users.sql";
 import { chatRoomsTable } from "./chat-rooms.sql";
-import { settlementsTable } from "./settlements.sql";
+import { settlementsTable, type SettlementStatus } from "./settlements.sql";
 import { splitsTable } from "./splits.sql";
 
 /** `text` = typed by a member, `attachment` = a photo or PDF a member sent
@@ -36,6 +37,8 @@ export type ChatMeta = {
   action?: "created" | "updated" | "deleted";
   description?: string;
   total?: number;
+  /** split cards, action `updated`: what the edit changed, old → new. */
+  changes?: BillChange[];
   amount?: number;
   /** settlement cards: who paid whom (user id null = not on the app). */
   from?: { userId: number | null; name: string };
@@ -43,6 +46,8 @@ export type ChatMeta = {
   /** dispute cards */
   step?: "opened" | "resolved" | "withdrawn";
   reason?: string;
+  /** settlement cards: kept in step with the payment (missing = confirmed). */
+  status?: SettlementStatus;
   /** settlement cards: the payment was deleted afterwards (it no longer
    * counts; the card stays so the history makes sense). */
   removed?: boolean;

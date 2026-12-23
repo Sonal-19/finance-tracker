@@ -28,6 +28,7 @@ const MONEY = [
   "people",
   "split-groups",
   "splits",
+  "settlements",
   // Chat balance strips and bill/payment cards.
   "chat",
   // A transaction's files, once a queued photo is up.

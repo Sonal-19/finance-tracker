@@ -7,6 +7,7 @@ import { MeToolbar } from "@/components/avatar";
 import { groupMorph, personMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { PullRefresh } from "@/components/pull-refresh";
+import { NeedsYou } from "@/components/split/needs-you";
 import { SyncBanner } from "@/components/sync-banner";
 import { Empty, ListRow, RowCard, SectionLabel } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
@@ -121,6 +122,7 @@ function SplitScreenSigned() {
         />
 
         <SyncBanner />
+        <NeedsYou />
 
         <SectionLabel>PEOPLE</SectionLabel>
         {list.length ? (

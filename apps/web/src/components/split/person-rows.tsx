@@ -6,6 +6,9 @@ import { attachmentUrl } from "@/hooks/use-attachments";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { PaymentStatus } from "./payment-status";
+import { BillPill } from "./split-common";
+
 // Rows of the person page that aren't plain splits.
 
 /** A payment either way. Only who recorded it can remove it: swipe (or
@@ -23,6 +26,7 @@ export function SettlementRow({
     amount: number;
     note: string | null;
     recordedBy: "me" | "them";
+    status: "confirmed" | "pending" | "rejected";
     attachments?: { id: number; v: string }[];
   };
   onDelete: () => void;
@@ -60,6 +64,11 @@ export function SettlementRow({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          <PaymentStatus
+            status={st.status}
+            waitingFor={mine ? first : "you"}
+            className="mt-0.5"
+          />
         </div>
         {shot && (
           <a
@@ -76,7 +85,15 @@ export function SettlementRow({
             />
           </a>
         )}
-        <span className="tabular font-semibold">{formatAmount(st.amount)}</span>
+        <span
+          className={cn(
+            "tabular font-semibold",
+            st.status !== "confirmed" && "text-muted-foreground",
+            st.status === "rejected" && "line-through",
+          )}
+        >
+          {formatAmount(st.amount)}
+        </span>
         {mine && (
           <Button
             variant="ghost"
@@ -109,6 +126,8 @@ export function TheirSplitRow({
     total: number;
     group: string | null;
     paidBy: string | null;
+    agreement: "counted" | "awaiting";
+    dispute: "open" | "resolved" | "withdrawn" | null;
   };
 }) {
   return (
@@ -117,7 +136,13 @@ export function TheirSplitRow({
         <Receipt className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{split.description}</p>
+        <p className="flex items-center gap-1.5 font-medium">
+          <span className="truncate">{split.description}</span>
+          {split.dispute === "open" && <BillPill>Disputed</BillPill>}
+          {split.agreement === "awaiting" && (
+            <BillPill tone="quiet">Not agreed yet</BillPill>
+          )}
+        </p>
         <p className="truncate text-xs text-muted-foreground">
           {[
             shortDate(date),

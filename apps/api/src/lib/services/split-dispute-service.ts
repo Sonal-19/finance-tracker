@@ -10,6 +10,7 @@ import { AppError } from "$/lib/errors";
 import { and, eq } from "drizzle-orm";
 
 import { disputeRooms, postMessage, splitForParticipant } from "./chat-service";
+import { deliver } from "./reminder-service";
 
 const SPLIT_NOT_FOUND = "Split not found";
 const NO_OPEN = "No open dispute";
@@ -50,6 +51,30 @@ async function post(
       meta: { step, reason, description: split.description },
     });
 }
+
+/** The other side's inbox (the chat message itself does the push). */
+const tell = (
+  userId: number,
+  split: SelectSplit,
+  otherId: number,
+  title: string,
+  body: string,
+) =>
+  deliver({
+    userId,
+    kind: "shared",
+    title,
+    body,
+    url: split.groupId ? `/chat/g${split.groupId}` : `/chat/u${otherId}`,
+    dedupeKey: `dispute:${split.id}:${otherId}:${Date.now()}`,
+    silent: true,
+  }).catch((e) => console.error("[Dispute] notify", e));
+
+const nameQuery = db.query.usersTable
+  .findFirst({ where: { id: p("id") }, columns: { name: true } })
+  .prepare("dispute_user_name");
+const nameOf = async (id: number) =>
+  (await nameQuery.execute({ id }))?.name ?? "Someone";
 
 /** A tagged participant disputes a split; its owner resolves it. */
 class SplitDisputeService {
@@ -92,6 +117,14 @@ class SplitDisputeService {
         },
       });
     await post(split, userId, userId, "opened", text);
+    const who = await nameOf(userId);
+    void tell(
+      split.userId,
+      split,
+      userId,
+      `${who} disputed "${split.description}"`,
+      `“${text}” Fix the bill or sort it out in the chat.`,
+    );
   }
 
   async withdraw(userId: number, splitId: number) {
@@ -109,6 +142,24 @@ class SplitDisputeService {
     if (!split) throw new AppError(404, SPLIT_NOT_FOUND);
     const row = await this.#close(split.id, disputerId, "resolved");
     await post(split, disputerId, ownerId, "resolved", row.reason);
+    const who = await nameOf(ownerId);
+    void tell(
+      disputerId,
+      split,
+      ownerId,
+      `${who} resolved your dispute on "${split.description}"`,
+      "Have a look at the bill. You can dispute it again if it's still wrong.",
+    );
+  }
+
+  /** Agreeing to a bill ends the user's own dispute, without a step of its own. */
+  async closeQuietly(userId: number, splitId: number) {
+    await db
+      .update(D)
+      .set({ status: "withdrawn", decidedAt: new Date() })
+      .where(
+        and(eq(D.splitId, splitId), eq(D.userId, userId), eq(D.status, "open")),
+      );
   }
 
   /** Open disputes on the user's splits (for the Split & share page). */

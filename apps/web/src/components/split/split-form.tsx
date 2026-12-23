@@ -246,7 +246,7 @@ function SplitFormBody({
       </form.AppField>
 
       <SplitGroupPicker form={form} />
-      <SplitParticipants form={form} />
+      <SplitParticipants form={form} pinnedId={prefill.personId} />
       <SplitPaidBy form={form} />
       <SplitShareRows form={form} />
       <SplitOwnShare form={form} />

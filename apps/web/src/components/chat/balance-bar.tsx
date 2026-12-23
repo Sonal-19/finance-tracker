@@ -271,8 +271,11 @@ export function PaySheet({
             disabled={amount <= 0}
             onClick={() => onPaid(amount)}
           >
-            I've paid{amount > 0 ? ` ${formatAmount(amount)}` : ""} — record it
+            I've paid{amount > 0 ? ` ${formatAmount(amount)}` : ""}
           </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            {value.name.split(" ")[0]} confirms it before it counts.
+          </p>
         </div>
       )}
     </ResponsiveSheet>

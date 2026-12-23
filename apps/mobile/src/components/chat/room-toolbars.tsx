@@ -10,7 +10,7 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 /**
  * The chat header's buttons. Selecting messages: Reply (one), Copy (text
  * only), Delete (for me / for everyone on your own texts) and Report.
- * Otherwise a ••• menu with Report and Block (App Review 1.2).
+ * Otherwise a ••• menu with their page, Report and Block (App Review 1.2).
  */
 export function RoomToolbars(props: {
   d: RoomData | undefined;
@@ -20,6 +20,8 @@ export function RoomToolbars(props: {
   onReply: (m: ShownMessage) => void;
   onDelete: (everyone: boolean) => void;
   done: () => void;
+  /** Opens the other person's page (the group owner's, in a group). */
+  onPerson: () => void;
 }) {
   const tb_arrowshape_turn_up_left = useToolbarIcon("arrowshape.turn.up.left");
   const tb_doc_on_doc = useToolbarIcon("doc.on.doc");
@@ -101,6 +103,14 @@ export function RoomToolbars(props: {
   ) : d ? (
     <Stack.Toolbar placement="right">
       <Stack.Toolbar.Menu icon={tb_ellipsis_circle} accessibilityLabel="More">
+        {d.room.kind === "direct" || !d.room.isOwner ? (
+          <Stack.Toolbar.MenuAction
+            icon="person.crop.circle"
+            onPress={props.onPerson}
+          >
+            {`${d.balance.other.name.split(" ")[0]}: bills & settings`}
+          </Stack.Toolbar.MenuAction>
+        ) : null}
         <Stack.Toolbar.MenuAction
           icon="exclamationmark.bubble"
           onPress={() =>

@@ -6,6 +6,7 @@ import {
   type OwnShareMode,
   peopleTable,
   type SelectSplit,
+  sharedSplitPrefsTable,
   splitDisputesTable,
   splitGroupsTable,
   type SplitMethod,
@@ -27,7 +28,12 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
-import { postSplitCard, splitRooms } from "./chat-service";
+import {
+  billSnapshot,
+  postSplitCard,
+  postSplitEdit,
+  splitRooms,
+} from "./chat-service";
 import { eventService } from "./event-service";
 import { peopleService } from "./people-service";
 import { splitBalanceService } from "./split-balance-service";
@@ -196,6 +202,30 @@ const openDisputesQuery = db
   )
   .prepare("split_open_disputes");
 
+/** Tagged people on the bill whose agreement it still waits for. */
+const awaitingQuery = db
+  .select({
+    splitId: sharedSplitPrefsTable.splitId,
+    userId: sharedSplitPrefsTable.userId,
+    name: peopleTable.name,
+  })
+  .from(sharedSplitPrefsTable)
+  .innerJoin(SS, eq(SS.splitId, sharedSplitPrefsTable.splitId))
+  .innerJoin(
+    peopleTable,
+    and(
+      eq(peopleTable.id, SS.personId),
+      eq(peopleTable.linkedUserId, sharedSplitPrefsTable.userId),
+    ),
+  )
+  .where(
+    and(
+      anyOf(sharedSplitPrefsTable.splitId, "ids"),
+      eq(sharedSplitPrefsTable.decision, "awaiting"),
+    ),
+  )
+  .prepare("split_awaiting");
+
 const unique = <V>(xs: (V | null | undefined)[]) => [
   ...new Set(xs.filter((x): x is V => x != null)),
 ];
@@ -261,13 +291,15 @@ class SplitService {
     const ids = rows.map((r) => r.id);
     const groupIds = unique(rows.map((r) => r.groupId));
     const catIds = unique(rows.map((r) => r.categoryId));
-    const [shares, payers, groups, cats, disputes] = await Promise.all([
-      sharesQuery.execute({ ids }),
-      peopleService.owned(userId, unique(rows.map((r) => r.paidByPersonId))),
-      groupIds.length ? groupsQuery.execute({ ids: groupIds }) : [],
-      catIds.length ? categoriesQuery.execute({ ids: catIds }) : [],
-      openDisputesQuery.execute({ ids }),
-    ]);
+    const [shares, payers, groups, cats, disputes, awaiting] =
+      await Promise.all([
+        sharesQuery.execute({ ids }),
+        peopleService.owned(userId, unique(rows.map((r) => r.paidByPersonId))),
+        groupIds.length ? groupsQuery.execute({ ids: groupIds }) : [],
+        catIds.length ? categoriesQuery.execute({ ids: catIds }) : [],
+        openDisputesQuery.execute({ ids }),
+        awaitingQuery.execute({ ids }),
+      ]);
 
     return rows.map((r) => {
       const mine = shares.filter((s) => s.splitId === r.id);
@@ -304,6 +336,10 @@ class SplitService {
         disputes: disputes
           .filter((d) => d.splitId === r.id)
           .map(({ splitId: _s, ...d }) => d),
+        /** Tagged people who still have to agree before it counts with them. */
+        awaiting: awaiting
+          .filter((w) => w.splitId === r.id)
+          .map(({ userId, name }) => ({ userId, name })),
         myShare: amountOf(myShare),
         /** + others owe the user this much from this bill, − the user owes the payer. */
         myEffect: payer ? -amountOf(myShare) : amountOf(r.total - myShare),
@@ -433,10 +469,9 @@ class SplitService {
   private card(
     userId: number,
     id: number,
-    kind: "created" | "updated",
     s: { description: string; total: number },
   ) {
-    void postSplitCard(userId, id, kind, {
+    void postSplitCard(userId, id, "created", {
       description: s.description,
       total: s.total,
     }).catch((e) => console.error("[Chat] split card", e));
@@ -519,6 +554,7 @@ class SplitService {
                 ),
               );
         }
+        await splitTaggingService.applyModes(tx, split!, new Map());
         await splitTaggingService.syncCopies(tx, split!);
         return split!.id;
       })
@@ -532,7 +568,7 @@ class SplitService {
       });
     this.announce(user, id, null);
     const made = await this.get(user.id, id);
-    if (made) this.card(user.id, id, "created", made);
+    if (made) this.card(user.id, id, made);
     return made;
   }
 
@@ -549,8 +585,14 @@ class SplitService {
       throw new AppError(409, message, data);
     }
     const prep = await this.prepare(user.id, body);
-    const before = await splitSnapshot(user.id, id);
+    const at = new Date();
+    const [before, bill, rooms] = await Promise.all([
+      splitSnapshot(user.id, id),
+      billSnapshot(id),
+      splitRooms(user.id, id),
+    ]);
     await db.transaction(async (tx) => {
+      const terms = await splitTaggingService.termsOf(tx, id);
       const [split] = await tx
         .update(S)
         .set({
@@ -574,11 +616,14 @@ class SplitService {
         .insert(SS)
         .values(prep.shares.map((s) => ({ ...s, splitId: id })));
       await this.syncOwnShare(tx, split!, prep.myShare);
+      await splitTaggingService.applyModes(tx, split!, terms);
       await splitTaggingService.syncCopies(tx, split!);
     });
     this.announce(user, id, before);
     const saved = (await this.get(user.id, id))!;
-    this.card(user.id, id, "updated", saved);
+    void postSplitEdit(user.id, id, { bill, rooms, at }).catch((e) =>
+      console.error("[Chat] split card", e),
+    );
     const overwrite = verdict === "overwrite";
     return {
       split: {

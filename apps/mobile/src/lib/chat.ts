@@ -149,7 +149,7 @@ onChatSent((key, msg) => {
 /** Bills and payments moved money: the Split & share numbers too. */
 export function refreshMoney(key?: string) {
   if (key) void qc.invalidateQueries({ queryKey: roomKey(key) });
-  for (const k of ["people", "split-groups", "splits"])
+  for (const k of ["people", "split-groups", "splits", "settlements"])
     void qc.invalidateQueries({ queryKey: [k] });
 }
 
@@ -274,6 +274,8 @@ function onEvent(e: ServerEvent) {
       void fetchNewer(e.key).catch(() =>
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
       );
+    // A chat not opened here yet: it may be a bill or a payment to confirm.
+    else refreshMoney();
   }
   if (e.t === "refresh") refreshMoney(e.key);
   void qc.invalidateQueries({ queryKey: roomsKey });

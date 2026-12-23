@@ -99,7 +99,10 @@ export function BillRow({
             cls: "text-income",
           }
         : {
-            text: `not between you and ${owner}`,
+            text:
+              bill.agreement === "awaiting"
+                ? "doesn't count yet: you haven't agreed to it"
+                : `not between you and ${owner}`,
             cls: "text-muted-foreground",
           };
   return (
@@ -211,13 +214,22 @@ export function PaymentRow({
           {[
             dayLabel(payment.date),
             payment.note,
+            payment.status === "pending" &&
+              `waiting for ${youPaid ? owner : "you"} to confirm`,
             showRunning && balanceText(payment.balanceAfter, owner),
           ]
             .filter(Boolean)
             .join(" · ")}
         </p>
       </div>
-      <span className="tabular shrink-0 font-semibold text-income">
+      <span
+        className={cn(
+          "tabular shrink-0 font-semibold",
+          payment.status === "pending"
+            ? "text-muted-foreground"
+            : "text-income",
+        )}
+      >
         {formatAmount(payment.amount)}
       </span>
     </li>

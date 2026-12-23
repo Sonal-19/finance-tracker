@@ -8,6 +8,13 @@ export const personRelations = ["friend", "office", "family", "other"] as const;
 export type Relation = (typeof personRelations)[number];
 export const relationEnum = pgEnum("relation", personRelations);
 
+/** What happens to a new bill this (tagged) person adds with the user on it:
+ * `trusted` = counts at once, share booked as an expense; `agree` = counts only
+ * once the user agrees. */
+export const splitModes = ["trusted", "agree"] as const;
+export type SplitMode = (typeof splitModes)[number];
+export const splitModeEnum = pgEnum("split_mode", splitModes);
+
 export const peopleTable = snakeCase.table(
   "people",
   (pg) => ({
@@ -25,6 +32,9 @@ export const peopleTable = snakeCase.table(
     linkedUserId: pg
       .integer()
       .references(() => usersTable.id, { onDelete: "set null" }),
+    /** null = never chosen: bills count at once, the expense follows the
+     * user's `tagged_expenses`. */
+    splitMode: splitModeEnum(),
     createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [

@@ -1,6 +1,11 @@
 import { db } from "$/db";
 import { p } from "$/db/prepared";
-import { peopleTable, splitSharesTable, splitsTable } from "$/db/schema";
+import {
+  peopleTable,
+  sharedSplitPrefsTable,
+  splitSharesTable,
+  splitsTable,
+} from "$/db/schema";
 import { formatAmount } from "$/lib/utils/money";
 import { and, eq, isNotNull } from "drizzle-orm";
 
@@ -14,6 +19,8 @@ export type SplitSnapshot = {
   date: string;
   total: number;
   shares: Map<number, number>;
+  /** Who has to agree before it counts. */
+  awaiting: Set<number>;
 };
 
 type Owner = { name: string; username?: string | null };
@@ -35,9 +42,20 @@ const snapshotSplitQuery = db
   .prepare("split_snapshot");
 
 const snapshotSharesQuery = db
-  .select({ userId: peopleTable.linkedUserId, amount: splitSharesTable.amount })
+  .select({
+    userId: peopleTable.linkedUserId,
+    amount: splitSharesTable.amount,
+    decision: sharedSplitPrefsTable.decision,
+  })
   .from(splitSharesTable)
   .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
+  .leftJoin(
+    sharedSplitPrefsTable,
+    and(
+      eq(sharedSplitPrefsTable.splitId, splitSharesTable.splitId),
+      eq(sharedSplitPrefsTable.userId, peopleTable.linkedUserId),
+    ),
+  )
   .where(
     and(
       eq(splitSharesTable.splitId, p("splitId")),
@@ -57,6 +75,9 @@ export async function splitSnapshot(
   return {
     ...split,
     shares: new Map(rows.map((r) => [r.userId!, r.amount])),
+    awaiting: new Set(
+      rows.filter((r) => r.decision === "awaiting").map((r) => r.userId!),
+    ),
   };
 }
 
@@ -91,6 +112,9 @@ export async function notifySplitChange(
   for (const userId of users) {
     const was = before?.shares.get(userId);
     const now = after?.shares.get(userId);
+    const ask = after?.awaiting.has(userId)
+      ? " It counts once you agree; dispute it if it's wrong."
+      : "";
     if (before && was !== undefined && !after) {
       jobs.push(
         send(
@@ -108,7 +132,7 @@ export async function notifySplitChange(
           before
             ? `${who} added you to "${after.description}"`
             : `${who} split "${after.description}" with you`,
-          `Your share ${formatAmount(now)} of ${formatAmount(after.total)} · ${dateText(after.date)}.`,
+          `Your share ${formatAmount(now)} of ${formatAmount(after.total)} · ${dateText(after.date)}.${ask}`,
         ),
       );
     } else if (before && after && was !== undefined && now === undefined) {
@@ -138,7 +162,7 @@ export async function notifySplitChange(
             userId,
             after.id,
             `${who} changed "${before.description}"`,
-            `${lines.join(". ")}.`,
+            `${lines.join(". ")}.${ask}`,
           ),
         );
     }

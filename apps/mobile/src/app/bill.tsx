@@ -165,7 +165,11 @@ export default function BillScreen() {
     k === ME
       ? "You"
       : (people.find((x) => String(x.id) === k)?.name ?? "Someone");
-  const choices = groupId && group ? group.members : people;
+  // From someone's page: they come first, next to you.
+  const pinnedId = Number(p.personId) || 0;
+  const choices = [...(groupId && group ? group.members : people)].sort(
+    (a, b) => Number(b.id === pinnedId) - Number(a.id === pinnedId),
+  );
   const others = who.filter((k) => k !== ME);
 
   const toggle = (k: string) =>
@@ -472,6 +476,7 @@ export default function BillScreen() {
         open={splitOpen}
         onClose={() => setSplitOpen(false)}
         people={choices}
+        pinnedId={pinnedId}
         chosen={who}
         onToggle={toggle}
         method={method}

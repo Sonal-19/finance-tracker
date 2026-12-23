@@ -13,10 +13,27 @@ export const settlementsController = new Elysia({
   .post(
     "/",
     async ({ user, body }) => {
-      const { id, message } = await settlementService.create(user.id, body);
-      return ok({ id }, message);
+      const { message, ...saved } = await settlementService.create(user, body);
+      return ok(saved, message);
     },
     { body: CreateSettlementSchema },
+  )
+  /** "I paid you" waiting for me, and mine waiting for others. */
+  .get("/pending", async ({ user }) =>
+    ok(await settlementService.pending(user.id)),
+  )
+  /** The one who was paid says whether the money arrived. */
+  .post(
+    "/:id/confirm",
+    async ({ user, params }) =>
+      ok(null, await settlementService.decide(user, params.id, "confirmed")),
+    { params: IdParams },
+  )
+  .post(
+    "/:id/reject",
+    async ({ user, params }) =>
+      ok(null, await settlementService.decide(user, params.id, "rejected")),
+    { params: IdParams },
   )
   .delete(
     "/:id",

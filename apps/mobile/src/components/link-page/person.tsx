@@ -328,7 +328,13 @@ function BillRow({
             text: `${formatAmount(-bill.effect)} ${owner} owes you`,
             color: c.income,
           }
-        : { text: `not between you and ${owner}`, color: c.muted };
+        : {
+            text:
+              bill.agreement === "awaiting"
+                ? "doesn't count yet: you haven't agreed to it"
+                : `not between you and ${owner}`,
+            color: c.muted,
+          };
   return (
     <View
       style={
@@ -483,13 +489,23 @@ function PaymentRow({
           {[
             formatDay(payment.date.slice(0, 10)),
             payment.note,
+            payment.status === "pending" &&
+              `waiting for ${youPaid ? owner : "you"} to confirm`,
             running && balanceText(payment.balanceAfter, owner),
           ]
             .filter(Boolean)
             .join(" · ")}
         </Text>
       </View>
-      <Text style={[s.tabular, { color: c.income, fontWeight: "600" }]}>
+      <Text
+        style={[
+          s.tabular,
+          {
+            color: payment.status === "pending" ? c.muted : c.income,
+            fontWeight: "600",
+          },
+        ]}
+      >
         {formatAmount(payment.amount)}
       </Text>
     </View>

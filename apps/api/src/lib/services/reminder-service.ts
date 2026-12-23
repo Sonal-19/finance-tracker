@@ -83,6 +83,8 @@ type Delivery = {
   dedupeKey: string;
   recurringId?: number | null;
   reminderId?: number | null;
+  /** Inbox only: a chat message about the same thing already pushes. */
+  silent?: true;
 };
 
 /** Records a notification once (by `dedupeKey`) and pushes it. Returns
@@ -103,6 +105,7 @@ export async function deliver(d: Delivery) {
     .onConflictDoNothing()
     .returning({ id: notificationsTable.id });
   if (!row) return false;
+  if (d.silent) return true;
   await pushService
     .sendToUser(d.userId, [
       {

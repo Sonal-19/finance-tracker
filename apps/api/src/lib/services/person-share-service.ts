@@ -8,6 +8,7 @@ import {
   type SelectSettlementClaim,
   settlementClaimsTable as C,
   settlementsTable,
+  sharedSplitPrefsTable,
   splitGroupsTable,
   splitSharesTable,
   splitsTable,
@@ -21,7 +22,7 @@ import type {
   PersonShareBody,
   SettlementClaim,
 } from "$/lib/validations/person-share-validations";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 
 import { peopleService } from "./people-service";
 import { rateLimitService } from "./rate-limit-service";
@@ -106,6 +107,8 @@ const billsQuery = db
       icon: categoriesTable.icon,
       color: categoriesTable.color,
     },
+    /** The person's account hasn't agreed to it yet: it doesn't count. */
+    waiting: sql<number>`(select count(*) from ${sharedSplitPrefsTable} pr join ${peopleTable} ap on ap.linked_user_id = pr.user_id where pr.split_id = ${splitsTable.id} and ap.id = ${p("personId")} and pr.decision = 'awaiting')::int`,
   })
   .from(splitsTable)
   .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
@@ -136,6 +139,7 @@ const paymentsQuery = db
     and(
       eq(settlementsTable.userId, p("userId")),
       eq(settlementsTable.personId, p("personId")),
+      ne(settlementsTable.status, "rejected"),
     ),
   )
   .orderBy(desc(settlementsTable.date), desc(settlementsTable.id))
@@ -235,7 +239,7 @@ async function entries(share: SelectPersonShare, ownerName: string) {
     : [];
   const showOthers = share.participants === "shown";
 
-  const bills = splitRows.map(({ split: s, group, category }) => {
+  const bills = splitRows.map(({ split: s, group, category, waiting }) => {
     const shares = shareRows.filter((x) => x.splitId === s.id);
     const yours = shares.find((x) => x.personId === personId)?.amount ?? 0;
     const owners = shares.find((x) => x.personId === null)?.amount ?? 0;
@@ -251,8 +255,13 @@ async function entries(share: SelectPersonShare, ownerName: string) {
                   "Someone")
                 : "Someone else",
             };
-    const effect =
-      paidBy.kind === "owner" ? yours : paidBy.kind === "you" ? -owners : 0;
+    const effect = waiting
+      ? 0
+      : paidBy.kind === "owner"
+        ? yours
+        : paidBy.kind === "you"
+          ? -owners
+          : 0;
     return {
       kind: "split" as const,
       key: `s${s.id}`,
@@ -265,6 +274,8 @@ async function entries(share: SelectPersonShare, ownerName: string) {
       group,
       category,
       paidBy,
+      /** `awaiting` = not agreed to yet, so it's not in the balance. */
+      agreement: waiting ? ("awaiting" as const) : ("counted" as const),
       yourShare: amountOf(yours),
       ownerShare: amountOf(owners),
       effect: amountOf(effect),
@@ -300,8 +311,14 @@ async function entries(share: SelectPersonShare, ownerName: string) {
         : ("you_received" as const),
     amount: amountOf(st.amount),
     note: st.note,
+    /** `pending` = not confirmed yet, so it's not in the balance. */
+    status: st.status,
     effect:
-      st.direction === "received" ? -amountOf(st.amount) : amountOf(st.amount),
+      st.status !== "confirmed"
+        ? 0
+        : st.direction === "received"
+          ? -amountOf(st.amount)
+          : amountOf(st.amount),
   }));
 
   // Oldest first to build the running balance, then newest first to show.
@@ -564,7 +581,9 @@ class PersonShareService {
         ? [
             a.date,
             "Bill",
-            a.description,
+            a.agreement === "awaiting"
+              ? `${a.description} (not agreed yet)`
+              : a.description,
             a.paidBy.name,
             money(a.total),
             money(a.yourShare),
@@ -574,7 +593,9 @@ class PersonShareService {
         : [
             a.date,
             a.direction === "you_paid" ? "You paid" : "You received",
-            a.note,
+            a.status === "pending"
+              ? [a.note, "waiting for confirmation"].filter(Boolean).join(" · ")
+              : a.note,
             "",
             "",
             "",

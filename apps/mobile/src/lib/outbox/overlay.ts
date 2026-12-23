@@ -102,11 +102,18 @@ export function overlayTxns<T extends { id: number; date: string }>(
 
 /** Queued payments and bills move these balances straight away. */
 export function overlayPeople<
-  P extends { id: number; balance: { net: number } },
+  P extends {
+    id: number;
+    linkedUserId: number | null;
+    balance: { net: number };
+  },
 >(people: P[], ops: Op[]): P[] {
   const delta = new Map<number, number>();
+  const linked = new Set(people.flatMap((p) => (p.linkedUserId ? p.id : [])));
   for (const op of ops) {
     if (op.kind !== "settlement.create") continue;
+    // "I paid them" to someone on the app counts once they confirm it.
+    if (op.body.direction === "paid" && linked.has(op.body.personId)) continue;
     const d =
       op.body.direction === "received" ? -op.body.amount : op.body.amount;
     delta.set(op.body.personId, (delta.get(op.body.personId) ?? 0) + d);

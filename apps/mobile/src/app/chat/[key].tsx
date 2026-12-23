@@ -21,11 +21,11 @@ import Animated from "react-native-reanimated";
 import { BalanceStrip } from "@/components/chat/balance-strip";
 import { Composer, type Quote } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
+import { RoomTitle } from "@/components/chat/room-title";
 import { RoomToolbars } from "@/components/chat/room-toolbars";
 import { SwipeReply } from "@/components/chat/swipe-reply";
 import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
-import { Avatar } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
 import { queryClient } from "@/lib/cache";
 import {
@@ -43,6 +43,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { useKeyboardLift } from "@/lib/keyboard-lift";
 import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
+import { IOS } from "@/lib/platform";
 import { usePrefs } from "@/lib/prefs";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
@@ -50,7 +51,7 @@ import { useColors } from "@/lib/theme";
 /**
  * A chat room: messages, bill and payment cards, the balance between you.
  * Parts in `components/chat/`: `message-bubble`, `balance-strip`,
- * `composer`, `room-toolbars`, `swipe-reply`.
+ * `composer`, `room-title`, `room-toolbars`, `swipe-reply`.
  */
 export default function ChatRoomScreen() {
   const c = useColors();
@@ -189,6 +190,17 @@ export default function ChatRoomScreen() {
       Alert.alert("Couldn't open", (e as Error).message);
     }
   };
+  /** Their page: history, and how their new bills are handled. */
+  const openPerson = async () => {
+    if (!d) return;
+    try {
+      const id =
+        d.balance.myPersonId ?? (await ensurePerson(`u${d.balance.other.id}`));
+      router.push(`/person/${id}`);
+    } catch (e) {
+      Alert.alert("Couldn't open", (e as Error).message);
+    }
+  };
   const addBill = async () => {
     if (!d) return;
     if (d.room.groupId) {
@@ -204,6 +216,7 @@ export default function ChatRoomScreen() {
   };
 
   const typing = Object.values(typers ?? {});
+  const title = <RoomTitle d={d} other={other} typing={typing.length > 0} />;
 
   const render = ({ item: m }: { item: ShownMessage }) => {
     const on = picked.includes(m.id);
@@ -220,6 +233,10 @@ export default function ChatRoomScreen() {
           onLongPress={() => hold(m)}
           onPress={() => tap(m)}
           delayLongPress={350}
+          // One element for VoiceOver, unless it's a card with its own buttons.
+          accessible={
+            selecting || (m.kind !== "split" && m.kind !== "settlement")
+          }
           style={[
             styles.pickRow,
             on && { backgroundColor: withAlpha(c.primary, 0.14) },
@@ -249,17 +266,39 @@ export default function ChatRoomScreen() {
         onReply={startReply}
         onDelete={removeChosen}
         done={done}
+        onPerson={() => void openPerson()}
       />
       <Stack.Screen
         options={{
-          title: d?.room.title ?? "",
+          // UIKit always centres a title, so on iPhone it is a left bar item
+          // next to the back button; Android's own title is already there.
+          title: IOS ? "" : (d?.room.title ?? ""),
           headerBackVisible: !selecting,
           gestureEnabled: !selecting,
-          headerLeft: selecting
-            ? () => (
-                <NativeButton variant="plain" label="Cancel" onPress={done} />
-              )
-            : undefined,
+          unstable_headerLeftItems: () => [
+            selecting
+              ? {
+                  type: "custom",
+                  element: (
+                    <NativeButton
+                      variant="plain"
+                      label="Cancel"
+                      onPress={done}
+                    />
+                  ),
+                }
+              : {
+                  type: "custom",
+                  hidesSharedBackground: true,
+                  element: title,
+                },
+          ],
+          headerLeft:
+            selecting && !IOS
+              ? () => (
+                  <NativeButton variant="plain" label="Cancel" onPress={done} />
+                )
+              : undefined,
           headerTitle: selecting
             ? () => (
                 <Text
@@ -272,38 +311,9 @@ export default function ChatRoomScreen() {
                   {picked.length} selected
                 </Text>
               )
-            : () => (
-                <View style={styles.headTitle}>
-                  {other ? (
-                    <Avatar
-                      name={other.name}
-                      linked
-                      size={30}
-                      face={other.avatar}
-                      userId={other.id}
-                    />
-                  ) : null}
-                  <View style={{ alignItems: other ? "flex-start" : "center" }}>
-                    <Text
-                      style={{
-                        color: c.foreground,
-                        fontSize: 17,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {d?.room.title ?? ""}
-                    </Text>
-                    <Text
-                      style={{
-                        color: typing.length ? c.primary : c.muted,
-                        fontSize: 12,
-                      }}
-                    >
-                      {typing.length ? "typing…" : (d?.room.subtitle ?? "")}
-                    </Text>
-                  </View>
-                </View>
-              ),
+            : IOS
+              ? ""
+              : () => title,
         }}
       />
       {/* Follows the keyboard frame by frame (and always lets go when it
@@ -373,7 +383,6 @@ export default function ChatRoomScreen() {
 }
 
 const styles = StyleSheet.create({
-  headTitle: { flexDirection: "row", alignItems: "center", gap: 8 },
   pickRow: {
     flexDirection: "row",
     alignItems: "center",

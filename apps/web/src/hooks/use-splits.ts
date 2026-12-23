@@ -207,14 +207,17 @@ export function useAddSettlement() {
       files,
       ...body
     }: SettlementInput & { files?: File[] }) => {
-      const name = qc
+      const person = qc
         .getQueryData<Person[]>(qk.people.all)
-        ?.find((p) => p.id === body.personId)?.name;
+        ?.find((p) => p.id === body.personId);
+      const name = person?.name;
       queueAddSettlement(body, name, files);
-      return name;
+      // The one who was paid is on the app: it counts once they confirm it.
+      if (body.direction === "paid" && person?.linkedUserId)
+        return `Sent to ${name} to confirm`;
+      return name ? `Payment with ${name} recorded` : "Payment recorded";
     },
-    onSuccess: (name) =>
-      savedToast(name ? `Payment with ${name} recorded` : "Payment recorded"),
+    onSuccess: (message) => savedToast(message),
     onError,
   });
 }

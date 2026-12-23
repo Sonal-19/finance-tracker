@@ -85,10 +85,13 @@ export const SplitGroupPicker = withForm({
   },
 });
 
-/** Who shares the bill (group members first), plus "New person". */
+/** Who shares the bill (group members first), plus "New person". Opened from
+ * someone's page (`pinnedId`), you and they come first in a section of their
+ * own, everyone else below. */
 export const SplitParticipants = withForm({
   ...splitFormOptions,
-  render: function Render({ form }) {
+  props: { pinnedId: undefined as number | undefined },
+  render: function Render({ form, pinnedId }) {
     const { data: people = [] } = usePeople();
     const { data: groups = [] } = useSplitGroups();
     const nameOf = useNameOf();
@@ -102,6 +105,20 @@ export const SplitParticipants = withForm({
     const ordered = [...people].sort(
       (a, b) => Number(memberIds.has(b.id)) - Number(memberIds.has(a.id)),
     );
+
+    const pinned = people.find((p) => p.id === pinnedId);
+    const sections: { label: string | null; keys: SplitKey[] }[] = pinned
+      ? [
+          {
+            label: `You and ${pinned.name.split(" ")[0]}`,
+            keys: ["me", keyOf(pinned.id)],
+          },
+          {
+            label: "Everyone else",
+            keys: ordered.filter((p) => p !== pinned).map((p) => keyOf(p.id)),
+          },
+        ]
+      : [{ label: null, keys: ["me", ...ordered.map((p) => keyOf(p.id))] }];
 
     return (
       <form.Field name="selected">
@@ -130,35 +147,49 @@ export const SplitParticipants = withForm({
                   <UserPlus /> New person
                 </Button>
               </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {(["me", ...ordered.map((p) => keyOf(p.id))] as SplitKey[]).map(
-                  (k) => {
-                    const on = f.state.value.includes(k);
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggle(k)}
-                        className={cn(
-                          "flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm transition-colors",
-                          on
-                            ? "border-primary bg-accent text-accent-foreground"
-                            : "text-muted-foreground hover:bg-muted",
-                        )}
-                      >
-                        <PersonFace
-                          name={nameOf(k)}
-                          personId={idOf(k)}
-                          className="size-7 text-[10px]"
-                        />
-                        {nameOf(k)}
-                        {on && <Check className="size-3.5" />}
-                      </button>
-                    );
-                  },
-                )}
-              </div>
+              {sections.map(
+                ({ label, keys }) =>
+                  keys.length > 0 && (
+                    <div
+                      key={label ?? "all"}
+                      role="group"
+                      aria-label={label ?? "People"}
+                    >
+                      {label && (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          {label}
+                        </p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {keys.map((k) => {
+                          const on = f.state.value.includes(k);
+                          return (
+                            <button
+                              key={k}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => toggle(k)}
+                              className={cn(
+                                "flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm transition-colors",
+                                on
+                                  ? "border-primary bg-accent text-accent-foreground"
+                                  : "text-muted-foreground hover:bg-muted",
+                              )}
+                            >
+                              <PersonFace
+                                name={nameOf(k)}
+                                personId={idOf(k)}
+                                className="size-7 text-[10px]"
+                              />
+                              {nameOf(k)}
+                              {on && <Check className="size-3.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ),
+              )}
               {people.length === 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   Add friends, office colleagues or relatives with “New person”.

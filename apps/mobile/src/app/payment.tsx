@@ -2,7 +2,9 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Pressable, Text, View } from "react-native";
 
+import { NativeButton } from "@/components/native/button";
 import { SheetScrollView } from "@/components/sheet-scroll";
+import { Note, paymentStatusText } from "@/components/split/note";
 import { SymbolView } from "@/components/symbol";
 import {
   ListRow,
@@ -15,6 +17,7 @@ import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useDeleteSettlement, usePerson } from "@/lib/split";
+import { useAnswerSettlement } from "@/lib/split-answers";
 import { useColors } from "@/lib/theme";
 
 /** One payment with a person: amount, date, note and its screenshot
@@ -32,12 +35,16 @@ export default function PaymentScreen() {
   const name = q.data?.person.name ?? "";
   const shot = s?.attachments?.[0];
   const mine = s?.recordedBy === "me";
+  const answer = useAnswerSettlement();
+  const waits = paymentStatusText(s?.status, mine ? name : "you");
 
   const confirmRemove = () => {
     if (!s) return;
     Alert.alert(
       "Remove this payment?",
-      `${formatAmount(s.amount)} will count in the balance with ${name} again.`,
+      s.status === "confirmed"
+        ? `${formatAmount(s.amount)} will count in the balance with ${name} again.`
+        : "It isn't counted in your balance, so nothing changes.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -92,6 +99,33 @@ export default function PaymentScreen() {
               <ListRow symbol="text.alignleft" title="Note" subtitle={s.note} />
             ) : null}
           </RowCard>
+          {waits ? (
+            <Note
+              symbol={s.status === "pending" ? "hourglass" : "xmark.circle"}
+              tone={s.status === "pending" ? "warn" : "quiet"}
+            >
+              {waits}. It doesn't count in the balance
+              {s.status === "pending" ? " yet" : ""}.
+            </Note>
+          ) : null}
+          {s.status === "pending" && !mine ? (
+            <View style={{ gap: 10 }}>
+              <NativeButton
+                wide
+                label="Confirm payment"
+                disabled={answer.isPending}
+                onPress={() => answer.mutate({ id: s.id, answer: "confirm" })}
+              />
+              <NativeButton
+                wide
+                variant="glass"
+                color={c.foreground}
+                label="Not received"
+                disabled={answer.isPending}
+                onPress={() => answer.mutate({ id: s.id, answer: "reject" })}
+              />
+            </View>
+          ) : null}
           {shot ? (
             <>
               <SectionLabel>PAYMENT SCREENSHOT</SectionLabel>
@@ -135,7 +169,7 @@ export default function PaymentScreen() {
             </RowCard>
           ) : (
             <Text style={{ color: c.muted, fontSize: 13, textAlign: "center" }}>
-              {name} recorded this payment, so only they can change it.
+              {name} recorded this payment, so only they can remove it.
             </Text>
           )}
         </>

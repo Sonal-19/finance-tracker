@@ -113,7 +113,7 @@ export async function fetchNewer(key: string) {
  * bills, summary). Query keys only: nothing from the main bundle imported. */
 export function refreshMoney(key?: string) {
   if (key) void qc.invalidateQueries({ queryKey: roomKey(key) });
-  for (const k of ["people", "split-groups", "splits"])
+  for (const k of ["people", "split-groups", "splits", "settlements"])
     void qc.invalidateQueries({ queryKey: [k] });
 }
 

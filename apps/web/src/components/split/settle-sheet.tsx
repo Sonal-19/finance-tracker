@@ -16,7 +16,7 @@ import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
 import { MAX_ATTACHMENT_BYTES } from "@/hooks/use-attachments";
-import { useAddSettlement } from "@/hooks/use-splits";
+import { useAddSettlement, usePeople } from "@/hooks/use-splits";
 import { formatAmount, fromAmount, todayStr } from "@/lib/format";
 
 export type SettleTarget = {
@@ -103,6 +103,12 @@ function SettleForm({
       onClose();
     },
   });
+  const { data: people = [] } = usePeople();
+  const linked = !!people.find((p) => p.id === target.personId)?.linkedUserId;
+  const asks = useSelector(
+    form.store,
+    (s) => linked && s.values.direction === "paid",
+  );
   const ready = useSelector(form.store, (s) => isSettleReady(s.values));
 
   return (
@@ -155,6 +161,11 @@ function SettleForm({
         )}
       </form.AppField>
       <ScreenshotField file={shot} onChange={setShot} />
+      {asks && (
+        <p className="text-xs text-muted-foreground">
+          {first} confirms it before it counts in your balance.
+        </p>
+      )}
       <form.AppForm>
         <form.SubmitButton
           size="lg"

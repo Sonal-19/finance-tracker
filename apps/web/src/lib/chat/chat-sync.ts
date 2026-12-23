@@ -283,6 +283,8 @@ function onEvent(e: ServerEvent) {
       void fetchNewer(e.key).catch(() =>
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
       );
+    // A chat not opened here yet: it may be a bill or a payment to confirm.
+    else refreshMoney();
   }
   // A card changed (a bill edited, a payment removed): the room and the
   // balances behind it.

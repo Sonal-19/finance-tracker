@@ -8,6 +8,8 @@ import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 
+import { BillPill } from "./split-common";
+
 /**
  * One shared bill. `effect` overrides the amount shown on the right
  * (e.g. on a person's page: what that person owes for this bill).
@@ -58,14 +60,21 @@ export function SplitRow({ split, effect }: { split: Split; effect?: number }) {
           <p className="flex items-center gap-1.5 font-medium">
             <span className="truncate">{split.description}</span>
             {!!split.disputes?.length && (
-              <span
-                className="shrink-0 rounded-full bg-warning/15 px-1.5 py-px text-[10px] font-semibold"
+              <BillPill
                 title={split.disputes
                   .map((d) => `${d.name}: ${d.reason}`)
                   .join("\n")}
               >
                 Disputed
-              </span>
+              </BillPill>
+            )}
+            {!!split.awaiting?.length && (
+              <BillPill
+                tone="quiet"
+                title={`Waiting for ${split.awaiting.map((w) => w.name).join(", ")} to agree`}
+              >
+                Not agreed yet
+              </BillPill>
             )}
           </p>
           <p className="truncate text-xs text-muted-foreground">

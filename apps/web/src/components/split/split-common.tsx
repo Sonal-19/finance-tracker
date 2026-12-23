@@ -79,6 +79,29 @@ export function PersonAvatar({
   );
 }
 
+/** A bill's state next to its name: disputed, or waiting for an answer. */
+export function BillPill({
+  tone = "warn",
+  title,
+  children,
+}: {
+  tone?: "warn" | "quiet";
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        "shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold",
+        tone === "warn" ? "bg-warning/15" : "bg-muted text-muted-foreground",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** "owes you ₹500" / "you owe ₹200" / "settled up" for a person's net balance. */
 export function BalanceLabel({
   net,

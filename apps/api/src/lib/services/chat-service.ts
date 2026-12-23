@@ -9,17 +9,23 @@ import {
   type SelectChatMessage,
   type SelectChatRoom,
   settlementsTable,
+  type SettlementStatus,
   type splitGroupsTable,
   type splitsTable,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
+import {
+  billChanges,
+  type BillSnapshot,
+  changeLines,
+} from "$/lib/utils/bill-changes";
 import { amountOf, formatAmount } from "$/lib/utils/money";
 import type {
   MessagesQuery,
   SendAttachment,
   SendMessage,
 } from "$/lib/validations/chat-validations";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { attachmentService } from "./attachment-service";
 import { avatarService, type Face } from "./avatar-service";
@@ -35,6 +41,7 @@ import {
 } from "./chat-presence";
 import {
   bumpRoomQuery,
+  cardAwaitingQuery,
   cardDisputesQuery,
   cardSharesQuery,
   cardSplitsQuery,
@@ -248,7 +255,7 @@ async function backfill(room: SelectChatRoom) {
       senderId: s.userId,
       kind: "settlement",
       settlementId: s.id,
-      meta: { amount: s.amount, from: p.from, to: p.to },
+      meta: { amount: s.amount, from: p.from, to: p.to, status: s.status },
       createdAt: s.createdAt,
     });
   }
@@ -287,13 +294,101 @@ export async function splitRooms(ownerId: number, splitId: number) {
   return rooms;
 }
 
+/** A bill as everyone on it sees it, to work out what an edit changed. */
+export async function billSnapshot(
+  splitId: number,
+): Promise<BillSnapshot | null> {
+  const ids = [splitId];
+  const [[row], shares] = await Promise.all([
+    cardSplitsQuery.execute({ ids }),
+    cardSharesQuery.execute({ ids }),
+  ]);
+  if (!row) return null;
+  const sp = row.split;
+  const owner = { key: "owner", userId: sp.userId, name: row.ownerName };
+  const payer = shares.find((x) => x.personId === sp.paidByPersonId);
+  return {
+    description: sp.description,
+    total: sp.total,
+    date: sp.date,
+    method: sp.method,
+    note: sp.note,
+    category: row.category?.name ?? null,
+    payer:
+      sp.paidByPersonId === null
+        ? owner
+        : {
+            key: `p${sp.paidByPersonId}`,
+            userId: row.payerLinked,
+            name: payer?.linkedName ?? row.payerName ?? "Someone",
+          },
+    shares: shares.map((x) => ({
+      ...(x.personId === null
+        ? owner
+        : {
+            key: `p${x.personId}`,
+            userId: x.linked,
+            name: x.linkedName ?? x.name ?? "Someone",
+          }),
+      amount: x.amount,
+      percent: sp.method === "percent" ? x.value : null,
+    })),
+  };
+}
+
+/** After an edit: a card saying what changed, old → new, in every chat the
+ * bill was or is in (so someone taken off it hears about it too). Edits to the
+ * owner's private fields (account, book, event) change nothing others see. */
+export async function postSplitEdit(
+  ownerId: number,
+  splitId: number,
+  before: { bill: BillSnapshot | null; rooms: SelectChatRoom[]; at: Date },
+) {
+  const bill = await billSnapshot(splitId);
+  if (!bill) return;
+  const changes = before.bill ? billChanges(before.bill, bill) : [];
+  const rooms = new Map(before.rooms.map((r) => [r.id, r]));
+  for (const r of await splitRooms(ownerId, splitId)) rooms.set(r.id, r);
+  const info = { description: bill.description, total: bill.total };
+  for (const room of rooms.values()) {
+    // Made just now for someone new on the bill: it starts with the bill in it.
+    if (room.createdAt >= before.at) continue;
+    const [had] = await splitCardInRoomQuery.execute({
+      roomId: room.id,
+      splitId,
+    });
+    // New to this chat (someone just added to the bill): the whole bill.
+    if (!had) await postSplitCard(ownerId, splitId, "created", info, [room]);
+    else if (changes.length)
+      await postSplitCard(ownerId, splitId, "updated", { ...info, changes }, [
+        room,
+      ]);
+  }
+}
+
+/** A line from `senderId` in the bill's chat with its owner (or its group). */
+export async function postToSplitRooms(
+  ownerId: number,
+  senderId: number,
+  split: { id: number; groupId: number | null },
+  body: string,
+) {
+  for (const room of await disputeRooms(
+    { ...split, userId: ownerId },
+    senderId,
+  )) {
+    await postMessage(room, { senderId, kind: "system", body });
+    await broadcast(room, { t: "refresh" });
+  }
+}
+
 /** Posts a split card (made / changed / deleted) to every room it belongs in.
  * `rooms` is passed for a delete, worked out before the split was gone. */
 export async function postSplitCard(
   ownerId: number,
   splitId: number,
   action: "created" | "updated" | "deleted",
-  info: { description: string; total: number },
+  info: Pick<ChatMeta, "changes"> & { description: string; total: number },
   rooms?: SelectChatRoom[],
 ) {
   const targets = rooms ?? (await splitRooms(ownerId, splitId));
@@ -317,9 +412,10 @@ export async function postSplitCard(
   }
 }
 
-export async function postSettlementCard(settlementId: number) {
-  const [s] = await settlementQuery.execute({ id: settlementId });
-  if (!s) return;
+type Settlement = typeof settlementsTable.$inferSelect;
+
+/** The chat a payment shows in, with both sides (null = they share none). */
+export async function settlementRoom(s: Settlement) {
   const p = await settlementParties(s);
   const room = s.groupId
     ? (await groupInfo(s.groupId))?.memberIds.includes(p.linked ?? -1)
@@ -328,12 +424,39 @@ export async function postSettlementCard(settlementId: number) {
     : p.linked && p.linked !== s.userId
       ? await ensureDirect(s.userId, p.linked)
       : null;
+  return { room, ...p };
+}
+
+export async function postSettlementCard(settlementId: number) {
+  const [s] = await settlementQuery.execute({ id: settlementId });
+  if (!s) return;
+  const { room, from, to } = await settlementRoom(s);
   if (!room) return;
   await postMessage(room, {
     senderId: s.userId,
     kind: "settlement",
     settlementId: s.id,
-    meta: { amount: s.amount, from: p.from, to: p.to },
+    meta: { amount: s.amount, from, to, status: s.status },
+  });
+}
+
+/** The payee confirmed or refused a payment: its card changes in place and a
+ * line in the chat says so. */
+export async function postSettlementDecision(
+  s: Settlement,
+  decider: { id: number; name: string },
+) {
+  await patchSettlementCards(s.id, { status: s.status });
+  const { room, from } = await settlementRoom(s);
+  if (!room) return;
+  const amount = formatAmount(s.amount);
+  await postMessage(room, {
+    senderId: decider.id,
+    kind: "system",
+    body:
+      s.status === "confirmed"
+        ? `${decider.name} confirmed ${amount} from ${from.name}`
+        : `${decider.name} hasn't received ${amount} from ${from.name}`,
   });
 }
 
@@ -349,23 +472,23 @@ export async function sharesGroup(
   return !!info?.memberIds.includes(userId) && info.memberIds.includes(otherId);
 }
 
-/** Before a payment is deleted: its cards keep their names and amount but
- * say it no longer counts, and every room showing one refreshes (its
- * balance moved). */
-export async function markSettlementCardsRemoved(
-  ownerId: number,
+/** Changes what a payment's cards say (confirmed, refused, or `removed` before
+ * it is deleted: they keep their names and amount), and refreshes every room
+ * showing one, since its balance moved. The caller checked whose payment it is. */
+export async function patchSettlementCards(
   settlementId: number,
+  patch: { status: SettlementStatus } | { removed: true },
 ) {
   const M = chatMessagesTable;
+  // Built in SQL: a JSON parameter would be encoded twice (a jsonb string).
+  const change =
+    "status" in patch
+      ? sql`jsonb_build_object('status', ${patch.status}::text)`
+      : sql`'{"removed":true}'::jsonb`;
   const rows = await db
     .update(M)
-    .set({ meta: sql`${M.meta} || '{"removed":true}'::jsonb` })
-    .where(
-      and(
-        eq(M.settlementId, settlementId),
-        sql`exists (select 1 from ${settlementsTable} s where s.id = ${settlementId} and s.user_id = ${ownerId})`,
-      ),
-    )
+    .set({ meta: sql`${M.meta} || ${change}` })
+    .where(eq(M.settlementId, settlementId))
     .returning({ roomId: M.roomId });
   const ids = [...new Set(rows.map((r) => r.roomId))];
   if (!ids.length) return;
@@ -399,16 +522,26 @@ export function previewOf(
         ? "Photo"
         : `File: ${meta.file?.name ?? "attachment"}`;
     case "split": {
+      const who = senderName ?? "Someone";
+      const [first, ...more] = changeLines(meta.changes ?? [], {
+        meId: null,
+        amount: formatAmount,
+        day: (d) => d.split("-").reverse().join("/"),
+      });
+      if (first)
+        return `${who} changed "${meta.description}" · ${first.label}: ${first.from ?? "none"} → ${first.to ?? "none"}${more.length ? ` and ${more.length} more` : ""}`;
       const verb =
         meta.action === "deleted"
           ? "deleted"
           : meta.action === "updated"
             ? "updated"
             : "added";
-      return `${senderName ?? "Someone"} ${verb} "${meta.description}" · ${formatAmount(meta.total)}`;
+      return `${who} ${verb} "${meta.description}" · ${formatAmount(meta.total)}`;
     }
     case "settlement":
-      return `${meta.from?.name} paid ${meta.to?.name} ${formatAmount(meta.amount)}`;
+      return meta.status === "pending"
+        ? `${meta.from?.name} says they paid ${meta.to?.name} ${formatAmount(meta.amount)} · waiting for confirmation`
+        : `${meta.from?.name} paid ${meta.to?.name} ${formatAmount(meta.amount)}${meta.status === "rejected" ? " · not received" : ""}`;
     case "dispute":
       return meta.step === "opened"
         ? `${senderName} disputed "${meta.description}"`
@@ -759,6 +892,16 @@ export async function hydrateMessages(
       sender: sender ? { id: sender.id, name: sender.name } : null,
       meta,
       split: r.splitId ? (cards.get(r.splitId) ?? null) : null,
+      /** settlement cards: the payment, for confirming it (`canConfirm` =
+       * the viewer is the one who was paid and hasn't answered yet). */
+      settlement: r.settlementId
+        ? {
+            id: r.settlementId,
+            status: meta.status ?? ("confirmed" as const),
+            canConfirm:
+              meta.status === "pending" && meta.to?.userId === viewerId,
+          }
+        : null,
       /** attachment messages: the photo or PDF (null once it's gone). */
       attachment: files.get(r.id) ?? null,
       replyTo: q
@@ -782,10 +925,11 @@ export type ChatMessageView = Awaited<
 async function splitCards(viewerId: number, ids: number[]) {
   const out = new Map<number, ReturnType<typeof card>>();
   if (!ids.length) return out;
-  const [splits, shares, disputes] = await Promise.all([
+  const [splits, shares, disputes, awaiting] = await Promise.all([
     cardSplitsQuery.execute({ ids }),
     cardSharesQuery.execute({ ids }),
     cardDisputesQuery.execute({ ids }),
+    cardAwaitingQuery.execute({ ids }),
   ]);
 
   function card(s: (typeof splits)[number]) {
@@ -806,6 +950,7 @@ async function splitCards(viewerId: number, ids: number[]) {
     else if (sp.paidByPersonId === null && viewerShare !== null)
       effect = -viewerShare;
     else if (payerIsViewer) effect = ownerShare;
+    const waiting = awaiting.filter((w) => w.splitId === sp.id);
     const ds = disputes.filter((d) => d.splitId === sp.id);
     return {
       id: sp.id,
@@ -813,6 +958,7 @@ async function splitCards(viewerId: number, ids: number[]) {
       total: amountOf(sp.total),
       date: sp.date,
       note: sp.note,
+      method: sp.method,
       updatedAt: sp.updatedAt,
       category: s.category?.name ? s.category : null,
       owner: { id: sp.userId, name: s.ownerName },
@@ -825,18 +971,26 @@ async function splitCards(viewerId: number, ids: number[]) {
         name:
           x.personId === null ? s.ownerName : (x.linkedName ?? x.name ?? "?"),
         amount: amountOf(x.amount),
+        percent: sp.method === "percent" ? x.value : null,
         isMe: x.personId === null ? isOwner : x.linked === viewerId,
       })),
       role: isOwner
         ? ("owner" as const)
-        : viewerShare !== null
+        : viewerShare !== null || payerIsViewer
           ? ("participant" as const)
           : ("viewer" as const),
       myShare: viewerShare === null ? null : amountOf(viewerShare),
       /** + the viewer is owed this by the owner (or, for the owner, by the
        * others), − the viewer owes it. */
       myEffect: amountOf(effect),
-      disputes: ds.map(({ splitId: _s, ...d }) => d),
+      /** Who still has to agree; until then it doesn't count between them
+       * and the owner. */
+      awaiting: waiting.map(({ userId, name }) => ({ userId, name })),
+      needsMyAgreement: waiting.some((w) => w.userId === viewerId),
+      disputes: ds.map(({ splitId: _s, ...d }) => ({
+        ...d,
+        isMe: d.userId === viewerId,
+      })),
       myDispute: ds.find((d) => d.userId === viewerId)?.status ?? null,
     };
   }
@@ -960,7 +1114,7 @@ export async function splitForParticipant(userId: number, splitId: number) {
 
 /** Rooms where both the split's owner and `userId` see the split's card. */
 export async function disputeRooms(
-  split: typeof splitsTable.$inferSelect,
+  split: Pick<typeof splitsTable.$inferSelect, "id" | "groupId" | "userId">,
   userId: number,
 ) {
   if (split.groupId) {

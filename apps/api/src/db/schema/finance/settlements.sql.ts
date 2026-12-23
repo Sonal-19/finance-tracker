@@ -13,6 +13,16 @@ export const settlementDirectionEnum = pgEnum(
   settlementDirections,
 );
 
+/** "I paid them" to someone on the app is `pending` until they confirm it;
+ * only `confirmed` payments count in balances. Money received, and payments to
+ * people without an account, are confirmed from the start. */
+export const settlementStatuses = ["confirmed", "pending", "rejected"] as const;
+export type SettlementStatus = (typeof settlementStatuses)[number];
+export const settlementStatusEnum = pgEnum(
+  "settlement_status",
+  settlementStatuses,
+);
+
 export const settlementsTable = snakeCase.table(
   "settlements",
   (pg) => ({
@@ -32,6 +42,9 @@ export const settlementsTable = snakeCase.table(
     amount: pg.bigint({ mode: "number" }).notNull(),
     date: pg.date({ mode: "string" }).notNull(),
     note: pg.text(),
+    status: settlementStatusEnum().notNull().default("confirmed"),
+    /** When the other user confirmed or rejected it. */
+    decidedAt: pg.timestamp({ withTimezone: true }),
     /** Browser-made id for safe retries (see transactions.client_id). */
     clientId: pg.uuid(),
     createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),

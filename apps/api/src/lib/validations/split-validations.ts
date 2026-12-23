@@ -1,4 +1,4 @@
-import { ownShareModes, sharedSplitDecisions, splitMethods } from "$/db/schema";
+import { ownShareModes, splitMethods } from "$/db/schema";
 import { tEnum } from "$/lib/utils/schema";
 import { tClientId, tSyncMeta } from "$/lib/utils/sync";
 import { t } from "elysia";
@@ -49,7 +49,7 @@ export const UpdateSplitSchema = t.Composite([
   t.Object(tSyncMeta),
 ]);
 export const SplitDecisionSchema = t.Object({
-  decision: tEnum(sharedSplitDecisions),
+  decision: tEnum(["added", "skipped"] as const),
   /** My expense category for the copy; omitted = keep / match. */
   categoryId: t.Optional(t.Integer({ minimum: 1 })),
   /** `always` also files their future splits in that category here. */

@@ -4,6 +4,8 @@ import {
   peopleTable as P,
   settlementClaimsTable,
   settlementsTable,
+  sharedSplitPrefsTable,
+  splitDisputesTable,
   splitGroupsTable,
   splitSharesTable,
   splitsTable,
@@ -61,6 +63,23 @@ const pendingClaimsQuery = db
   )
   .groupBy(settlementClaimsTable.personId)
   .prepare("people_pending_claims");
+
+/** Payments tagged people say they made to the user, waiting for a yes. */
+const toConfirmQuery = db
+  .select({
+    byUserId: settlementsTable.userId,
+    count: sql<number>`count(*)::int`,
+  })
+  .from(settlementsTable)
+  .innerJoin(P, eq(P.id, settlementsTable.personId))
+  .where(
+    and(
+      eq(P.linkedUserId, p("userId")),
+      eq(settlementsTable.status, "pending"),
+    ),
+  )
+  .groupBy(settlementsTable.userId)
+  .prepare("people_to_confirm");
 
 const settlementsQuery = db
   .select(clientColumns(settlementsTable))
@@ -130,10 +149,26 @@ const theirSplitsQuery = db
     split: splitsTable,
     group: { name: splitGroupsTable.name },
     payerName: P.name,
+    choice: sharedSplitPrefsTable.decision,
+    dispute: splitDisputesTable.status,
   })
   .from(splitsTable)
   .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
   .leftJoin(P, eq(P.id, splitsTable.paidByPersonId))
+  .leftJoin(
+    sharedSplitPrefsTable,
+    and(
+      eq(sharedSplitPrefsTable.splitId, splitsTable.id),
+      eq(sharedSplitPrefsTable.userId, p("userId")),
+    ),
+  )
+  .leftJoin(
+    splitDisputesTable,
+    and(
+      eq(splitDisputesTable.splitId, splitsTable.id),
+      eq(splitDisputesTable.userId, p("userId")),
+    ),
+  )
   .where(billsOf(p("otherId")))
   .prepare("people_their_splits");
 
@@ -164,6 +199,8 @@ const theirSettlementsQuery = db
     amount: settlementsTable.amount,
     date: settlementsTable.date,
     note: settlementsTable.note,
+    status: settlementsTable.status,
+    decidedAt: settlementsTable.decidedAt,
   })
   .from(settlementsTable)
   .where(
@@ -187,10 +224,11 @@ class PeopleService {
   }
 
   async list(userId: number) {
-    const [rows, balances, claims] = await Promise.all([
+    const [rows, balances, claims, toConfirm] = await Promise.all([
       listQuery.execute({ userId }),
       splitBalanceService.combined(userId),
       pendingClaimsQuery.execute({ userId }),
+      toConfirmQuery.execute({ userId }),
     ]);
     const faces = await avatarService.faces(
       rows.map((r) => r.person.linkedUserId),
@@ -203,7 +241,10 @@ class PeopleService {
         ? (faces.get(person.linkedUserId) ?? null)
         : null,
       balance: splitBalanceService.toRupees(balances.get(person.id)),
-      pendingClaims: claims.find((c) => c.personId === person.id)?.count ?? 0,
+      /** "I paid you" waiting for the user's yes: from their link or the app. */
+      pendingClaims:
+        (claims.find((c) => c.personId === person.id)?.count ?? 0) +
+        (toConfirm.find((c) => c.byUserId === person.linkedUserId)?.count ?? 0),
     }));
   }
 
@@ -248,10 +289,13 @@ class PeopleService {
         kind: "settlement" as const,
         key: `p${st.id}`,
         date: st.date,
+        // Only a confirmed payment moves the balance.
         effect:
-          st.direction === "received"
-            ? -amountOf(st.amount)
-            : amountOf(st.amount),
+          st.status !== "confirmed"
+            ? 0
+            : st.direction === "received"
+              ? -amountOf(st.amount)
+              : amountOf(st.amount),
         settlement: {
           ...st,
           amount: amountOf(st.amount),
@@ -281,7 +325,7 @@ class PeopleService {
   private async counterpartActivity(userId: number, otherId: number) {
     const [them] = await themQuery.execute({ userId, otherId });
     if (!them) return [];
-    const args = { otherId, personId: them.id };
+    const args = { userId, otherId, personId: them.id };
     const [splits, shares, settlements] = await Promise.all([
       theirSplitsQuery.execute(args),
       theirSharesQuery.execute(args),
@@ -291,7 +335,7 @@ class PeopleService {
       shares.find((x) => x.splitId === splitId && x.personId === personId)
         ?.amount ?? 0;
     return [
-      ...splits.map(({ split: sp, group, payerName }) => {
+      ...splits.map(({ split: sp, group, payerName, choice, dispute }) => {
         const myShare = shareOf(sp.id, them.id);
         const theirShare = shareOf(sp.id, null);
         // They paid: I owe my share. I paid (their person for me): they owe their share. A third person: no effect.
@@ -311,6 +355,12 @@ class PeopleService {
             description: sp.description,
             total: amountOf(sp.total),
             myShare: amountOf(myShare),
+            /** `awaiting` = it counts once I agree. */
+            agreement:
+              choice === "awaiting"
+                ? ("awaiting" as const)
+                : ("counted" as const),
+            dispute,
             group: group?.name ?? null,
             paidBy:
               sp.paidByPersonId === null
@@ -327,9 +377,11 @@ class PeopleService {
         date: st.date,
         // Their "received" (from me) is my "paid", and the other way round.
         effect:
-          st.direction === "received"
-            ? amountOf(st.amount)
-            : -amountOf(st.amount),
+          st.status !== "confirmed"
+            ? 0
+            : st.direction === "received"
+              ? amountOf(st.amount)
+              : -amountOf(st.amount),
         settlement: {
           ...st,
           direction: (st.direction === "received" ? "paid" : "received") as
@@ -358,6 +410,11 @@ class PeopleService {
   }
 
   async update(userId: number, id: number, body: UpdatePerson) {
+    if (body.splitMode && !(await this.mustOwn(userId, id)).linkedUserId)
+      throw new AppError(
+        400,
+        "Tag them first: only people on the app add bills",
+      );
     const [row] = await db
       .update(P)
       .set({
@@ -494,8 +551,13 @@ class PeopleService {
               inArray(splitsTable.id, splitIdsOf(person.id)),
             ),
           );
-        for (const split of splits)
+        for (const split of splits) {
+          // They see these for the first time; anyone else already did.
+          const known = await splitTaggingService.termsOf(tx, split.id);
+          known.delete(targetId);
+          await splitTaggingService.applyModes(tx, split, known);
           await splitTaggingService.syncCopies(tx, split, targetId);
+        }
         shared = splits.length;
       });
     } catch (e) {
@@ -527,7 +589,10 @@ class PeopleService {
     if (!linked) return { person, message: `${person.name} isn't tagged` };
     const recurring = await recurringShareService.ofPerson(owner.id, person.id);
     await db.transaction(async (tx) => {
-      await tx.update(P).set({ linkedUserId: null }).where(eq(P.id, person.id));
+      await tx
+        .update(P)
+        .set({ linkedUserId: null, splitMode: null })
+        .where(eq(P.id, person.id));
       await tx
         .delete(transactionsTable)
         .where(
@@ -539,7 +604,7 @@ class PeopleService {
     });
     await recurringShareService.endOfPerson(owner, recurring);
     return {
-      person: { ...person, linkedUserId: null },
+      person: { ...person, linkedUserId: null, splitMode: null },
       message: `${person.name} untagged`,
     };
   }

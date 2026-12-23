@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import {
@@ -14,6 +15,9 @@ import { Morph, personMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
+import { NeedsYou } from "@/components/split/needs-you";
+import { paymentStatusText } from "@/components/split/note";
+import { SplitModePicker } from "@/components/split/split-mode";
 import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
@@ -50,6 +54,7 @@ export default function PersonScreen() {
   // The list's balance already counts payments still waiting to sync.
   const listed = usePeople().data?.find((p) => p.id === id);
   const me = useMe();
+  const qc = useQueryClient();
   const remove = useDeletePerson();
   const links = usePersonLinks();
   const claims = usePersonClaims(id);
@@ -109,6 +114,10 @@ export default function PersonScreen() {
               : `You paid ${formatAmount(s.amount)}`
           }
           subtitle={[
+            paymentStatusText(
+              s.status,
+              s.recordedBy === "them" ? "you" : "them",
+            ),
             formatDay(a.date),
             s.recordedBy === "them" ? "Recorded by them" : null,
             s.note,
@@ -156,7 +165,15 @@ export default function PersonScreen() {
           first={i === 0}
           symbol="person.2.fill"
           title={s.description}
-          subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · added by them`}
+          subtitle={[
+            s.dispute === "open" ? "Disputed" : null,
+            s.agreement === "awaiting" ? "Not agreed yet" : null,
+            formatDay(a.date),
+            formatAmount(s.total),
+            "added by them",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           value={value}
         />
       );
@@ -168,7 +185,15 @@ export default function PersonScreen() {
         first={i === 0}
         symbol="receipt.fill"
         title={s.description}
-        subtitle={`${formatDay(a.date)} · ${formatAmount(s.total)} · ${s.paidBy ? `${s.paidBy.name} paid` : "You paid"}`}
+        subtitle={[
+          s.disputes.length ? "Disputed" : null,
+          s.awaiting?.length ? "Not agreed yet" : null,
+          formatDay(a.date),
+          formatAmount(s.total),
+          s.paidBy ? `${s.paidBy.name} paid` : "You paid",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         value={value}
         zoomHref={`/bill?id=${s.id}`}
       />
@@ -211,7 +236,13 @@ export default function PersonScreen() {
         refreshControl={
           <PullRefresh
             onRefresh={() =>
-              void Promise.all([q.refetch(), links.refetch(), claims.refetch()])
+              void Promise.all([
+                q.refetch(),
+                links.refetch(),
+                claims.refetch(),
+                qc.invalidateQueries({ queryKey: ["settlements"] }),
+                qc.invalidateQueries({ queryKey: ["splits", "shared"] }),
+              ])
             }
           />
         }
@@ -295,7 +326,17 @@ export default function PersonScreen() {
           </>
         ) : null}
 
+        {person?.linkedUserId ? (
+          <NeedsYou userId={person.linkedUserId} />
+        ) : null}
         <ClaimList kind="person" claims={claims.data ?? []} />
+        {person?.linkedUserId ? (
+          <SplitModePicker
+            personId={id}
+            name={person.name.split(" ")[0] ?? person.name}
+            mode={person.splitMode}
+          />
+        ) : null}
 
         <SectionLabel>ACTIVITY</SectionLabel>
         {q.data?.activity.length ? (

@@ -1,3 +1,4 @@
+import { decideSharedSplit } from "$/lib/services/split-agreement-service";
 import { splitService } from "$/lib/services/split-service";
 import { splitTaggingService } from "$/lib/services/split-tagging-service";
 import { ok } from "$/lib/utils";
@@ -25,12 +26,13 @@ export const splitsController = new Elysia({
   .get("/shared", async ({ user }) =>
     ok(await splitTaggingService.sharedWith(user.id)),
   )
+  /** Add my share to my expenses or not; also how I agree to a bill that waits for me. */
   .put(
     "/shared/:id/decision",
     async ({ user, params, body }) =>
       ok(
         { decision: body.decision },
-        await splitTaggingService.decide(user.id, params.id, body),
+        await decideSharedSplit(user, params.id, body),
       ),
     { params: IdParams, body: SplitDecisionSchema },
   )

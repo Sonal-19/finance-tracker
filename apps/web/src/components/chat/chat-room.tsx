@@ -3,17 +3,17 @@ import { toast } from "sonner";
 
 import { ErrorState, Spinner } from "@/components/common/states";
 import {
+  type Disputable,
+  DisputeSheet,
+} from "@/components/split/dispute-sheet";
+import {
   SettleSheet,
   type SettleTarget,
 } from "@/components/split/settle-sheet";
 import { useAuth } from "@/hooks/use-auth";
+import { useAgreeSplit, useAnswerSettlement } from "@/hooks/use-split-answers";
 import { useAddSettlement } from "@/hooks/use-splits";
-import {
-  ensurePerson,
-  patchRoom,
-  type SplitCard,
-  useChatRoom,
-} from "@/lib/chat/chat-api";
+import { ensurePerson, useChatRoom } from "@/lib/chat/chat-api";
 import {
   enqueue,
   useChatLive,
@@ -23,14 +23,9 @@ import {
 import { useSplitSheet } from "@/stores/split-sheet-store";
 
 import { BalanceBar, PaySheet, type PayTarget } from "./balance-bar";
-import type { CardActions } from "./chat-cards";
+import type { CardActions } from "./bill-actions";
 import { Composer } from "./chat-composer";
-import {
-  DisputeSheet,
-  type GroupMember,
-  MemberPicker,
-  RoomHeader,
-} from "./chat-room-header";
+import { type GroupMember, MemberPicker, RoomHeader } from "./chat-room-header";
 import { Timeline } from "./chat-timeline";
 import { useChatUi, useChatUiRoom } from "./message-actions";
 import { SelectionBar } from "./message-bars";
@@ -50,8 +45,10 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   const openSplit = useSplitSheet((s) => s.openNew);
   const editSplit = useSplitSheet((s) => s.openEdit);
   const addSettlement = useAddSettlement();
+  const agree = useAgreeSplit();
+  const answer = useAnswerSettlement();
 
-  const [disputing, setDisputing] = useState<SplitCard | null>(null);
+  const [disputing, setDisputing] = useState<Disputable | null>(null);
   const [pay, setPay] = useState<PayTarget | null>(null);
   const [settle, setSettle] = useState<SettleTarget | null>(null);
   const [picking, setPicking] = useState(false);
@@ -81,7 +78,15 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
     balance.myPersonId ?? (await ensurePerson(`u${other.id}`));
 
   const actions: CardActions = {
-    dispute: (s) => setDisputing(s),
+    dispute: (s) =>
+      setDisputing({
+        id: s.id,
+        description: s.description,
+        ownerName: s.owner.name,
+      }),
+    agree: (s) => agree.mutate(s.id),
+    answerPayment: (id, a) => answer.mutate({ id, answer: a }),
+    busy: agree.isPending || answer.isPending,
     withdraw: (s) => {
       enqueue({ kind: "withdraw", key: chatKey, splitId: s.id });
       toast.success("Dispute withdrawn");
@@ -141,11 +146,7 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
     try {
       const personId = await myPerson();
       addSettlement.mutate({ personId, groupId, direction: "paid", amount });
-      // The balance moves straight away; the server's card follows.
-      patchRoom(chatKey, (d) => ({
-        ...d,
-        balance: { ...d.balance, net: d.balance.net + amount },
-      }));
+      // The balance moves once they confirm it on the card that follows.
       setPay(null);
     } catch (e) {
       toast.error((e as Error).message);
@@ -200,7 +201,7 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
             reason,
           });
           setDisputing(null);
-          toast.success(`Dispute sent to ${disputing.owner.name}`);
+          toast.success(`Dispute sent to ${disputing.ownerName}`);
         }}
       />
       <PaySheet value={pay} onClose={() => setPay(null)} onPaid={recordPaid} />

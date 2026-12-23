@@ -5,6 +5,7 @@ import { DisputeNotice, PaymentCard, SplitCard } from "@/components/chat/cards";
 import { FileBubble } from "@/components/chat/file-bubble";
 import type { RoomData } from "@/components/chat/types";
 import type { ShownMessage } from "@/lib/chat";
+import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
 const clock = (at: unknown) =>
@@ -40,17 +41,19 @@ export function MessageBubble({
   onHold?: () => void;
 }) {
   const c = useColors();
+  const meId = useMe().data?.id;
   const tick = (x: ShownMessage) => tickOf(x, d);
   if (m.kind === "split")
     return (
-      <View style={styles.cardWrap}>
-        <SplitCard m={m} />
+      // Selecting: a tap anywhere picks the card, its buttons don't act.
+      <View style={styles.cardWrap} pointerEvents={selecting ? "none" : "auto"}>
+        <SplitCard m={m} meId={meId} />
       </View>
     );
   if (m.kind === "settlement")
     return (
-      <View style={styles.cardWrap}>
-        <PaymentCard m={m} />
+      <View style={styles.cardWrap} pointerEvents={selecting ? "none" : "auto"}>
+        <PaymentCard m={m} meId={meId} />
       </View>
     );
   if (m.kind === "dispute") return <DisputeNotice m={m} />;

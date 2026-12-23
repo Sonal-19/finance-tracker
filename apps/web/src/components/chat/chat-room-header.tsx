@@ -1,17 +1,16 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, WifiOff } from "lucide-react";
-import { useState } from "react";
+import { toast } from "sonner";
 
 import { CategoryIcon } from "@/components/common/category-icon";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { PersonFace } from "@/components/split/person-face";
 import { PersonAvatar } from "@/components/split/split-common";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
+  ensurePerson,
   type RoomBalance,
   type RoomData,
-  type SplitCard,
   useRoomPresence,
 } from "@/lib/chat/chat-api";
 import { formatAmount } from "@/lib/format";
@@ -89,6 +88,19 @@ export function RoomHeader({
   online: boolean;
 }) {
   const { room, balance } = data;
+  const navigate = useNavigate();
+  const openPerson = async () => {
+    try {
+      const id =
+        balance.myPersonId ?? (await ensurePerson(`u${balance.other.id}`));
+      await navigate({
+        to: "/split/people/$personId",
+        params: { personId: String(id) },
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const typers = useTypers(chatKey);
   const typing = typers.length > 0;
   const { data: presence = [] } = useRoomPresence(chatKey);
@@ -159,70 +171,12 @@ export function RoomHeader({
           </Link>
         </Button>
       )}
-      {(room.kind === "direct" || !room.isOwner) && balance.myPersonId && (
-        <Button variant="ghost" size="sm" asChild>
-          <Link
-            to="/split/people/$personId"
-            params={{ personId: String(balance.myPersonId) }}
-          >
-            Details
-          </Link>
+      {(room.kind === "direct" || !room.isOwner) && (
+        // Their page: history, and how their new bills are handled.
+        <Button variant="ghost" size="sm" onClick={openPerson}>
+          Details
         </Button>
       )}
     </header>
-  );
-}
-
-export function DisputeSheet({
-  split,
-  onClose,
-  onSubmit,
-}: {
-  split: SplitCard | null;
-  onClose: () => void;
-  onSubmit: (reason: string) => void;
-}) {
-  const [reason, setReason] = useState("");
-  const [last, setLast] = useState(split);
-  if (split !== last) {
-    setLast(split);
-    setReason("");
-  }
-  return (
-    <ResponsiveSheet
-      open={!!split}
-      onOpenChange={(o) => !o && onClose()}
-      title="Dispute this bill"
-      description={
-        split
-          ? `${split.owner.name} will see this on “${split.description}” and can fix the bill or resolve it.`
-          : undefined
-      }
-    >
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (reason.trim().length >= 2) onSubmit(reason.trim());
-        }}
-      >
-        <Textarea
-          autoFocus
-          rows={3}
-          maxLength={500}
-          placeholder="What's wrong? e.g. I only had the starter"
-          aria-label="Reason"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={reason.trim().length < 2}
-        >
-          Send dispute
-        </Button>
-      </form>
-    </ResponsiveSheet>
   );
 }

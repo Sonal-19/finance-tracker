@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { Segmented } from "@/components/common/segmented";
 import { GroupSheet } from "@/components/split/group-sheet";
+import { NeedsYou } from "@/components/split/needs-you";
 import { PeopleTab } from "@/components/split/people-tab";
 import {
   type EditablePerson,
@@ -82,6 +83,8 @@ function SplitPage() {
           </p>
         </div>
       </div>
+
+      <NeedsYou />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented

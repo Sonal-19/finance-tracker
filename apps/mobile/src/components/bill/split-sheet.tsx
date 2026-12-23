@@ -16,6 +16,7 @@ import { Segmented } from "@/components/native/segmented";
 import { PersonAvatar } from "@/components/person-avatar";
 import { RowDivider } from "@/components/row-divider";
 import { SymbolView } from "@/components/symbol";
+import { SectionLabel } from "@/components/ui";
 import { CURRENCY_SYMBOL, formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { ANDROID } from "@/lib/platform";
@@ -47,6 +48,8 @@ export function SplitSheet(props: {
   open: boolean;
   onClose: () => void;
   people: Person[];
+  /** Whose page the bill was opened from: listed with you, above the rest. */
+  pinnedId?: number;
   chosen: string[];
   onToggle: (key: string) => void;
   method: SplitMethod;
@@ -61,6 +64,8 @@ export function SplitSheet(props: {
   onAdd?: () => void;
 }) {
   const c = useColors();
+  const pinned = props.people.find((p) => p.id === props.pinnedId);
+  const others = props.people.filter((p) => p !== pinned);
   const on = (k: string) => props.chosen.includes(k);
   const add = props.onAdd
     ? () => {
@@ -152,7 +157,22 @@ export function SplitSheet(props: {
             </Text>
           </View>
         }
-        header={row(ME, "You", true, true)}
+        header={
+          <>
+            {row(ME, "You", true, true)}
+            {pinned
+              ? row(
+                  String(pinned.id),
+                  pinned.name,
+                  !!pinned.linkedUserId,
+                  false,
+                )
+              : null}
+          </>
+        }
+        // The rest get their own heading, unless a search mixes everyone.
+        restLabel={pinned && others.length ? "EVERYONE ELSE" : undefined}
+        rest={others}
         renderItem={(p, i) =>
           row(String(p.id), p.name, !!p.linkedUserId, i === 0)
         }
@@ -248,6 +268,9 @@ function ListSheet<T>(props: {
   keyOf: (item: T) => string;
   renderItem: (item: T, i: number) => ReactNode;
   header?: ReactNode;
+  /** `items` without the ones `header` already shows (all, when searching). */
+  rest?: T[];
+  restLabel?: string;
   empty?: (q: string) => ReactNode;
   onAdd?: () => void;
   addLabel?: string;
@@ -260,7 +283,9 @@ function ListSheet<T>(props: {
   const top = useSafeAreaInsets().top;
   const [q, setQ] = useState("");
   const s = q.trim().toLowerCase();
-  const shown = s ? props.items.filter((x) => props.match(x, s)) : props.items;
+  const shown = s
+    ? props.items.filter((x) => props.match(x, s))
+    : (props.rest ?? props.items);
   const done = (
     <NativeButton
       label="Done"
@@ -318,9 +343,16 @@ function ListSheet<T>(props: {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           props.header && !s ? (
-            <View style={[styles.card, { backgroundColor: c.card }]}>
-              {props.header}
-            </View>
+            <>
+              <View style={[styles.card, { backgroundColor: c.card }]}>
+                {props.header}
+              </View>
+              {props.restLabel ? (
+                <View style={styles.restLabel}>
+                  <SectionLabel>{props.restLabel}</SectionLabel>
+                </View>
+              ) : null}
+            </>
           ) : undefined
         }
         renderItem={({ item, index }) => (
@@ -336,12 +368,15 @@ function ListSheet<T>(props: {
           </View>
         )}
         ListEmptyComponent={
-          <View style={{ alignItems: "center", gap: 14 }}>
-            <Text style={[styles.none, { color: c.muted }]}>
-              {s ? `Nothing matches “${q.trim()}”` : "Nothing here yet"}
-            </Text>
-            {s ? props.empty?.(q.trim()) : null}
-          </View>
+          // Only the pinned ones exist: nothing is missing.
+          !s && props.rest?.length === 0 && props.items.length ? undefined : (
+            <View style={{ alignItems: "center", gap: 14 }}>
+              <Text style={[styles.none, { color: c.muted }]}>
+                {s ? `Nothing matches “${q.trim()}”` : "Nothing here yet"}
+              </Text>
+              {s ? props.empty?.(q.trim()) : null}
+            </View>
+          )
         }
       />
     </View>
@@ -381,6 +416,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
   list: { padding: 16, paddingBottom: 40 },
   card: { borderRadius: 14, overflow: "hidden", marginBottom: 20 },
+  restLabel: { marginBottom: 8 },
   cardMid: { overflow: "hidden" },
   cardTop: { borderTopLeftRadius: 14, borderTopRightRadius: 14 },
   cardBottom: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },

@@ -18,7 +18,7 @@ import {
 } from "@/lib/chat/chat-sync";
 import { dayLabel } from "@/lib/format";
 
-import type { CardActions } from "./chat-cards";
+import type { CardActions } from "./bill-actions";
 import { MessageRow, PendingBubble, type Tick } from "./chat-message-row";
 import { MessageGestures } from "./message-gestures";
 import { TypingBubble, useTypers } from "./typing";
