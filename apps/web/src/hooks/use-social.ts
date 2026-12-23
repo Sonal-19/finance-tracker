@@ -35,7 +35,50 @@ export function takePendingSocial(): Pending | null {
   }
 }
 
-/** Goes to the provider's page; the promise only settles if that fails. */
+export const cancelledToast = (provider: SocialProvider) =>
+  toast.info(`${PROVIDER_NAMES[provider]} sign-in was cancelled.`);
+
+/** Long enough for a finished sign-in to leave the page first. */
+const BACK_GRACE_MS = 2500;
+
+/**
+ * Settles when the person is back on this page without having signed in.
+ * Safari shows Apple's sheet over the page instead of leaving it, and says
+ * nothing when it's cancelled: all we see is the window getting focus (or a
+ * click) and the page still being here a moment later. Other browsers do leave,
+ * and Back can restore this page from the back/forward cache, still waiting.
+ */
+function backWithoutSignIn() {
+  return new Promise<void>((resolve) => {
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    let timer: number | undefined;
+    const done = () => {
+      window.clearTimeout(timer);
+      listeners.abort();
+      resolve();
+    };
+    const maybeBack = () => {
+      timer ??= window.setTimeout(done, BACK_GRACE_MS);
+    };
+    // Looked away again, or leaving after all.
+    const away = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+    };
+    window.addEventListener("focus", maybeBack, { signal });
+    window.addEventListener("pointerdown", maybeBack, { signal });
+    window.addEventListener("keydown", maybeBack, { signal });
+    window.addEventListener("blur", away, { signal });
+    window.addEventListener("pagehide", away, { signal });
+    window.addEventListener("pageshow", (e) => e.persisted && done(), {
+      signal,
+    });
+  });
+}
+
+/** Goes to the provider's page; the promise only settles if that fails or
+ * the person comes back without signing in. */
 export const useStartSocial = () =>
   useMutation({
     mutationFn: async (to: {
@@ -47,8 +90,10 @@ export const useStartSocial = () =>
       );
       sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...to, key }));
       window.location.assign(url);
-      // Stay "pending" until the page is gone.
-      await new Promise(() => {});
+      // Stay "pending" until the page is gone. The stored key stays too, in
+      // case the sign-in still finishes.
+      await backWithoutSignIn();
+      cancelledToast(to.provider);
     },
     onError,
   });

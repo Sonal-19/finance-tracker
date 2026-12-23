@@ -10,6 +10,7 @@ import { OwlLoader } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { useDeleteAccount } from "@/hooks/use-profile";
 import {
+  cancelledToast,
   PROVIDER_NAMES,
   type SocialProvider,
   type SocialTicket,
@@ -51,8 +52,10 @@ export function SocialReturn() {
     const pending = takePendingSocial();
     const back = pending && pending.intent !== "sign-in" ? "/settings" : "/";
     const ticket = params.get("ticket");
-    if (params.get("error") === "cancelled")
+    if (params.get("error") === "cancelled") {
+      if (pending) cancelledToast(pending.provider);
       return void navigate({ to: back, replace: true });
+    }
     if (!pending || !ticket)
       return setState({
         step: "error",
