@@ -21,7 +21,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   sniffType,
 } from "./attachment-service";
-import { DocumentAiError, documentAiService } from "./document-ai-service";
+import { OcrError, ocrService } from "./ocr-service";
 import { rateLimitService } from "./rate-limit-service";
 import { systemConfigService } from "./system-config-service";
 
@@ -78,9 +78,13 @@ async function guessCategory(
 }
 
 /** OCR + reading + the user's own guesses, ready for the review screen. */
-async function read(userId: number, data: Uint8Array, mimeType: string) {
+async function read(
+  userId: number,
+  data: Uint8Array<ArrayBuffer>,
+  mimeType: string,
+) {
   const started = Date.now();
-  const page = await documentAiService.read(data, mimeType);
+  const page = await ocrService.read(data, mimeType);
   const fields = readReceipt(page, today());
   const words = page.words.map((w) => ({ t: normalizeWord(w.text), b: w.box }));
   const text = words.map((w) => w.t).join(" ");
@@ -117,7 +121,7 @@ export type ReceiptScan = Awaited<ReturnType<typeof read>>;
 class ReceiptService {
   /** Whether this user gets the scan button right now. */
   canScan(user: Pick<SelectUser, "role">) {
-    if (!documentAiService.configured) return false;
+    if (!ocrService.configured) return false;
     const { AVAILABILITY } = systemConfigService.SYSTEM_CONFIG.SCAN;
     return (
       AVAILABILITY === "everyone" ||
@@ -128,8 +132,8 @@ class ReceiptService {
   config(user: Pick<SelectUser, "role">) {
     return {
       available: this.canScan(user),
-      /** the server has Google credentials (shown on the admin page) */
-      configured: documentAiService.configured,
+      /** the server has a U4 Services key (shown on the admin page) */
+      configured: ocrService.configured,
     };
   }
 
@@ -152,11 +156,11 @@ class ReceiptService {
       throw new AppError(415, "Scan a JPG, PNG or WebP photo");
     try {
       const scan = await read(user.id, data, type);
-      // Only scans that reached Google count towards the limit.
+      // Only photos that were read count towards the limit.
       if (limit > 0) rateLimitService.hit(key, limit, DAY);
       return scan;
     } catch (e) {
-      if (e instanceof DocumentAiError)
+      if (e instanceof OcrError)
         throw new AppError(e.retryable ? 503 : 502, e.message);
       throw e;
     }

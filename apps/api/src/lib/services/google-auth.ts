@@ -3,7 +3,7 @@ import { createSign } from "node:crypto";
 /**
  * Google service-account sign-in over plain HTTPS, no Google SDK: sign a JWT
  * with the account's key, swap it for an access token, keep that until
- * shortly before it expires. Used by Document AI and FCM.
+ * shortly before it expires. Used by FCM.
  */
 type ServiceAccount = {
   client_email: string;
@@ -43,7 +43,7 @@ export class GoogleServiceAccount {
   constructor(
     b64: string,
     readonly scope: string,
-    envName = "GOOGLE_SERVICE_ACCOUNT_KEY_B64",
+    envName: string,
   ) {
     this.#key = readKey(b64, envName);
   }

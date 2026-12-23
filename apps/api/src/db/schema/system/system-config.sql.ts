@@ -55,7 +55,7 @@ export const SYSTEM_CONFIG = {
     DARK: {},
     AMOLED: {},
   } as ThemeColors,
-  /** Receipt scanning (Google Document AI). Also needs the GOOGLE_* env
+  /** Receipt scanning (through U4 Services). Also needs U4SERVICE_API_KEY
    * on the server; without it the scan button never shows. */
   SCAN: {
     /** who gets "Scan receipt": "off", "admins" (to try it out first) or

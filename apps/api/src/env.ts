@@ -15,7 +15,7 @@ export const ALLOWED_ORIGIN_HOSTS = (
   process.env.ALLOWED_ORIGINS || "http://localhost:3300"
 ).split(",");
 
-/** Email goes through U4 Services; the key comes from `u4 project-key` on hishivam. */
+/** Email and receipt scanning go through U4 Services; the key comes from `u4 project-key` on hishivam. */
 export const U4_SERVICES = {
   url: process.env.U4SERVICE_URL || "https://apis.u4.lol",
   key: process.env.U4SERVICE_API_KEY || "",
@@ -89,16 +89,6 @@ export const S3_CONFIGURED = !!(
 );
 export const LOCAL_STORAGE_DIR = process.env.LOCAL_STORAGE_DIR || "./storage";
 
-/** Google Document AI (OCR processor) for receipt scanning. Without these
- * the scan button never shows, whatever SYSTEM_CONFIG.SCAN says. */
-export const DOCAI = {
-  projectId: process.env.GOOGLE_PROJECT_ID || "",
-  processorId: process.env.GOOGLE_PROCESSOR_ID || "",
-  location: process.env.GOOGLE_DOCAI_LOCATION || "asia-south1",
-  /** the service account's JSON key, base64-encoded */
-  serviceAccountB64: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_B64 || "",
-};
-
 /** APNs (iOS app pushes, sent straight to Apple, no Firebase). A token-based
  * .p8 key from developer.apple.com → Keys, base64-encoded. Without it iOS
  * devices still register but get nothing. */
@@ -110,14 +100,10 @@ export const APNS = {
   topic: process.env.APNS_TOPIC || "lol.u4.ft",
 };
 
-/** FCM HTTP v1 (Android app pushes). The Firebase project's service account
- * (falls back to the Document AI one, if it is in the same project). */
+/** FCM HTTP v1 (Android app pushes): the Firebase project's service account. */
 export const FCM = {
   projectId: process.env.FIREBASE_PROJECT_ID || "",
-  serviceAccountB64:
-    process.env.FIREBASE_SERVICE_ACCOUNT_KEY_B64 ||
-    process.env.GOOGLE_SERVICE_ACCOUNT_KEY_B64 ||
-    "",
+  serviceAccountB64: process.env.FIREBASE_SERVICE_ACCOUNT_KEY_B64 || "",
 };
 
 /** Where the website lives: Apple and Google send people back to

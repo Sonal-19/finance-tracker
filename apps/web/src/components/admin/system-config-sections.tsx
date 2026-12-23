@@ -164,11 +164,11 @@ export const ScanSection = withForm({
       <SectionCard title="Receipt scanning">
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            A camera button that reads a bill with Google Document AI and fills
-            in the amount, date, note and category.{" "}
+            A camera button that reads a bill through U4 Services and fills in
+            the amount, date, note and category.{" "}
             {configured === false && (
               <span className="text-destructive">
-                The server has no Google credentials (GOOGLE_* env), so nobody
+                The server has no U4 Services key (U4SERVICE_API_KEY), so nobody
                 sees it whatever is picked here.
               </span>
             )}
@@ -193,7 +193,7 @@ export const ScanSection = withForm({
             {(f) => (
               <f.TextField
                 label="Scans per user per day"
-                hint="Each scan is a paid Document AI call. 0 = no limit."
+                hint="Each scan is a paid call. 0 = no limit."
                 inputMode="numeric"
                 inputClassName="max-w-32"
               />
