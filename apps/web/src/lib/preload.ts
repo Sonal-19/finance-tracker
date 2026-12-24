@@ -1,8 +1,3 @@
-/**
- * Fetches a lazy chunk once the browser is idle (or after 2 s where there
- * is no `requestIdleCallback`, e.g. older Safari), so the first tap that
- * needs it doesn't wait. Returns a cleanup for `useEffect`.
- */
 export function preloadWhenIdle(load: () => Promise<unknown>) {
   const run = () => void load().catch(() => {});
   if (window.requestIdleCallback) {

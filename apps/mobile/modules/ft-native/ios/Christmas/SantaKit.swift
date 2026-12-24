@@ -1,34 +1,19 @@
 import SceneKit
 import UIKit
 
-/**
- Santa Claus in his sleigh, pulled by two reindeer, for the Christmas scene
- (ChristmasSceneKit): built from simple solids listed in one table of
- parts. The table is the website's
- `components/christmas-scene/santa-parts.ts`, copied in by
- `bun scripts/santa-table.ts`; the flight is a copy of `santa.ts` (and of
- Android's SantaKit.kt): change all three together.
-
- Santa faces +z in his own group, the team faces +x, and a part's rotation
- is R = Ry · Rx · Rz, after its size and before its position.
- */
 final class SantaTeam {
-  /** The whole team; `update` places, turns and scales it. */
   let root = SCNNode()
   private let groups: [SCNNode]
 
-  // The flight, in seconds (same on every platform).
   static let inAt = 1.5
   static let stopAt = 3.3
   static let goAt = 5.3
   static let goneAt = 7.3
-  // The team's extent, from the sleigh's back to the lead reindeer's nose.
   static let back = -1.15
   static let front = 6.0
   static let low = -0.68
   static let high = 2.45
 
-  /** Each group's parent and place: sleigh, Santa, his arm, two reindeer. */
   private static let groupDefs: [(parent: Int, x: Float, y: Float, z: Float)] = [
     (-1, 0, 0, 0), (0, 0.15, 0, 0), (1, 0.46, 1.12, 0), (0, 2.7, 0.3, 0), (0, 4.7, 0.5, 0),
   ]
@@ -81,8 +66,6 @@ final class SantaTeam {
     let box = SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0)
     var tori: [Double: SCNGeometry] = [:]
 
-    // Build each group's solids in a holder, then flatten it into one node
-    // (one draw per material instead of one per part).
     let holders = groups.map { _ in SCNNode() }
     for p in Self.parts() {
       var geo: SCNGeometry
@@ -110,8 +93,6 @@ final class SantaTeam {
       let q = Self.turn(p.rx, p.ry, p.rz)
       solid.simdOrientation = q
       var at = SIMD3<Float>(Float(p.x), Float(p.y), Float(p.z))
-      // SceneKit's cone is centred; ours stands on its base, so move it up
-      // its own axis by half its height (a pivot is lost when flattened).
       if p.kind == CONE { at += q.act(SIMD3(0, Float(p.sy) / 2, 0)) }
       solid.simdPosition = at
       holders[p.g].addChildNode(solid)
@@ -121,23 +102,16 @@ final class SantaTeam {
     }
   }
 
-  /** R = Ry · Rx · Rz. */
   static func turn(_ rx: Double, _ ry: Double, _ rz: Double) -> simd_quatf {
     simd_quatf(angle: Float(ry), axis: SIMD3(0, 1, 0))
       * simd_quatf(angle: Float(rx), axis: SIMD3(1, 0, 0))
       * simd_quatf(angle: Float(rz), axis: SIMD3(0, 0, 1))
   }
 
-  /** How big the team is drawn, given half the view (w, h) at its depth. */
   static func scale(w: Double, h: Double) -> Double {
     min(2 * w * 0.72 / (front - back), 2 * h * 0.24 / (high - low))
   }
 
-  /**
-   Flies the team at time t: in from the left, slows over the middle while
-   Santa turns to the camera and waves, then off to the right. `w`, `h` are
-   half the view at depth `z`, `s` the scale.
-   */
   func update(t: Double, w: Double, h: Double, s: Double, z: Double) {
     func c01(_ x: Double) -> Double { min(1, max(0, x)) }
     func outCubic(_ x: Double) -> Double { 1 - pow(1 - c01(x), 3) }
@@ -161,9 +135,7 @@ final class SantaTeam {
     }
     let y = h * 0.42 + (1 - outCubic(pIn)) * h * 0.18 + inCubic(pOut) * h * 0.3
       + sin(t * 2.6) * 0.12 * s
-    // Nose down coming in, up going out.
     let pitch = -0.14 * (1 - outCubic(pIn)) + 0.22 * inCubic(pOut)
-    // Turned three-quarters to the camera, more while he waves.
     let facing = smooth(pHold * 4) * (1 - smooth(pOut * 3))
     let yaw = -0.3 - 0.25 * facing
     let santaYaw = 1.2 - 0.65 * facing
@@ -176,7 +148,6 @@ final class SantaTeam {
     root.simdOrientation = Self.turn(0, yaw, pitch)
     groups[1].simdOrientation = Self.turn(0, santaYaw, 0)
     groups[2].simdOrientation = Self.turn(0, 0, arm)
-    // The reindeer gallop through the air, out of step.
     for (i, d) in [3, 4].enumerated() {
       let ph = t * 7 + Double(i) * 1.6
       groups[d].position.y = Float((i == 1 ? 0.5 : 0.3) + sin(ph) * 0.05)
@@ -201,7 +172,6 @@ final class SantaTeam {
       parts.append(Part(g: g, kind: kind, fin: fin, color: color, sx: sx, sy: sy, sz: sz,
                         x: x, y: y, z: z, rx: rx, ry: ry, rz: rz))
     }
-    /** A rod of radius r from a to b. */
     func ROD(_ g: Int, _ fin: Int, _ color: UInt32, _ r: Double,
              _ ax: Double, _ ay: Double, _ az: Double,
              _ bx: Double, _ by: Double, _ bz: Double) {
@@ -211,7 +181,6 @@ final class SantaTeam {
         0, atan2(dz, -dx), acos(dy / l))
     }
     // ROWS:SANTA
-    // The sleigh.
     P(0, BOX, GLOSS, S_SLEIGH, 2.1, 0.75, 1.15, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0)
     P(0, BOX, GLOSS, S_SLEIGH, 0.28, 1.0, 1.15, -0.98, 0.6, 0.0, 0.0, 0.0, 0.12)
     P(0, BOX, GLOSS, S_SLEIGH, 0.14, 0.95, 1.15, 1.1, 0.28, 0.0, 0.0, 0.0, -0.3)
@@ -230,17 +199,14 @@ final class SantaTeam {
     ROD(0, METAL, S_GOLD, 0.04, 0.6, -0.62, 0.45, 0.6, -0.24, 0.45)
     ROD(0, METAL, S_GOLD, 0.04, -0.6, -0.62, -0.45, -0.6, -0.24, -0.45)
     ROD(0, METAL, S_GOLD, 0.04, 0.6, -0.62, -0.45, 0.6, -0.24, -0.45)
-    // The sack of presents behind Santa.
     P(0, ELL, CLOTH, S_SACK, 0.45, 0.5, 0.45, -0.85, 1.05, 0.0, 0.0, 0.0, 0.2)
     P(0, ELL, CLOTH, S_SACK, 0.16, 0.14, 0.16, -0.95, 1.55, 0.0, 0.0, 0.0, 0.2)
     P(0, BOX, GLOSS, S_GREEN, 0.36, 0.36, 0.36, -0.62, 1.42, 0.22, 0.2, 0.5, 0.1)
     P(0, BOX, GLOSS, S_BLUE, 0.3, 0.3, 0.3, -0.75, 1.48, -0.25, -0.2, 0.3, -0.15)
-    // Reins to the reindeer.
     ROD(0, CLOTH, S_REIN, 0.025, 1.15, 0.45, 0.3, 3.25, 0.6, 0.2)
     ROD(0, CLOTH, S_REIN, 0.025, 1.15, 0.45, -0.3, 3.25, 0.6, -0.2)
     ROD(0, CLOTH, S_REIN, 0.025, 3.4, 0.35, 0.3, 5.25, 0.8, 0.2)
     ROD(0, CLOTH, S_REIN, 0.025, 3.4, 0.35, -0.3, 5.25, 0.8, -0.2)
-    // Santa.
     P(1, ELL, CLOTH, S_RED, 0.62, 0.72, 0.55, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0)
     P(1, CYL, GLOSS, S_BLACK, 0.61, 0.13, 0.545, 0.0, 0.55, 0.0, 0.0, 0.0, 0.0)
     P(1, BOX, METAL, S_GOLD, 0.22, 0.17, 0.05, 0.0, 0.55, 0.55, 0.0, 0.0, 0.0)
@@ -266,7 +232,6 @@ final class SantaTeam {
     P(1, TOR, FUR, S_FUR, 0.29, 0.085, 0.29, 0.0, 1.84, -0.02, -0.18, 0.0, 0.0)
     P(1, CONE, CLOTH, S_RED, 0.28, 0.62, 0.28, 0.0, 1.86, -0.04, -0.75, 0.6, 0.0)
     P(1, ELL, FUR, S_FUR, 0.1, 0.1, 0.1, -0.25, 2.29, -0.39, 0.0, 0.0, 0.0)
-    // His waving arm, from the shoulder, pointing up.
     P(2, ELL, CLOTH, S_RED, 0.16, 0.36, 0.16, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0)
     P(2, TOR, FUR, S_FUR, 0.15, 0.065, 0.15, 0.0, 0.64, 0.0, 0.0, 0.0, 0.0)
     P(2, ELL, CLOTH, S_GLOVE, 0.13, 0.16, 0.11, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0)
@@ -316,7 +281,6 @@ final class SantaTeam {
   }
 }
 
-// Solids and finishes used by the table.
 private let ELL = 0, CYL = 1, CONE = 2, TOR = 3, BOX = 4
 private let CLOTH = 0, FUR = 1, SKIN = 2, GLOSS = 3, METAL = 4
 // COLOURS

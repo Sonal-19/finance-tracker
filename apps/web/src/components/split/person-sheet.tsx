@@ -23,7 +23,6 @@ import { RELATIONS } from "@/lib/split";
 
 export type EditablePerson = Omit<PersonInput, "splitMode"> & {
   id?: number;
-  /** Set = on the app: the form also asks how their bills are handled. */
   linkedUserId?: number | null;
   splitMode?: SplitMode | null;
 };
@@ -46,7 +45,6 @@ type Props = {
   onSaved?: (person: { id: number; name: string }) => void;
 };
 
-/** Add / edit someone you split money with (friend, office, family, anyone). */
 export function PersonSheet({
   value,
   ...props
@@ -69,7 +67,6 @@ export function PersonSheet({
   );
 }
 
-/** Someone already on the app: add them by @username. */
 function TagForm({ onClose, onSaved }: Props) {
   const link = useLinkPerson();
   const form = useAppForm({
@@ -82,7 +79,7 @@ function TagForm({ onClose, onSaved }: Props) {
           splitMode: value.splitMode ?? undefined,
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       if (saved.data) onSaved?.({ id: saved.data.id, name: saved.data.name });
       onClose();
@@ -160,14 +157,13 @@ function PersonForm({
       if (!isPersonReady(v)) return;
       let saved: Awaited<ReturnType<typeof save.mutateAsync>>;
       try {
-        // Same body as before: phone and email go as typed ("" = none).
         saved = await save.mutateAsync({
           id: value.id,
           ...v,
           splitMode: (value.linkedUserId && v.splitMode) || undefined,
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       if (saved.data) onSaved?.({ id: saved.data.id, name: saved.data.name });
       onClose();

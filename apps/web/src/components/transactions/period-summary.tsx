@@ -20,11 +20,6 @@ import { cn } from "@/lib/utils";
 
 const TOP_CATEGORIES = 4;
 
-/**
- * What the listed transactions add up to: the amount spent (or received, when
- * only income is listed), how that compares with the period before, a bar per
- * day and the biggest categories. Bars and categories narrow the list.
- */
 export function PeriodSummary({
   summary,
   type,
@@ -35,14 +30,10 @@ export function PeriodSummary({
   onToggleCategory,
 }: {
   summary: TxnSummary;
-  /** The list's type filter; income is the headline only for "credit". */
   type?: TxnType;
-  /** Dates to draw a bar per day or month for; null when there is nothing to break down. */
   chart: { from: string; to: string; unit: "day" | "month" } | null;
-  /** What `summary.previous` covers, e.g. "September", "1–11 Sep" or "yesterday". */
   compareLabel?: string;
   selectedCategoryIds: number[];
-  /** `key` is the bar's day (yyyy-MM-dd) or month (yyyy-MM). */
   onPickBar: (key: string) => void;
   onToggleCategory: (id: number) => void;
 }) {
@@ -51,7 +42,6 @@ export function PeriodSummary({
   const main = totals[kind];
   const before = previous?.[kind] ?? 0;
   const change = before > 0 ? ((main - before) / before) * 100 : null;
-  // Spending more is the bad direction, earning more the good one.
   const worse = kind === "expense" ? main > before : main < before;
 
   const byMonth = chart?.unit === "month";

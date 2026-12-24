@@ -40,7 +40,6 @@ function useInstall() {
   return { available, install, help };
 }
 
-/** "Install app" in one click (sidebar, settings). Hidden once installed. */
 export function InstallButton({
   compact,
   className,
@@ -68,7 +67,6 @@ export function InstallButton({
   );
 }
 
-/** One-time card on the dashboard offering the install. */
 export function InstallCard() {
   const { available, install, help } = useInstall();
   const [hidden, setHidden] = useState(() => {

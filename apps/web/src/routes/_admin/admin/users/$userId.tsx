@@ -1,15 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
+import { actionText } from "@/components/admin/admin-actions";
 import {
-  actionText,
   ago,
   count,
   formatBytes,
-  RequirePermission,
   RoleBadge,
   StatusBadge,
 } from "@/components/admin/admin-common";
+import { RequirePermission } from "@/components/admin/permissions";
 import { PermissionsCard } from "@/components/admin/permissions-card";
 import { SessionItem } from "@/components/admin/session-item";
 import { UserActions } from "@/components/admin/user-actions";

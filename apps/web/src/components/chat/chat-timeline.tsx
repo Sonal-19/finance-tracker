@@ -32,10 +32,8 @@ type Item =
 
 const localDay = (d: string | Date) => format(new Date(d), "yyyy-MM-dd");
 
-/** Bubbles from one sender within this long read as one block. */
 const RUN_MS = 5 * 60_000;
 
-/** The timeline: day separators, then messages grouped into runs per sender. */
 function buildItems(messages: ChatMessage[], pending: Pending[]): Item[] {
   const items: Item[] = [];
   let day = "";
@@ -105,21 +103,15 @@ export function Timeline({
     () => buildItems(data.messages, pending),
     [data.messages, pending],
   );
-  // The bottom message (by date); the server reads everything shown above it,
-  // including past-dated cards with newer ids (`markRead`).
   const lastId = data.messages.at(-1)?.id ?? 0;
   const canPay =
     data.balance.kind === "direct" || !data.room.isOwner
       ? !!data.balance.other.upiId
       : false;
-  // Ticks on my messages: read by everyone (when read receipts are on both
-  // ways), on everyone's device, or just on the server.
   const tickOf = (id: number): Tick =>
     id <= data.seen ? "seen" : id <= data.delivered ? "delivered" : "sent";
 
   const typers = useTypers(chatKey);
-  // Stick to the bottom as messages (or the typing bubble) arrive, unless
-  // reading older ones.
   const count = items.length + (typers.length ? 1 : 0);
   const prevHeight = useRef(0);
   const restoring = useRef(false);

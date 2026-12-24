@@ -7,7 +7,8 @@ import {
   resolveShortcuts,
   shortcutProblems,
 } from "$/lib/utils/shortcuts";
-import { cleanThemeColors, themeErrors } from "$/lib/utils/theme";
+import { cleanThemeColors } from "$/lib/utils/theme";
+import { themeErrors } from "$/lib/utils/theme-checks";
 import type {
   DeleteAccount,
   UpdateProfile,
@@ -41,18 +42,13 @@ const blocksQuery = db
   .orderBy(usersTable.username)
   .prepare("profile_blocks");
 
-/** The user id behind a typed @username (404 when nobody has it). */
 function userIdOf(raw: string) {
   const id = usernameService.findUserId(normalizeUsername(raw));
   if (id === null) throw new AppError(404, NO_USER);
   return id;
 }
 
-/** The signed-in user's own account: profile, preferences, blocks,
- * password and deletion. */
 class ProfileService {
-  /** A new username after the checks (cooldown, free, valid), or undefined
-   * when it isn't changing. */
   #nextUsername(user: SelectUser, raw?: string) {
     if (raw === undefined) return undefined;
     const next = normalizeUsername(raw);
@@ -90,7 +86,6 @@ class ProfileService {
         monthlyBudget: body.monthlyBudget,
       }),
     };
-    // Only an unchanged username was sent: nothing to write.
     if (!Object.keys(set).length) return publicUser(user);
     let updated: SelectUser | undefined;
     try {
@@ -109,7 +104,6 @@ class ProfileService {
     return publicUser(updated!);
   }
 
-  /** The user's preferences (shortcuts, theme, dashboard), defaults filled in. */
   config(userId: number) {
     return userConfigService.get(userId);
   }
@@ -118,9 +112,6 @@ class ProfileService {
     const patch: UserConfigPatch = { ...body };
     const system = systemConfigService.SYSTEM_CONFIG;
     if (body.SHORTCUTS) {
-      // Checked together with the admin's defaults they sit on top of.
-      // Strict here: new keys must fit around today's defaults. (Only a
-      // later change to the defaults gives way to them, in resolveShortcuts.)
       const own = cleanShortcuts(body.SHORTCUTS);
       const [problem] = Object.values(
         shortcutProblems({
@@ -151,7 +142,6 @@ class ProfileService {
     return blocksQuery.execute({ userId });
   }
 
-  /** A blocked user can't tag this user on splits. */
   async block(userId: number, username: string) {
     const id = userIdOf(username);
     if (id === userId) throw new AppError(400, "You can't block yourself");
@@ -173,7 +163,6 @@ class ProfileService {
       );
   }
 
-  /** Every other session of the user ends; `token` (this one) stays. */
   async changePassword(
     user: SelectUser,
     token: string | null,

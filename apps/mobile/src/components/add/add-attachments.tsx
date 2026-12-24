@@ -22,12 +22,6 @@ import { useLatest } from "@/lib/use-latest";
 
 type SetPhotos = (fn: (list: string[]) => string[]) => void;
 
-/**
- * A form's files: saved ones (editing), ones still uploading, and local
- * photos/PDFs picked here (kept until Save queues them). The add sheet's
- * (a transaction), the bill sheet's (`owner="split"`) and the recurring
- * rule's (`owner="recurring"`).
- */
 export function AddAttachments(props: {
   editId: number;
   photos: string[];
@@ -101,11 +95,6 @@ export function AddAttachments(props: {
   );
 }
 
-/**
- * Files picked in a form that has no draft (bill, recurring rule): kept in
- * state, queued through the outbox by `queue(id)` once the form has saved,
- * and dropped from the device when the form closes without saving.
- */
 export function useFormFiles(owner: "split" | "recurring", label: string) {
   const [photos, setPhotos] = useState<string[]>([]);
   const latest = useLatest(photos);

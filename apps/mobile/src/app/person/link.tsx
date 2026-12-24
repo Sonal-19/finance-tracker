@@ -8,8 +8,9 @@ import {
   TextRow,
 } from "@/components/form-rows";
 import { LinkReady } from "@/components/share/link-ready";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { Card, SectionLabel, ui } from "@/components/ui";
 import {
   copyLink,
   type PersonLink,
@@ -23,11 +24,6 @@ import { usePeople } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 import { toYmd } from "@/lib/ymd";
 
-/**
- * New / edit a person's public link (`/p/<token>`): every bill and payment
- * between you, a running balance and your UPI QR for what they owe. A new
- * link is copied when it's made and the sheet offers to send it.
- */
 export default function PersonLinkSheet() {
   const c = useColors();
   const p = useLocalSearchParams<{ personId: string; id?: string }>();
@@ -46,7 +42,6 @@ export default function PersonLinkSheet() {
   const [upiId, setUpi] = useState("");
   const [payeeName, setPayee] = useState("");
   const [others, setOthers] = useState(true);
-  // Filled once, during render (not in an effect), when the data is in.
   const [filled, setFilled] = useState(false);
   if (!filled && !(id && !editing)) {
     setFilled(true);
@@ -93,7 +88,6 @@ export default function PersonLinkSheet() {
       {
         onSuccess: (row) => {
           if (id || !row) return router.back();
-          // A new one: the sheet turns into ways to send it.
           copyLink(personLinkUrl(row.token));
           setMade(row);
         },

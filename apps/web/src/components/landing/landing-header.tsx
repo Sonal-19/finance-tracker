@@ -5,8 +5,6 @@ import type { AuthMode } from "@/components/landing/auth-card";
 import { Button } from "@/components/ui/button";
 import { useThemeStore } from "@/stores/theme-store";
 
-/** The landing page's fixed header (logo, theme toggle, log in / sign up)
- * and the spacer under it. */
 export function LandingHeader({
   isDark,
   onTop,
@@ -24,7 +22,6 @@ export function LandingHeader({
     <>
       <header className="pt-safe fixed inset-x-0 top-0 z-50 border-b border-border/80 bg-background/85 backdrop-blur-xl text-foreground transition-colors duration-300 shadow-xs">
         <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between px-3 sm:px-6 lg:px-8 gap-1.5 sm:gap-3">
-          {/* Left: ONLY Logo (interactive, scrolls smoothly to top) */}
           <div className="flex items-center min-w-0 shrink-0">
             <button
               type="button"
@@ -36,9 +33,7 @@ export function LandingHeader({
             </button>
           </div>
 
-          {/* Right: Theme Toggle, Log in (responsive), and Get started free */}
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* Interactive Theme Toggle Button */}
             <Button
               variant="ghost"
               size="icon"
@@ -80,7 +75,6 @@ export function LandingHeader({
           </div>
         </div>
       </header>
-      {/* Spacer so content starts below the fixed header */}
       <div aria-hidden="true" className="pt-safe">
         <div className="h-14 sm:h-16" />
       </div>

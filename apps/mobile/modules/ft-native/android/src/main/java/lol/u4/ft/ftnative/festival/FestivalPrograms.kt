@@ -24,14 +24,12 @@ internal class Particle(
   var y: Double,
   var vx: Double = 0.0,
   var vy: Double = 0.0,
-  /** Seconds lived; negative while waiting to start. */
   var age: Double = 0.0,
   val ttl: Double = 1.0,
   val size: Double = 2.0,
   val color: Int = Color.WHITE,
   var rot: Double = 0.0,
   val vr: Double = 0.0,
-  /** Velocity kept per second (0..1); 1 = no drag. */
   val drag: Double = 1.0,
   val gravity: Double = 0.0,
   /** Rockets: the shell's colours (burst where they end, `big` its size);
@@ -44,20 +42,17 @@ internal class Banner(
   val small: String,
   val big: String,
   val smallColor: Int,
-  /** The big line's gradient: top to bottom, or left to right if `across`. */
   val fill: IntArray,
   val across: Boolean = false,
   val glow: Int,
 )
 
 internal class Look(
-  /** A night sky dimmed over the app (top, bottom), or none. */
   val sky: IntArray?,
   val banner: Banner,
   val programme: (FestivalShow) -> Unit,
 )
 
-/** When the sky starts to clear; the last pieces fade by SHOW + 1. */
 internal const val SHOW = 6.6
 internal const val BANNER_IN = 1.1
 internal const val BANNER_OUT = 5.6
@@ -75,7 +70,6 @@ private val GOLD = colors("#fff3b0", "#ffd166", "#f4a259")
 private val CONFETTI = colors("#ffd166", "#ff4d6d", "#4cc9f0", "#c77dff", "#80ed99", "#ff9f1c")
 private val HOLI = colors("#ff2e93", "#ffd400", "#00c853", "#2979ff", "#aa00ff", "#ff6d00")
 
-/** A rocket from below the bottom edge to a point in the sky. */
 private fun rocket(s: FestivalShow, delay: Double, shells: List<IntArray>, big: Boolean = false) {
   val x = rand(s.width * 0.1, s.width * 0.9)
   val tx = x + rand(-0.08, 0.08) * s.width
@@ -86,7 +80,6 @@ private fun rocket(s: FestivalShow, delay: Double, shells: List<IntArray>, big: 
     color = hex("#fff1c1"), colors = pick(shells), big = if (big) 1.4 else 1.0))
 }
 
-/** Paper strips (or powder) fired up and inwards from a bottom corner. */
 private fun cannon(s: FestivalShow, left: Boolean, count: Int, delay: Double, palette: IntArray, powder: Boolean = false) {
   val u = s.unit
   repeat(count) {
@@ -129,12 +122,10 @@ private val diwali = Look(
     colors("#d946ef", "#ff7a00", "#ffd166"), colors("#ffd166", "#ffffff", "#ff9f1c"),
   )
   val ground = s.height * 0.86
-  // A row of diyas along the bottom, lit one after another.
   val n = (s.width / 64).roundToInt().coerceIn(5, 14)
   for (i in 0 until n)
     s.add(Particle(Kind.DIYA, (i + 0.5) * s.width / n, ground, age = -0.1 - i * 0.07, ttl = SHOW + 0.6,
       size = 12 * s.unit, rot = rand(0.0, 6.0)))
-  // Flower pots (anar): fountains of sparks between them.
   val sparks = colors("#ffd166", "#fff3c4", "#ff9f1c", "#ffffff")
   for ((fx, at) in listOf(0.5 to 0.6, 0.22 to 1.2, 0.78 to 1.2, 0.36 to 3.8, 0.64 to 3.8))
     s.add(Particle(Kind.FOUNTAIN, s.width * fx, ground - 6 * s.unit, age = -at, ttl = 2.0, colors = sparks))
@@ -148,7 +139,6 @@ private val holi = Look(
     across = true, glow = hex("#ffffff", 0.95)),
 ) { s ->
   val u = s.unit
-  // Clouds of gulal bursting all over the screen.
   for (i in 0 until 18) {
     val x = rand(s.width * 0.05, s.width * 0.95)
     val y = rand(s.height * 0.08, s.height * 0.92)
@@ -162,7 +152,6 @@ private val holi = Look(
         size = rand(2.0, 4.0) * u, color = color, drag = 0.05, gravity = 220 * u))
     }
   }
-  // Handfuls of powder thrown up from both corners.
   cannon(s, true, 60, 0.7, HOLI, true)
   cannon(s, false, 60, 0.75, HOLI, true)
   cannon(s, true, 45, 3.3, HOLI, true)
@@ -178,7 +167,6 @@ private val eid = Look(
     colors("#0f766e", "#d4a017", "#f5c542"),
   )
   s.add(Particle(Kind.MOON, s.width * 0.74, s.height * 0.16, age = -0.2, ttl = SHOW + 0.6, size = min(64.0, s.width * 0.15)))
-  // Stars twinkling in and out across the sky.
   val stars = colors("#fff6d5", "#f5c542", "#ffffff")
   repeat(45) {
     s.add(Particle(Kind.STAR, rand(0.0, s.width), rand(s.height * 0.03, s.height * 0.62), age = -rand(0.0, SHOW - 1.5),

@@ -6,7 +6,6 @@ import { useColors } from "@/lib/theme";
 
 import type { ActionButtonProps } from "./action-button";
 
-/** A tonal card button with a tinted icon (Material 3 feel). */
 export function ActionButton(p: ActionButtonProps) {
   const c = useColors();
   return (

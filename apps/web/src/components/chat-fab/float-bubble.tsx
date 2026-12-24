@@ -4,12 +4,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * The one floating bubble slot (bottom-right, above the phone tab bar). An
- * icon with an optional count badge and a small × to dismiss it. Whatever
- * the shell's `ChatFabHost` puts here today (unread chats) shares the spot
- * with what comes next (the AI agent), so keep it generic: no chat logic.
- */
 export function FloatBubble({
   icon,
   count,
@@ -20,9 +14,7 @@ export function FloatBubble({
   className,
 }: {
   icon: ReactNode;
-  /** Badge number; hidden when 0 or missing. */
   count?: number;
-  /** Accessible name (the bubble shows no text). */
   label: string;
   link?: LinkProps;
   onClick?: () => void;
@@ -34,7 +26,6 @@ export function FloatBubble({
     <>
       {icon}
       {badge && (
-        // Keyed on the number so it pops again when the count changes.
         <span
           key={badge}
           aria-hidden

@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { NativeProgress } from "@/components/native/progress";
 import { SymbolView } from "@/components/symbol";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, HIDDEN_AMOUNT } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
+import { usePrefs } from "@/lib/prefs";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
@@ -15,20 +16,13 @@ type Cat = {
   total: number;
 };
 
-/** How many categories get their own bar; the rest share "Other". */
 const TOP = 3;
 
-/**
- * Home: where this month's money went. The three biggest spending
- * categories and "Other" for the rest, each with a native progress bar of
- * its share (the total is the hero card's "Spent this month"). A tap opens
- * the Transactions tab with the whole breakdown. Nothing before the first
- * expense of the month.
- */
-/** `categories`: this month's spending by category (`expenseByCategory`). */
 export function TopCategories(props: { categories: Cat[] | undefined }) {
   const c = useColors();
   const ripple = useRipple();
+  const hidden = usePrefs((s) => s.hideAmounts);
+  const show = (n: number) => (hidden ? HIDDEN_AMOUNT : formatAmount(n));
   const spent = (props.categories ?? []).filter((x) => x.total > 0);
   if (!spent.length) return null;
   const total = spent.reduce((s, x) => s + x.total, 0);
@@ -49,7 +43,7 @@ export function TopCategories(props: { categories: Cat[] | undefined }) {
       android_ripple={ripple}
       accessibilityRole="button"
       accessibilityLabel={`Top categories this month: ${rows
-        .map((r) => `${r.name} ${formatAmount(r.total)}`)
+        .map((r) => `${r.name} ${show(r.total)}`)
         .join(", ")}. Open transactions`}
       onPress={() => {
         haptic("tap");
@@ -81,7 +75,7 @@ export function TopCategories(props: { categories: Cat[] | undefined }) {
                 {r.name}
               </Text>
               <Text style={[styles.amount, { color: c.foreground }]}>
-                {formatAmount(r.total)}
+                {show(r.total)}
               </Text>
               <Text style={[styles.pct, { color: c.muted }]}>
                 {Math.round(share * 100)}%

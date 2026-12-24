@@ -4,7 +4,6 @@ import { tMonth } from "./_common";
 
 export const ListBudgetsQuerySchema = t.Object({
   month: t.Optional(tMonth),
-  /** Spending in one book (default: books that count in totals). */
   bookId: t.Optional(t.Numeric({ minimum: 1 })),
 });
 export const SaveBudgetSchema = t.Object({

@@ -8,8 +8,9 @@ import {
   TextRow,
 } from "@/components/form-rows";
 import { LinkReady } from "@/components/share/link-ready";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { Card, SectionLabel, ui } from "@/components/ui";
 import {
   type BookLink,
   bookLinkUrl,
@@ -25,11 +26,6 @@ import { toYmd } from "@/lib/ymd";
 
 const today = () => toYmd(new Date());
 
-/**
- * New / edit a book's public link (`/s/<token>`): title, message, which
- * dates, expiry, password, UPI QR and attached bills. A new link is copied
- * when it's made and the sheet offers to send it.
- */
 export default function BookLinkSheet() {
   const c = useColors();
   const p = useLocalSearchParams<{ bookId: string; id?: string }>();
@@ -38,7 +34,6 @@ export default function BookLinkSheet() {
   const book = useBooks().data?.find((b) => b.id === bookId);
   const links = useBookLinks().data ?? [];
   const editing = links.find((l) => l.id === id);
-  // A new link starts with the UPI details of the latest one.
   const last = links.find((l) => l.upiId);
   const save = useSaveBookLink();
 
@@ -52,7 +47,6 @@ export default function BookLinkSheet() {
   const [upiId, setUpi] = useState("");
   const [payeeName, setPayee] = useState("");
   const [showFiles, setShowFiles] = useState(false);
-  // Filled once, during render (not in an effect), when the data is in.
   const [filled, setFilled] = useState(false);
   if (!filled && !(id && !editing)) {
     setFilled(true);
@@ -108,7 +102,6 @@ export default function BookLinkSheet() {
       {
         onSuccess: (row) => {
           if (id || !row) return router.back();
-          // A new one: the sheet turns into ways to send it.
           copyLink(bookLinkUrl(row.token));
           setMade(row);
         },

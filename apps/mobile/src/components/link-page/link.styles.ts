@@ -1,0 +1,60 @@
+import { StyleSheet } from "react-native";
+
+export const s = StyleSheet.create({
+  screen: { padding: 16, gap: 14, paddingBottom: 60 },
+  center: {
+    alignItems: "center",
+    gap: 8,
+    marginTop: 80,
+    paddingHorizontal: 24,
+  },
+  panel: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    gap: 12,
+  },
+  badge: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  h1: { fontSize: 22, fontWeight: "700" },
+  h2: { fontSize: 18, fontWeight: "700" },
+  h3: { fontSize: 16, fontWeight: "600" },
+  muted: { fontSize: 14, lineHeight: 19 },
+  label: { fontSize: 12, fontWeight: "600" },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 17,
+  },
+  qrWrap: { alignItems: "center" },
+  qr: { padding: 8, borderRadius: 14, overflow: "hidden" },
+  copy: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 6,
+  },
+  pending: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  tile: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 10,
+    gap: 2,
+    alignItems: "center",
+  },
+  tabular: { fontVariant: ["tabular-nums"] },
+});

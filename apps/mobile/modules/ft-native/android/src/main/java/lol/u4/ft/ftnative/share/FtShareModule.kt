@@ -10,11 +10,6 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.util.UUID
 
-/**
- * Sharing out (the share card) and in ("Share → SpentOwl" with a photo,
- * PDF or text). JS: `FtShare` (src/share.ts). On iPhone sharing in is the share
- * extension, so `takeSharedImage` is Android only.
- */
 class FtShareModule : Module() {
   private val ctx get() = requireNotNull(appContext.reactContext) { "No React context" }
 
@@ -23,10 +18,6 @@ class FtShareModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FtShare")
 
-    // ── Sharing out (share card) ─────────────────────────────────────────
-    // React Native's Share takes only text on Android: the picture goes as
-    // a content:// stream from our FileProvider (cache/ only), with the text
-    // as EXTRA_TEXT, so WhatsApp & co. get the photo with its caption.
     AsyncFunction("shareImage") { uri: String?, text: String? ->
       val activity = appContext.currentActivity ?: return@AsyncFunction false
       val intent = Intent(Intent.ACTION_SEND)
@@ -43,10 +34,6 @@ class FtShareModule : Module() {
       true
     }.runOnQueue(Queues.MAIN)
 
-    // ── Share sheet ("Share → SpentOwl" with a photo or PDF) ─────────────
-    // MainActivity takes ACTION_SEND / SEND_MULTIPLE (plugins/with-android.js). The
-    // photo is copied in at once (the read grant ends with the activity)
-    // and its file name waits here for `takeSharedImage`.
     OnNewIntent { intent -> takeShare(intent) }
     Function("takeSharedImage") {
       appContext.currentActivity?.intent?.let { takeShare(it) }
@@ -59,11 +46,7 @@ class FtShareModule : Module() {
   private fun takeShare(intent: Intent) {
     val action = intent.action
     if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
-    // Handled once, even when the activity keeps this intent.
     intent.action = Intent.ACTION_MAIN
-    // Payment apps often share the receipt with a line of text, typed
-    // text/plain or */*. The first image is read as a receipt; else the first
-    // PDF is attached to a new entry; else the text fills one in.
     val streams = sharedStreams(intent, action)
     val image = streams.firstOrNull { isImage(it) }
     val pdf = if (image == null) streams.firstOrNull { isPdf(it) } else null
@@ -79,7 +62,6 @@ class FtShareModule : Module() {
     try {
       val dir = File(ctx.filesDir, "SharedReceipts").apply { mkdirs() }
       dir.listFiles()?.forEach { it.delete() }
-      // A PDF keeps its own name (shown on the entry), made file-safe.
       val name = if (pdf != null) {
         val base = (displayName(pdf) ?: "Receipt").removeSuffix(".pdf").removeSuffix(".PDF")
           .replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(60).ifEmpty { "Receipt" }
@@ -89,7 +71,6 @@ class FtShareModule : Module() {
       ctx.contentResolver.openInputStream(uri)?.use { input ->
         out.outputStream().use { input.copyTo(it) }
       } ?: return
-      // A provider that didn't say its size: checked once copied.
       if (pdf != null && out.length() > MAX_ATTACHMENT_BYTES) {
         out.delete()
         toast("That PDF is over 10 MB, the most an entry can attach.")
@@ -97,12 +78,10 @@ class FtShareModule : Module() {
       }
       sharedName = name
     } catch (e: Exception) {
-      // Unreadable share: nothing to open.
       android.util.Log.w("FtShare", "Couldn't read the shared file", e)
     }
   }
 
-  /** Shared text as `<uuid>.txt`; false when there is none. */
   private fun keepText(intent: Intent): Boolean {
     val text = listOfNotNull(
       intent.getStringExtra(Intent.EXTRA_SUBJECT),
@@ -158,7 +137,6 @@ class FtShareModule : Module() {
   private fun sizeOf(uri: Uri): Long? =
     queryColumn(uri, android.provider.OpenableColumns.SIZE) as? Long
 
-  /** Every file in the share: EXTRA_STREAM (one or a list), then ClipData. */
   private fun sharedStreams(intent: Intent, action: String): List<Uri> {
     val out = mutableListOf<Uri>()
     if (action == Intent.ACTION_SEND_MULTIPLE) {
@@ -184,8 +162,6 @@ class FtShareModule : Module() {
     return out.distinct()
   }
 
-  /** By the provider's type, else by reading the file's header (some apps
-   * send no type, or one their provider doesn't know). */
   private fun isImage(uri: Uri): Boolean {
     val type = try { ctx.contentResolver.getType(uri) } catch (_: Exception) { null }
     if (type != null && type != "application/octet-stream") return type.startsWith("image/")
@@ -201,10 +177,8 @@ class FtShareModule : Module() {
   }
 
   companion object {
-    /** A payment message is short; a whole article isn't needed. */
     private const val MAX_TEXT = 4000
 
-    /** The API's per-file limit (attachment-service.ts MAX_ATTACHMENT_BYTES). */
     private const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
   }
 }

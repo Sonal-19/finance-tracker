@@ -1,9 +1,3 @@
-/**
- * "SpentOwl" in the share sheet (any app sharing a photo, PDF, text or
- * link): saves it into the App Group and opens the app, which turns it into
- * a new entry (`useSharedReceipt` in `src/lib/share-in.ts`).
- * @type {import('@bacons/apple-targets/app.plugin').ConfigFunction}
- */
 module.exports = (config) => ({
   type: "share",
   name: "ShareReceipt",

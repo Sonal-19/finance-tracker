@@ -4,16 +4,6 @@ import { haptic } from "@/lib/haptics";
 
 export type PressPoint = { x: number; y: number };
 
-/**
- * Long press (touch/pen, ~450 ms without moving) and right-click / the
- * ContextMenu key / Shift+F10 all call `onLongPress`. Android also fires
- * `contextmenu` on a long press; that is swallowed so it opens only once.
- * The tap that ends a long press is cancelled so the row doesn't also open.
- * Scrolling cancels it (the browser sends `pointercancel`).
- *
- * Spread the handlers on the pressable element; give it `select-none` and
- * `[-webkit-touch-callout:none]` so iOS doesn't show its own callout.
- */
 export function useLongPress(
   onLongPress: (at: PressPoint) => void,
   { ms = 450, tolerance = 10 } = {},
@@ -31,7 +21,6 @@ export function useLongPress(
   };
   useEffect(() => clear, []);
 
-  /** `touch`: a click will follow when the finger lifts; swallow it. */
   const fire = (at: PressPoint, touch = false) => {
     fired.current = touch;
     haptic("medium");
@@ -60,7 +49,6 @@ export function useLongPress(
     onPointerLeave: clear,
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
-      // Touch long press already handled (or about to be) by the timer.
       if (fired.current || timer.current !== undefined) return;
       clear();
       fire({ x: e.clientX, y: e.clientY });

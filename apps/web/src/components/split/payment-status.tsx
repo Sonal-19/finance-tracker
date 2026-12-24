@@ -2,15 +2,12 @@ import { CircleSlash, Hourglass } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** "Pending confirmation" / "Not received" for a payment that doesn't count
- * (yet); nothing for a confirmed one. Same words everywhere it shows. */
 export function PaymentStatus({
   status,
   waitingFor,
   className,
 }: {
   status: "confirmed" | "pending" | "rejected";
-  /** Who has to confirm it ("you", or a name). */
   waitingFor: string;
   className?: string;
 }) {

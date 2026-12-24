@@ -22,12 +22,10 @@ import { formatAmount, fromAmount, todayStr } from "@/lib/format";
 export type SettleTarget = {
   personId: number;
   name: string;
-  /** Current net balance: > 0 they owe you, < 0 you owe them. */
   net: number;
   groupId?: number | null;
 };
 
-/** Record money received from / paid to someone (full or partial). */
 export function SettleSheet({
   value,
   onClose,
@@ -35,8 +33,6 @@ export function SettleSheet({
   value: SettleTarget | null;
   onClose: () => void;
 }) {
-  // The last target stays on screen while the sheet animates closed; each
-  // new target gets a fresh form.
   const [shown, setShown] = useState(value);
   const [session, setSession] = useState(0);
   if (value && value !== shown) {
@@ -98,7 +94,7 @@ function SettleForm({
           files: shot ? [shot] : [],
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -180,10 +176,8 @@ function SettleForm({
   );
 }
 
-/** Screenshots are images; the server re-encodes them to WebP. */
 const SHOT_ACCEPT = "image/jpeg,image/png,image/webp";
 
-/** Optional proof of the payment (a UPI app's screenshot), uploaded with it. */
 function ScreenshotField({
   file,
   onChange,

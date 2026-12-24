@@ -73,7 +73,6 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   const { room, balance } = data;
   const other = balance.other;
 
-  /** My person for the other side (in a group: its owner), made on demand. */
   const myPerson = async () =>
     balance.myPersonId ?? (await ensurePerson(`u${other.id}`));
 
@@ -112,12 +111,8 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   };
 
   const groupOwner = room.kind === "group" && room.isOwner;
-  /** A payment recorded in a group chat carries the group, so its card
-   * lands here; it counts in the same overall balance either way. */
   const groupId = room.kind === "group" ? room.groupId : null;
 
-  /** Settle up. The group's owner settles with one member at a time: the
-   * one given, the only one with a balance, or picked from a list. */
   const openSettle = async (member?: GroupMember) => {
     if (groupOwner) {
       const open = balance.members.filter((m) => m.net !== 0);
@@ -146,7 +141,6 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
     try {
       const personId = await myPerson();
       addSettlement.mutate({ personId, groupId, direction: "paid", amount });
-      // The balance moves once they confirm it on the card that follows.
       setPay(null);
     } catch (e) {
       toast.error((e as Error).message);
@@ -216,8 +210,6 @@ export function ChatRoom({ chatKey }: { chatKey: string }) {
   );
 }
 
-/** Full screen on phones (over the tab bar, like a messaging app); a tall
- * card inside the page on desktop. */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background md:static md:z-auto md:h-[calc(100dvh-6.5rem)] md:overflow-hidden md:rounded-3xl md:border md:bg-card">

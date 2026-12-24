@@ -2,19 +2,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ColorPicker, IconPicker } from "@/components/look-pickers";
 import { DateField } from "@/components/native/date-field";
 import { NativeSwitch } from "@/components/native/switch";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import {
-  Card,
-  ColorPicker,
-  EntityIcon,
-  Field,
-  IconPicker,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, EntityIcon, Field, SectionLabel, ui } from "@/components/ui";
 import { useDeleteEvent, useEvents, useSaveEvent } from "@/lib/events";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
@@ -24,8 +17,6 @@ import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
-/** New or edit (`?id=`) event: name, dates, optional budget, and whether
- * it's running now (new entries are tagged to it). */
 export default function EditEvent() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });

@@ -8,8 +8,6 @@ import type {
 import { Button } from "@/components/ui/button";
 import { formatAmount, fromAmount } from "@/lib/format";
 
-// The forms (react-form + zod) load when "I've paid" is pointed at or
-// pressed, so a read-only visit never fetches them.
 const loadForms = () => import("./claim-forms");
 const PaymentClaimForm = lazy(() =>
   loadForms().then((m) => ({ default: m.PaymentClaimForm })),
@@ -20,8 +18,6 @@ const SettlementClaimForm = lazy(() =>
 
 const dueText = (due: number | null) => (due ? String(fromAmount(due)) : "");
 
-/** "I've paid" on a book link: tells the owner, who then records it.
- * Nothing changes on the page until they do. */
 export function ReportPayment({
   token,
   ownerName,
@@ -58,7 +54,6 @@ export function ReportPayment({
   );
 }
 
-/** "I've paid you back" on a person link: tells the owner, who confirms. */
 export function ReportSettlement({
   token,
   owner,
@@ -95,7 +90,6 @@ export function ReportSettlement({
   );
 }
 
-/** Claims waiting for the owner, then the "I've paid" button or its form. */
 function ClaimCard({
   owner,
   pending,

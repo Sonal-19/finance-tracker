@@ -64,7 +64,6 @@ export function AnimatedHero({
 
   const activeSlide = HERO_SLIDES[currentSlideIndex] ?? HERO_SLIDES[0]!;
 
-  // Automatic slider transition every 4 seconds (within user's requested 3-5s range)
   useEffect(() => {
     if (isPaused) return;
 
@@ -87,24 +86,13 @@ export function AnimatedHero({
 
   return (
     <section className="relative overflow-hidden bg-[#143d28] text-white">
-      {/* -------------------------------------------------------------------- */}
-      {/*              BACKGROUND GEOMETRIC WATERMARK ACCENTS (REFERENCE 2)    */}
-      {/* -------------------------------------------------------------------- */}
-      {/* Subtle concentric circles watermark on left */}
       <div className="pointer-events-none absolute -top-24 -left-24 size-[520px] rounded-full border border-emerald-400/10 opacity-70 z-0" />
       <div className="pointer-events-none absolute -top-4 -left-4 size-[380px] rounded-full border border-emerald-400/10 opacity-60 z-0" />
       <div className="pointer-events-none absolute top-16 left-16 size-[240px] rounded-full border border-emerald-400/10 opacity-50 z-0" />
 
-      {/* -------------------------------------------------------------------- */}
-      {/*                   TWO-COLUMN SPLIT HERO LAYOUT                       */}
-      {/* -------------------------------------------------------------------- */}
       <div className="relative z-10 w-full">
         <div className="grid lg:grid-cols-12 min-h-[580px] lg:min-h-[640px]">
-          {/* ================================================================= */}
-          {/*          LEFT COLUMN: DEEP FOREST GREEN + BOLD TYPOGRAPHY         */}
-          {/* ================================================================= */}
           <div className="lg:col-span-6 flex flex-col justify-center px-4 sm:px-10 md:px-14 lg:pl-16 lg:pr-10 py-12 sm:py-20 lg:py-24 z-10 max-w-full">
-            {/* Headline: Clean White + Vibrant Lime Accent (Exact Match to Reference) */}
             <motion.h1
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -117,7 +105,6 @@ export function AnimatedHero({
               </span>
             </motion.h1>
 
-            {/* Subtitle */}
             <motion.p
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -129,14 +116,12 @@ export function AnimatedHero({
               terms—zero SMS scraping, zero ads.
             </motion.p>
 
-            {/* CTA Pill Buttons (Exact Match to Reference Style) */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.25 }}
               className="mt-8 flex flex-wrap items-center gap-4"
             >
-              {/* Primary Vibrant Green Pill Button with Angled Arrow */}
               <button
                 type="button"
                 onClick={onStartFree}
@@ -146,7 +131,6 @@ export function AnimatedHero({
                 <ArrowUpRight className="size-5 stroke-[2.8] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </button>
 
-              {/* Secondary Clean White Pill Button */}
               <button
                 type="button"
                 onClick={onExploreDemo}
@@ -157,7 +141,6 @@ export function AnimatedHero({
               </button>
             </motion.div>
 
-            {/* Native apps */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -166,7 +149,6 @@ export function AnimatedHero({
               <StoreBadges className="mt-6" />
             </motion.div>
 
-            {/* Trust Proof Badges */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -188,15 +170,11 @@ export function AnimatedHero({
             </motion.div>
           </div>
 
-          {/* ================================================================= */}
-          {/*   RIGHT COLUMN: AUTOMATIC SLIDER STAGE (3-5 SEC AUTO TRANSITION)  */}
-          {/* ================================================================= */}
           <div
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
             className="lg:col-span-6 relative flex items-center justify-center min-h-[440px] sm:min-h-[520px] lg:min-h-full overflow-hidden group select-none"
           >
-            {/* The Animated Image Slider Window */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSlide.id}
@@ -210,18 +188,15 @@ export function AnimatedHero({
                   {...activeSlide.image}
                   sizes="(min-width: 1024px) 50vw, 100vw"
                   alt={activeSlide.alt}
-                  // The first slide is the page's largest paint.
                   fetchPriority={currentSlideIndex === 0 ? "high" : "auto"}
                   className="size-full object-cover object-center"
                 />
 
-                {/* Subtle Gradient Overlays for High-End Cinematic Integration */}
                 <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
                 <div className="hidden lg:block absolute inset-y-0 left-0 w-24 bg-linear-to-r from-[#143d28] to-transparent pointer-events-none" />
               </motion.div>
             </AnimatePresence>
 
-            {/* Left & Right Interactive Navigation Chevrons */}
             <button
               type="button"
               onClick={handlePrev}
@@ -240,16 +215,13 @@ export function AnimatedHero({
               <ChevronRight className="size-5" />
             </button>
 
-            {/* Dynamic Slide Info & Pagination HUD at Bottom of Image */}
             <div className="absolute bottom-6 sm:bottom-8  z-30 flex flex-col sm:flex-row sm:items-end pointer-events-none">
-              {/* Slider Dots / Progress Indicator */}
               <div className="flex items-center self-center sm:self-auto rounded-full border border-white/20 bg-black/50 px-1.5 backdrop-blur-md pointer-events-auto">
                 {HERO_SLIDES.map((slide, idx) => (
                   <button
                     key={slide.id}
                     type="button"
                     onClick={() => setCurrentSlideIndex(idx)}
-                    // A 24px tap area around the small dot.
                     className="group/dot grid h-6 min-w-6 place-items-center cursor-pointer"
                     aria-label={`Go to slide ${idx + 1}: ${slide.tag}`}
                   >
@@ -268,9 +240,6 @@ export function AnimatedHero({
         </div>
       </div>
 
-      {/* ==================================================================== */}
-      {/*              SMOOTH WAVE DIVIDER (Exact Match to Reference)          */}
-      {/* ==================================================================== */}
       <div className="pointer-events-none absolute -bottom-px left-0 right-0 w-full overflow-hidden leading-none z-20">
         <svg
           className="w-full h-3 sm:h-3.5 block"

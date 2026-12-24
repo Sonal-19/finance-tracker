@@ -31,7 +31,6 @@ export const EditUserSchema = t.Object({
 export const RoleSchema = t.Object({ role: tEnum(userRoles) });
 export const StatusSchema = t.Object({ status: tEnum(userStatuses) });
 export const SetPasswordSchema = t.Object({ password: tPassword });
-/** The username, typed to confirm. */
 export const DeleteUserSchema = t.Object({
   confirm: t.String({ maxLength: 40 }),
 });

@@ -16,7 +16,6 @@ import { useUpdateProfile } from "@/hooks/use-profile";
 
 import { BlockedUsers } from "./blocked-users";
 
-/** Name (email is shown, not editable). */
 export function ProfileCard() {
   const { user } = useAuth();
   const update = useUpdateProfile();
@@ -70,8 +69,6 @@ export function ProfileCard() {
   );
 }
 
-/** @username (checked for availability as you type), whether tagged
- * expenses are added automatically, and who may not tag you. */
 export function UsernameCard() {
   const { user } = useAuth();
   const update = useUpdateProfile();
@@ -134,8 +131,6 @@ export function UsernameCard() {
   );
 }
 
-/** The UPI ID people see in chats and on split cards, so they can pay the
- * user straight from a UPI app. */
 export function UpiCard() {
   const { user } = useAuth();
   const update = useUpdateProfile();

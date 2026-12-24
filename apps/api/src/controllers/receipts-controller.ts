@@ -4,8 +4,6 @@ import { ScanReceiptSchema } from "$/lib/validations/receipt-validations";
 import { protectedUser } from "$/pre-processor";
 import Elysia from "elysia";
 
-/** Reads a photo of a bill and suggests the transaction (nothing is saved:
- * the photo is attached through /attachments once the entry is). */
 export const receiptsController = new Elysia({
   name: "receipts_controller",
   prefix: "/receipts",

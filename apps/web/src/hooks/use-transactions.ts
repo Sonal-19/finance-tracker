@@ -17,7 +17,6 @@ export type TxnFilters = {
   categoryIds?: string;
   accountId?: number;
   bookId?: number;
-  /** 0 = not in any event */
   eventId?: number;
   from?: string;
   to?: string;
@@ -45,10 +44,8 @@ export type Txn = NonNullable<
   ReturnType<typeof useTransactions>["data"]
 >["pages"][number]["items"][number];
 
-/** The transactions page shows one period at a time, this many per page. */
 export const TXN_PAGE_SIZE = 100;
 
-/** One numbered page (1-based) of the filtered transactions. */
 export const useTransactionsPage = (filters: TxnFilters, page: number) =>
   useQuery({
     queryKey: qk.transactions.page(filters, page),
@@ -65,7 +62,6 @@ export const useTransactionsPage = (filters: TxnFilters, page: number) =>
     placeholderData: keepPreviousData,
   });
 
-/** Totals, daily totals and categories for everything the filters match. */
 export const useTransactionsSummary = (
   filters: TxnFilters,
   previous?: { from: string; to: string },
@@ -85,7 +81,6 @@ export type TxnSummary = NonNullable<
   ReturnType<typeof useTransactionsSummary>["data"]
 >;
 
-/** Foreign → INR rate for a date (today = live). */
 export const useFxRate = (currency: Currency, date: string) =>
   useQuery({
     queryKey: qk.fx.rate(currency, date),
@@ -100,10 +95,8 @@ export type Currency = "INR" | "USD";
 
 export type TxnInput = {
   type: TxnType;
-  /** In `currency`; the server converts to INR before saving. */
   amount: number;
   currency?: Currency;
-  /** Manual exchange rate; omitted = the day's market rate. */
   fxRate?: number;
   categoryId: number;
   date: string;
@@ -113,8 +106,6 @@ export type TxnInput = {
   note?: string | null;
 };
 
-/** Saves straight away on this device and syncs in the background (works
- * offline). `files` are attached once the entry reaches the server. */
 export function useSaveTransaction() {
   return useMutation({
     mutationFn: async ({

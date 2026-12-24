@@ -20,13 +20,7 @@ import {
   unreadKey,
 } from "./chat-api";
 
-// Chat's own outbox, the same local-first model as lib/offline: a message
-// or dispute step is shown the moment it's made, kept in IndexedDB until the
-// server has it, and sent in order whenever there's a connection. Messages
-// carry a clientId, so a resend after a dropped answer is never doubled.
-
 export type ChatOp = {
-  /** Also the message's clientId. */
   id: string;
   key: string;
   at: string;
@@ -46,7 +40,6 @@ type NewOp = ChatOp extends infer T
 
 interface ChatOutbox {
   ops: ChatOp[];
-  /** Whose ops these are; another login drops them. */
   ownerId: number | null;
   hydrated: boolean;
 }
@@ -66,7 +59,6 @@ export const useChatOutbox = create<ChatOutbox>()(
 
 const uid = () => useAuthStore.getState().user?.id ?? null;
 
-/** Ops left by someone else who used this device are dropped. */
 function claim() {
   const me = uid();
   const { ownerId } = useChatOutbox.getState();
@@ -100,7 +92,6 @@ export const retryOp = (id: string) => {
 export const discardOp = (id: string) => {
   const op = useChatOutbox.getState().ops.find((o) => o.id === id);
   dropOp(id);
-  // A dispute step that never reached the server: show the server's state.
   if (op && op.kind !== "msg")
     void qc.invalidateQueries({ queryKey: roomKey(op.key) });
 };
@@ -135,7 +126,6 @@ async function send(op: ChatOp) {
       );
       break;
   }
-  // The dispute card and the split's state come from the server.
   await qc.invalidateQueries({ queryKey: roomKey(op.key) });
 }
 
@@ -143,8 +133,6 @@ let flushing = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let backoff = 1000;
 
-/** Sends pending ops in order; stops at the first network failure and tries
- * again later, parks refusals as "failed" (retry / discard in the bubble). */
 export async function flushChat() {
   if (flushing || !useChatOutbox.getState().hydrated || !uid()) return;
   flushing = true;
@@ -178,8 +166,6 @@ export async function flushChat() {
 if (typeof window !== "undefined")
   window.addEventListener("online", () => void flushChat());
 
-/* ============================ live socket ============================ */
-
 type ServerEvent =
   | { t: "new"; key: string; id: number; from?: number | null }
   | { t: "refresh"; key: string }
@@ -192,7 +178,6 @@ export type Typer = { name: string; until: number };
 
 interface Live {
   connected: boolean;
-  /** room key → userId → who is typing there, with when it expires. */
   typing: Record<string, Record<number, Typer>>;
 }
 export const useChatLive = create<Live>(() => ({
@@ -200,17 +185,12 @@ export const useChatLive = create<Live>(() => ({
   typing: {},
 }));
 
-/** A typer is dropped this long after their last ping (they repeat every
- * TYPING_BEAT while typing), in case the "stop" never arrives. */
 const TYPING_TTL = 6000;
 const TYPING_BEAT = 2500;
-/** No keystroke for this long counts as stopped. */
 const TYPING_IDLE = 3000;
 
 let pruneTimer: ReturnType<typeof setInterval> | undefined;
 
-/** One shared timer drops expired typers, so every screen showing them
- * (room, header, list) updates together without its own clock. */
 function prune() {
   const now = Date.now();
   const cur = useChatLive.getState().typing;
@@ -249,8 +229,6 @@ let ws: WebSocket | null = null;
 let users = 0;
 let wsRetry = 1000;
 let wsTimer: ReturnType<typeof setTimeout> | undefined;
-/** Keep-alive: a ping every PING_EVERY; no message for DEAD_AFTER means
- * the connection died quietly (common on phones), so it's reopened. */
 const PING_EVERY = 20_000;
 const DEAD_AFTER = 45_000;
 let lastHeard = 0;
@@ -258,7 +236,6 @@ let pingTimer: ReturnType<typeof setInterval> | undefined;
 
 function onEvent(e: ServerEvent) {
   if (e.t === "presence") {
-    // Only the direct chat with them shows it, and the list's dot.
     void qc.invalidateQueries({ queryKey: presenceKey(`u${e.userId}`) });
     qc.setQueryData<{ userId: number | null; online: boolean }[]>(
       roomsKey,
@@ -277,17 +254,13 @@ function onEvent(e: ServerEvent) {
     return;
   }
   if (e.t === "new") {
-    // The sender stopped typing the moment their message lands.
     if (e.from) setTyper(e.key, e.from, null);
     if (qc.getQueryData(roomKey(e.key)))
       void fetchNewer(e.key).catch(() =>
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
       );
-    // A chat not opened here yet: it may be a bill or a payment to confirm.
     else refreshMoney();
   }
-  // A card changed (a bill edited, a payment removed): the room and the
-  // balances behind it.
   if (e.t === "refresh") refreshMoney(e.key);
   void qc.invalidateQueries({ queryKey: roomsKey });
   void qc.invalidateQueries({ queryKey: unreadKey });
@@ -299,8 +272,6 @@ function sendRaw(msg: object) {
   return true;
 }
 
-/** Forgets a socket at once (without waiting for a close handshake that a
- * dead connection never finishes) and schedules a reconnect. */
 function lost(sock: WebSocket) {
   if (ws !== sock) return;
   ws = null;
@@ -312,7 +283,6 @@ function lost(sock: WebSocket) {
   }
   clearInterval(pingTimer);
   myTyping = null;
-  // Nobody's typing can be trusted without a socket to hear "stopped".
   useChatLive.setState({ connected: false, typing: {} });
   if (!users) return;
   clearTimeout(wsTimer);
@@ -334,7 +304,6 @@ function connect() {
       if (Date.now() - lastHeard > DEAD_AFTER) lost(sock);
       else sendRaw({ t: "ping" });
     }, PING_EVERY);
-    // Catch up on anything missed while the socket was down.
     void qc.invalidateQueries({ queryKey: ["chat"] });
     void flushChat();
   };
@@ -349,8 +318,6 @@ function connect() {
   sock.onclose = () => lost(sock);
 }
 
-/** Back on the tab or the network: make sure the socket is really alive
- * (a phone that slept often holds a dead one), else reopen it now. */
 function checkAlive() {
   if (!users) return;
   if (!ws) {
@@ -371,7 +338,6 @@ function checkAlive() {
   }, 4000);
 }
 
-/** Keeps the socket open while any chat screen is mounted. */
 export function useChatSocket() {
   useEffect(() => {
     users++;
@@ -399,13 +365,9 @@ export function useChatSocket() {
   }, []);
 }
 
-/** The room I'm typing in, and when I last said so. */
 let myTyping: { key: string; sentAt: number } | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Call on every change of the message box: says "typing" when it starts,
- * repeats it every TYPING_BEAT while it goes on, and "stopped" after
- * TYPING_IDLE without a keystroke or when the box is emptied. */
 export function typingInput(key: string, hasText: boolean) {
   if (!hasText) return stopTyping();
   if (myTyping && myTyping.key !== key) stopTyping();
@@ -419,7 +381,6 @@ export function typingInput(key: string, hasText: boolean) {
   idleTimer = setTimeout(stopTyping, TYPING_IDLE);
 }
 
-/** Says "stopped typing" now (sent, cleared, left the room, tab hidden). */
 export function stopTyping() {
   clearTimeout(idleTimer);
   if (!myTyping) return;
@@ -427,9 +388,6 @@ export function stopTyping() {
   myTyping = null;
 }
 
-/* ============================ optimistic dispute state ============================ */
-
-/** The dispute state the card should show, with this device's unsent steps on top. */
 export function pendingDispute(ops: ChatOp[], splitId: number) {
   let state: "open" | "withdrawn" | null = null;
   for (const o of ops) {
@@ -446,7 +404,6 @@ export const pendingResolves = (ops: ChatOp[], splitId: number) =>
       .map((o) => (o as { userId: number }).userId),
   );
 
-/** Refreshes the room's own cache right away for steps that change cards. */
 export function touchRoom(key: string) {
   patchRoom(key, (d) => ({ ...d }));
 }

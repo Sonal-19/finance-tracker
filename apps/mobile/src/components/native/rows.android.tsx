@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { requireNativeView } from "expo";
 import { router } from "expo-router";
 import { Children, createContext, type ReactNode, use } from "react";
@@ -44,22 +44,14 @@ const RowView = requireNativeView<{
   onRowAction?: (e: NativeSyntheticEvent<{ key: string }>) => void;
 }>("FtList", "RowView");
 
-/** Material's gap between segmented rows, and a two-line row's height. */
 const GAP = 2;
 const ROW_H = 72;
 
 const InRowCard = createContext(false);
 
-/**
- * A group of rows as one Compose view (modules/ft-native/android/…/list):
- * Material 3 segmented list items with the system ripple, switches and
- * menus. Each child renders one `NativeRow` and no other view.
- */
 export function RowCard({ children }: { children: ReactNode }) {
   const c = useColors();
   const n = Children.toArray(children).length;
-  // Compose reports the real height once it has measured; this one only
-  // keeps what's below from jumping on the first frame.
   const height =
     n * ROW_H * Math.max(1, PixelRatio.getFontScale()) + (n - 1) * GAP;
   if (!n) return null;
@@ -86,10 +78,8 @@ export function RowCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** A swipe: slide the row past a point and let go. */
 export type RowSwipe = RowAction & { background: string; tint: string };
 
-/** One row of a `RowCard`, from data. `ListRow` for the usual ones. */
 export function NativeRow(props: {
   spec: RowSpec;
   onPress?: () => void;
@@ -146,14 +136,13 @@ export function NativeRow(props: {
 
 export const glyphOf = (sf: SFSymbol) => glyphFor(sf)?.char;
 
-/** The circle at a row's start, as data. */
 export function leadSpec(lead: Lead, c: Palette): LeadSpec {
   const mark = lead.mark && glyphOf(lead.mark);
   if ("icon" in lead) {
     const letter = !hasSymbol(lead.icon) && lead.name?.trim();
     return {
       mark,
-      background: lead.color ?? c.border,
+      background: lead.color ?? c.muted,
       tint: "#ffffff",
       size: lead.size,
       ...(letter
@@ -165,14 +154,14 @@ export function leadSpec(lead: Lead, c: Palette): LeadSpec {
   const base = {
     mark,
     size: lead.size,
-    dot: lead.online ? "#22c55e" : undefined,
+    dot: lead.online ? c.income : undefined,
   };
   if (look.kind === "photo")
     return {
       ...base,
       photo: look.source.uri,
       photoHeaders: look.source.headers as Record<string, string>,
-      background: c.border,
+      background: c.surface,
     };
   if (look.kind === "emoji" || !look.initials.trim())
     return {
@@ -181,7 +170,7 @@ export function leadSpec(lead: Lead, c: Palette): LeadSpec {
       textScale: 0.56,
       background: (look.kind === "emoji" && look.bg) || c.primary,
     };
-  const background = lead.linked ? c.primary : c.border;
+  const background = lead.linked ? c.primary : c.surface;
   return {
     ...base,
     text: look.initials,
@@ -190,7 +179,6 @@ export function leadSpec(lead: Lead, c: Palette): LeadSpec {
   };
 }
 
-/** A settings-style row; in a `RowCard` it's a native Material list item. */
 export function ListRow(props: ListRowProps) {
   const c = useColors();
   if (!use(InRowCard)) return <BaseRow {...props} />;

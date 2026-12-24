@@ -4,7 +4,6 @@ import { SharedBook } from "@/components/link-page/book";
 import { LinkFrame } from "@/components/link-page/common";
 import { usePublicBook, useUnlockBook } from "@/lib/public-links";
 
-/** A book link (`https://spentowl.com/s/<token>`) opened in the app. */
 export default function BookLinkScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const query = usePublicBook(token);

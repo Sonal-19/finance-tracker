@@ -28,7 +28,6 @@ export const registerOptions = formOptions({
     email: "",
     password: "",
     confirm: "",
-    /** Only used when the server requires an emailed code to sign up. */
     otp: "",
   },
 });
@@ -36,7 +35,6 @@ export const registerOptions = formOptions({
 const PRIMARY =
   "group relative h-11 w-full overflow-hidden bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/95 hover:shadow-xl active:scale-[0.99]";
 
-/** Step 1: who they are and a password. */
 export const RegisterDetails = withForm({
   ...registerOptions,
   props: { otpRequired: false },
@@ -143,7 +141,6 @@ export const RegisterDetails = withForm({
   },
 });
 
-/** Step 2 (only while the server wants an emailed code): the code. */
 export const RegisterVerify = withForm({
   ...registerOptions,
   props: {

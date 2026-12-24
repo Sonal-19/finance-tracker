@@ -18,20 +18,8 @@ import {
 } from "@/lib/chat/chat-api";
 import { formatAmount } from "@/lib/format";
 
-// Message gestures for a chat room, WhatsApp style, all plain DOM:
-//  - swipe a bubble right (touch) to reply to it;
-//  - long press / right-click selects it and starts selection mode, where a
-//    tap adds or removes messages and the header turns into an action bar
-//    (reply, copy, delete);
-//  - on a mouse, a chevron on hover opens the same actions as a menu.
-// The room's reply and selection live in small stores so a row re-renders
-// only when its own state changes.
-
-/* ------------------------------ state ------------------------------ */
-
 type ChatUi = {
   key: string | null;
-  /** Selected message ids; non-empty = selection mode. */
   selected: Set<number>;
   reply: ChatQuote | null;
 };
@@ -42,7 +30,6 @@ export const useChatUi = create<ChatUi>(() => ({
   reply: null,
 }));
 
-/** A room opened: nothing selected, no reply carried over from another. */
 export function useChatUiRoom(chatKey: string) {
   useEffect(() => {
     useChatUi.setState({ key: chatKey, selected: new Set(), reply: null });
@@ -68,8 +55,6 @@ export function startReply(msg: ChatMessage) {
 
 export const cancelReply = () => useChatUi.setState({ reply: null });
 
-/** What a reply shows of the message it answers (the server says the same
- * once it is sent, see `previewOf`). */
 export function quoteOf(m: ChatMessage): ChatQuote {
   const meta = m.meta;
   let preview = m.body;
@@ -102,10 +87,6 @@ export function quoteAuthor(q: ChatQuote) {
       : "Note";
 }
 
-/* ----------------------------- actions ----------------------------- */
-
-/** Copies one message as it is, several WhatsApp style:
- * `[02/12/26, 9:41 PM] Name: text`, oldest first. */
 export function copyMessages(msgs: ChatMessage[]) {
   const texts = msgs.filter((m) => !m.deleted && m.body);
   if (!texts.length) return;
@@ -127,7 +108,6 @@ export function copyMessages(msgs: ChatMessage[]) {
   );
 }
 
-/** Removes messages from my view only; Undo puts them back. */
 export function deleteForMe(chatKey: string, msgs: ChatMessage[]) {
   const ids = new Set(msgs.map((m) => m.id));
   patchRoom(chatKey, (d) => ({
@@ -156,7 +136,6 @@ export function deleteForMe(chatKey: string, msgs: ChatMessage[]) {
   );
 }
 
-/** Only my own, not yet deleted texts and files can go for everyone. */
 export const canDeleteForAll = (msgs: ChatMessage[]) =>
   msgs.length > 0 &&
   msgs.every(
@@ -166,7 +145,6 @@ export const canDeleteForAll = (msgs: ChatMessage[]) =>
 
 export function deleteForEveryone(chatKey: string, msgs: ChatMessage[]) {
   const ids = new Set(msgs.map((m) => m.id));
-  // Gone at once; the server confirms in the background.
   patchRoom(chatKey, (d) => ({
     ...d,
     messages: d.messages.map((m) =>
@@ -179,7 +157,6 @@ export function deleteForEveryone(chatKey: string, msgs: ChatMessage[]) {
   });
 }
 
-/** Scrolls to a message (loading older pages if needed) and flashes it. */
 export async function jumpToMessage(chatKey: string, id: number) {
   const find = () => document.querySelector<HTMLElement>(`[data-mid="${id}"]`);
   let el = find();
@@ -196,7 +173,7 @@ export async function jumpToMessage(chatKey: string, id: number) {
   }
   el.scrollIntoView({ block: "center", behavior: "smooth" });
   el.classList.remove("chat-flash");
-  void el.offsetWidth; // restart the animation
+  void el.offsetWidth;
   el.classList.add("chat-flash");
   window.setTimeout(() => el.classList.remove("chat-flash"), 1400);
 }

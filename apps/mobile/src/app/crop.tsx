@@ -45,13 +45,6 @@ const sizeOf = (uri: string) =>
 
 let jobs = 0;
 
-/**
- * Crops an attachment photo with the scan screen's own editor and
- * animation (`components/scan/crop-editor.tsx`, `crop-fx.tsx`), so a bill
- * cropped here looks and moves the same as one cropped after a scan.
- * Opened by `cropLocalPhoto` / `cropSavedPhoto` (`lib/photo-crop.ts`) with
- * `?key=`; a saved photo is downloaded, cropped and replaced on the server.
- */
 export default function CropScreen() {
   const { key = "" } = useLocalSearchParams<{ key: string }>();
   const [request] = useState(() => cropRequest(key));
@@ -65,18 +58,15 @@ export default function CropScreen() {
   const [auto, setAuto] = useState<Quad | null>(null);
   const [editing, setEditing] = useState(true);
   const [job, setJob] = useState<CropJob | null>(null);
-  /** the cropped photo, where it lands; hidden while the animation stands in */
   const [result, setResult] = useState<{
     img: ReceiptImage;
     rect: Rect;
   } | null>(null);
   const [shown, setShown] = useState(false);
   const [saving, setSaving] = useState(false);
-  /** files this screen made, dropped when it closes (unless handed back) */
   const temp = useRef<string[]>([]);
   const kept = useRef<string | null>(null);
 
-  // Whatever happens, the caller hears back once and temp files go.
   useEffect(
     () => () => {
       settleCrop(key, null);
@@ -119,7 +109,6 @@ export default function CropScreen() {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Where the cropped photo settles: centred, clear of the notch. */
   const landing = (img: ReceiptImage) =>
     fit(img, {
       x: 24,
@@ -140,7 +129,6 @@ export default function CropScreen() {
     }
     temp.current.push(out.uri);
 
-    // A saved photo goes up while the animation plays.
     const saved =
       request.kind === "saved"
         ? replaceAttachment(request.attachment.id, out.uri).then(
@@ -195,7 +183,6 @@ export default function CropScreen() {
       done: () => {
         setShown(true);
         setJob(null);
-        // A beat on the result, then back where it came from.
         setTimeout(() => void finish(), 380);
       },
     });

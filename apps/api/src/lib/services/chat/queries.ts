@@ -21,8 +21,6 @@ import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { notHiddenFor } from "../chat-presence";
 
-/** Chat's prepared statements: every read, and the writes each message or read makes. */
-
 export const PAGE = 40;
 
 export const groupQuery = db
@@ -203,7 +201,6 @@ export const ownedSplitQuery = db
   .limit(1)
   .prepare("chat_owned_split");
 
-/** Users linked to a person on the split (sharing it or, with `payer`, paying it). */
 export const splitLinkedUsersQuery = db
   .selectDistinct({ userId: peopleTable.linkedUserId })
   .from(peopleTable)
@@ -239,7 +236,6 @@ export const messageByClientIdQuery = db
   .limit(1)
   .prepare("chat_message_by_client_id");
 
-/** The highest id at or before message `id` in display order (date, then id). */
 export const readUpToQuery = db
   .select({ upTo: sql<number | null>`max(${M.id})` })
   .from(M)
@@ -379,7 +375,6 @@ export const cardDisputesQuery = db
   .where(anyOf(splitDisputesTable.splitId, "ids"))
   .prepare("chat_card_disputes");
 
-/** Tagged users who still have to agree before the bill counts. */
 export const cardAwaitingQuery = db
   .select({
     splitId: sharedSplitPrefsTable.splitId,
@@ -392,13 +387,11 @@ export const cardAwaitingQuery = db
     and(
       anyOf(sharedSplitPrefsTable.splitId, "ids"),
       eq(sharedSplitPrefsTable.decision, "awaiting"),
-      // Taken off the bill since: nothing left to agree to.
       sql`exists (select 1 from ${splitSharesTable} ss join ${peopleTable} pp on pp.id = ss.person_id where ss.split_id = ${sharedSplitPrefsTable.splitId} and pp.linked_user_id = ${sharedSplitPrefsTable.userId})`,
     ),
   )
   .prepare("chat_card_awaiting");
 
-/** The split, when this tagged user shares in it or is down as its payer. */
 export const splitForParticipantQuery = db
   .select({ split: splitsTable })
   .from(splitsTable)
@@ -432,8 +425,6 @@ export const linkedPersonQuery = db.query.peopleTable
     columns: { id: true },
   })
   .prepare("chat_linked_person");
-
-/* Backfill of a new room: one prepared pair per room kind. */
 
 const S = splitsTable;
 const ST = settlementsTable;
@@ -497,8 +488,6 @@ export const directSettlementsQuery = db
   .orderBy(desc(ST.createdAt))
   .limit(200)
   .prepare("chat_backfill_direct_settlements");
-
-/* Hot writes: every message, read and hide. */
 
 export const bumpRoomQuery = db
   .update(R)

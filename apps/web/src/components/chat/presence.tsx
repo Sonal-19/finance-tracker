@@ -2,7 +2,6 @@ import { format, isToday, isYesterday } from "date-fns";
 
 import { cn } from "@/lib/utils";
 
-/** "online", "last seen today at 4:05 pm", "last seen 3 Dec at 9:10 am". */
 export function presenceLabel(p: {
   online: boolean;
   lastSeenAt: string | Date | null;
@@ -16,7 +15,6 @@ export function presenceLabel(p: {
   return `last seen ${format(d, "d MMM")} at ${t}`;
 }
 
-/** Wraps an avatar with the "online" dot in its corner. */
 export function OnlineDot({
   online,
   children,

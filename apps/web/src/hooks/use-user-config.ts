@@ -1,4 +1,6 @@
-import { resolvePalette, THEME_MODES, themeCss } from "$/lib/utils/theme";
+import { themeCss } from "$/lib/utils/theme";
+import { resolvePalette } from "$/lib/utils/theme-checks";
+import { THEME_MODES } from "$/lib/utils/theme-tokens";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
@@ -21,23 +23,16 @@ export type UserConfig = NonNullable<
 const KEY = qk.profile.config;
 const fetchUserConfig = () => call(api.profile.config.get());
 
-/** The signed-in user's preferences (shortcuts, theme, dashboard). Cached
- * offline with everything else, and dropped with it for another user. */
 export function useUserConfig() {
   const signedIn = useAuthStore((s) => !!s.user);
   return useQuery({
     queryKey: KEY,
     queryFn: fetchUserConfig,
     enabled: signedIn,
-    // Short: the copy restored from IndexedDB on load may predate a change
-    // made on another device (or one saved just before a reload).
     staleTime: 30_000,
   });
 }
 
-/** Saves some groups of the user's config; shown straight away. Keys inside
- * a group replace the saved ones and SHORTCUTS is replaced whole, like on
- * the server (`applyPatch`). */
 export function useSaveUserConfig({ quiet = false } = {}) {
   const qc = useQueryClient();
   return useMutation({
@@ -63,7 +58,6 @@ export function useSaveUserConfig({ quiet = false } = {}) {
     onSuccess: ({ message, data }, patch) => {
       if (!quiet) toast.success(message);
       qc.setQueryData(KEY, data);
-      // Chat privacy changes what chats show (ticks, online, last seen).
       if (patch.CHAT) void qc.invalidateQueries({ queryKey: qk.chat.all });
     },
     onError: (e, _patch, ctx) => {
@@ -73,8 +67,6 @@ export function useSaveUserConfig({ quiet = false } = {}) {
   });
 }
 
-/** Keeps <html> in the user's theme: the admin's colours, the user's own on
- * top (or whatever is being edited), and the account's mode. */
 export function useThemeSync() {
   const admin = usePublicConfig().data?.theme;
   const signedIn = useAuthStore((s) => !!s.user);
@@ -84,8 +76,6 @@ export function useThemeSync() {
   const { setTheme, setSystemDark, setVars, setGlass } =
     useThemeStore.getState();
 
-  // The account's mode is applied when it changes (another device, or the
-  // first load after logging in), so a choice made here offline stays put.
   useEffect(() => {
     if (user?.MODE) setTheme(user.MODE);
   }, [user?.MODE, setTheme]);
@@ -110,8 +100,6 @@ export function useThemeSync() {
   }, [key]);
 }
 
-/** The device's light/dark choice; saved to the account when signed in, so
- * the user's other devices follow. */
 export function useThemeChoice() {
   const theme = useThemeStore((s) => s.theme);
   const systemDark = useThemeStore((s) => s.systemDark);

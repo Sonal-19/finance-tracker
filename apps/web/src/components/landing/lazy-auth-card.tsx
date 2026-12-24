@@ -7,9 +7,6 @@ const AuthCard = lazy(() =>
   loadAuthCard().then((m) => ({ default: m.AuthCard })),
 );
 
-/** The sign-in card sits far down the page, so its code (~50 KB) stays off
- * the first load: it is fetched once the page is idle, or as soon as the
- * section comes near (a "Sign up" button scrolls straight to it). */
 export function LazyAuthCard(props: {
   mode: AuthMode;
   onModeChange: (m: AuthMode) => void;
@@ -35,7 +32,6 @@ export function LazyAuthCard(props: {
     };
   }, []);
 
-  // Holds the card's space so nothing jumps when it arrives.
   const placeholder = <div className="min-h-[560px]" />;
   return (
     <div ref={ref}>

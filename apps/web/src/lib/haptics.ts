@@ -1,11 +1,3 @@
-/**
- * Small taps of feedback for touch actions. Android uses the Vibration API.
- * iOS Safari has none, so we toggle a hidden `<input type="checkbox"
- * switch>` (iOS 18+), which plays the system's switch tick; Safari only
- * does that inside a user gesture, so from a timer it may stay silent.
- * Elsewhere (desktop) this does nothing. Turned off in Settings → Touch &
- * gestures (`USER_CONFIG.GESTURES.HAPTICS`), synced by `setHapticsEnabled`.
- */
 export type HapticKind =
   "selection" | "light" | "medium" | "success" | "warning" | "error";
 
@@ -32,7 +24,6 @@ const isIOS =
 
 let iosLabel: HTMLLabelElement | null = null;
 
-/** One hidden switch, made on first use and reused. */
 function iosTick() {
   if (!iosLabel) {
     const input = document.createElement("input");
@@ -57,7 +48,6 @@ export function haptic(kind: HapticKind = "light") {
   if (!enabled || typeof navigator === "undefined") return;
   try {
     if (typeof navigator.vibrate === "function") {
-      // Chrome refuses (and logs an error) before the first tap on the page.
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive)
         return;
       navigator.vibrate(PATTERNS[kind]);

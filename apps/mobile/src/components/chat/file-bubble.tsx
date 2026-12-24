@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { type ReactNode, useState } from "react";
@@ -16,14 +16,6 @@ const kb = (n: number) =>
     ? `${(n / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-/**
- * A photo or PDF sent in a chat. A photo is drawn at its own shape with no
- * bubble around it (as in Messages) and zooms into the full-screen viewer;
- * a PDF is a document row that opens in the system viewer. A queued one
- * shows the file still on this phone. `onHold` starts selecting (the
- * row's own long press can't reach under the link), and while selecting
- * nothing opens so the room's tap picks it instead.
- */
 export function FileBubble(p: {
   m: ShownMessage;
   time: string;

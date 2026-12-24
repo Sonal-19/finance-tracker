@@ -25,12 +25,10 @@ type Props = {
   bookId: number;
   bookName: string;
   editing: Share | null;
-  /** UPI details of the user's latest link, to start a new one with. */
   lastUpi?: { upiId: string | null; payeeName: string | null };
   onClose: () => void;
 };
 
-/** Create / edit a book's public link. */
 export function ShareLinkSheet({ open, ...props }: Props & { open: boolean }) {
   const { session } = useSheetSession(open);
   return (
@@ -74,7 +72,7 @@ function ShareLinkForm({ bookId, bookName, editing, lastUpi, onClose }: Props) {
           ...toSharePayload(value),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
       if (editing) toast.success(saved.message);

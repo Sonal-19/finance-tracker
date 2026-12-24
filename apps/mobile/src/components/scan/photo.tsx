@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { Image } from "expo-image";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -14,10 +14,10 @@ import Animated, {
 
 import { useScanStore } from "@/lib/scan-store";
 
-import { GlowRim, HOP_MS, HOP_STAGGER, Sweep, WordGlow } from "./fx";
+import { HOP_MS, HOP_STAGGER } from "./flight";
+import { GlowRim, Sweep, WordGlow } from "./fx";
 import { type FieldGroup, GLOW, unionBox } from "./geometry";
 
-/** The photo with every word it read lit up, and the fields tagged. */
 export function ScanPhoto(props: {
   style: object;
   groups: FieldGroup[];
@@ -32,7 +32,6 @@ export function ScanPhoto(props: {
   const words = cropWords ?? scan?.words ?? [];
   const { groups, reduce } = props;
 
-  // Turned upright: the photo swings round from how it was taken.
   const spin = useSharedValue(0);
   const size = useSharedValue(1);
   useEffect(() => {
@@ -47,7 +46,6 @@ export function ScanPhoto(props: {
     transform: [{ rotate: `${spin.value}deg` }, { scale: size.value }],
   }));
 
-  /** Each field's words: their colour and which field (flight order). */
   const owner = useMemo(() => {
     const m = new Map<number, { color: string; group: number }>();
     groups.forEach((g, group) => {
@@ -57,8 +55,6 @@ export function ScanPhoto(props: {
   }, [groups]);
   const items = useMemo(() => new Set(scan?.fields.itemWords), [scan]);
 
-  // One clock for every word (ms since the words came back): each lights as
-  // the reading line passes it, top to bottom with a touch of left-to-right.
   const clock = useSharedValue(0);
   useEffect(() => {
     if (!scan) return;
@@ -67,14 +63,11 @@ export function ScanPhoto(props: {
       ? READ_MS
       : withTiming(READ_MS, { duration: READ_MS, easing: Easing.linear });
   }, [scan, reduce, clock]);
-  // The words that aren't a field fade back once everything's read.
   const dim = useSharedValue(0);
   const settled = phase !== "reading" && phase !== "found";
   useEffect(() => {
     dim.value = withTiming(settled ? 1 : 0, { duration: 450 });
   }, [settled, dim]);
-  // The fields' words hop off the paper, one field after another, just
-  // before they fly (useFlights starts those after the card is up).
   const hop = useSharedValue(0);
   useEffect(() => {
     if (phase !== "review" || reduce) return;
@@ -149,7 +142,6 @@ export function ScanPhoto(props: {
   );
 }
 
-/** How long the words take to light up, top to bottom. */
 const READ_MS = 650 + 90 + 300;
 
 const styles = StyleSheet.create({

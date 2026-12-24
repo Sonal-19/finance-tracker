@@ -29,7 +29,6 @@ const TOTALS = [
   },
 ] as const;
 
-/** Create / edit a book (Personal, Family, Office…). */
 export function BookSheet({
   value,
   onClose,
@@ -70,7 +69,7 @@ function BookForm({
       try {
         await save.mutateAsync({ id: value.id, ...toBookPayload(v) });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

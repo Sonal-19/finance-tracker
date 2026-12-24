@@ -25,7 +25,6 @@ import {
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-/** Split & share: who owes whom, groups, and a quick way to add a bill. */
 function SplitScreenSigned() {
   const c = useColors();
   const me = useMe();
@@ -33,14 +32,12 @@ function SplitScreenSigned() {
   const groups = useSplitGroups();
   const summary = useSplitSummary();
 
-  // Owed money first, then by size.
   const list = [...(people.data ?? [])].sort(
     (a, b) =>
       Math.abs(b.balance.net) - Math.abs(a.balance.net) ||
       a.name.localeCompare(b.name),
   );
 
-  // The overlay counts queued payments; the summary refreshes after sync.
   const owed = people.data
     ? list.reduce((s, p) => s + Math.max(0, p.balance.net), 0)
     : (summary.data?.owedToYou ?? 0);
@@ -73,8 +70,6 @@ function SplitScreenSigned() {
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
       >
-        {/* Like the transaction screen: the figure up top, the details in a
-            grouped card, then the native button for the main action. */}
         <View style={styles.hero}>
           <Text style={[styles.heroLabel, { color: c.muted }]}>
             {Math.abs(net) < 1
@@ -255,7 +250,6 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, textAlign: "center", marginTop: 4 },
 });
 
-/** Account-free mode can't share with anyone: explain and offer sign-up. */
 export default function SplitScreen() {
   if (useIsGuest())
     return (

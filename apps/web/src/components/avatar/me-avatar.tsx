@@ -10,8 +10,6 @@ export function initials(name: string) {
     .join("");
 }
 
-/** One avatar circle: a photo, an emoji on its disc (the theme colour when
- * none was picked), or initials on the accent. Size it with `className`. */
 export function FaceView({
   look,
   name,
@@ -45,7 +43,6 @@ export function FaceView({
   return <span className={box}>{initials(name) || "?"}</span>;
 }
 
-/** The signed-in user's own avatar (`USER_CONFIG.AVATAR`). */
 export function MeAvatar(props: { name: string; className?: string }) {
   const { look } = useMyAvatar();
   return <FaceView look={look} {...props} />;

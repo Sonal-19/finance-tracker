@@ -1,10 +1,5 @@
 import type { SFSymbol } from "expo-symbols";
 
-/**
- * The web stores Lucide icon names on categories, accounts and books
- * (`ICONS` in `components/common/category-icon.tsx`). This is the same list
- * drawn with SF Symbols, so both apps read and write the same names.
- */
 export const ICON_SYMBOLS: Record<string, SFSymbol> = {
   users: "person.2.fill",
   "credit-card": "creditcard.fill",
@@ -61,14 +56,12 @@ export const ICON_SYMBOLS: Record<string, SFSymbol> = {
 
 export const ICON_NAMES = Object.keys(ICON_SYMBOLS);
 
-/** Whether the icon name has a symbol (else `symbolFor` gives a plain dot). */
 export const hasSymbol = (icon?: string | null) =>
   !!icon && !!ICON_SYMBOLS[icon];
 
 export const symbolFor = (icon?: string | null): SFSymbol =>
   (icon && ICON_SYMBOLS[icon]) || "circle.fill";
 
-/** Same swatches as the web's colour picker. */
 export const COLORS = [
   "#16a34a",
   "#0d9488",
@@ -133,7 +126,6 @@ export const BOOK_ICONS = [
   "wallet",
 ];
 
-/** For events (trips, weddings, festivals); all in `ICON_SYMBOLS`. */
 export const EVENT_ICONS = [
   "party-popper",
   "plane",

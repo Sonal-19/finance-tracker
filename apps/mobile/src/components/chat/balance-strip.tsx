@@ -8,7 +8,6 @@ import { haptic } from "@/lib/haptics";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/** +₹ they owe you / −₹ you owe, or "settled". */
 function Signed({ value }: { value: number }) {
   const c = useColors();
   return (
@@ -27,11 +26,6 @@ function Signed({ value }: { value: number }) {
   );
 }
 
-/**
- * Under the chat header: the balance between you (tap for how it adds up),
- * Add bill and Settle up. The group owner's breakdown lists each member
- * with their own Settle.
- */
 export function BalanceStrip(props: {
   d: RoomData;
   open: boolean;

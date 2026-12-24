@@ -11,10 +11,7 @@ import {
   zNoteInput,
 } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/account-validations.ts.
-
 export type AccountFormValues = Omit<AccountInput, "openingBalance"> & {
-  /** Rupees as typed; "" = 0. */
   opening: string;
 };
 
@@ -23,7 +20,6 @@ export const zAccountName = z
   .trim()
   .min(1, "Enter a name")
   .max(40, "At most 40 characters");
-/** Same limits as the API's `openingBalance` (± ₹1,000 crore). */
 export const zOpeningBalance = z
   .string()
   .refine(
@@ -31,8 +27,6 @@ export const zOpeningBalance = z
     "That amount is too large",
   );
 
-/** Today's request body. Card dues are money you owe: they're stored as a
- * negative balance whatever sign was typed. */
 export function toAccountPayload(v: AccountFormValues): AccountInput {
   const opening = inputToAmount(v.opening || "0");
   return {
@@ -63,7 +57,6 @@ export const isTransferReady = (v: TransferFormValues) =>
   zTransferAmount.safeParse(v.amount).success &&
   zTransferDate.safeParse(v.date).success;
 
-/** Today's request body (call once `isTransferReady`). */
 export const toTransferPayload = (v: TransferFormValues): TransferInput => ({
   fromAccountId: v.fromAccountId as number,
   toAccountId: v.toAccountId as number,

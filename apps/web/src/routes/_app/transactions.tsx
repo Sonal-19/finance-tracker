@@ -50,7 +50,6 @@ function TransactionsPage() {
     ...filters
   } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  // Changing the filters or the period starts again from the first page.
   const setSearch = (s: TxnSearch) => navigate({ search: s, replace: true });
   const setFilters = (f: TxnFilters) =>
     setSearch({ ...f, period: periodParam, date: dateParam });
@@ -61,7 +60,6 @@ function TransactionsPage() {
   const accounts = useAccounts().data?.accounts ?? [];
   const { data: events = [] } = useEvents();
 
-  // Debounce search typing into the URL.
   useEffect(() => {
     const t = setTimeout(() => {
       if ((filters.q ?? "") !== q)
@@ -71,8 +69,6 @@ function TransactionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  // One period (a month unless another is picked) at a time; a from/to range
-  // or "all" shows everything that matches instead.
   const today = todayStr();
   const ranged = !!(filters.from || filters.to);
   const view = periodParam ?? "month";
@@ -92,7 +88,6 @@ function TransactionsPage() {
     ? { from: filters.from, to: filters.to }
     : (span ?? {});
   const previous = mode && span ? previousSpan(mode, span, today) : undefined;
-  // A year gets a bar per month, anything shorter a bar per day.
   const chart =
     mode === "year" && span
       ? { ...span, unit: "month" as const }
@@ -106,7 +101,6 @@ function TransactionsPage() {
 
   const top = useRef<HTMLDivElement>(null);
   const toTop = () => top.current?.scrollIntoView({ block: "start" });
-  /** Shows the `v` that `date` falls in (today's when left out). */
   const showPeriod = (v: Mode | "all", date?: string) => {
     const r = v !== "all" && date ? periodRange(v, date) : null;
     setSearch({
@@ -123,7 +117,6 @@ function TransactionsPage() {
   const steppedLabel = (n: number) =>
     mode ? spanLabel(mode, periodRange(mode, stepped(n)), today) : "";
 
-  // The header's book switcher narrows the list; it isn't part of the URL.
   const { bookId } = useBookScope();
   const scoped = { ...filters, ...period, bookId };
   const query = useTransactionsPage(scoped, page);
@@ -143,7 +136,6 @@ function TransactionsPage() {
     });
     toTop();
   };
-  // A page that no longer exists (entries deleted, stale link) falls back to the last one.
   useEffect(() => {
     if (query.data && !query.isPlaceholderData && page > pageCount)
       showPage(pageCount);

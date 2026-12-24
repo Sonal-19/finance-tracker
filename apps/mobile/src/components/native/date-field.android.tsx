@@ -10,7 +10,6 @@ import type { DateFieldProps } from "./date-field";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Compose's date dialog speaks in UTC midnights; the app in local days. */
 const toUtcIso = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T00:00:00.000Z`;
 const fromUtc = (d: Date) =>
@@ -27,7 +26,6 @@ const dateLabel = (d: Date) =>
 const timeLabel = (d: Date) =>
   d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
-/** A tonal chip with the value; tapping opens the Material 3 dialog. */
 export function DateField(p: DateFieldProps) {
   const c = useColors();
   const [open, setOpen] = useState(false);

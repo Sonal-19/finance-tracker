@@ -33,7 +33,6 @@ const GROUP_ICONS = [
   "graduation-cap",
 ];
 
-/** A blank "New person" (one object, so the sheet sees one opening). */
 const NEW_PERSON: EditablePerson = { name: "", relation: "friend" };
 
 type AddMember = (id: number) => void;
@@ -46,7 +45,6 @@ export function GroupSheet({
   onClose: () => void;
 }) {
   const { open, shown, session } = useSheetSession(value);
-  /** Set while "New person" is open: adds whoever is saved to the form. */
   const [adding, setAdding] = useState<AddMember | null>(null);
   return (
     <>
@@ -98,7 +96,7 @@ function GroupForm({
       try {
         await save.mutateAsync({ id: value.id, ...v });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

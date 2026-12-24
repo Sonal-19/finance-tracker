@@ -3,7 +3,6 @@ import { t } from "elysia";
 
 import { tId } from "./_common";
 
-/** `u<userId>` (direct) or `g<groupId>` (group), from the viewer's side. */
 export const RoomKeyParams = t.Object({
   key: t.String({ pattern: "^[ug]\\d{1,9}$" }),
 });
@@ -16,8 +15,6 @@ export const SendMessageSchema = t.Object({
   clientId: tClientId,
   replyToId: t.Optional(t.Integer({ minimum: 1 })),
 });
-/** Multipart: a photo or PDF (checked from its bytes by the attachment
- * service), with an optional caption and quote. */
 export const SendAttachmentSchema = t.Object({
   file: t.File(),
   caption: t.Optional(t.String({ maxLength: 4000 })),
@@ -29,12 +26,10 @@ export const DisputeSchema = t.Object({
   reason: t.String({ minLength: 2, maxLength: 500 }),
 });
 export const ResolveDisputeParams = t.Object({ id: tId, userId: tId });
-/** What the client may send on the socket: typing and a keep-alive ping. */
 export const ChatSocketSchema = t.Union([
   t.Object({
     t: t.Literal("typing"),
     key: t.String({ maxLength: 12 }),
-    /** Missing = started (older clients). */
     on: t.Optional(t.Boolean()),
   }),
   t.Object({ t: t.Literal("ping") }),

@@ -3,17 +3,7 @@ import CryptoKit
 import ExpoModulesCore
 import UIKit
 
-/// Continue with Apple / Google. Both end in an ID token the API checks
-/// (`/api/auth/social/sign-in`); `nonce` comes from the API and is inside it.
-///
-/// Apple: the system sheet. Google: its page in the system's sign-in session
-/// (what Google's own SDK does too), with PKCE, so there is no secret in the
-/// app. Both resolve null when the person closes it.
-///
-/// JS: `FtSocial` (src/social.ts); the button is `<AppleButton>` in
-/// components/social-buttons.tsx.
 public class FtSocialModule: Module {
-  /// Kept while a sheet is up: nothing else holds on to it.
   private var flow: AnyObject?
 
   public func definition() -> ModuleDefinition {
@@ -37,10 +27,8 @@ public class FtSocialModule: Module {
       flow.start()
     }.runOnQueue(.main)
 
-    /// Apple's own "Continue with Apple" button.
     View(FtAppleButtonView.self) {
       Events("onTap")
-      /// White on dark backgrounds, black on light ones.
       Prop("dark") { (view: FtAppleButtonView, dark: Bool) in
         view.dark = dark
       }
@@ -48,7 +36,6 @@ public class FtSocialModule: Module {
   }
 }
 
-/// The token (and what comes with it), nil = cancelled.
 private typealias SocialResult = Result<[String: String]?, SocialError>
 
 private struct SocialError: Error {
@@ -119,7 +106,6 @@ private final class AppleFlow: NSObject, ASAuthorizationControllerDelegate,
     case .canceled:
       done(.success(nil))
     case .unknown:
-      // Mostly: no Apple Account on this device (iOS has said so itself).
       done(.failure(SocialError(message: "Sign in to your Apple Account in Settings first, then try again")))
     default:
       done(.failure(SocialError(message: "Apple couldn't sign you in. Try again")))
@@ -174,8 +160,6 @@ private final class GoogleFlow: NSObject, ASWebAuthenticationPresentationContext
     self.done = done
   }
 
-  /// Google's fixed form: the client id backwards. The session catches it
-  /// itself, so it isn't in Info.plist.
   private var scheme: String {
     clientId.split(separator: ".").reversed().joined(separator: ".")
   }
@@ -229,7 +213,6 @@ private final class GoogleFlow: NSObject, ASWebAuthenticationPresentationContext
     exchange(code)
   }
 
-  /// The code for the ID token. The verifier proves it's this app asking.
   private func exchange(_ code: String) {
     var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
     request.httpMethod = "POST"

@@ -8,7 +8,6 @@ export function onError(e: Error) {
   toast.error(e.message);
 }
 
-/** Toast for a change that went into the outbox. */
 export function savedToast(
   message: string,
   opts?: Parameters<typeof toast.success>[1],

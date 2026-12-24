@@ -8,17 +8,6 @@ import { Platform } from "react-native";
 
 import { api, call } from "./api";
 
-/**
- * Pushes for the native app: the raw APNs token on iOS (the API sends to
- * Apple itself), the FCM token on Android. The token is tied to the login
- * session on the server, so it is sent again after every sign-in and app
- * start (tokens also rotate). Signing out ends the session, which drops it.
- *
- * Every push carries `url`, the same path the web would open; the app opens
- * it if it has that screen, else Home.
- */
-
-/** Paths the app has a screen for so far (`src/app`). */
 const APP_ROUTES = new Set([
   "/",
   "/transactions",
@@ -34,7 +23,6 @@ const APP_ROUTES = new Set([
   "/notifications",
 ]);
 
-// Show banners while the app is open too (the default hides them).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -45,8 +33,6 @@ Notifications.setNotificationHandler({
 });
 
 async function apnsEnvironment() {
-  // Xcode / dev builds get sandbox tokens; TestFlight and the App Store
-  // production ones. Sending to the wrong server fails with BadDeviceToken.
   const env =
     await Application.getIosPushNotificationServiceEnvironmentAsync().catch(
       () => null,
@@ -68,14 +54,7 @@ async function register(token: Notifications.DevicePushToken) {
     await call(api.push.native.post({ provider: "fcm", token: token.data }));
 }
 
-/**
- * Asks for permission (the system dialog shows only the first time) and
- * registers this device. Called once signed in.
- */
 export async function enablePush() {
-  // One channel per kind of push (the API picks it), so each can be turned
-  // off in Android's app settings. Re-creating one only updates its name and
-  // description; the user's choices for it stay.
   if (Platform.OS === "android")
     await Promise.all(
       PUSH_CHANNELS.map((ch) =>
@@ -86,8 +65,7 @@ export async function enablePush() {
         }),
       ),
     );
-  // Ask while the OS still lets us. Android reports a never-asked
-  // permission as "denied" + canAskAgain (iOS says "undetermined").
+  // Android reports a never-asked permission as "denied" + canAskAgain (iOS says "undetermined").
   let { status, canAskAgain } = await Notifications.getPermissionsAsync();
   if (status !== "granted" && canAskAgain)
     ({ status } = await Notifications.requestPermissionsAsync());
@@ -96,7 +74,6 @@ export async function enablePush() {
   return true;
 }
 
-/** The app screen for a web path from a notification, or null. */
 export function appPathFor(url: string): string | null {
   const path = url.split(/[?#]/)[0] ?? "/";
   if (path === "/chat") return "/chats";
@@ -114,11 +91,6 @@ function open(response: Notifications.NotificationResponse | null) {
   router.push((appPathFor(url) ?? "/") as Href);
 }
 
-/**
- * While signed in: registers the device, re-registers when the token
- * rotates, and opens the tapped notification's screen (also the one that
- * launched the app).
- */
 export function usePush(signedIn: boolean) {
   useEffect(() => {
     if (!signedIn) return;
@@ -127,7 +99,6 @@ export function usePush(signedIn: boolean) {
       register(t).catch((e) => console.warn("[push] re-register failed", e));
     });
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
-    // Cold start from a tap: wait a tick so the navigator is mounted.
     const cold = Notifications.getLastNotificationResponse();
     const timer = cold
       ? setTimeout(() => {

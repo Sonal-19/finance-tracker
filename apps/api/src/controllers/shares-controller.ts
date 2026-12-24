@@ -19,7 +19,6 @@ import Elysia from "elysia";
 
 const UNLOCK_DAYS = 30;
 
-/** The owner's side: public links to a book (`/s/<token>` on the web). */
 export const sharesController = new Elysia({
   name: "shares_controller",
   prefix: "/shares",
@@ -51,8 +50,6 @@ export const sharesController = new Elysia({
     },
     { params: IdParams },
   )
-  // "I've paid" reports from the public page. Nothing is booked until the
-  // owner confirms one here.
   .get(
     "/claims",
     async ({ user, query }) =>
@@ -77,8 +74,6 @@ export const sharesController = new Elysia({
     { params: IdParams },
   );
 
-/** What anyone holding a link sees. No login: the token is the key, plus
- * the link's password (kept as an httpOnly cookie once entered). */
 export const publicSharesController = new Elysia({
   name: "public_shares_controller",
   prefix: "/public/shares",

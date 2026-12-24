@@ -18,7 +18,6 @@ export type RecurringRule = NonNullable<
   ReturnType<typeof useRecurring>["data"]
 >[number];
 
-/** Recurring entries other users shared with me, waiting for an answer. */
 export const useSharedRecurring = () =>
   useQuery({
     queryKey: qk.recurring.shared,

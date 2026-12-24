@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { Image } from "expo-image";
 import { router, Stack } from "expo-router";
 import type { ReactNode } from "react";
@@ -17,19 +17,11 @@ import { pressedStyle } from "@/lib/press";
 import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
-/** Morph id of the user's own avatar: Home's top left ↔ Settings' card. */
 export const ME_AVATAR = "me-avatar";
-/** The nav-bar avatar's size: a glass bar button's 44 pt circle, the same as the buttons on the right. */
 const ME_BAR_SIZE = 44;
 
-/** The face of someone with no name and no pick (a guest): the owl. */
 export const DEFAULT_FACE = "🦉";
 
-/**
- * One avatar circle: a photo, an emoji on its colour (the theme colour when
- * none was picked), or initials on `initialsBg` (the accent by default);
- * no initials (no name yet) draws the owl on the theme colour.
- */
 export function FaceView(props: {
   look: AvatarLook;
   size: number;
@@ -77,10 +69,6 @@ export function FaceView(props: {
   );
 }
 
-/**
- * The signed-in user's avatar (`useAvatar`). `morph` flies it between Home
- * and Settings with the zoom.
- */
 export function MeAvatar(props: { size: number; morph?: boolean }) {
   const { look } = useAvatar();
   const face = <FaceView look={look} size={props.size} />;
@@ -129,7 +117,6 @@ function MeButton() {
   );
 }
 
-/** Fades and grows in while `shown`; can't be tapped or read out before. */
 function Reveal(props: { shown: boolean; children: ReactNode }) {
   const { shown } = props;
   const style = useAnimatedStyle(() => ({
@@ -148,12 +135,6 @@ function Reveal(props: { shown: boolean; children: ReactNode }) {
   );
 }
 
-/**
- * The user's avatar at the top left of every tab: opens Settings. Home draws
- * its own in the page and passes `shown` once that one has scrolled away. iPhone: a view in the nav bar's left
- * toolbar; Android: the header's left slot (Compose toolbars take no
- * custom views). Render it as a direct child of the tab's screen.
- */
 export function MeToolbar({ shown = true }: { shown?: boolean }) {
   if (ANDROID)
     return (

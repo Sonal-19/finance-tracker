@@ -16,7 +16,6 @@ import { useAppForm } from "@/components/forms/app-form";
 import { useActiveAccounts, useAddTransfer } from "@/hooks/use-accounts";
 import { todayStr } from "@/lib/format";
 
-/** Move money between two accounts (ATM withdrawal, paying a card bill…). */
 export function TransferSheet({
   open,
   fromId,
@@ -26,7 +25,6 @@ export function TransferSheet({
   fromId?: number;
   onClose: () => void;
 }) {
-  // A fresh form per opening (animated closes keep the old one mounted).
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -68,7 +66,7 @@ function TransferForm({
       try {
         await add.mutateAsync(toTransferPayload(value));
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -88,7 +86,6 @@ function TransferForm({
       <form.AppField
         name="fromAccountId"
         listeners={{
-          // The same account can't be on both sides.
           onChange: ({ value }) => {
             if (value === form.getFieldValue("toAccountId"))
               form.setFieldValue("toAccountId", null);

@@ -9,10 +9,6 @@ import { cn } from "@/lib/utils";
 import { PaymentStatus } from "./payment-status";
 import { BillPill } from "./split-common";
 
-// Rows of the person page that aren't plain splits.
-
-/** A payment either way. Only who recorded it can remove it: swipe (or
- * long press) on touch, the bin on desktop. */
 export function SettlementRow({
   first,
   date,
@@ -110,8 +106,6 @@ export function SettlementRow({
   );
 }
 
-/** A bill the other user added in their own books with you on it. It
- * counts in the balance, so it's listed; it's theirs to edit. */
 export function TheirSplitRow({
   first,
   date,

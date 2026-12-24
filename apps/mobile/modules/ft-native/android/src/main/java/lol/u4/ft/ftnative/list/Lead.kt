@@ -40,7 +40,6 @@ import com.bumptech.glide.load.model.LazyHeaders
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 
-/** The app's own subset of Material Symbols (scripts/make-symbols.ts). */
 private var fonts: Pair<FontFamily, FontFamily>? = null
 
 @Composable
@@ -53,7 +52,6 @@ private fun symbolFont(filled: Boolean): FontFamily {
   return if (filled) pair.second else pair.first
 }
 
-/** A Material Symbol by its character, `size` dp whatever the font scale. */
 @Composable
 internal fun Glyph(char: String, size: Float, color: Color, filled: Boolean = true) {
   val em = with(LocalDensity.current) { size.dp.toSp() }
@@ -72,7 +70,6 @@ internal fun Glyph(char: String, size: Float, color: Color, filled: Boolean = tr
         LineHeightStyle.Trim.None
       )
     ),
-    // Decoration: TalkBack would read the private-use character.
     modifier = Modifier.clearAndSetSemantics {}
   )
 }
@@ -134,7 +131,6 @@ internal fun Lead(lead: LeadSpec) {
   }
 }
 
-/** A photo through Glide, whose disk and memory cache expo-image fills too. */
 @Composable
 private fun rememberPhoto(uri: String, headers: Map<String, String>, size: Float): ImageBitmap? {
   val context = LocalContext.current.applicationContext

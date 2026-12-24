@@ -17,7 +17,6 @@ type Row = {
 
 const MAX_SLICES = 6;
 
-/** Donut + ranked list (the list doubles as legend and table view). */
 export function CategoryDonut({
   rows,
   label = "Spent",

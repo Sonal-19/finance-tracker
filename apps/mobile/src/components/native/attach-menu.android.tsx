@@ -7,7 +7,6 @@ import { haptic } from "@/lib/haptics";
 
 import type { AttachMenuProps } from "./attach-menu";
 
-/** The row opens a Material bottom sheet of sources. */
 export function AttachMenu(p: AttachMenuProps) {
   return (
     <Pressable

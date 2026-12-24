@@ -26,7 +26,6 @@ class FtUploadModule : Module() {
       url: String, headers: Map<String, String>, fields: Map<String, String>,
       fileUri: String, fileName: String, mimeType: String ->
       val file = ReceiptFiles.resolve(ctx, fileUri) ?: File(Uri.parse(fileUri).path ?: "")
-      // Gone (cleared by the system): a refusal, not "offline", so it isn't retried forever.
       if (!file.isFile) {
         return@AsyncFunction mapOf(
           "status" to 410,

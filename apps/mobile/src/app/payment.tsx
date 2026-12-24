@@ -3,16 +3,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Pressable, Text, View } from "react-native";
 
 import { NativeButton } from "@/components/native/button";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Note, paymentStatusText } from "@/components/split/note";
 import { SymbolView } from "@/components/symbol";
-import {
-  ListRow,
-  RowCard,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
 import { formatAmount, formatDay } from "@/lib/format";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
@@ -20,8 +15,6 @@ import { useDeleteSettlement, usePerson } from "@/lib/split";
 import { useAnswerSettlement } from "@/lib/split-answers";
 import { useColors } from "@/lib/theme";
 
-/** One payment with a person: amount, date, note and its screenshot
- * (tap it for the full-screen viewer). Only the user's own can be removed. */
 export default function PaymentScreen() {
   const c = useColors();
   const ripple = useRipple();

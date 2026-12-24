@@ -2,7 +2,6 @@ import CoreImage
 import ExpoModulesCore
 import UIKit
 
-/// QR codes as a grid of modules, so JS draws them in any style at any size. JS: `FtQr` (src/qr.ts).
 public class FtQrModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtQr")
@@ -17,7 +16,6 @@ private final class QrException: Exception {
   override var reason: String { "Couldn't make a QR code of this text" }
 }
 
-/// One string of "0"/"1" per row, without the quiet zone CoreImage adds around the symbol.
 private func qrRows(_ text: String, level: String) throws -> [String] {
   guard let filter = CIFilter(name: "CIQRCodeGenerator") else { throw QrException() }
   filter.setValue(Data(text.utf8), forKey: "inputMessage")
@@ -39,7 +37,6 @@ private func qrRows(_ text: String, level: String) throws -> [String] {
   guard drawn else { throw QrException() }
 
   let dark = { (x: Int, y: Int) in gray[y * w + x] < 128 }
-  // The top-left finder's corner is the first dark pixel; the symbol is square from there.
   guard let start = (0..<min(w, h)).first(where: { dark($0, $0) }) else { throw QrException() }
   let n = w - 2 * start
   return (0..<n).map { y in

@@ -3,8 +3,6 @@ import { useMemo } from "react";
 import { useChatLive } from "@/lib/chat/chat-sync";
 import { cn } from "@/lib/utils";
 
-/** Who is typing in a room right now, first names, in the order they
- * started. Expired ones are dropped by chat-sync's shared timer. */
 export function useTypers(key: string) {
   const room = useChatLive((s) => s.typing[key]);
   return useMemo(
@@ -17,7 +15,6 @@ export function useTypers(key: string) {
   );
 }
 
-/** Three bouncing dots (static under reduced motion). */
 export function TypingDots({
   size = "sm",
   className,
@@ -46,7 +43,6 @@ export function TypingDots({
   );
 }
 
-/** "Riya, Aman" + dots for groups, just the dots for a direct chat. */
 export function TypingLine({
   names,
   className,
@@ -68,8 +64,6 @@ export function TypingLine({
   );
 }
 
-/** The incoming bubble at the bottom of the room while someone types; the
- * real message takes its place when it lands. */
 export function TypingBubble({ names }: { names: string[] | null }) {
   return (
     <div className="chat-in mt-2 flex flex-col items-start">

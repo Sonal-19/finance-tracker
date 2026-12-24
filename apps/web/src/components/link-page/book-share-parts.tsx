@@ -8,12 +8,9 @@ import type { PublicShare } from "@/hooks/use-shares";
 import { dayLabel, formatAmount, formatSignedAmount, ymd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-// The parts of a shared book's page (`/s/$token`).
-
 export type PeriodCategory =
   PublicShare["months"][number]["categories"][number];
 
-/** Every month's spending added up per category, biggest first. */
 export function periodCategories(months: PublicShare["months"]) {
   const byId = new Map<number, PeriodCategory>();
   for (const m of months)
@@ -33,7 +30,6 @@ export function periodCategories(months: PublicShare["months"]) {
   return [...byId.values()].sort((a, b) => b.amount - a.amount);
 }
 
-/** Pick one or more categories to see only those entries. */
 export function CategoryFilter({
   categories,
   picked,
@@ -57,7 +53,6 @@ export function CategoryFilter({
           </Button>
         )}
       </div>
-      {/* One swipeable row on phones, wrapped on wider screens. */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
         <button
           type="button"
@@ -116,7 +111,6 @@ export type MonthSection = PublicShare["months"][number] & {
   days: ReturnType<typeof groupByDay>;
 };
 
-/** One month: what it came to, where the money went, then every entry. */
 export function MonthCard({
   month,
   separate,
@@ -126,11 +120,9 @@ export function MonthCard({
   onPreview,
 }: {
   month: MonthSection;
-  /** Money paid back is tracked too, so show it beside the spending. */
   separate: boolean;
   base: string;
   picked: ReadonlySet<number>;
-  /** Tapping a category picks it in the filter. */
   onToggle?: (id: number) => void;
   onPreview: (f: { src: string; name: string }) => void;
 }) {
@@ -255,8 +247,6 @@ export function MonthCard({
   );
 }
 
-/** A bill: photos show as a small thumbnail that opens larger, PDFs as a
- * link. A photo that fails to load falls back to the link too. */
 function AttachmentPreview({
   file,
   src,

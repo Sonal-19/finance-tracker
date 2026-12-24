@@ -9,10 +9,6 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/**
- * Google Play in-app updates, the forced "Update required" flow
- * (lib/app-update.ts). JS: `FtAppUpdate` (src/app-update.ts). Android only.
- */
 class FtAppUpdateModule : Module() {
   private val ctx get() = requireNotNull(appContext.reactContext) { "No React context" }
 
@@ -28,7 +24,6 @@ class FtAppUpdateModule : Module() {
           promise.resolve(
             mapOf(
               "available" to (availability == UpdateAvailability.UPDATE_AVAILABLE ||
-                // An immediate update that was started and interrupted.
                 availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS),
               "immediateAllowed" to info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE),
               "versionCode" to info.availableVersionCode(),

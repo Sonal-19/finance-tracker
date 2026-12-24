@@ -1,12 +1,6 @@
-// Reminder rules shared by the API scheduler and the web (previews in the
-// recurring form). Pure: no env, no DB. Dates are "yyyy-MM-dd", times
-// "HH:mm", both in the app's timezone, passed in as `tz`.
-
 export type ReminderCadence = "daily" | "once";
 export type ReminderRepeat = "once" | "daily" | "weekly" | "monthly" | "yearly";
 
-/** A recurring rule's reminder: 3, 2 and 1 days before at 09:00, one a day,
- * then it stops until the next run. */
 export const DEFAULT_RECURRING_REMINDER = {
   daysBefore: 3,
   time: "09:00",
@@ -22,7 +16,6 @@ type RuleReminder = {
   reminderCadence: ReminderCadence | null;
 };
 
-/** The settings in effect for a rule (null = no reminders). */
 export function ruleReminder(rule: RuleReminder) {
   if (rule.reminder === "off") return null;
   if (rule.reminder === "default") return DEFAULT_RECURRING_REMINDER;
@@ -43,7 +36,6 @@ export function addDaysTo(s: string, n: number) {
   return fmt(d);
 }
 
-/** Adds months, keeping `anchorDay` where the month has it (31 → 30/28). */
 export function addMonthsTo(s: string, n: number, anchorDay: number) {
   const d = parse(s);
   const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
@@ -54,11 +46,9 @@ export function addMonthsTo(s: string, n: number, anchorDay: number) {
   return fmt(target);
 }
 
-/** The instant `date` `time` happens in `tz`. */
 export function zonedInstant(date: string, time: string, tz: string) {
   const [h, m] = time.split(":").map(Number);
   const guess = new Date(`${date}T${time}:00Z`);
-  // How far `tz` is from UTC at that moment, read back from Intl.
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     hourCycle: "h23",
@@ -89,15 +79,11 @@ export function zonedInstant(date: string, time: string, tz: string) {
 }
 
 export type ReminderSlot = {
-  /** The day it goes off. */
   date: string;
   at: Date;
-  /** Days left until the run date then (0 = due that day). */
   daysLeft: number;
 };
 
-/** When a rule reminds before `runDate`: daily from `daysBefore` down to 1
- * day before (or the day itself when `daysBefore` is 0), or once. */
 export function recurringSlots(
   rule: RuleReminder,
   runDate: string,
@@ -115,8 +101,6 @@ export function recurringSlots(
   });
 }
 
-/** The latest slot that's already due and at most a day old: one reminder
- * per 24 hours, and never a burst of old ones after downtime. */
 export function dueSlot(slots: ReminderSlot[], now: Date) {
   const day = 24 * 60 * 60 * 1000;
   return (
@@ -126,7 +110,6 @@ export function dueSlot(slots: ReminderSlot[], now: Date) {
   );
 }
 
-/** The occurrence after `date` for a repeating custom reminder. */
 export function nextReminderDate(
   date: string,
   repeat: Exclude<ReminderRepeat, "once">,
@@ -144,6 +127,5 @@ export function nextReminderDate(
   }
 }
 
-/** "in 3 days" / "tomorrow" / "today". */
 export const daysLeftText = (n: number) =>
   n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;

@@ -10,9 +10,6 @@ import { formatAmount, toAmount } from "@/lib/format";
 
 import { BUDGET_LIMIT, type RailData, type RailId, RAILS } from "./bento-data";
 
-// The feature bento's five cards. State lives in FeatureBento so the phone
-// tabs and the desktop grid share it.
-
 export function UpiCard({
   activeRailData,
   selectedRail,
@@ -29,7 +26,6 @@ export function UpiCard({
       />
 
       <div>
-        {/* Header Badges */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -44,12 +40,10 @@ export function UpiCard({
           </span>
         </div>
 
-        {/* Highlight Headline */}
         <h3 className="mt-4 text-xl sm:text-2xl font-black tracking-tight text-foreground">
           Instant UPI Tags & Real Pocket Cash.
         </h3>
 
-        {/* Quick Highlights Bar */}
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
           <span className="rounded-lg bg-muted/80 px-2.5 py-1 text-muted-foreground">
             ⚡ 0.2s Auto-Detect
@@ -62,7 +56,6 @@ export function UpiCard({
           </span>
         </div>
 
-        {/* Native Rails Pill Switcher */}
         <div className="mt-6 flex flex-wrap gap-1.5 sm:gap-2">
           {RAILS.map((rail) => {
             const isSelected = selectedRail === rail.id;
@@ -88,7 +81,6 @@ export function UpiCard({
           })}
         </div>
 
-        {/* Live Tactile Transaction Pill */}
         <div className="mt-5 rounded-2xl border border-border/80 bg-muted/40 p-4 transition-all duration-300">
           <div className="flex flex-col sm:flex-row items-center justify-between">
             <div className="flex items-center gap-3">
@@ -115,7 +107,6 @@ export function UpiCard({
         </div>
       </div>
 
-      {/* Tactile Native App Footer */}
       <div className="mt-6 flex flex-col sm:flex-row items-center justify-between border-t border-border/70 pt-4 text-xs font-bold text-muted-foreground">
         <span className="flex items-center gap-1 text-primary">
           <Zap className="size-3.5 fill-primary" /> Indian QR & UPI Optimized
@@ -153,7 +144,6 @@ export function RadarCard({
       />
 
       <div>
-        {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="grid size-8 place-items-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
@@ -168,12 +158,10 @@ export function RadarCard({
           </span>
         </div>
 
-        {/* Highlight Headline */}
         <h3 className="mt-4 text-xl sm:text-2xl font-black tracking-tight text-foreground">
           80% & 100% Pre-Emptive Shield.
         </h3>
 
-        {/* Quick Highlights Bar */}
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
           <span className="rounded-lg bg-muted/80 px-2.5 py-1 text-muted-foreground">
             🛡️ No Month-End Shock
@@ -183,7 +171,6 @@ export function RadarCard({
           </span>
         </div>
 
-        {/* Interactive Native Spend Gauge Box */}
         <div className="mt-5 rounded-2xl border border-border/80 bg-muted/40 p-4">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-foreground">Simulate Spend</span>
@@ -201,7 +188,6 @@ export function RadarCard({
             </span>
           </div>
 
-          {/* Slider */}
           <input
             type="range"
             min={3000}
@@ -213,7 +199,6 @@ export function RadarCard({
             className="mt-3.5 w-full accent-primary cursor-pointer h-2 rounded-lg bg-muted"
           />
 
-          {/* Segmented Visual Fuel Meter */}
           <div className="mt-3 relative h-3 w-full overflow-hidden rounded-full bg-muted/80 border border-border/60">
             <div
               className={`h-full transition-all duration-200 ${
@@ -225,11 +210,9 @@ export function RadarCard({
               }`}
               style={{ width: `${Math.min(budgetPct, 100)}%` }}
             />
-            {/* Markers for 80% and 100% */}
             <div className="absolute top-0 bottom-0 left-[80%] w-0.5 bg-foreground/20" />
           </div>
 
-          {/* Live Status Badge */}
           <div className="mt-3 flex flex-col sm:flex-row items-center justify-between text-xs">
             <span className="text-muted-foreground font-medium text-[11px]">
               Threshold Status:
@@ -254,7 +237,6 @@ export function RadarCard({
         </div>
       </div>
 
-      {/* Footer */}
       <div className="mt-6 flex items-center justify-between border-t border-border/70 pt-4 text-xs font-bold text-muted-foreground">
         <span className="text-foreground">Category Autoguard</span>
         <span className="text-[11px] text-muted-foreground">

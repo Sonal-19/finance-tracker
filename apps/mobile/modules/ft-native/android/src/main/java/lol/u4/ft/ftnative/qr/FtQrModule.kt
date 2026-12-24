@@ -6,7 +6,6 @@ import com.google.zxing.qrcode.encoder.Encoder
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** QR codes as a grid of modules, so JS draws them in any style at any size. JS: `FtQr` (src/qr.ts). */
 class FtQrModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FtQr")

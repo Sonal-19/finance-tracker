@@ -33,19 +33,11 @@ export const TEMPLATE_OPTIONS: { value: ShareTemplate; label: string }[] = [
 export const QR_STYLE_OPTIONS: { value: QrStyle; label: string }[] =
   SHARE_QR_STYLES.map((value) => ({ value, label: QR_STYLE_LABEL[value] }));
 
-/**
- * The share screen's choices for this one share, starting from the saved
- * defaults: what to send, the picture's look, and the parts to include.
- * `fields` lists the parts this kind of share has (a balance has only the
- * amount). "Make default" saves the current choices to user config.
- */
 export function ShareOptions(props: {
   value: SharePrefs;
   onChange: (patch: Partial<SharePrefs>) => void;
   fields: readonly ShareField[];
-  /** The picture has a QR code, so its style can be picked. */
   hasQr?: boolean;
-  /** Shown when the choices differ from the saved defaults. */
   onMakeDefault?: () => void;
 }) {
   const c = useColors();

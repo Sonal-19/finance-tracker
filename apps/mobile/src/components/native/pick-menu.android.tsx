@@ -17,10 +17,6 @@ import { useColors } from "@/lib/theme";
 
 import type { PickMenuProps } from "./pick-menu";
 
-/**
- * Material 3 dropdown anchored to an icon button. The button is a plain
- * Pressable (ripple, Material Symbol); the popup is Compose.
- */
 export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   const c = useColors();
   const [open, setOpen] = useState(false);
@@ -28,7 +24,6 @@ export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   const close = () => setOpen(false);
   return (
     <View style={[{ width: p.size, height: p.size }, p.style]}>
-      {/* Under the button: on top, the Compose view swallowed the tap. */}
       <ThemedHost
         pointerEvents="none"
         style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}

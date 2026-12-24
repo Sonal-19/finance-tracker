@@ -13,11 +13,6 @@ import { fromAmount, todayStr } from "@/lib/format";
 import { getDraft } from "@/stores/draft-store";
 import type { TxnPrefill } from "@/stores/txn-sheet-store";
 
-/**
- * Where an opening of the transaction sheet starts, fixed for the life of
- * the form: an unsaved draft (`restored`), the saved row, or a blank entry
- * from the prefill and the current defaults (`fresh`).
- */
 export function useTxnStart(
   editing: Txn | null,
   defaultType: TxnType,
@@ -35,7 +30,6 @@ export function useTxnStart(
     const draft = getDraft<TxnFormValues>(draftKey);
     if (editing) {
       const saved = txnValuesOf(editing);
-      // Resume an unsaved edit only if the row hasn't changed since.
       if (draft && draft.base === base)
         return {
           values: draft.value,
@@ -47,7 +41,6 @@ export function useTxnStart(
         };
       return { values: saved, files: [], restored: false, fresh: false };
     }
-    // Opened from a specific page (prefill) starts fresh; otherwise resume.
     if (
       draft &&
       !Object.keys(prefill).length &&
@@ -73,9 +66,7 @@ export function useTxnStart(
       currency: prefill.currency ?? "INR",
       fxRate: "",
       accountId: prefill.accountId ?? defaultAccount?.id ?? null,
-      // The book being viewed in the header switcher, else the default one.
       bookId: prefill.bookId ?? scope.bookId ?? defaultBook?.id ?? null,
-      // While an event is live, new entries are tagged to it (can be removed).
       eventId: prefill.eventId ?? activeEvent?.id ?? null,
     };
     return {

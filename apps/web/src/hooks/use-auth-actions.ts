@@ -4,13 +4,6 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { qk } from "@/lib/query-keys";
 
-/*
- * Signing in, signing up and resetting a password. Apart from use-auth.ts
- * (the session, loaded with the app shell) because only the lazy auth
- * screens use these. What happens next (navigate, next step) is the
- * screen's, passed as `onSuccess`.
- */
-
 type LoginResult = Awaited<ReturnType<typeof login>>;
 const login = (body: { email: string; password: string }) =>
   callMsg(api.auth.login.post(body));
@@ -25,7 +18,6 @@ export const useRegister = (
   onSuccess: (r: Awaited<ReturnType<typeof register>>) => void,
 ) => useMutation({ mutationFn: register, onSuccess, onError });
 
-/** Emails the sign-up code (when the server asks for one). */
 export const useSendRegisterOtp = (
   onSuccess: (r: { message: string }) => void,
 ) =>
@@ -54,7 +46,6 @@ export const useResetPassword = (onSuccess: (r: { message: string }) => void) =>
     onError,
   });
 
-/** Whether a username is free (cached briefly, so retyping is free). */
 export const usernameAvailability = (name: string) =>
   queryOptions({
     queryKey: qk.usernameAvailable(name),

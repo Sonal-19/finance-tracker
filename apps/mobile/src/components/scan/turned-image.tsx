@@ -1,11 +1,6 @@
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 
-/**
- * A photo turned `turns` quarter turns clockwise, filling a box that already
- * has the turned photo's shape (for odd turns the image is laid out with
- * width and height swapped, then rotated about its centre).
- */
 export function TurnedImage(props: {
   uri: string;
   turns: number;

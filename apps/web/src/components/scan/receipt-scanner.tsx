@@ -1,6 +1,3 @@
-// The receipt scanner overlay. Loaded on demand (React.lazy in the app
-// shell), so none of this — or the canvas effects — is in the main bundle.
-
 import { Sparkles, X } from "lucide-react";
 import { lazy, Suspense } from "react";
 
@@ -13,7 +10,6 @@ import { pickImage } from "./scan-image";
 import { CropBar, ErrorCard, Picker } from "./scan-parts";
 import { HINTS, useScanner } from "./use-scanner";
 
-// The editor loads only when it's opened, never with the scanner itself.
 const CropEditor = lazy(() => import("./crop-editor"));
 
 export default function ReceiptScanner() {
@@ -130,7 +126,6 @@ export default function ReceiptScanner() {
       <input
         ref={galleryInput}
         type="file"
-        // Leaving HEIC out makes iPhones hand over a JPEG.
         accept="image/jpeg,image/png,image/webp"
         hidden
         onChange={(e) => {
@@ -141,13 +136,11 @@ export default function ReceiptScanner() {
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 md:flex-row md:px-6 md:pb-6">
-        {/* The photo (or the picker) */}
         <div
           className={cn(
             "relative grid min-h-0 place-items-center",
             review ? "h-[34vh] shrink-0 md:h-auto md:flex-1" : "flex-1",
           )}
-          // The photo's frame is sized from this box (container units).
           style={{ containerType: "size" }}
         >
           {step === "pick" || (step === "error" && !photo) ? (
@@ -192,7 +185,6 @@ export default function ReceiptScanner() {
           )}
         </div>
 
-        {/* The card: what was read, editable */}
         {(review || (step === "error" && photo)) && (
           <section
             className={cn(

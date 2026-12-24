@@ -18,7 +18,6 @@ function useToggle() {
     prefs,
     toggle: (key: Toggle) => (v: boolean) => {
       prefs.set({ [key]: v });
-      // Turning haptics on should be felt; off stays silent.
       haptic(v ? "success" : "light");
     },
   };
@@ -66,9 +65,6 @@ export function GesturesSection() {
   );
 }
 
-/** Live Activities, widgets and Control Center are iPhone-only. "Today on
- * Lock Screen" used to be a card on Home; it lives here now, above App
- * Icon. */
 export function LockScreenSection() {
   const { prefs, toggle } = useToggle();
   if (!IOS) return null;
@@ -103,7 +99,6 @@ export function LockScreenSection() {
   );
 }
 
-/** Siri and Shortcuts are iPhone-only. */
 export function SiriSection() {
   if (!IOS) return null;
   return (
@@ -129,7 +124,6 @@ export function SiriSection() {
   );
 }
 
-/** Asks Android to add one of the app's Quick Settings tiles. */
 async function addTile(which: "add" | "scan") {
   haptic("tap");
   const res = await FtTiles?.addQuickTile?.(which).catch(() => "unsupported");
@@ -146,7 +140,6 @@ async function addTile(which: "add" | "scan") {
     );
 }
 
-/** Android's stand-in for Control Center: Quick Settings tiles. */
 export function QuickSettingsSection() {
   if (!FtTiles?.addQuickTile) return null;
   return (

@@ -25,15 +25,12 @@ import { useOnAuthed } from "./auth-bits";
 type State =
   | { step: "working" }
   | { step: "error"; message: string; back: "/" | "/settings" }
-  /** The email already has an account: sign in to it once, then link. */
   | { step: "needs-link"; provider: SocialProvider; email: string }
   | { step: "confirm-delete"; provider: SocialProvider };
 
 const messageOf = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong. Try again.";
 
-/** Where Apple and Google bring people back (`/social#ticket=…`): finishes
- * the sign-in, the link or the account deletion they left for. */
 export function SocialReturn() {
   const navigate = useNavigate();
   const onAuthed = useOnAuthed();
@@ -42,12 +39,10 @@ export function SocialReturn() {
   const del = useDeleteAccount();
   const [state, setState] = useState<State>({ step: "working" });
   const proof = useRef<SocialTicket | null>(null);
-  /** Once, on arrival: a ticket works only once. */
   const started = useRef(false);
 
   const finish = async () => {
     const params = new URLSearchParams(window.location.hash.slice(1));
-    // Out of the address bar and the history.
     window.history.replaceState(window.history.state, "", "/social");
     const pending = takePendingSocial();
     const back = pending && pending.intent !== "sign-in" ? "/settings" : "/";
@@ -140,7 +135,6 @@ export function SocialReturn() {
                         return onAuthed(user, res.message);
                       }
                     } catch (e) {
-                      // Signed in all the same; they can link in Settings.
                       toast.error(messageOf(e));
                     }
                     onAuthed(user, message);
@@ -168,7 +162,6 @@ export function SocialReturn() {
                         del.mutate(
                           { social: proof.current },
                           {
-                            // The ticket is used up either way.
                             onError: (e) =>
                               setState({
                                 step: "error",

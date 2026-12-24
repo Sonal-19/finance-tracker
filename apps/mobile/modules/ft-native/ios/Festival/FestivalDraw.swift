@@ -1,7 +1,5 @@
 import SwiftUI
 
-/** Drawing for the festival shows: the sky, the banner and each kind of
- piece, the same shapes as the web's `festival-scene/draw.ts`. */
 extension FestivalShow {
   func draw(in ctx: inout GraphicsContext, size: CGSize) {
     let out = fadeOut
@@ -22,7 +20,6 @@ extension FestivalShow {
     Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
   }
 
-  /** Long-lived pieces (diyas, the moon) fade in and out at their ends. */
   private func lifeFade(_ p: FestivalParticle) -> Double {
     min(1, p.age / 0.4) * min(1, (p.ttl - p.age) / 0.6)
   }
@@ -33,7 +30,6 @@ extension FestivalShow {
     let fade = 1 - t * t
     switch p.kind {
     case .streak, .rocket:
-      // Dash length follows speed, so it shrinks as the shell slows.
       let k = p.kind == .rocket ? 0.05 : 0.07
       g.opacity = out * (p.kind == .rocket ? 1 : fade)
       var line = Path()
@@ -47,7 +43,6 @@ extension FestivalShow {
       g.opacity = out * min(1, (1 - t) * 4)
       g.translateBy(x: p.x, y: p.y)
       g.rotate(by: .radians(p.rot))
-      // Flip around its long side, like a paper strip tumbling.
       g.scaleBy(x: 1, y: max(0.05, abs(cos(p.rot * 1.7))))
       g.fill(Path(CGRect(x: -p.size / 2, y: -p.size / 4, width: p.size, height: p.size / 2)),
              with: .color(p.color))
@@ -61,7 +56,6 @@ extension FestivalShow {
                          .init(color: p.color.opacity(0), location: 1)]),
         center: CGPoint(x: p.x, y: p.y), startRadius: 0, endRadius: r))
     case .star:
-      // Twinkle: grow in, shimmer, fade.
       let s = t < 0.2 ? t / 0.2 : 1
       g.opacity = out * fade * (0.65 + 0.35 * sin(p.age * 12 + p.big))
       g.translateBy(x: p.x, y: p.y)
@@ -86,7 +80,6 @@ extension FestivalShow {
     }
   }
 
-  /** A clay lamp: a bowl with a glowing, flickering flame. */
   private func drawDiya(_ p: FestivalParticle, in g: GraphicsContext) {
     let s = p.size
     let x = p.x, y = p.y
@@ -111,8 +104,6 @@ extension FestivalShow {
            with: .color(fxHex("#fff6d5")))
   }
 
-  /** A crescent moon with a soft halo: the full disc with a second, offset
-   one cut out of it. */
   private func drawMoon(_ p: FestivalParticle, in base: GraphicsContext) {
     let r = p.size
     base.fill(circle(p.x, p.y, r * 2.2), with: .radialGradient(
@@ -146,8 +137,6 @@ extension FestivalShow {
         .font(.system(size: smallSize, weight: .semibold, design: .rounded))
         .foregroundStyle(b.smallColor),
       at: CGPoint(x: 0, y: -bigSize * 0.25 - smallSize))
-    // The word as a mask filled by a gradient sized to it: a Text's own
-    // gradient spans the whole canvas, so most of a short word got one colour.
     let word = g.resolve(
       Text(verbatim: b.big).font(.system(size: bigSize, weight: .heavy, design: .rounded))
         .foregroundStyle(.white))

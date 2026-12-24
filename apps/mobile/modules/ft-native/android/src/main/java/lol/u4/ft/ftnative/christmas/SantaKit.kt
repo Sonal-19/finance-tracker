@@ -13,20 +13,6 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Santa Claus in his sleigh, pulled by two reindeer, for the Christmas
- * scene (ChristmasSceneKit's TreeView draws it): built from simple solids
- * listed in one table of parts. The table is the website's
- * `components/christmas-scene/santa-parts.ts`, copied in by
- * `bun scripts/santa-table.ts`; the flight is a copy of `santa.ts` (and of
- * the iPhone's SantaKit.swift): change all three together.
- *
- * Every group's solids live in one mesh with a group per vertex; each frame
- * moves the vertices by their group, sorts all the triangles far to near
- * and draws them in one drawVertices call, so the arm, beard and sleigh
- * cover each other properly. Santa faces +z in his own group, the team
- * faces +x, and a part's rotation is R = Ry · Rx · Rz.
- */
 internal class SantaTeam {
   private val pos: FloatArray
   private val nrm: FloatArray
@@ -60,14 +46,8 @@ internal class SantaTeam {
   private val order = LongArray(nt)
   private val batch = ShortArray(nt * 3)
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  /** Each group's 3×4 world matrix (row-major), parents first. */
   private val world = Array(GROUPS.size) { FloatArray(12) }
 
-  /**
-   * Flies the team at time t and draws it: in from the left, slows over the
-   * middle while Santa turns to the camera and waves, then off to the
-   * right. `w`, `h` are half the view at depth `z`, `s` the scale.
-   */
   fun draw(canvas: Canvas, t: Float, w: Float, h: Float, s: Float, z: Float, camZ: Float, focal: Float) {
     if (t <= IN_AT || t >= GONE_AT) return
     val centre = -((BACK + FRONT) / 2f) * s
@@ -83,16 +63,13 @@ internal class SantaTeam {
       else -> centre + drift + (endX - centre - drift) * inCubic(pOut)
     }
     val y = h * 0.42f + (1f - outCubic(pIn)) * h * 0.18f + inCubic(pOut) * h * 0.3f + sin(t * 2.6f) * 0.12f * s
-    // Nose down coming in, up going out.
     val pitch = -0.14f * (1f - outCubic(pIn)) + 0.22f * inCubic(pOut)
-    // Turned three-quarters to the camera, more while he waves.
     val facing = smooth(pHold * 4f) * (1f - smooth(pOut * 3f))
     val yaw = -0.3f - 0.25f * facing
     val santaYaw = 1.2f - 0.65f * facing
     val wave = c01((t - STOP_AT + 0.1f) / 0.4f) * (1f - c01((t - GO_AT) / 0.4f))
     val arm = -2.75f + (2.2f + sin(t * 9f) * 0.35f) * smooth(wave)
 
-    // Group matrices: the sleigh is the team; the rest hang off it.
     setRot(world[0], 0f, yaw, pitch, s)
     world[0][3] = x; world[0][7] = y; world[0][11] = z
     for (g in 1 until GROUPS.size) {
@@ -103,7 +80,6 @@ internal class SantaTeam {
         1 -> setRot(local, 0f, santaYaw, 0f, 1f)
         2 -> setRot(local, 0f, 0f, arm, 1f)
         else -> {
-          // The reindeer gallop through the air, out of step.
           val i = g - 3
           val ph = t * 7f + i * 1.6f
           ly += sin(ph) * 0.05f
@@ -123,7 +99,6 @@ internal class SantaTeam {
       val ay = m[4] * px + m[5] * py + m[6] * pz + m[7]
       val az = m[8] * px + m[9] * py + m[10] * pz + m[11]
       val qx = nrm[v * 3]; val qy = nrm[v * 3 + 1]; val qz = nrm[v * 3 + 2]
-      // The matrices hold one uniform scale, so normals just need it out.
       var nx = m[0] * qx + m[1] * qy + m[2] * qz
       var ny = m[4] * qx + m[5] * qy + m[6] * qz
       var nz = m[8] * qx + m[9] * qy + m[10] * qz
@@ -141,7 +116,6 @@ internal class SantaTeam {
     var n = 0
     for (f in 0 until nt) {
       val i0 = tri[f * 3].toInt(); val i1 = tri[f * 3 + 1].toInt(); val i2 = tri[f * 3 + 2].toInt()
-      // Cull triangles turned away from the camera.
       val nx = wnx[i0] + wnx[i1] + wnx[i2]
       val ny = wny[i0] + wny[i1] + wny[i2]
       val nz = wnz[i0] + wnz[i1] + wnz[i2]
@@ -166,8 +140,6 @@ internal class SantaTeam {
     }
   }
 
-  /** Lambert from a warm key and a cool rim light, a little sky from
-   * above, and a white highlight on the shiny parts. */
   private fun shade(c: Int, sp: Float, nx: Float, ny: Float, nz: Float): Int {
     val key = max(0f, nx * L1[0] + ny * L1[1] + nz * L1[2])
     val rim = max(0f, nx * L2[0] + ny * L2[1] + nz * L2[2])
@@ -188,7 +160,6 @@ internal class SantaTeam {
     val rx: Double, val ry: Double, val rz: Double,
   )
 
-  /** Builds every solid, already sized, turned and placed in its group. */
   private class MeshOut {
     val pos = ArrayList<Float>()
     val nrm = ArrayList<Float>()
@@ -218,14 +189,12 @@ internal class SantaTeam {
       }
     }
 
-    /** A vertex of the unit solid: scaled, turned, placed. */
     private fun v(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
       val part = p ?: return 0
       val sx = x * ssx; val sy = y * ssy; val sz = z * ssz
       pos += r[0] * sx + r[1] * sy + r[2] * sz + part.x.toFloat()
       pos += r[4] * sx + r[5] * sy + r[6] * sz + part.y.toFloat()
       pos += r[8] * sx + r[9] * sy + r[10] * sz + part.z.toFloat()
-      // Normals of a stretched solid: divide by the stretch, then turn.
       val ax = nx / ssx; val ay = ny / ssy; val az = nz / ssz
       var mx = r[0] * ax + r[1] * ay + r[2] * az
       var my = r[4] * ax + r[5] * ay + r[6] * az
@@ -303,7 +272,6 @@ internal class SantaTeam {
       for (j in 0 until segs) { tri += c; tri += ring[j]; tri += ring[j + 1] }
     }
 
-    /** A ring of radius `big` round the y axis, tube radius 1. */
     private fun torus(big: Float, segU: Int, segV: Int) {
       val start = col.size
       for (i in 0..segU) {
@@ -345,24 +313,20 @@ internal class SantaTeam {
   }
 
   companion object {
-    // The flight, in seconds (same on every platform).
     const val IN_AT = 1.5f
     const val STOP_AT = 3.3f
     const val GO_AT = 5.3f
     const val GONE_AT = 7.3f
-    // The team's extent, from the sleigh's back to the lead reindeer's nose.
     const val BACK = -1.15f
     const val FRONT = 6.0f
     const val LOW = -0.68f
     const val HIGH = 2.45f
 
-    /** Each group's parent and place: sleigh, Santa, his arm, two reindeer. */
     private val GROUPS = arrayOf(
       floatArrayOf(-1f, 0f, 0f, 0f), floatArrayOf(0f, 0.15f, 0f, 0f), floatArrayOf(1f, 0.46f, 1.12f, 0f),
       floatArrayOf(0f, 2.7f, 0.3f, 0f), floatArrayOf(0f, 4.7f, 0.5f, 0f),
     )
 
-    /** How big the team is drawn, given half the view (w, h) at its depth. */
     fun scale(w: Float, h: Float) = min(2f * w * 0.72f / (FRONT - BACK), 2f * h * 0.24f / (HIGH - LOW))
 
     private fun c01(x: Float) = min(1f, max(0f, x))
@@ -378,12 +342,10 @@ internal class SantaTeam {
     private val L2 = norm(-8f, 4f, -6f)
     private val HL = norm(L1[0], L1[1], L1[2] + 1f)
 
-    /** m = (Ry · Rx · Rz) · scale s, no translation. */
     private fun setRot(m: FloatArray, rx: Float, ry: Float, rz: Float, s: Float) {
       val cx = cos(rx); val sx = sin(rx)
       val cy = cos(ry); val sy = sin(ry)
       val cz = cos(rz); val sz = sin(rz)
-      // Rx·Rz
       val a00 = cz; val a01 = -sz; val a02 = 0f
       val a10 = cx * sz; val a11 = cx * cz; val a12 = -sx
       val a20 = sx * sz; val a21 = sx * cz; val a22 = cx
@@ -392,7 +354,6 @@ internal class SantaTeam {
       m[8] = (-sy * a00 + cy * a20) * s; m[9] = (-sy * a01 + cy * a21) * s; m[10] = (-sy * a02 + cy * a22) * s; m[11] = 0f
     }
 
-    /** out = a ∘ b (3×4 affine). */
     private fun mul(a: FloatArray, b: FloatArray, out: FloatArray) {
       for (i in 0..2) {
         for (j in 0..3) {
@@ -403,7 +364,6 @@ internal class SantaTeam {
       }
     }
 
-    // Solids and finishes used by the table.
     private const val ELL = 0
     private const val CYL = 1
     private const val CONE = 2
@@ -425,7 +385,6 @@ internal class SantaTeam {
       ) {
         parts += PartRow(g, kind, fin, color, sx, sy, sz, x, y, z, rx, ry, rz)
       }
-      /** A rod of radius r from a to b. */
       fun ROD(
         g: Int, fin: Int, color: Int, r: Double,
         ax: Double, ay: Double, az: Double,
@@ -436,7 +395,6 @@ internal class SantaTeam {
         P(g, CYL, fin, color, r, l, r, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 0.0, atan2(dz, -dx), acos(dy / l))
       }
       // ROWS:SANTA
-      // The sleigh.
       P(0, BOX, GLOSS, S_SLEIGH, 2.1, 0.75, 1.15, 0.0, 0.12, 0.0, 0.0, 0.0, 0.0)
       P(0, BOX, GLOSS, S_SLEIGH, 0.28, 1.0, 1.15, -0.98, 0.6, 0.0, 0.0, 0.0, 0.12)
       P(0, BOX, GLOSS, S_SLEIGH, 0.14, 0.95, 1.15, 1.1, 0.28, 0.0, 0.0, 0.0, -0.3)
@@ -455,17 +413,14 @@ internal class SantaTeam {
       ROD(0, METAL, S_GOLD, 0.04, 0.6, -0.62, 0.45, 0.6, -0.24, 0.45)
       ROD(0, METAL, S_GOLD, 0.04, -0.6, -0.62, -0.45, -0.6, -0.24, -0.45)
       ROD(0, METAL, S_GOLD, 0.04, 0.6, -0.62, -0.45, 0.6, -0.24, -0.45)
-      // The sack of presents behind Santa.
       P(0, ELL, CLOTH, S_SACK, 0.45, 0.5, 0.45, -0.85, 1.05, 0.0, 0.0, 0.0, 0.2)
       P(0, ELL, CLOTH, S_SACK, 0.16, 0.14, 0.16, -0.95, 1.55, 0.0, 0.0, 0.0, 0.2)
       P(0, BOX, GLOSS, S_GREEN, 0.36, 0.36, 0.36, -0.62, 1.42, 0.22, 0.2, 0.5, 0.1)
       P(0, BOX, GLOSS, S_BLUE, 0.3, 0.3, 0.3, -0.75, 1.48, -0.25, -0.2, 0.3, -0.15)
-      // Reins to the reindeer.
       ROD(0, CLOTH, S_REIN, 0.025, 1.15, 0.45, 0.3, 3.25, 0.6, 0.2)
       ROD(0, CLOTH, S_REIN, 0.025, 1.15, 0.45, -0.3, 3.25, 0.6, -0.2)
       ROD(0, CLOTH, S_REIN, 0.025, 3.4, 0.35, 0.3, 5.25, 0.8, 0.2)
       ROD(0, CLOTH, S_REIN, 0.025, 3.4, 0.35, -0.3, 5.25, 0.8, -0.2)
-      // Santa.
       P(1, ELL, CLOTH, S_RED, 0.62, 0.72, 0.55, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0)
       P(1, CYL, GLOSS, S_BLACK, 0.61, 0.13, 0.545, 0.0, 0.55, 0.0, 0.0, 0.0, 0.0)
       P(1, BOX, METAL, S_GOLD, 0.22, 0.17, 0.05, 0.0, 0.55, 0.55, 0.0, 0.0, 0.0)
@@ -491,7 +446,6 @@ internal class SantaTeam {
       P(1, TOR, FUR, S_FUR, 0.29, 0.085, 0.29, 0.0, 1.84, -0.02, -0.18, 0.0, 0.0)
       P(1, CONE, CLOTH, S_RED, 0.28, 0.62, 0.28, 0.0, 1.86, -0.04, -0.75, 0.6, 0.0)
       P(1, ELL, FUR, S_FUR, 0.1, 0.1, 0.1, -0.25, 2.29, -0.39, 0.0, 0.0, 0.0)
-      // His waving arm, from the shoulder, pointing up.
       P(2, ELL, CLOTH, S_RED, 0.16, 0.36, 0.16, 0.0, 0.3, 0.0, 0.0, 0.0, 0.0)
       P(2, TOR, FUR, S_FUR, 0.15, 0.065, 0.15, 0.0, 0.64, 0.0, 0.0, 0.0, 0.0)
       P(2, ELL, CLOTH, S_GLOVE, 0.13, 0.16, 0.11, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0)

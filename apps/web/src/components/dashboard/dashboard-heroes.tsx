@@ -16,7 +16,6 @@ function HeroDecor() {
   );
 }
 
-/** The default top card: what this month has cost so far. */
 export function SpendingHero({
   expense,
   previous,
@@ -94,7 +93,6 @@ export function SpendingHero({
   );
 }
 
-/** The other top card (Settings → Dashboard): money across payment methods. */
 export function BalanceHero({
   balance,
   accountCount,
@@ -153,8 +151,6 @@ export function BalanceHero({
   );
 }
 
-/** Full amount from `sm` up; the compact ₹1.2L form on narrow phones so the
- * three hero columns never overflow. */
 function HeroAmount({ value }: { value: number }) {
   return (
     <>

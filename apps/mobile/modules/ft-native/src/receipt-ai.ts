@@ -7,12 +7,9 @@ export type AiStatus =
   | "modelNotReady"
   | "unsupported";
 
-/** ios/Receipts (Foundation Models). iPhone only: Android reads receipts on
- * the API. */
 export type FtReceiptAIModule = {
   aiStatus(): AiStatus;
   aiPrewarm(): void;
-  /** JSON in ({ text, categories, today }), JSON out, null without the model. */
   aiReadReceipt(input: string): Promise<string | null>;
 };
 

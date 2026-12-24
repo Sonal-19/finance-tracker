@@ -2,17 +2,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ColorPicker, IconPicker } from "@/components/look-pickers";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import {
-  Card,
-  ColorPicker,
-  EntityIcon,
-  Field,
-  IconPicker,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, EntityIcon, Field, SectionLabel, ui } from "@/components/ui";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { ACCOUNT_TYPES, type AccountType } from "@/lib/icons";
@@ -23,7 +16,6 @@ import { useAccounts } from "@/lib/queries";
 import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
-/** Add or edit a payment method. */
 export default function EditAccount() {
   const c = useColors();
   const ripple = useRipple();
@@ -56,7 +48,6 @@ export default function EditAccount() {
   const pickType = (t: (typeof ACCOUNT_TYPES)[number]) => {
     haptic("select");
     setType(t.value);
-    // Follow the type's look until the user picks their own.
     if (!id) {
       setIcon(t.icon);
       setColor(t.color);

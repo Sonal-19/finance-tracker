@@ -8,8 +8,6 @@ import {
   useStartSocial,
 } from "@/hooks/use-social";
 
-/** The providers' own marks. Google's keeps its four brand colours on every
- * theme (its branding rules); Apple's takes the text colour. */
 export function ProviderLogo({
   provider,
   className = "size-4.5",
@@ -48,7 +46,6 @@ export function ProviderLogo({
 
 const onApple = () => /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
 
-/** Which providers this site offers, the likelier one first. */
 export function useSocialProviders(): SocialProvider[] {
   const { data } = usePublicConfig();
   const on: SocialProvider[] = [];
@@ -57,8 +54,6 @@ export function useSocialProviders(): SocialProvider[] {
   return on;
 }
 
-/** "Continue with Apple / Google" above the log-in and sign-up forms: both
- * sign in, or make the account when there is none. */
 export function SocialButtons() {
   const providers = useSocialProviders();
   const start = useStartSocial();

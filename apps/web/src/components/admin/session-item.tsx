@@ -47,7 +47,6 @@ type SessionLike = Pick<
   | "current"
 >;
 
-/** One signed-in device, with a "Sign out" button when it's still live. */
 export function SessionItem({
   session: s,
   ended,
@@ -55,11 +54,8 @@ export function SessionItem({
   canRevoke = true,
 }: {
   session: SessionLike;
-  /** Past session: no button, dimmed. */
   ended?: boolean;
-  /** Shown under the device on the cross-user list. */
   owner?: React.ReactNode;
-  /** False hides "Sign out" (no permission, or someone they can't manage). */
   canRevoke?: boolean;
 }) {
   const revoke = useRevokeSession();
@@ -81,7 +77,6 @@ export function SessionItem({
           )}
         </p>
         {owner}
-        {/* Wraps rather than truncates: narrow phones leave this little room. */}
         <p className="text-xs break-words text-muted-foreground">
           {[
             s.ip,

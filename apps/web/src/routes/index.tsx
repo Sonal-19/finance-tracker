@@ -61,9 +61,6 @@ function Landing() {
       <FeaturesSection ref={featuresRef} />
       <CalculatorSection onStartFree={() => scrollToAuth("register")} />
       <ComparisonSection />
-      {/* -------------------------------------------------------------------- */}
-      {/*            5. FOCUSED SIGN-UP & LOGIN GATEWAY                        */}
-      {/* -------------------------------------------------------------------- */}
       <section
         ref={authRef}
         id="auth-section"

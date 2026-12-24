@@ -13,8 +13,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeButton } from "@/components/native/button";
 import { Segmented } from "@/components/native/segmented";
-import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
-import { SheetHeader } from "@/components/ui";
+import { type CardRef } from "@/components/share-card";
+import { CARD_H, CARD_W } from "@/components/share-card-panels.styles";
+import { SheetHeader } from "@/components/sheet-header";
 import { haptic } from "@/lib/haptics";
 import { IOS } from "@/lib/platform";
 import { useMe } from "@/lib/queries";
@@ -31,19 +32,11 @@ import { QrCard } from "./qr-card";
 import { sendShare } from "./send";
 import { QR_STYLE_OPTIONS, TEMPLATE_OPTIONS } from "./share-options";
 
-/**
- * `/share-card?link=<url>&upi=<id>&message=<text>`: a book or person link
- * sent with a picture: a QR of the link to open the page and, with a UPI
- * ID, the UPI QR to pay. The look starts from Settings → Sharing.
- */
 export function LinkShare(props: {
   url: string;
-  /** The link's or the profile's; null leaves the pay QR off. */
   upiId: string | null;
-  /** The link's "Name on UPI"; else the profile name. */
   payeeName: string | null;
   message: string | null;
-  /** What they still owe (paise), shown big on the picture. */
   due: number | null;
 }) {
   const c = useColors();

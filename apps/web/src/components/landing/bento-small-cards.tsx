@@ -42,7 +42,6 @@ export function TripSplitCard({
           </span>
         </div>
 
-        {/* Settlement Interactive Box */}
         <div className="mt-4 rounded-2xl border border-border/80 bg-muted/30 p-3.5">
           <div className="flex items-center justify-between text-xs font-extrabold text-foreground">
             <span>Beach Villa Airbnb</span>
@@ -116,7 +115,6 @@ export function AutopilotCard({
           <span className="rounded-md bg-muted/80 px-2 py-0.5">Salary</span>
         </div>
 
-        {/* Live Rule with iOS-Style Toggle Switch */}
         <div className="mt-4 rounded-2xl border border-border/80 bg-muted/30 p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -184,7 +182,6 @@ export function DeltaCard({
           Multi-Period Delta Intelligence
         </h3>
 
-        {/* Segmented Native Period Control */}
         <div className="mt-3 flex rounded-xl border border-border/80 bg-muted/60 p-1">
           {(["Day", "Week", "Month", "Year"] as Period[]).map((period) => (
             <button
@@ -202,7 +199,6 @@ export function DeltaCard({
           ))}
         </div>
 
-        {/* Micro Velocity Visual Bar */}
         <div className="mt-4 rounded-2xl border border-border/80 bg-muted/30 p-3.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground font-medium">
@@ -213,7 +209,6 @@ export function DeltaCard({
             </span>
           </div>
 
-          {/* Spark bars */}
           <div className="mt-3 flex items-end gap-1.5 h-7">
             {current.bars.map((bar, i) => (
               <div

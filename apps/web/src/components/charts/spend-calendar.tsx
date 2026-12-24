@@ -15,7 +15,6 @@ import { useCalendar } from "@/hooks/use-reports";
 import { formatAmount, formatAmountShort, todayStr, ymd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Month grid; each day's cell is tinted by how much was spent (single-hue sequential). */
 export function SpendCalendar({
   onDayClick,
   accountId,

@@ -32,7 +32,6 @@ const targets = [
   },
 ];
 
-/** The calls and comment lines between two markers, one per line. */
 function rows(name: string): string[] {
   const start = source.indexOf(`// ROWS:${name}`);
   const end = source.indexOf("// END ROWS", start);
@@ -54,7 +53,6 @@ function rows(name: string): string[] {
 
 const colours = [...source.matchAll(/const (S_[A-Z]+) = (0x[0-9a-f]+);/g)];
 
-/** Replaces what is between two marker lines, keeping their indent. */
 function fill(text: string, open: string, close: string, lines: string[]) {
   const a = text.indexOf(open);
   const b = text.indexOf(close, a);

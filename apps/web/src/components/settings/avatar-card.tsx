@@ -19,10 +19,8 @@ import { useUserConfig } from "@/hooks/use-user-config";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
-/** Longest side sent; the server keeps 512. */
 const SIDE = 1024;
 
-/** The middle square of a picked photo, as a JPEG. */
 async function squarePhoto(file: File) {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
@@ -46,7 +44,6 @@ async function squarePhoto(file: File) {
   return new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.9));
 }
 
-/** The theme's accent when it's a plain hex, else the first swatch. */
 function themeColour() {
   const v = getComputedStyle(document.documentElement)
     .getPropertyValue("--primary")
@@ -54,15 +51,8 @@ function themeColour() {
   return isAvatarBg(v) ? v : COLORS[0]!;
 }
 
-/**
- * The avatar beside the user's name (here, and what the people they split
- * and chat with see): a photo (its middle square), an emoji on a colour, or
- * their initials. Choices only change the preview until Save.
- */
 export function AvatarCard() {
   const a = useUserConfig().data?.AVATAR;
-  // A fresh draft whenever the saved avatar changes (after a save, or on
-  // another device).
   return <AvatarEditor key={JSON.stringify(a ?? null)} />;
 }
 

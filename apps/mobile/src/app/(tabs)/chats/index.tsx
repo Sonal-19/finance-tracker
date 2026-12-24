@@ -28,7 +28,6 @@ import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 type Filter = "all" | "people" | "groups" | "unread";
 
-/** A capsule filter chip; the picked one is filled with the accent tint. */
 function Chip(props: {
   label: string;
   count?: number;
@@ -64,14 +63,12 @@ function Chip(props: {
   );
 }
 
-/** Lower-case, accents off: "Café" finds "cafe". */
 const fold = (v: string) =>
   v
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-/** Every word typed must appear in the name, @username or last message. */
 function matches(room: ChatRoomItem, words: string[]) {
   if (!words.length) return true;
   const hay = fold(
@@ -85,7 +82,6 @@ function matches(room: ChatRoomItem, words: string[]) {
   return words.every((w) => hay.includes(w));
 }
 
-/** Chats with people you split with (tagged on SpentOwl) and your groups. */
 function ChatsScreenSigned() {
   const c = useColors();
   const tb_newChat = useToolbarIcon("plus.bubble");
@@ -97,9 +93,7 @@ function ChatsScreenSigned() {
   const unread = rooms.filter((r) => r.unread > 0).length;
   const hasGroups = rooms.some((r) => r.kind === "group");
   const hasPeople = rooms.some((r) => r.kind !== "group");
-  // "Unread" shows only while something is unread (or it's picked).
   const showUnread = unread > 0 || filter === "unread";
-  // Filter chips like Messages / WhatsApp: only the ones that can match.
   const chips: { value: Filter; label: string; count?: number }[] = [
     { value: "all", label: "All" },
     ...(showUnread
@@ -189,7 +183,6 @@ function ChatsScreenSigned() {
           }}
         />
       </Stack.Toolbar>
-      {/* iPhone: the system search bar under the large title. */}
       {IOS ? (
         <Stack.SearchBar
           placement="stacked"
@@ -203,12 +196,11 @@ function ChatsScreenSigned() {
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        // Android draws them all as one native list.
         data={ANDROID ? (shown.length ? [shown] : []) : shown.map((r) => [r])}
         keyExtractor={(rooms) => (ANDROID ? "rooms" : rooms[0]!.key)}
         renderItem={({ item }) => <RoomRows rooms={item} />}
         ItemSeparatorComponent={() => (
-          <View style={[styles.sep, { backgroundColor: c.separator }]} />
+          <View style={[styles.sep, { backgroundColor: c.border }]} />
         )}
         ListHeaderComponent={header}
         keyboardDismissMode="on-drag"
@@ -254,7 +246,6 @@ const styles = StyleSheet.create({
     height: 36,
   },
   searchInput: { flex: 1, fontSize: 17, paddingVertical: 0 },
-  // Full-bleed: the chips scroll past the screen's edges.
   chipRow: { marginHorizontal: -16 },
   chips: { paddingHorizontal: 16, gap: 8 },
   chip: {
@@ -268,7 +259,6 @@ const styles = StyleSheet.create({
   sep: { height: StyleSheet.hairlineWidth, marginLeft: 76, marginRight: 16 },
 });
 
-/** Account-free mode can't share with anyone: explain and offer sign-up. */
 export default function ChatsScreen() {
   if (useIsGuest())
     return (

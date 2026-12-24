@@ -1,10 +1,3 @@
-// The animated owl ("Count it in"): the splash (`intro`) and every page loader
-// (`loop`). One SVG string and one stylesheet, so the boot splash that
-// `vite.config.ts` writes into index.html (before any JS runs) and
-// <OwlLoader> are the same drawing. Shapes and timings come from the shared
-// owl module, which also draws the app icons.
-//
-// Relative import: vite.config.ts loads this file, and its bundler has no `$/` alias.
 import {
   OWL_BEAK,
   OWL_CLASSIC,
@@ -21,7 +14,6 @@ import {
 } from "../../../api/src/lib/utils/owl-mark";
 
 export type OwlMode = "intro" | "loop";
-/** `brand`: the classic white owl (on teal). `theme`: drawn in the theme's accent, for pages. */
 export type OwlTone = "brand" | "theme";
 
 export function owlSvg({
@@ -31,7 +23,6 @@ export function owlSvg({
 }: {
   mode?: OwlMode;
   tone?: OwlTone;
-  /** Unique per drawing on the page (gradient id). */
   uid?: string;
 } = {}): string {
   const coin = `${uid}-coin`;
@@ -63,7 +54,6 @@ export function owlSvg({
 const ms = (n: number) => `${Math.round(n)}ms`;
 const pct = (n: number) => `${+(n * 100).toFixed(2)}%`;
 
-/** Loop: the tally marks count 1-2-3, hold, then clear together. */
 const loopTally = OWL_TALLY.map((_, i) => {
   const a = 0.06 + i * 0.12;
   return `@keyframes owl-loop-tally-${i}{0%,${pct(a)}{stroke-dashoffset:${OWL_TALLY_LEN};opacity:1}${pct(a + 0.1)},78%{stroke-dashoffset:0;opacity:1}92%,100%{stroke-dashoffset:0;opacity:0}}`;
@@ -128,12 +118,8 @@ ${loopTally}
 @keyframes owl-word{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 `;
 
-/** Markup of the boot splash. */
 export const OWL_SPLASH_HTML = `<div id="owl-splash" role="status" aria-label="Opening SpentOwl"><div class="owl-splash-in"><div class="owl-splash-mark">${owlSvg({ mode: "intro", tone: "brand", uid: "splash" })}</div><div class="owl-splash-word">Spent<span>Owl</span></div></div></div>`;
 
-/** Runs first thing in <body>: shows the splash on a cold start of the signed-in app
- * (not on the landing page, share links or with reduced motion), then fades it out
- * once the intro has played. The app renders underneath meanwhile, so it costs no time. */
 export const OWL_SPLASH_SCRIPT = `(() => {
   try {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;

@@ -19,14 +19,12 @@ const pill = (on: boolean) =>
     on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
   );
 
-/** A participant's display name ("You" for the user). */
 export function useNameOf() {
   const { data: people = [] } = usePeople();
   return (k: SplitKey) =>
     k === "me" ? "You" : (people.find((p) => p.id === Number(k))?.name ?? "?");
 }
 
-/** Group chips; picking one selects its members and resets the payer. */
 export const SplitGroupPicker = withForm({
   ...splitFormOptions,
   render: function Render({ form }) {
@@ -37,8 +35,7 @@ export const SplitGroupPicker = withForm({
         {(f) => {
           const pick = (id: number | null) => {
             const g = groups.find((x) => x.id === id);
-            // The others first, so the draft written on the group change
-            // already holds them.
+            // The others first, so the draft written on the group change already holds them.
             if (g)
               form.setFieldValue(
                 "selected",
@@ -85,9 +82,6 @@ export const SplitGroupPicker = withForm({
   },
 });
 
-/** Who shares the bill (group members first), plus "New person". Opened from
- * someone's page (`pinnedId`), you and they come first in a section of their
- * own, everyone else below. */
 export const SplitParticipants = withForm({
   ...splitFormOptions,
   props: { pinnedId: undefined as number | undefined },
@@ -98,7 +92,6 @@ export const SplitParticipants = withForm({
     const groupId = useSelector(form.store, (s) => s.values.groupId);
     const [addPerson, setAddPerson] = useState<EditablePerson | null>(null);
 
-    // Group members first, then everyone else.
     const memberIds = new Set(
       groups.find((g) => g.id === groupId)?.members.map((m) => m.id) ?? [],
     );
@@ -213,7 +206,6 @@ export const SplitParticipants = withForm({
   },
 });
 
-/** Who paid, from those splitting it (hidden while it's only you). */
 export const SplitPaidBy = withForm({
   ...splitFormOptions,
   render: function Render({ form }) {

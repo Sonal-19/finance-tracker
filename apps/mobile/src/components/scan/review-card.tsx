@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import type { ComponentRef, RefObject } from "react";
 import {
   Pressable,
@@ -29,13 +29,12 @@ import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
-import { Landing } from "./fx";
+import { Landing } from "./flight";
 
 export type FieldTargets = RefObject<
   Record<FieldKey, ComponentRef<typeof View> | null>
 >;
 
-/** The form the values fly into: amount, note, category, method, date. */
 export function ReviewCard(props: {
   targets: FieldTargets;
   tint: string;
@@ -90,8 +89,6 @@ export function ReviewCard(props: {
         </View>
       </View>
 
-      {/* Laid out from the start (hidden until the total lands) so the
-          fields below don't move after their flights are aimed. */}
       {scan.fields.candidates.length > 1 ? (
         <Landing on={!!s.landed.amount} reduce={reduce}>
           <ScrollView
@@ -221,7 +218,6 @@ export function ReviewCard(props: {
           disabled={s.phase === "saved"}
           onPress={() => {
             if (canSave) return props.onSave();
-            // Something's missing: the details form shows what.
             haptic("warning");
             props.onEdit();
           }}
@@ -232,7 +228,6 @@ export function ReviewCard(props: {
   );
 }
 
-/** Why a field was guessed ("Same as your last bill from …"). */
 function Reason(props: {
   icon: "creditcard" | "sparkles" | "lightbulb";
   text: string;

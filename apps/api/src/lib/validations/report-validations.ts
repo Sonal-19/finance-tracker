@@ -4,7 +4,6 @@ import { t } from "elysia";
 
 import { tDate, tMonth } from "./_common";
 
-/** Narrows a report to one account, event and/or book (default: books that count in totals). */
 const scope = {
   accountId: t.Optional(t.Numeric({ minimum: 1 })),
   eventId: t.Optional(t.Numeric({ minimum: 1 })),
@@ -14,7 +13,6 @@ const scope = {
 export const ReportSummaryQuerySchema = t.Object({
   period: t.Optional(tEnum(periods)),
   date: t.Optional(tDate),
-  /** `custom` only. */
   from: t.Optional(tDate),
   to: t.Optional(tDate),
   ...scope,

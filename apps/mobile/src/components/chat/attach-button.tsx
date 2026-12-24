@@ -19,11 +19,6 @@ import { useColors } from "@/lib/theme";
 
 const glass = isLiquidGlassAvailable();
 
-/**
- * The chat's "+" beside the message box, as in Messages: a glass circle
- * that is a SwiftUI `Menu`, so on iOS 26 the menu grows out of the button
- * and shrinks back into it. Android: `attach-button.android.tsx`.
- */
 export function ChatAttachButton(p: { onPick: (s: AttachSource) => void }) {
   const c = useColors();
   const sources = attachSources();

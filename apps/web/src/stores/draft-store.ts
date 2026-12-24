@@ -4,31 +4,20 @@ import { persist } from "zustand/middleware";
 
 import { idbStorage } from "@/lib/offline/idb";
 
-/**
- * Half-filled forms, kept until they're saved or cleared. Closing a sheet by
- * tapping outside it (or a reload, or the app being killed) loses nothing:
- * reopening it carries on where you left off. Stored in IndexedDB, so picked
- * files are kept too.
- */
 export type Draft<T = unknown> = {
   value: T;
-  /** Files picked but not uploaded yet. */
   files: File[];
-  /** For an edit: the row's `updatedAt` the draft started from. A draft for
-   * an older version of the row is dropped instead of restored. */
   base?: string;
   at: number;
 };
 
 interface DraftState {
   drafts: Record<string, Draft>;
-  /** Whose drafts these are; another login drops them (`claimDevice`). */
   ownerId: number | null;
   put: (key: string, draft: Partial<Draft> & { value: unknown }) => void;
   clear: (key: string) => void;
 }
 
-/** Drafts older than this are dropped (a week). */
 const MAX_AGE = 7 * 24 * 60 * 60_000;
 
 export const useDraftStore = create<DraftState>()(
@@ -69,10 +58,6 @@ export const useDraftStore = create<DraftState>()(
 export const getDraft = <T>(key: string) =>
   useDraftStore.getState().drafts[key] as Draft<T> | undefined;
 
-/**
- * A form's state, living in the draft store under `key` (like `useState`,
- * but it outlives the component). `fallback` is shown until a draft exists.
- */
 export function useDraft<T>(key: string, fallback: T) {
   const draft = useDraftStore((s) => s.drafts[key]) as Draft<T> | undefined;
   const put = useDraftStore((s) => s.put);
@@ -84,7 +69,6 @@ export function useDraft<T>(key: string, fallback: T) {
         value: typeof next === "function" ? (next as (p: T) => T)(prev) : next,
       });
     },
-    // `fallback` is only a placeholder; the stored draft is the truth.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, put],
   );

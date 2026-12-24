@@ -7,29 +7,17 @@ import { useThemeStore } from "./theme";
 const TOKEN_KEY = "session-token";
 const GUEST_KEY = "guest-mode";
 
-/**
- * The session token lives in the Keychain, readable after the first unlock
- * so background work (widgets, intents, notification actions) can use it.
- * Later the App Group keychain access group lets extensions share it.
- *
- * Without a token the app can still be used fully on the device ("guest",
- * see `lib/local.ts`); only the features that need other people or the
- * server (split & share, chat, sync, receipt scanning) ask for an account.
- */
 const keychain: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
 
 type SessionState = {
-  /** null = signed out; undefined = not read from the Keychain yet. */
   token: string | null | undefined;
-  /** Using the app without an account, on this device only. */
   guest: boolean;
   hydrate: () => Promise<void>;
   signIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
   startGuest: () => void;
-  /** Back to the welcome screen (the on-device data stays). */
   leaveGuest: () => void;
 };
 
@@ -50,7 +38,6 @@ export const useSession = create<SessionState>((set) => ({
   },
   signOut: async () => {
     await SecureStore.deleteItemAsync(TOKEN_KEY, keychain).catch(() => {});
-    // Their colours are theirs: the next person starts on the defaults.
     useThemeStore.getState().reset();
     set({ token: null });
   },
@@ -64,10 +51,8 @@ export const useSession = create<SessionState>((set) => ({
   },
 }));
 
-/** For code outside React (the API client). */
 export const currentToken = () => useSession.getState().token ?? null;
 
-/** No account: answer from the device (`lib/local.ts`), never the API. */
 export const isGuest = () => {
   const s = useSession.getState();
   return !s.token && s.guest;

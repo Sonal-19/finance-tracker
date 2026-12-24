@@ -13,11 +13,6 @@ import {
 } from "@/hooks/use-shares";
 import { formatAmount, shortDate } from "@/lib/format";
 
-/**
- * "I've paid" reports sent from this book's share links. They are only what
- * the payer says: confirming one records the money as received, dismissing
- * records nothing.
- */
 export function PaymentClaims({ bookId }: { bookId: number }) {
   const { data: claims = [] } = usePaymentClaims(bookId);
   const decide = useDecideClaim();

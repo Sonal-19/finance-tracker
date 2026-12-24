@@ -4,11 +4,6 @@ import { View } from "react-native";
 
 import { IN_SCROLL } from "@/components/native/in-scroll";
 
-/**
- * A native linear progress bar: SwiftUI `ProgressView` on iOS, Material 3
- * `LinearProgressIndicator` on Android (`progress.android.tsx`). `value`
- * 0…1, drawn in `color`.
- */
 export type NativeProgressProps = { value: number; color: string };
 
 export function NativeProgress(props: NativeProgressProps) {

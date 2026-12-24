@@ -13,7 +13,6 @@ export type RowAction = {
   icon: LucideIcon;
   onSelect: () => void;
   tone?: "default" | "primary" | "destructive";
-  /** Also shown when the row is swiped (keep it to two or three). */
   swipe?: boolean;
 };
 
@@ -36,7 +35,6 @@ function runAction(a: RowAction) {
   a.onSelect();
 }
 
-/** The long-press / right-click action sheet, rendered once in the root. */
 export function RowMenuHost() {
   const s = useRowMenu();
   return (
@@ -66,7 +64,6 @@ export function RowMenuHost() {
   );
 }
 
-/** The one row swiped open right now; opening another closes it. */
 let openRow: HTMLElement | null = null;
 
 function closeRow(el: HTMLElement | null) {
@@ -86,12 +83,6 @@ const SWIPE_TONE = {
   destructive: "bg-destructive text-white",
 } as const;
 
-/**
- * A list row with actions: swipe it left on a touch screen to show the
- * `swipe` ones, or long press / right-click / ContextMenu key for all of
- * them in a sheet. A tap still does whatever the row's own button does.
- * Swiping only reveals buttons, it never acts by itself.
- */
 export function ActionRow({
   title,
   description,
@@ -99,7 +90,6 @@ export function ActionRow({
   children,
   className,
 }: {
-  /** Names the row in the sheet and in the action buttons' labels. */
   title: string;
   description?: string;
   actions: RowAction[];
@@ -132,7 +122,6 @@ export function ActionRow({
       openRow = null;
       document.removeEventListener("pointerdown", onOutsidePointer, true);
     }
-    // A tick as the actions pass the point where they'll snap open.
     const half = (panelRef.current?.offsetWidth ?? 0) / 2;
     const past = half > 0 && el.scrollLeft > half;
     if (past !== pastHalf.current) {
@@ -150,11 +139,8 @@ export function ActionRow({
     >
       <div
         className="swipe-row-content select-none [-webkit-touch-callout:none]"
-        // A row with nothing to do (e.g. a payment the other side
-        // recorded) doesn't long press at all: no buzz, no empty sheet.
         {...(actions.length ? press : null)}
         onClickCapture={(e) => {
-          // A tap on a row that is swiped open just closes it.
           const row = rowRef.current;
           if (row && row.scrollLeft > 4) {
             e.preventDefault();

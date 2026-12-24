@@ -9,13 +9,6 @@ import { API_URL } from "./config";
 import { onChatSent, useOutbox } from "./outbox";
 import { currentToken, useSession } from "./session";
 
-/**
- * Chat, same API and query keys as the web (`lib/chat/`): rooms and
- * messages live in the (persisted) query cache, a WebSocket at
- * `/api/chat/ws` only says "something changed" and the app pulls. Messages
- * are sent through the outbox, so they show at once and go out when online.
- */
-
 export const roomsKey = ["chat", "rooms"] as const;
 export const unreadKey = ["chat", "unread"] as const;
 export const roomKey = (key: string) => ["chat", "room", key] as const;
@@ -29,7 +22,6 @@ export type ChatMessage = RoomData["messages"][number];
 const time = (m: { createdAt: unknown }) =>
   new Date(String(m.createdAt)).getTime();
 
-/** Merges messages by id, oldest first (a later copy wins). */
 function merge(a: ChatMessage[], b: ChatMessage[]) {
   const byId = new Map<number, ChatMessage>();
   for (const m of a) byId.set(m.id, m);
@@ -37,7 +29,6 @@ function merge(a: ChatMessage[], b: ChatMessage[]) {
   return [...byId.values()].sort((x, y) => time(x) - time(y) || x.id - y.id);
 }
 
-/** A refresh keeps older pages already scrolled back to. */
 async function fetchRoom(key: string): Promise<RoomData> {
   const fresh = await fetchRoomRaw(key);
   const prev = qc.getQueryData<RoomData>(roomKey(key));
@@ -58,7 +49,6 @@ async function fetchRoom(key: string): Promise<RoomData> {
 export const useChatRooms = () =>
   useQuery({ queryKey: roomsKey, queryFn: fetchRooms });
 
-/** The floating tab badge; also the "I'm here" check-in for presence. */
 export const useChatUnread = () => {
   const token = useSession((s) => s.token);
   return useQuery({
@@ -69,21 +59,17 @@ export const useChatUnread = () => {
   });
 };
 
-/** A pending (queued) message, shaped like the server's. */
 export type ShownMessage = ChatMessage & {
   _sync?: "pending" | "failed";
   _error?: string;
-  /** A queued photo or PDF, still on this phone. */
   _local?: { uri: string; type: string; name: string };
 };
 
-/** The room with this device's unsent messages at the bottom. */
 export function useChatRoom(key: string) {
   const live = useChatLive((s) => s.connected);
   const q = useQuery({
     queryKey: roomKey(key),
     queryFn: () => fetchRoom(key),
-    // Without a live socket, look for new messages now and then.
     refetchInterval: live ? false : 15_000,
   });
   const ops = useOutbox((s) => s.ops);
@@ -140,13 +126,11 @@ export function addMessages(key: string, msgs: ChatMessage[]) {
   patchRoom(key, (d) => ({ ...d, messages: merge(d.messages, msgs) }));
 }
 
-// A sent message lands in its room as soon as the server answers.
 onChatSent((key, msg) => {
   addMessages(key, [msg as ChatMessage]);
   void qc.invalidateQueries({ queryKey: roomsKey });
 });
 
-/** Bills and payments moved money: the Split & share numbers too. */
 export function refreshMoney(key?: string) {
   if (key) void qc.invalidateQueries({ queryKey: roomKey(key) });
   for (const k of ["people", "split-groups", "splits", "settlements"])
@@ -183,7 +167,6 @@ export async function fetchOlder(key: string) {
 const readSent = new Map<string, number>();
 let readTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Marks the room read up to `id`; the badges clear at once. */
 export function markRead(key: string, id: number) {
   if (id <= 0 || (readSent.get(key) ?? 0) >= id) return;
   const was =
@@ -205,7 +188,6 @@ export function markRead(key: string, id: number) {
   }, 600);
 }
 
-/** My person for the other user of a direct chat (made if missing). */
 export const ensurePerson = (key: string) =>
   call(api.chat.rooms({ key }).person.post()).then((r) => r.personId);
 
@@ -213,8 +195,6 @@ export const hideMessage = (id: number) =>
   call(api.chat.messages({ id }).hide.post());
 export const deleteMessage = (id: number) =>
   call(api.chat.messages({ id }).delete());
-
-/* ── live socket ─────────────────────────────────────────────────────── */
 
 type ServerEvent =
   | { t: "new"; key: string; id: number; from?: number | null }
@@ -226,7 +206,6 @@ type ServerEvent =
 
 type Live = {
   connected: boolean;
-  /** room key → userId → name, while they type. */
   typing: Record<string, Record<number, string>>;
 };
 export const useChatLive = create<Live>(() => ({
@@ -274,7 +253,6 @@ function onEvent(e: ServerEvent) {
       void fetchNewer(e.key).catch(() =>
         qc.invalidateQueries({ queryKey: roomKey(e.key) }),
       );
-    // A chat not opened here yet: it may be a bill or a payment to confirm.
     else refreshMoney();
   }
   if (e.t === "refresh") refreshMoney(e.key);
@@ -301,7 +279,6 @@ function lost(sock: WebSocket) {
 
 const wanted = () => !!currentToken() && AppState.currentState === "active";
 
-/** React Native's constructor (the DOM typings don't have the options). */
 type RNWebSocket = new (
   url: string,
   protocols: string[] | null,
@@ -311,7 +288,6 @@ type RNWebSocket = new (
 function connect() {
   if (ws || !wanted()) return;
   const url = `${API_URL.replace(/^http/, "ws")}/api/chat/ws`;
-  // React Native's WebSocket takes headers: the same Bearer token as HTTP.
   const sock = new (WebSocket as unknown as RNWebSocket)(url, null, {
     headers: { authorization: `Bearer ${currentToken()}` },
   });
@@ -325,7 +301,6 @@ function connect() {
       if (Date.now() - lastHeard > DEAD_AFTER) return lost(sock);
       sock.send(JSON.stringify({ t: "ping" }));
     }, PING_EVERY);
-    // Whatever happened while we weren't listening.
     void qc.invalidateQueries({ queryKey: ["chat"] });
   };
   sock.onmessage = (m) => {
@@ -352,7 +327,6 @@ function disconnect() {
   useChatLive.setState({ connected: false, typing: {} });
 }
 
-/** Keeps the socket open while signed in and the app is in front. */
 export function useChatSocket(signedIn: boolean) {
   useEffect(() => {
     if (!signedIn) {
@@ -374,8 +348,6 @@ export function useChatSocket(signedIn: boolean) {
 let myTyping: { key: string; at: number } | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Call on every keystroke: says "typing" (repeated every 2.5 s) and
- * "stopped" after 3 s idle or an empty box. */
 export function typingInput(key: string, text: string) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   if (!text) return stopTyping();

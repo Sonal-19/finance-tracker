@@ -5,26 +5,18 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { qk } from "@/lib/query-keys";
 
-/*
- * Continue with Apple / Google. The browser leaves for the provider's page
- * and comes back to /social with a one-time ticket; what it was for and the
- * key that makes the ticket usable wait in sessionStorage meanwhile.
- */
-
 export type SocialProvider = "apple" | "google";
 export const PROVIDER_NAMES: Record<SocialProvider, string> = {
   apple: "Apple",
   google: "Google",
 };
 
-/** Sign in or up, link in Settings, or confirm before deleting the account. */
 export type SocialIntent = "sign-in" | "link" | "delete";
 type Pending = { key: string; provider: SocialProvider; intent: SocialIntent };
 export type SocialTicket = { ticket: string; key: string };
 
 const STORE_KEY = "ft-social";
 
-/** What the browser left for, once (null when it wasn't us). */
 export function takePendingSocial(): Pending | null {
   try {
     const raw = sessionStorage.getItem(STORE_KEY);
@@ -38,16 +30,8 @@ export function takePendingSocial(): Pending | null {
 export const cancelledToast = (provider: SocialProvider) =>
   toast.info(`${PROVIDER_NAMES[provider]} sign-in was cancelled.`);
 
-/** Long enough for a finished sign-in to leave the page first. */
 const BACK_GRACE_MS = 2500;
 
-/**
- * Settles when the person is back on this page without having signed in.
- * Safari shows Apple's sheet over the page instead of leaving it, and says
- * nothing when it's cancelled: all we see is the window getting focus (or a
- * click) and the page still being here a moment later. Other browsers do leave,
- * and Back can restore this page from the back/forward cache, still waiting.
- */
 function backWithoutSignIn() {
   return new Promise<void>((resolve) => {
     const listeners = new AbortController();
@@ -61,7 +45,6 @@ function backWithoutSignIn() {
     const maybeBack = () => {
       timer ??= window.setTimeout(done, BACK_GRACE_MS);
     };
-    // Looked away again, or leaving after all.
     const away = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -77,8 +60,6 @@ function backWithoutSignIn() {
   });
 }
 
-/** Goes to the provider's page; the promise only settles if that fails or
- * the person comes back without signing in. */
 export const useStartSocial = () =>
   useMutation({
     mutationFn: async (to: {
@@ -90,8 +71,6 @@ export const useStartSocial = () =>
       );
       sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...to, key }));
       window.location.assign(url);
-      // Stay "pending" until the page is gone. The stored key stays too, in
-      // case the sign-in still finishes.
       await backWithoutSignIn();
       cancelledToast(to.provider);
     },
@@ -104,7 +83,6 @@ export const useSocialSignIn = () =>
       callMsg(api.auth.social["sign-in"].post(proof)),
   });
 
-/** Links to the signed-in user (they may have signed in a moment ago). */
 export function useLinkSocial() {
   const qc = useQueryClient();
   return useMutation({

@@ -10,7 +10,6 @@ import { useAuthStore } from "@/stores/auth-store";
 
 export const IS_DEV = import.meta.env.DEV;
 
-/** The dev OTP (`123456`, accepted outside production) with an auto-fill. */
 export function DevOtpHint({ onFill }: { onFill?: () => void }) {
   if (!IS_DEV) return null;
   return (
@@ -32,7 +31,6 @@ export function DevOtpHint({ onFill }: { onFill?: () => void }) {
   );
 }
 
-/** Seconds left before "Resend" is allowed again. */
 export function useCountdown() {
   const [left, setLeft] = useState(0);
   useEffect(() => {
@@ -43,7 +41,6 @@ export function useCountdown() {
   return [left, setLeft] as const;
 }
 
-/** "Resend code in Ns", or the button once the wait is over. */
 export function ResendCode({
   left,
   onResend,
@@ -71,7 +68,6 @@ export function ResendCode({
   );
 }
 
-/** Stores the signed-in user, toasts and goes to their home screen. */
 export function useOnAuthed() {
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
@@ -86,7 +82,6 @@ export function useOnAuthed() {
 
 const STRENGTH_BARS = ["bg-expense", "bg-warning", "bg-primary", "bg-income"];
 
-/** 0–4: length 8+, a capital, a digit, a symbol. */
 function strength(password: string) {
   return [
     password.length >= 8,

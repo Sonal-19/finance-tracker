@@ -24,7 +24,6 @@ enum Api {
     return req
   }
 
-  /** Sends `req` and returns the envelope's `data` object. */
   static func send(_ req: URLRequest) async throws -> JSON {
     let (data, response) = try await URLSession.shared.data(for: req)
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -44,7 +43,6 @@ enum Api {
     return try await send(req)
   }
 
-  /** multipart/form-data with plain fields and one file. */
   static func upload(
     _ path: String, fields: [String: String] = [:], file: Data, name: String, type: String
   ) async throws -> JSON {
@@ -64,14 +62,6 @@ enum Api {
     return try await send(req)
   }
 
-  /**
-   Creates a transaction (`body` as the API takes it), local first: it's
-   written to the App Group inbox (`IntentInbox`) before it's sent, so the
-   app shows it the moment it's opened (it queues the inbox in its outbox
-   under the same `clientId`, which the API dedupes) and sends it itself
-   when this couldn't. The widgets get it at once too. Returns the saved id,
-   or nil when offline and `offline` allows keeping it for the app.
-   */
   static func addTransaction(
     _ body: JSON, category: SnapshotCategory, offline: Bool = false
   ) async throws -> Int? {
@@ -94,12 +84,10 @@ enum Api {
       throw error
     }
     let id = saved["id"] as? Int ?? 0
-    // The stored amount is INR (a USD bill is converted by the server).
     showOnWidgets(body, paise: saved["amount"] as? Int ?? (body["amount"] as? Int ?? 0), id: id, category: category)
     return id
   }
 
-  /** Adds a new entry to the widget snapshot until the app refreshes it. */
   private static func showOnWidgets(_ body: JSON, paise: Int, id: Int, category: SnapshotCategory) {
     let type = body["type"] as? String ?? "debit"
     let date = body["date"] as? String ?? FT.today()
@@ -129,12 +117,6 @@ enum Api {
   }
 }
 
-/**
- Transactions an intent logged, waiting for the app (`useIntentInbox` in
- src/lib/shared.ts): a JSON array of API bodies, each with its `clientId`,
- under `intentTxns` in the App Group. The app moves them into its outbox
- and takes them off this list.
- */
 enum IntentInbox {
   static let key = "intentTxns"
 
@@ -159,9 +141,6 @@ enum IntentInbox {
   }
 }
 
-/** A photo as a JPEG the API accepts (iPhone photos are HEIC): upright,
- longest side 2560 px, quality 0.85. ImageIO decodes straight to that size,
- so a 48 MP photo fits in an extension's small memory budget. */
 func receiptJPEG(_ data: Data) -> Data? {
   guard let source = CGImageSourceCreateWithData(data as CFData, nil),
     let image = CGImageSourceCreateThumbnailAtIndex(

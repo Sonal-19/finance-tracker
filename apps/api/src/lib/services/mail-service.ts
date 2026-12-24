@@ -6,11 +6,6 @@ type Reply = {
   error?: { code: string; message: string };
 };
 
-/**
- * Sends through U4 Services (https://apis.u4.lol/docs/services/email), which
- * queues, retries and delivers. The name people see ("SpentOwl") is saved on
- * our account there.
- */
 class MailService {
   get configured() {
     return !!U4_SERVICES.key;
@@ -29,7 +24,6 @@ class MailService {
     return { status: response.status, body: (await response.json()) as Reply };
   }
 
-  /** Startup check: logs whether the key works, never throws. */
   async verify() {
     if (!this.configured) {
       if (IS_PROD)
@@ -45,7 +39,6 @@ class MailService {
     }
   }
 
-  /** Returns false when the email could not be sent. In dev without a key it logs instead. */
   async send(to: string, subject: string, text: string, html?: string) {
     if (!this.configured) {
       if (!IS_PROD) {
@@ -59,16 +52,13 @@ class MailService {
       method: "POST",
       body: JSON.stringify({ to, subject, text, html }),
       headers: {
-        // Hold the answer until it is sent, so a refused address is known here.
         prefer: "wait=8",
-        // The same on both tries: if the first one got through, nothing is sent twice.
         "idempotency-key": crypto.randomUUID(),
       },
     };
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const { status, body } = await this.#call("/email/send", request);
-        // Still queued = the receiving server is busy; it is tried again there.
         if (body.success) return body.data?.status !== "failed";
         console.error(`email send failed: ${status} ${body.error?.message}`);
         if (status < 500 && body.error?.code !== "in_progress") return false;

@@ -25,7 +25,6 @@ export function FilterSheet({
   const accounts = useAccounts().data?.accounts ?? [];
   const { data: events = [] } = useEvents();
   const [draft, setDraft] = useState<TxnFilters>(filters);
-  // Only on opening: `filters` is a fresh object on every render of the page.
   useEffect(() => {
     if (open) setDraft(filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps

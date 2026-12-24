@@ -11,9 +11,6 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-/** The SpentOwl loader (coin eyes flip, tally marks count). Use for anything
- * bigger than a button; `Spinner` stays for inline spots. Styles come from
- * `lib/owl-anim.ts` (injected into index.html). */
 export function OwlLoader({
   className,
   tone = "theme",
@@ -74,7 +71,6 @@ export function EmptyState({
 }
 
 export function ErrorState({ error }: { error: unknown }) {
-  // No connection and nothing saved on this device for this view yet.
   if (error instanceof ApiError && error.isNetwork)
     return (
       <EmptyState

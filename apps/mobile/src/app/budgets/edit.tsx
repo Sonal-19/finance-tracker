@@ -3,8 +3,9 @@ import { useState } from "react";
 import { Pressable, Text } from "react-native";
 
 import { CategoryPicker } from "@/components/category-picker";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, Field, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { Card, Field, SectionLabel, ui } from "@/components/ui";
 import { CURRENCY_SYMBOL, fromAmount, toAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useSaveBudget, useSaveOverallBudget } from "@/lib/manage";
@@ -13,7 +14,6 @@ import { useBudget, useCategories } from "@/lib/queries";
 import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
-/** Set the overall monthly budget (`?overall=1`) or one category's. */
 export default function EditBudget() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });
@@ -30,7 +30,6 @@ export default function EditBudget() {
   const [amount, setAmount] = useState("");
   const [filled, setFilled] = useState(false);
 
-  // Filled once, during render (not in an effect), when the data is in.
   if (budgets && !filled) {
     setFilled(true);
     const current = overall
@@ -40,7 +39,6 @@ export default function EditBudget() {
   }
 
   const expense = cats.filter((x) => x.type === "debit");
-  // A category that already has a budget starts from its amount.
   const pickCategory = (id: number | null) => {
     setCategoryId(id);
     const current = budgets?.categories.find((b) => b.category.id === id);
@@ -113,8 +111,6 @@ export default function EditBudget() {
               {guard.error("category", missing)}
             </Text>
           ) : null}
-          {/* The add sheet's picker: the choice, a line of the most used,
-              the full searchable grid and "New category". */}
           <CategoryPicker
             categories={expense}
             value={categoryId}

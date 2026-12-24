@@ -1,16 +1,3 @@
-/**
- * Santa Claus in his sleigh, pulled by two reindeer, for the Christmas
- * scene: built from simple solids (ellipsoids, cylinders, cones, tori,
- * boxes) listed in one table of parts (santa-parts.ts), so the iPhone
- * (SantaKit.swift) and Android (SantaKit.kt) build the very same model.
- * The flight below is copied there too: change all three together.
- *
- * Units: Santa's head is about 0.6 across. The team faces +x; the sleigh
- * is the origin. Santa faces +z (towards the camera) in his own group.
- * A part's rotation is R = Ry · Rx · Rz, applied after its size and
- * before its position (three.js order "YXZ").
- */
-
 import * as THREE from "three";
 
 import {
@@ -26,15 +13,12 @@ import {
   TOR,
 } from "./santa-parts";
 
-// Groups, each moved on its own: the sleigh (and reins), Santa, his
-// waving arm, the near reindeer, the lead reindeer.
 export const G_SLEIGH = 0;
 export const G_SANTA = 1;
 export const G_ARM = 2;
 export const G_DEER2 = 3;
 export const G_DEER1 = 4;
 
-/** Each group's parent and its place in the parent. */
 export const GROUPS: { parent: number; x: number; y: number; z: number }[] = [
   { parent: -1, x: 0, y: 0, z: 0 },
   { parent: G_SLEIGH, x: 0.15, y: 0, z: 0 },
@@ -42,15 +26,11 @@ export const GROUPS: { parent: number; x: number; y: number; z: number }[] = [
   { parent: G_SLEIGH, x: 2.7, y: 0.3, z: 0 },
   { parent: G_SLEIGH, x: 4.7, y: 0.5, z: 0 },
 ];
-/** The whole team, from the sleigh's back to the lead reindeer's nose. */
 export const TEAM_BACK = -1.15;
 export const TEAM_FRONT = 6.0;
 export const TEAM_LOW = -0.68;
 export const TEAM_HIGH = 2.45;
 
-// The flight, in seconds (same on every platform): Santa flies in from
-// the left, slows over the middle and waves, then flies off to the right
-// before the trees go down.
 export const SANTA_IN = 1.5;
 export const SANTA_STOP = 3.3;
 export const SANTA_GO = 5.3;
@@ -64,8 +44,6 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Where the team is at time t, given half the view (w, h) at its depth
- * and its scale s. Every platform calls the same maths. */
 export function santaPose(t: number, w: number, h: number, s: number) {
   const centre = -((TEAM_BACK + TEAM_FRONT) / 2) * s;
   const startX = -w - TEAM_FRONT * s - 0.5;
@@ -83,14 +61,10 @@ export function santaPose(t: number, w: number, h: number, s: number) {
     (1 - outCubic(pIn)) * h * 0.18 +
     inCubic(pOut) * h * 0.3 +
     Math.sin(t * 2.6) * 0.12 * s;
-  // Nose down coming in, up going out.
   const pitch = -0.14 * (1 - outCubic(pIn)) + 0.22 * inCubic(pOut);
-  // Turned three-quarters to the camera, more while he waves.
   const turn = smooth(pHold * 4) * (1 - smooth(pOut * 3));
   const yaw = -0.3 - 0.25 * turn;
-  // Santa looks ahead in flight and at the camera while he waves.
   const santaYaw = 1.2 - 0.65 * turn;
-  // The arm comes up, waves, goes down.
   const wave =
     c01((t - SANTA_STOP + 0.1) / 0.4) * (1 - c01((t - SANTA_GO) / 0.4));
   const arm = -2.75 + (2.2 + Math.sin(t * 9) * 0.35) * smooth(wave);
@@ -98,7 +72,6 @@ export function santaPose(t: number, w: number, h: number, s: number) {
   return { x, y, pitch, yaw, santaYaw, arm, visible };
 }
 
-/** How big the team is drawn, given half the view (w, h) at its depth. */
 export function santaScale(w: number, h: number) {
   return Math.min(
     (2 * w * 0.72) / (TEAM_FRONT - TEAM_BACK),
@@ -106,7 +79,6 @@ export function santaScale(w: number, h: number) {
   );
 }
 
-/** Builds the team for three.js; `groups` are the movable parts. */
 export function buildSanta(
   keep: <T extends THREE.BufferGeometry | THREE.Material>(x: T) => T,
 ) {

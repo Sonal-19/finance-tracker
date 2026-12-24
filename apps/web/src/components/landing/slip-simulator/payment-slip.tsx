@@ -2,6 +2,7 @@ import { Receipt, ShieldCheck, Zap } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
+import { GoalSlip } from "./goal-slip";
 import {
   BudgetControls,
   GoalControls,
@@ -14,10 +15,9 @@ import {
   type SlipType,
   UPI_OPTIONS,
 } from "./slip-data";
-import { BudgetSlip, GoalSlip, SplitSlip, UpiSlip } from "./slip-faces";
+import { BudgetSlip, UpiSlip } from "./slip-faces";
+import { SplitSlip } from "./split-slip";
 
-/** The landing page's tactile payment slip: four demo slips with live
- * controls beside them. */
 export function PaymentSlipSimulator() {
   const [activeSlip, setActiveSlip] = useState<SlipType>("upi");
   const [selectedUpi, setSelectedUpi] = useState<string>("gpay");
@@ -35,9 +35,6 @@ export function PaymentSlipSimulator() {
 
   return (
     <div className="w-full">
-      {/* -------------------------------------------------------------------- */}
-      {/*        SWIPEABLE NATIVE SEGMENTED TABS (MOBILE + DESKTOP)            */}
-      {/* -------------------------------------------------------------------- */}
       <div className="no-scrollbar flex items-center justify-start sm:justify-center gap-2 overflow-x-auto pb-4 pt-2 -mx-4 px-4 sm:mx-0 sm:px-0">
         {SLIP_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -69,16 +66,9 @@ export function PaymentSlipSimulator() {
         })}
       </div>
 
-      {/* -------------------------------------------------------------------- */}
-      {/*           MAIN TWO-COLUMN STAGE: SLIP CARD + COMPANION PANEL         */}
-      {/* -------------------------------------------------------------------- */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-start">
-        {/* =================================================================== */}
-        {/*             LEFT COLUMN: THE TACTILE PAYMENT SLIP NOTE              */}
-        {/* =================================================================== */}
         <div className="lg:col-span-7 flex justify-center">
           <div className="relative w-full max-w-lg rounded-3xl border border-border/90 bg-white p-5 sm:p-7 shadow-2xl backdrop-blur-xl transition-all dark:border-white/15 dark:bg-[#16212b] dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] ring-1 ring-black/5 dark:ring-white/10">
-            {/* Top Jagged Receipt Sawtooth Edge */}
             <div className="absolute -top-2 left-6 right-6 h-2 overflow-hidden pointer-events-none">
               <svg
                 className="w-full h-2 fill-white dark:fill-[#16212b]"
@@ -89,7 +79,6 @@ export function PaymentSlipSimulator() {
               </svg>
             </div>
 
-            {/* Slip Header */}
             <div className="flex items-center justify-between border-b border-border/70 dark:border-white/10 pb-3 text-xs">
               <div className="flex items-center gap-2">
                 <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
@@ -117,7 +106,6 @@ export function PaymentSlipSimulator() {
               </div>
             </div>
 
-            {/* Slip Content Morphing via AnimatePresence */}
             <AnimatePresence mode="wait">
               {activeSlip === "upi" && (
                 <UpiSlip key="slip-upi" upiData={upiData} />
@@ -133,21 +121,13 @@ export function PaymentSlipSimulator() {
               )}
             </AnimatePresence>
 
-            {/* ---------------------------------------------------------------- */}
-            {/*          THE ICONIC PERFORATION LINE WITH TICKET CUTOUTS         */}
-            {/* ---------------------------------------------------------------- */}
             <div className="relative my-6 -mx-5 sm:-mx-7 flex items-center">
-              {/* Left Circular Punch Notch */}
               <div className="size-6 -ml-3 rounded-full bg-background border-r border-t border-b border-border/80 dark:border-white/10 shadow-[inset_-2px_0_4px_rgba(0,0,0,0.15)]" />
-              {/* Dashed Tear Line */}
               <div className="w-full border-t-2 border-dashed border-border/80 dark:border-white/15 mx-1" />
-              {/* Right Circular Punch Notch */}
               <div className="size-6 -mr-3 rounded-full bg-background border-l border-t border-b border-border/80 dark:border-white/10 shadow-[inset_2px_0_4px_rgba(0,0,0,0.15)]" />
             </div>
 
-            {/* Slip Tear-Off Stub: Barcode & Bank-Grade Security Guarantee */}
             <div className="flex flex-col items-center justify-center pt-1 text-center">
-              {/* Stylized Modern Barcode SVG */}
               <div className="flex h-8 items-end gap-1 px-4 opacity-80 dark:opacity-70">
                 {[
                   2, 1, 3, 1, 4, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2, 4, 2, 1, 3, 2, 1,
@@ -169,7 +149,6 @@ export function PaymentSlipSimulator() {
               </div>
             </div>
 
-            {/* Bottom Jagged Receipt Sawtooth Edge */}
             <div className="absolute -bottom-2 left-6 right-6 h-2 overflow-hidden pointer-events-none">
               <svg
                 className="w-full h-2 fill-white dark:fill-[#16212b] rotate-180"
@@ -182,11 +161,7 @@ export function PaymentSlipSimulator() {
           </div>
         </div>
 
-        {/* =================================================================== */}
-        {/*          RIGHT COLUMN: INTERACTIVE CONTROLS & HIGHLIGHT CARDS       */}
-        {/* =================================================================== */}
         <div className="lg:col-span-5 flex flex-col justify-center space-y-6">
-          {/* Card: Active Controls */}
           <div className="rounded-3xl border border-border/80 bg-card/90 p-5 sm:p-6 shadow-xl backdrop-blur-md dark:border-white/10 dark:bg-[#141d26]">
             {activeSlip === "upi" && (
               <UpiControls
@@ -209,7 +184,6 @@ export function PaymentSlipSimulator() {
             )}
           </div>
 
-          {/* Quick Highlight Proof Badges */}
           <div className="grid grid-cols-1 gap-3 text-xs">
             <div className="flex items-center gap-2.5 rounded-2xl border border-border/70 bg-card/60 dark:bg-[#141d26] dark:border-white/10 p-3.5 shadow-xs">
               <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">

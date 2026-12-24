@@ -1,21 +1,11 @@
-// The scanner's canvas effects. While the photo is being read, a light sweeps
-// over it; once the words come back, each one is lifted off the photo (its
-// own pixels, cropped from the image), glows, turns into clean type, and the
-// ones that became a field fly into that field. Everything is drawn on one
-// full-screen canvas over the overlay, in viewport coordinates.
-
-/** A word and its normalised box [left, top, right, bottom] on the image. */
 export type FxWord = { t: string; b: number[] };
 
-/** Words that became one field, and the element they fly into. */
 export type FxTarget = {
   key: string;
   words: number[];
   el: () => HTMLElement | null;
 };
 
-/** The assistant-style glow: pink → violet → blue → cyan → amber. Decorative
- * only (never text on a surface), so they are not theme tokens. */
 const GLOW = ["#ff4fd8", "#a35cff", "#4d8dff", "#2de2e6", "#ffb547"].map(
   (h) => [
     Number.parseInt(h.slice(1, 3), 16),
@@ -41,7 +31,6 @@ const outBack = (t: number) => {
 };
 const inOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const outCubic = (t: number) => 1 - (1 - t) ** 3;
-/** Progress of `now` through [start, start + len], 0–1. */
 const span = (now: number, start: number, len: number) =>
   clamp((now - start) / len);
 
@@ -60,10 +49,8 @@ type Particle = {
 
 type Plan = {
   i: number;
-  /** when this word starts, ms after the reveal begins */
   at: number;
   target: number | null;
-  /** when it leaves for its field (key words) */
   flyAt: number;
   burst: boolean;
 };
@@ -99,7 +86,6 @@ export class ScanFx {
     this.#font = getComputedStyle(document.body).fontFamily || this.#font;
   }
 
-  /** The canvas matches the viewport, at the screen's pixel density. */
   #fit() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.#canvas.clientWidth;
@@ -115,7 +101,6 @@ export class ScanFx {
     return { w, h };
   }
 
-  /** Where the photo's pixels actually are (the <img> is object-contain). */
   #photoRect(): Rect {
     const r = this.#img.getBoundingClientRect();
     const c = this.#canvas.getBoundingClientRect();
@@ -171,7 +156,6 @@ export class ScanFx {
     ctx.restore();
   }
 
-  /** A glowing line sweeping over the photo while it is being read. */
   #drawBeam(now: number, y: number, r: Rect, alpha = 1) {
     const ctx = this.#ctx;
     ctx.save();
@@ -213,7 +197,6 @@ export class ScanFx {
     };
   })();
 
-  /** The waiting animation, until reveal() or stop(). */
   scan() {
     this.#mode = "scan";
     this.#scanStart = performance.now();
@@ -224,7 +207,6 @@ export class ScanFx {
     const r = this.#photoRect();
     if (r.w < 2) return;
     const t = (now - this.#scanStart) / 1300;
-    // Ping-pong, eased at the ends.
     const p = (1 - Math.cos(t * Math.PI)) / 2;
     const y = r.y + r.h * p;
     this.#drawBeam(now, y, r);
@@ -232,10 +214,6 @@ export class ScanFx {
       this.#emit(r.x + Math.random() * r.w, y, 1, 0.6, now / 1600);
   }
 
-  /**
-   * Lifts every word off the photo and sends field words to their fields.
-   * `onArrive(key)` fires as each field's words land; resolves when done.
-   */
   reveal(
     words: FxWord[],
     targets: FxTarget[],
@@ -250,7 +228,6 @@ export class ScanFx {
     targets.forEach((t, k) => {
       for (const i of t.words) if (!owner.has(i)) owner.set(i, k);
     });
-    // Reading order: a sweep from the top, a touch of left-to-right.
     const SWEEP = 750;
     const plans: Plan[] = words.map((w, i) => ({
       i,
@@ -286,7 +263,6 @@ export class ScanFx {
     });
   }
 
-  /** Jump to the end (a tap during the animation). */
   skip() {
     const r = this.#reveal;
     if (!r) return;
@@ -314,7 +290,6 @@ export class ScanFx {
     const ctx = this.#ctx;
     const big = r.words.length > 160;
 
-    // The reading line finishes its pass from top to bottom.
     const sweep = span(el, 0, 800);
     if (sweep < 1)
       this.#drawBeam(
@@ -324,7 +299,6 @@ export class ScanFx {
         1 - sweep * 0.6,
       );
 
-    // Where each target's text starts, and the size it will be.
     const dest = r.targets.map((t) => {
       const node = t.el();
       if (!node) return null;
@@ -339,7 +313,6 @@ export class ScanFx {
         right: b.right - c.left,
       };
     });
-    // Each target group's own box on the photo, to keep the words' layout.
     const groups = r.targets.map((t) => {
       const bs = t.words.map((i) => r.words[i]!.b);
       if (!bs.length) return null;
@@ -362,7 +335,6 @@ export class ScanFx {
       const key = p.target !== null;
       const hue = p.i * 0.071 + now / 1800;
 
-      // 1. light up, 2. lift towards the viewer, 3. become type.
       const lit = span(local, 0, 180);
       const lift = outBack(span(local, 120, 520));
       const morph = inOut(span(local, 380, 320));
@@ -373,7 +345,6 @@ export class ScanFx {
       let alpha = 1;
 
       if (!key) {
-        // Everything else drifts up and dissolves into sparks.
         const fade = span(local, 950, 550);
         y -= 34 * outCubic(fade);
         alpha = 1 - fade;
@@ -393,7 +364,6 @@ export class ScanFx {
             d.right - 8,
           );
           const ty = d.y;
-          // A gentle arc up and over.
           const mx = (x + tx) / 2;
           const my = Math.min(y, ty) - 60;
           const u = 1 - fly;
@@ -416,7 +386,6 @@ export class ScanFx {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // The highlight that marks the word on the photo.
       if (lit > 0 && lift < 1) {
         ctx.globalCompositeOperation = "lighter";
         ctx.fillStyle = glow(hue, 0.22 * lit * (1 - lift));
@@ -428,7 +397,6 @@ export class ScanFx {
 
       const sw = bw * scale;
       const sh = bh * scale;
-      // The word's own pixels, lifted off the paper on a glowing plate.
       if (morph < 1 && lift > 0) {
         ctx.shadowColor = glow(hue, 0.9);
         ctx.shadowBlur = (key || !big ? 22 : 8) * lift;
@@ -454,11 +422,9 @@ export class ScanFx {
         ctx.globalAlpha = alpha;
       }
 
-      // …and the same word as type, glowing in the assistant colours.
       if (morph > 0) {
         ctx.font = `700 ${size}px ${this.#font}`;
         const tw = ctx.measureText(w.t).width;
-        // Keep it about as wide as the word was.
         if (!key && tw > sw * 1.25) {
           size *= (sw * 1.25) / tw;
           ctx.font = `700 ${size}px ${this.#font}`;
@@ -483,7 +449,6 @@ export class ScanFx {
     }
 
     if (el >= r.end) {
-      // Any field whose element never showed up still gets its value.
       r.targets.forEach((t, k) => {
         if (!r.arrived.has(k)) {
           r.arrived.add(k);

@@ -6,7 +6,6 @@ import {
   attachSources,
 } from "@/lib/attachments";
 
-/** Android: a tonal "+" circle that opens the Material sheet of sources. */
 export function ChatAttachButton(p: { onPick: (s: AttachSource) => void }) {
   const sources = attachSources();
   if (!sources.length) return null;

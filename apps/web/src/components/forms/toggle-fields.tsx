@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 import { useFieldContext } from "./form-context";
 
-/** A labelled on/off row (label, hint, switch) for a boolean field. */
 export function SwitchField({
   label,
   hint,
@@ -15,7 +14,6 @@ export function SwitchField({
   label: ReactNode;
   hint?: ReactNode;
   className?: string;
-  /** Runs before the change is stored (to set fields that go with it). */
   onToggle?: (on: boolean) => void;
 }) {
   const field = useFieldContext<boolean>();
@@ -45,7 +43,6 @@ export function SwitchField({
   );
 }
 
-/** Stacked choice cards (title + hint) for an enum field. */
 export function OptionCardsField<T extends string>({
   legend,
   options,
@@ -80,7 +77,6 @@ export function OptionCardsField<T extends string>({
   );
 }
 
-/** A grid of filled toggle buttons (two per row) for an enum field. */
 export function ChoiceGridField<T extends string>({
   legend,
   options,

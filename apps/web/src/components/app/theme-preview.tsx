@@ -1,10 +1,6 @@
-import {
-  type Palette,
-  simulateCvd,
-  themeCss,
-  type ThemeMode,
-  type Vision,
-} from "$/lib/utils/theme";
+import { simulateCvd, type Vision } from "$/lib/utils/color-math";
+import { themeCss } from "$/lib/utils/theme";
+import { type Palette, type ThemeMode } from "$/lib/utils/theme-tokens";
 
 import { cn } from "@/lib/utils";
 
@@ -15,7 +11,6 @@ const VISIONS: { id: Vision | "normal"; label: string }[] = [
   { id: "tritanopia", label: "Tritan" },
 ];
 
-/** A small piece of the app drawn in the colours being edited. */
 export function ThemePreview({
   palette,
   mode,

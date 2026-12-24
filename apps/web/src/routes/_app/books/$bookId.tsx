@@ -53,7 +53,6 @@ function BookPage() {
   const { book: b, byCategory } = data;
   const separate = b.totals === "separate";
   const archived = b.status === "archived";
-  /** Everything spent on someone's behalf has come back. */
   const settled = separate && b.spent > 0 && b.outstanding <= 0;
   const pages = txns.data?.pages ?? [];
   const items = pages.flatMap((p) => p.items);

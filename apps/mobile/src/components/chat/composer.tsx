@@ -23,16 +23,6 @@ export type Quote = { id: number; who: string; text: string };
 
 const glass = isLiquidGlassAvailable();
 
-/**
- * The message box, iMessage style: a "+" for a photo or file (a native menu,
- * `attach-button`), then a Liquid Glass capsule floating over the
- * bottom of the messages (they scroll under it), the reply being written
- * on top of the field, and beside the capsule its own native prominent paper-plane
- * circle that only lights up with something to send. Before iOS 26 and on Android the
- * capsule is a card-coloured field. It sits absolutely at the bottom of the
- * room; `onHeight` tells the room how much of the list it covers. Sends go
- * through the outbox, so they work offline.
- */
 export function Composer(props: {
   roomKey: string;
   reply: Quote | null;
@@ -56,7 +46,6 @@ export function Composer(props: {
     stopTyping();
   };
 
-  /** "+": a photo or PDF goes out as its own message (with the quote). */
   const attach = async (source: AttachSource) => {
     const uri = await attachFrom(source, { upright: false });
     if (!uri) return;
@@ -84,7 +73,7 @@ export function Composer(props: {
             styles.capsule,
             !glass && {
               backgroundColor: c.card,
-              borderColor: c.separator,
+              borderColor: c.border,
               borderWidth: StyleSheet.hairlineWidth,
             },
           ]}

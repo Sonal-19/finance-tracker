@@ -15,7 +15,6 @@ import Elysia from "elysia";
 
 const UNLOCK_DAYS = 30;
 
-/** The owner's side: public links for people they split with (`/p/<token>`). */
 export const personSharesController = new Elysia({
   name: "person_shares_controller",
   prefix: "/person-shares",
@@ -56,7 +55,6 @@ export const personSharesController = new Elysia({
       ok(await personShareService.claims(user.id, query.personId)),
     { query: ListPersonSharesQuerySchema },
   )
-  /** Records the reported payment as money received from that person. */
   .post(
     "/claims/:id/confirm",
     async ({ user, params }) =>
@@ -72,8 +70,6 @@ export const personSharesController = new Elysia({
     { params: IdParams },
   );
 
-/** What the person holding their link sees. No login: the token is the
- * key, plus the link's password (kept as an httpOnly cookie once entered). */
 export const publicPersonSharesController = new Elysia({
   name: "public_person_shares_controller",
   prefix: "/public/person-shares",

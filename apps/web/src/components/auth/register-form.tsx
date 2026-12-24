@@ -13,8 +13,6 @@ import {
   RegisterVerify,
 } from "./register-steps";
 
-/** Sign-up: details, then (when the server asks) the emailed code. One form
- * keeps the values across both steps. */
 export function RegisterForm() {
   const [step, setStep] = useState<"details" | "verify">("details");
   const [cooldown, setCooldown] = useCountdown();

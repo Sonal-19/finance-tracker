@@ -4,7 +4,6 @@ import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
 
-/** The caption under a gesture lesson (`lib/hints.ts`). */
 export function HintBubble({ text }: { text: string }) {
   const c = useColors();
   return (

@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import type { ViewStyle } from "react-native";
 import { Keyboard, StyleSheet } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
@@ -7,11 +7,6 @@ import { NativeButton } from "@/components/native/button";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
-/**
- * Rides on top of the keyboard so Save is always in reach (`keyboard.ts`
- * places it). iOS: Done · Save. Android hides the keyboard with Back, so
- * it's just Save, full width, and only while the keyboard is up.
- */
 export function SaveBar(props: {
   barStyle: AnimatedStyle<ViewStyle>;
   kbUp: boolean;

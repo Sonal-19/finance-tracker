@@ -1,17 +1,3 @@
-// Keyboard shortcuts: the action list, default bindings and validation.
-// Pure TypeScript with no imports, so the web app imports this same file
-// (`$/lib/utils/shortcuts`) and both sides agree on what a valid binding is.
-//
-// Binding syntax: keys joined by "+", steps of a sequence separated by a
-// space. `mod` is ⌘ on macOS and Ctrl elsewhere.
-//   "n"           press n
-//   "shift+n"     press Shift+N
-//   "g d"         press g, then d (within a second)
-//   "mod+enter"   ⌘/Ctrl+Enter
-// "" means the action has no shortcut. Symbols are written as typed ("?",
-// not "shift+/"), so Shift is only spelled out for letters, digits and named
-// keys.
-
 export const SHORTCUT_GROUPS = ["Create", "Go to", "App"] as const;
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
@@ -72,8 +58,6 @@ const NAMED = [
   "arrowright",
 ] as const;
 
-/** Keys the browser or OS already uses on their own (scrolling, focus, closing
- * dialogs), so they can't be a shortcut without a modifier. */
 const BARE_RESERVED = new Set<string>([
   "enter",
   "escape",
@@ -87,12 +71,6 @@ const BARE_RESERVED = new Set<string>([
   "arrowright",
 ]);
 
-/**
- * ⌘/Ctrl combos the app may use. Almost every other ⌘/Ctrl+key is taken by
- * the OS or browser (copy, paste, new tab, close, print, find, reload,
- * address bar, bookmarks, zoom…), and Alt combos type accented letters on
- * macOS and open menus on Windows, so those are refused outright.
- */
 const ALLOWED_MOD = new Set([
   "mod+enter",
   "mod+shift+enter",
@@ -105,7 +83,6 @@ const ALLOWED_MOD = new Set([
   "mod+shift+k",
 ]);
 
-/** Lower-cases a binding and puts modifiers in a fixed order. */
 export function normalizeBinding(binding: string) {
   return binding
     .trim()
@@ -113,7 +90,6 @@ export function normalizeBinding(binding: string) {
     .split(/\s+/)
     .filter(Boolean)
     .map((step) => {
-      // "+" itself is a key: "shift++" is Shift and "+".
       const parts = step === "+" ? ["+"] : step.split(/\+(?!$)/);
       const key = parts.pop() ?? "";
       const mods = MODIFIERS.filter((m) => parts.includes(m));
@@ -122,7 +98,6 @@ export function normalizeBinding(binding: string) {
     .join(" ");
 }
 
-/** Why a single binding can't be used, or null when it's fine. */
 export function bindingProblem(binding: string): string | null {
   const b = normalizeBinding(binding);
   if (!b) return null;
@@ -154,9 +129,6 @@ export function bindingProblem(binding: string): string | null {
   return null;
 }
 
-/** Every problem in a full map, keyed by action id. Covers bad bindings, two
- * actions on the same keys, and a single key that starts another action's
- * sequence (it would fire before the sequence could finish). */
 export function shortcutProblems(map: Partial<Record<string, string>>) {
   const problems: Partial<Record<ShortcutAction, string>> = {};
   const entries = SHORTCUT_IDS.map(
@@ -182,7 +154,6 @@ export function shortcutProblems(map: Partial<Record<string, string>>) {
   return problems;
 }
 
-/** Keeps only known actions with normalised bindings. */
 export function cleanShortcuts(map: Partial<Record<string, string>>) {
   const out: Partial<ShortcutMap> = {};
   for (const id of SHORTCUT_IDS)
@@ -190,7 +161,6 @@ export function cleanShortcuts(map: Partial<Record<string, string>>) {
   return out;
 }
 
-/** Code defaults, then the admin's defaults, then the user's own changes. */
 export function resolveShortcuts(
   admin: Partial<Record<string, string>> | null | undefined,
   user: Partial<Record<string, string>> | null | undefined,
@@ -201,8 +171,6 @@ export function resolveShortcuts(
     ...cleanShortcuts(admin ?? {}),
     ...own,
   };
-  // The admin may later give a default the keys a user already picked for
-  // something else: the user's choice wins and that default is switched off.
   const mine = Object.values(own).filter(Boolean) as string[];
   for (const id of SHORTCUT_IDS) {
     if (id in own) continue;

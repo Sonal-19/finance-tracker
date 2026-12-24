@@ -4,13 +4,12 @@ import { t } from "elysia";
 
 import { tAmount, tDate, tId } from "./_common";
 
-/** `name@bank`, as printed on any UPI app's profile. */
 export const UPI_ID_PATTERN =
   "^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$";
 export const tUpiId = t.Optional(
   t.Nullable(t.String({ pattern: UPI_ID_PATTERN })),
 );
-/** A string sets or changes it, null removes it, omitted keeps it. */
+// A string sets it, null removes it, omitted keeps it.
 export const tSharePassword = t.Optional(
   t.Nullable(t.String({ minLength: 4, maxLength: 64 })),
 );
@@ -35,11 +34,8 @@ export const ListSharesQuerySchema = t.Object({
   bookId: t.Optional(t.Numeric({ minimum: 1 })),
 });
 export const ConfirmClaimSchema = t.Object({
-  /** Omitted = the user's default account. */
   accountId: t.Optional(t.Integer({ minimum: 1 })),
 });
-
-/* ---------- public (anyone with the link) ---------- */
 
 export const TokenParams = t.Object({
   token: t.String({ minLength: 6, maxLength: 64 }),
@@ -54,7 +50,6 @@ export const PaymentClaimSchema = t.Object({
   reference: t.Optional(t.Nullable(t.String({ maxLength: 40 }))),
 });
 export const ShareCsvQuerySchema = t.Object({
-  /** `1,2`: only that spending, as the page shows it. */
   categories: t.Optional(t.String({ maxLength: 500 })),
 });
 

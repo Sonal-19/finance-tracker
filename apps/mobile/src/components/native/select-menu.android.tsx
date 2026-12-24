@@ -17,7 +17,6 @@ import { useColors } from "@/lib/theme";
 
 import type { SelectMenuProps } from "./select-menu";
 
-/** The choice with a ▾, opening a Material 3 dropdown anchored to it. */
 export function SelectMenu(props: SelectMenuProps) {
   const c = useColors();
   const [open, setOpen] = useState(false);
@@ -27,9 +26,7 @@ export function SelectMenu(props: SelectMenuProps) {
     props.options.find((o) => o.value === props.value)?.label ?? "Choose";
   return (
     <View>
-      {/* Under the button: a native Compose view ignores pointerEvents
-          "none", so on top it swallowed the tap and the menu never opened.
-          It only anchors the popup to the button's frame. */}
+      {/* Under the button: a native Compose view ignores pointerEvents "none", so on top it swallowed the tap. */}
       <ThemedHost pointerEvents="none" style={StyleSheet.absoluteFill}>
         <DropdownMenuPopup expanded={open} onDismissRequest={close}>
           <DropdownMenuGroup>

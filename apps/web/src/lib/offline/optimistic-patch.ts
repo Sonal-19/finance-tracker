@@ -5,11 +5,6 @@ import type { Account, Transfer } from "@/hooks/use-accounts";
 import type { Txn, TxnSummary } from "@/hooks/use-transactions";
 import { qk } from "@/lib/query-keys";
 
-// Pure functions that put a local change into the cached server responses,
-// so lists, totals and balances update the moment the user saves. The same
-// functions replay still-pending changes on top of fresh server data
-// (`overlayPending`), so a refetch never hides work that hasn't synced yet.
-
 export type AccountsData = {
   accounts: Account[];
   total: number;
@@ -28,9 +23,6 @@ export type Infinite<T> = { pages: T[]; pageParams: unknown[] };
 
 export type Filters = Record<string, unknown> | undefined;
 
-/* --------------------------- transactions --------------------------- */
-
-/** Client copy of the server's `txnWhere` for one row. */
 function matches(t: Txn, f: Filters) {
   if (!f) return true;
   if (f.type && t.type !== f.type) return false;
@@ -68,7 +60,6 @@ const sides = (t: Txn | null, sign: number) =>
       }
     : { income: 0, expense: 0 };
 
-/** Newest first; rows made offline (negative ids) lead their day. */
 function before(a: Txn, b: Txn) {
   const da = String(a.date).slice(0, 10);
   const db = String(b.date).slice(0, 10);
@@ -97,9 +88,6 @@ function addDay(
   return [...days.filter((x) => x.date !== date), next].sort(byDateDesc);
 }
 
-/** Moves one row from `prev` to `next` inside one page of a list (either
- * may be null for a create or delete). `first` = it's the list's first page,
- * `last` = nothing is loaded after it. */
 export function patchPage(
   page: TxnPage,
   f: Filters,
@@ -116,7 +104,6 @@ export function patchPage(
   if (removed && was) dayTotals = addDay(dayTotals, was, -1, true);
   if (now) {
     const lastItem = items.at(-1);
-    // Only place it when it belongs inside the loaded range of this page.
     const fits =
       (where.first || removed) &&
       (where.last || !page.hasMore || !lastItem || before(now, lastItem));
@@ -264,7 +251,6 @@ export function patchBalancesQuery(
   if (key[0] !== qk.accounts.all[0]) return data;
   if (key.length === 1)
     return patchAccountBalances(data as AccountsData, deltas);
-  // One account's page: ["accounts", id]
   if (typeof key[1] === "number") {
     const a = data as Account;
     const d = deltas.get(a.id);

@@ -4,7 +4,6 @@ import { usersTable } from "$/db/schema";
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 20;
 export const USERNAME_COOLDOWN_DAYS = 30;
-/** Accepts any case; callers normalise to lowercase. */
 export const USERNAME_PATTERN = "^[A-Za-z0-9_]{3,20}$";
 
 const RESERVED = new Set([
@@ -26,7 +25,6 @@ const RESERVED = new Set([
 
 export const normalizeUsername = (u: string) => u.trim().toLowerCase();
 
-/** Returns an error message, or null when the (normalised) name is valid. */
 export function validateUsername(username: string): string | null {
   if (username.length < USERNAME_MIN || username.length > USERNAME_MAX)
     return `Username must be ${USERNAME_MIN}–${USERNAME_MAX} characters`;
@@ -36,7 +34,6 @@ export function validateUsername(username: string): string | null {
   return null;
 }
 
-/** Best valid username from an email's local part (collisions handled by the caller). */
 export function usernameFromEmail(email: string): string {
   let base = (email.split("@")[0] ?? "")
     .toLowerCase()
@@ -46,7 +43,6 @@ export function usernameFromEmail(email: string): string {
   return RESERVED.has(base) ? `${base}_` : base;
 }
 
-/** `base`, then `base_2`, `base_3`… until `taken` doesn't contain it. */
 export function uniqueUsername(
   base: string,
   taken: { has(u: string): boolean },
@@ -59,12 +55,6 @@ export function uniqueUsername(
   }
 }
 
-/**
- * In-memory username → userId map, loaded at boot (like the token cache).
- * It's a fast pre-check for availability and exact-match lookups; the unique
- * index on `users.username` stays the source of truth, so a stale cache can
- * only cost an extra 409, never a duplicate. Assumes a single API instance.
- */
 class UsernameService {
   #byName = new Map<string, number>();
   #initialized: Promise<void> | null = null;
@@ -90,13 +80,11 @@ class UsernameService {
     return this.#byName.get(username) ?? null;
   }
 
-  /** Record `username` for `userId`, freeing `previous` if given. */
   set(userId: number, username: string, previous?: string | null) {
     if (previous) this.#byName.delete(previous);
     this.#byName.set(username, userId);
   }
 
-  /** Free a deleted user's username. */
   remove(username: string) {
     this.#byName.delete(username);
   }

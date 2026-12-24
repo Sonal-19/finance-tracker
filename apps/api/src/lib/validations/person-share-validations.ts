@@ -12,7 +12,6 @@ export const PersonShareSchema = t.Object({
   upiId: tUpiId,
   payeeName: t.Optional(t.Nullable(t.String({ maxLength: 60 }))),
   payButton: t.Optional(tEnum(sharePayButtonModes)),
-  /** `hidden` = only the viewer's own share of each bill. */
   participants: t.Optional(tEnum(shareParticipantModes)),
 });
 export const CreatePersonShareSchema = t.Composite([

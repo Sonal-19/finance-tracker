@@ -2,18 +2,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { ColorPicker, IconPicker } from "@/components/look-pickers";
 import { NativeSwitch } from "@/components/native/switch";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import {
-  Card,
-  ColorPicker,
-  EntityIcon,
-  Field,
-  IconPicker,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, EntityIcon, Field, SectionLabel, ui } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
 import { BOOK_ICONS } from "@/lib/icons";
 import { useBooks, useSaveBook } from "@/lib/manage";

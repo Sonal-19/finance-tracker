@@ -1,6 +1,11 @@
 import { decideSharedSplit } from "$/lib/services/split-agreement-service";
 import { splitService } from "$/lib/services/split-service";
 import { splitTaggingService } from "$/lib/services/split-tagging-service";
+import {
+  listSplits,
+  mustGetSplit,
+  splitSummary,
+} from "$/lib/services/split-view";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
 import {
@@ -17,16 +22,12 @@ export const splitsController = new Elysia({
   prefix: "/splits",
 })
   .use(protectedUser)
-  .get(
-    "/",
-    async ({ user, query }) => ok(await splitService.list(user.id, query)),
-    { query: ListSplitsQuerySchema },
-  )
-  /** Splits other users tagged me on (read-only). */
+  .get("/", async ({ user, query }) => ok(await listSplits(user.id, query)), {
+    query: ListSplitsQuerySchema,
+  })
   .get("/shared", async ({ user }) =>
     ok(await splitTaggingService.sharedWith(user.id)),
   )
-  /** Add my share to my expenses or not; also how I agree to a bill that waits for me. */
   .put(
     "/shared/:id/decision",
     async ({ user, params, body }) =>
@@ -36,11 +37,10 @@ export const splitsController = new Elysia({
       ),
     { params: IdParams, body: SplitDecisionSchema },
   )
-  .get("/summary", async ({ user }) => ok(await splitService.summary(user.id)))
+  .get("/summary", async ({ user }) => ok(await splitSummary(user.id)))
   .get(
     "/:id",
-    async ({ user, params }) =>
-      ok(await splitService.mustGet(user.id, params.id)),
+    async ({ user, params }) => ok(await mustGetSplit(user.id, params.id)),
     { params: IdParams },
   )
   .post(

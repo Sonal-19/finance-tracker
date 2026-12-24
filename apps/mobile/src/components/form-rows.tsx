@@ -12,11 +12,6 @@ import { NativeSwitch } from "@/components/native/switch";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
-/**
- * Settings-style rows for an inset-grouped `Card` (iOS Settings look):
- * label on the left, the control on the right, hairlines between rows.
- */
-
 function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
   const c = useColors();
   return (
@@ -26,7 +21,7 @@ function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
         props.tall && styles.tall,
         !props.first && {
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: c.separator,
+          borderTopColor: c.border,
         },
       ]}
     >
@@ -35,12 +30,10 @@ function Row(props: { first?: boolean; children: ReactNode; tall?: boolean }) {
   );
 }
 
-/** Label on the left, a right-aligned text field. */
 export function TextRow(
   props: TextInputProps & {
     label: string;
     first?: boolean;
-    /** Red text and label (a bad value, or empty after a save was tried). */
     invalid?: boolean;
     ref?: Ref<ComponentRef<typeof TextInput>>;
   },
@@ -71,7 +64,6 @@ export function TextRow(
   );
 }
 
-/** A full-width text field with a small caption (longer text). */
 export function AreaRow(
   props: TextInputProps & { label: string; first?: boolean },
 ) {
@@ -127,7 +119,6 @@ export function SwitchRow(props: {
   );
 }
 
-/** An optional date: a switch turns it on, then a compact picker. */
 export function OptionalDateRow(props: {
   label: string;
   value: string;
@@ -135,7 +126,6 @@ export function OptionalDateRow(props: {
   first?: boolean;
   min?: string;
   max?: string;
-  /** Picked when it is switched on. */
   start?: string;
 }) {
   const c = useColors();
@@ -165,7 +155,6 @@ export function OptionalDateRow(props: {
   );
 }
 
-/** Grey text under a card. */
 export function Footnote({
   children,
   error,

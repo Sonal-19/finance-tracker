@@ -2,23 +2,12 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-/**
- The share sheet's "SpentOwl": copies what was shared into the App Group
- (`SharedReceipts/`), leaves its name under `sharedReceipt` for the app
- (`src/lib/share-in.ts`), then opens the app. The best thing in the share
- wins: a photo (read like a scanned receipt), else a PDF (attached to a new
- entry), else text or a link (a bank SMS, a payment message: fills in a new
- entry). Nothing is sent from here.
- */
 class ShareViewController: UIViewController {
   private let appGroup = "group.lol.u4.ft"
   private let pendingKey = "sharedReceipt"
   private let folder = "SharedReceipts"
-  /** Wakes the app; `+native-intent.tsx` keeps it on the screen it was on. */
   private let openURL = URL(string: "financetracker://shared-receipt")!
-  /** The API's per-file limit (attachment-service.ts MAX_ATTACHMENT_BYTES). */
   private let maxPdfBytes = 10 * 1024 * 1024
-  /** A payment message is short; a whole article isn't needed. */
   private let maxText = 4000
 
   private let label = UILabel()
@@ -40,8 +29,6 @@ class ShareViewController: UIViewController {
     NSLayoutConstraint.activate([
       stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-      // Both edges, or the stack shrinks to its narrowest and the
-      // multi-line label wraps a few letters per line.
       stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
       stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
     ])
@@ -64,7 +51,6 @@ class ShareViewController: UIViewController {
       problem = "Couldn't read that photo."
       name = await savePhoto(provider)
     }
-    // Files and mail apps can share a file without saying what it is.
     for provider in providers where name == nil && has(provider, .fileURL) {
       name = await saveFile(provider)
     }
@@ -81,7 +67,6 @@ class ShareViewController: UIViewController {
     if open(openURL) {
       done()
     } else {
-      // The app picks it up the next time it's opened.
       spinner.stopAnimating()
       label.text = "Open SpentOwl to add this receipt."
       try? await Task.sleep(for: .seconds(1.5))
@@ -98,7 +83,6 @@ class ShareViewController: UIViewController {
     provider.hasItemConformingToTypeIdentifier(type.identifier)
   }
 
-  /** A fresh, empty `SharedReceipts/` (one pending file at a time). */
   private func sharedFolder() -> URL? {
     guard
       let dir = FileManager.default
@@ -112,13 +96,11 @@ class ShareViewController: UIViewController {
 
   private enum PdfResult { case saved(String), tooBig, failed }
 
-  /** The PDF as `<uuid>--<its name>.pdf` (the app shows the name). */
   private func savePdf(_ provider: NSItemProvider) async -> PdfResult {
     guard let dir = sharedFolder() else { return .failed }
     let suggested = provider.suggestedName
     return await withCheckedContinuation { cont in
       _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { url, _ in
-        // `url` is deleted when this returns, so copy it now.
         guard let url else { return cont.resume(returning: .failed) }
         cont.resume(returning: self.copyPdf(url, named: suggested, into: dir))
       }
@@ -139,10 +121,6 @@ class ShareViewController: UIViewController {
     return ok ? .saved(name) : .failed
   }
 
-  /** The photo as a file in the App Group; its file name, or nil. Apps hand
-   photos over in different ways: a file, raw bytes, or a `UIImage` object
-   (payment apps drawing their receipt), which arrives as an archive rather
-   than a picture. Only something that opens as a picture is kept. */
   private func savePhoto(_ provider: NSItemProvider) async -> String? {
     guard let dir = sharedFolder() else { return nil }
     // The file as shared (HEIC/JPEG/PNG), without decoding it here: a large
@@ -152,7 +130,6 @@ class ShareViewController: UIViewController {
     return await loadItem(provider, into: dir)
   }
 
-  /** Whether a file is a picture the app can open (reads the header only). */
   private func isPicture(_ url: URL) -> Bool {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
     return CGImageSourceGetCount(source) > 0
@@ -168,7 +145,6 @@ class ShareViewController: UIViewController {
   private func copyPhoto(_ provider: NSItemProvider, into dir: URL) async -> String? {
     await withCheckedContinuation { cont in
       _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
-        // `url` is deleted when this returns, so copy it now.
         guard let url else { return cont.resume(returning: nil) }
         cont.resume(returning: self.copyPicture(url, into: dir))
       }
@@ -177,7 +153,6 @@ class ShareViewController: UIViewController {
 
   private func copyPicture(_ url: URL, into dir: URL) -> String? {
     guard isPicture(url) else { return nil }
-    // The app takes a plain name (letters and digits) only.
     let ext = url.pathExtension.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
     let name = UUID().uuidString + "." + (ext.isEmpty ? "jpg" : ext)
     let ok = (try? FileManager.default.copyItem(at: url, to: dir.appendingPathComponent(name))) != nil
@@ -193,7 +168,6 @@ class ShareViewController: UIViewController {
     }
   }
 
-  /** The older hand-over: the item itself, as an image, bytes or a file. */
   private func loadItem(_ provider: NSItemProvider, into dir: URL) async -> String? {
     await withCheckedContinuation { cont in
       provider.loadItem(forTypeIdentifier: UTType.image.identifier, options: nil) { item, _ in
@@ -213,7 +187,6 @@ class ShareViewController: UIViewController {
     }
   }
 
-  /** Raw picture bytes as they are, or an archived `UIImage`. */
   private func write(_ data: Data, into dir: URL) -> String? {
     if isPicture(data) {
       let name = UUID().uuidString + ".jpg"
@@ -230,7 +203,6 @@ class ShareViewController: UIViewController {
     return (try? data.write(to: dir.appendingPathComponent(name))) != nil ? name : nil
   }
 
-  /** A file shared only as a file link: a picture or a PDF, by its content. */
   private func saveFile(_ provider: NSItemProvider) async -> String? {
     guard let dir = sharedFolder() else { return nil }
     return await withCheckedContinuation { cont in
@@ -251,7 +223,6 @@ class ShareViewController: UIViewController {
     }
   }
 
-  /** Every text and link in the share, as one `.txt` for the app to read. */
   private func saveText(_ providers: [NSItemProvider]) async -> String? {
     var parts: [String] = []
     for provider in providers {

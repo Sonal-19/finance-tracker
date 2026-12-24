@@ -3,13 +3,10 @@ import Foundation
 import Security
 import WidgetKit
 
-/// The session token and API address shared with the widget and App Intents
-/// extensions. JS: `FtSession` (src/session.ts). iPhone only.
 public class FtSessionModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtSession")
 
-    /// Shares the session and API address with the extensions; nil token signs them out.
     Function("setSession") { (token: String?, apiUrl: String, group: String) in
       SharedKeychain.set(token, group: group)
       let defaults = UserDefaults(suiteName: group)
@@ -20,8 +17,6 @@ public class FtSessionModule: Module {
   }
 }
 
-/// The session token, in a Keychain item the widget extension and App
-/// Intents can read too (the App Group doubles as a keychain access group).
 enum SharedKeychain {
   static let service = "lol.u4.ft.session"
 

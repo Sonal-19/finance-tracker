@@ -18,7 +18,6 @@ export const UpdateReminderSchema = t.Composite([
 ]);
 
 const ids = t.Array(t.Integer({ minimum: 1 }), { maxItems: 200 });
-/** No ids = all. */
 export const MarkReadSchema = t.Object({ ids: t.Optional(ids) });
 export const MarkUnreadSchema = t.Object({
   ids: t.Array(t.Integer({ minimum: 1 }), { minItems: 1, maxItems: 200 }),

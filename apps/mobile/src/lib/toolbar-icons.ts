@@ -5,13 +5,6 @@ import { create } from "zustand";
 
 import { mdFor } from "@/lib/md-symbols";
 
-/**
- * `Stack.Toolbar.Button` / `.Menu` take an SF Symbol name on iOS but only an
- * image on Android. `useToolbarIcon("trash")` gives the name on iOS and, on
- * Android, the matching Material Symbol drawn to an image (cached; tinted by
- * the toolbar). Until it is drawn it returns undefined (the item shows its
- * label for that first frame).
- */
 const android = process.env.EXPO_OS === "android";
 
 const useIcons = create<{ got: Record<string, ImageSourcePropType> }>(() => ({

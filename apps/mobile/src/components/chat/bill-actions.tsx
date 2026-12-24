@@ -14,11 +14,6 @@ import { useColors } from "@/lib/theme";
 
 type Bill = NonNullable<ShownMessage["split"]>;
 
-/**
- * Where a bill stands and what the viewer can do about it, right on its card:
- * agree or dispute (whoever it was added for, always), withdraw, fix or
- * resolve (its owner).
- */
 export function BillActions({ s }: { s: Bill }) {
   const c = useColors();
   const agree = useAgreeSplit();

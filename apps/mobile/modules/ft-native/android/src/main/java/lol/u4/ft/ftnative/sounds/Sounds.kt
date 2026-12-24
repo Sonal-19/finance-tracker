@@ -7,13 +7,6 @@ import android.media.SoundPool
 import lol.u4.ft.ftnative.R
 import java.util.Collections
 
-/**
- * The short "saved" chimes (res/raw, made by scripts/make-sounds.ts) on
- * SoundPool, Android's player for short sound effects: decoded into memory
- * once, no media framework. Sonification usage mixes over music; silent and
- * vibrate mode stay silent (checked, since some phones still play the
- * system stream).
- */
 class Sounds(private val context: Context) {
   private val pool: SoundPool =
     SoundPool.Builder()
@@ -27,7 +20,6 @@ class Sounds(private val context: Context) {
       .build()
   private val ids = mutableMapOf<String, Int>()
   private val ready = Collections.synchronizedSet(mutableSetOf<Int>())
-  /** Asked to play before it finished loading: plays once loaded. */
   private val waiting = Collections.synchronizedSet(mutableSetOf<Int>())
 
   init {

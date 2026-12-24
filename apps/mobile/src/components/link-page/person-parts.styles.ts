@@ -1,0 +1,51 @@
+import { StyleSheet } from "react-native";
+
+export const st = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatars: { flexDirection: "row" },
+  second: { marginLeft: -12, borderWidth: 2, borderRadius: 26 },
+  balance: { borderRadius: 16, padding: 16, alignItems: "center", gap: 2 },
+  settled: { flexDirection: "row", alignItems: "center", gap: 8 },
+  big: { fontSize: 32, fontWeight: "700" },
+  tiles: { flexDirection: "row", gap: 8 },
+  chipsRow: { marginHorizontal: -16 },
+  chips: { gap: 8, paddingHorizontal: 16 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingRight: 12,
+    minHeight: 34,
+  },
+  month: {
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  monthHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  roundIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  detail: { paddingHorizontal: 16, paddingVertical: 10, gap: 6 },
+  share: { flexDirection: "row", gap: 12 },
+});

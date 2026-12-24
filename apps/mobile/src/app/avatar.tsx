@@ -5,8 +5,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { FaceView } from "@/components/avatar";
 import { NativeButton } from "@/components/native/button";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { Card, SectionLabel, ui } from "@/components/ui";
 import { attachFrom } from "@/lib/attachments";
 import {
   type AvatarDraft,
@@ -21,22 +22,12 @@ import { pressedStyle } from "@/lib/press";
 import { forgetReceiptImage } from "@/lib/receipt";
 import { useColors } from "@/lib/theme";
 
-/**
- * Picks the avatar beside the user's name (Home, Settings, and what the
- * people they split and chat with see): a photo from the library, cropped
- * 1:1 (move and scale the square), an emoji (the grid or any typed one) on
- * a colour (the app's theme colour until another is picked), or their
- * initials. Choices only change the preview; ✓ saves them (Cancel drops
- * them).
- */
 export default function AvatarScreen() {
   const c = useColors();
   const avatar = useAvatar();
   const [typed, setTyped] = useState("");
   const theme = isAvatarBg(c.primary) ? c.primary : COLORS[0]!;
   const colors = [theme, ...COLORS.filter((x) => x !== theme)];
-  // What's saved now, as a draft; the disc colour is the saved one, else
-  // the theme's.
   const [initial] = useState<AvatarDraft>(() => ({
     kind: avatar.look.kind,
     emoji: avatar.emoji,

@@ -16,21 +16,11 @@ import { useOutbox } from "./outbox";
 import { canScan } from "./receipt";
 import { currentToken, isGuest } from "./session";
 
-/**
- * Bills and receipts kept with a transaction (`/api/attachments`). Up to 5
- * per transaction; photos are re-encoded to WebP by the server. Adding goes
- * through the outbox (`queueAttachment`), so it works offline too.
- */
-
 export const MAX_ATTACHMENTS = 5;
-/** The API's per-file limit (attachment-service.ts `MAX_ATTACHMENT_BYTES`);
- * photos are shrunk before upload, so it only ever stops a PDF. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 export { isLocalPdf, localPdfName } from "./local-files";
 
-/** What files belong to: a transaction (the default), a bill or a
- * recurring rule. Settlement screenshots and chat files go their own ways. */
 export type AttachOwner = "transaction" | "split" | "recurring";
 
 const ownerQuery = (id: number, owner: AttachOwner) =>
@@ -44,7 +34,6 @@ const fetchList = (id: number, owner: AttachOwner = "transaction") =>
   call(api.attachments.get({ query: ownerQuery(id, owner) }));
 export type Attachment = Awaited<ReturnType<typeof fetchList>>[number];
 
-/** Transactions keep their old key (`["attachments", id]`). */
 export const attachmentsKey = (
   id: number,
   owner: AttachOwner = "transaction",
@@ -61,9 +50,6 @@ export const useAttachments = (
     enabled: id > 0 && !isGuest(),
   });
 
-/** Photos still waiting to upload for this transaction (local files).
- * Selects the ops and filters outside the store: a selector that builds a
- * new array every time makes zustand re-render forever. */
 export function usePendingAttachments(
   txnId: number,
   owner: AttachOwner = "transaction",
@@ -94,16 +80,13 @@ export const authHeaders = () => {
   };
 };
 
-/** An expo-image source for a stored photo (through the API: the signed
- * storage URL is a redirect that can't carry the token). `v` changes when
- * the file is replaced, so the cache never shows an old one. */
+// Through the API: the signed storage URL is a redirect that can't carry the token.
 export const imageSource = (a: Attachment) => ({
   uri: `${API_URL}/api/attachments/${a.id}/bytes?v=${a.v}`,
   headers: authHeaders(),
   cacheKey: `att-${a.id}-${a.v}`,
 });
 
-/** Opens a PDF (or any file) in the system viewer from a signed link. */
 export async function openFile(a: Attachment) {
   try {
     const { url } = await call(api.attachments({ id: a.id }).url.get());
@@ -146,14 +129,8 @@ export function useDeleteAttachment(
   };
 }
 
-/** The whole photo, as corners for `cropImage` (nothing cut off). */
 const WHOLE = [0, 0, 1, 0, 1, 1, 0, 1];
 
-/**
- * Turns a saved photo upright: Vision reads the text at each quarter turn
- * and the photo is turned the way the words read (a bill shot sideways).
- * Returns the upright copy (the original is dropped) or the same uri.
- */
 export async function autoUpright(uri: string): Promise<string> {
   if (!FtReceipts) return uri;
   try {
@@ -167,7 +144,6 @@ export async function autoUpright(uri: string): Promise<string> {
   }
 }
 
-/** A quarter turn clockwise, by hand. */
 export async function rotateLocal(uri: string): Promise<string> {
   if (!FtReceipts) return uri;
   const turned = await FtReceipts.cropImage(uri, WHOLE, 1);
@@ -175,7 +151,6 @@ export async function rotateLocal(uri: string): Promise<string> {
   return turned.uri;
 }
 
-/** Where a bill can come from, in menu order. */
 export type AttachSource = "scan" | "photos" | "files";
 
 export const ATTACH_SOURCES: Record<
@@ -187,7 +162,6 @@ export const ATTACH_SOURCES: Record<
   files: { label: "Choose File", symbol: "folder" },
 };
 
-/** The sources this phone offers (no document camera in the Simulator). */
 export function attachSources(): AttachSource[] {
   if (!FtReceipts) return [];
   return [
@@ -197,11 +171,6 @@ export function attachSources(): AttachSource[] {
   ];
 }
 
-/**
- * Opens one source and returns the file saved on the device (a photo
- * already upright, or a PDF from Files); null when cancelled. `upright:
- * false` keeps a photo as taken (a chat photo isn't a bill to read).
- */
 export async function attachFrom(
   source: AttachSource,
   { upright = true }: { upright?: boolean } = {},
@@ -227,7 +196,6 @@ export async function attachFrom(
   }
 }
 
-/** Every source in one action sheet (for a plain button); null when cancelled. */
 export function pickAttachment(): Promise<string | null> {
   const sources = attachSources();
   const options = [...sources.map((s) => ATTACH_SOURCES[s].label), "Cancel"];
@@ -248,11 +216,6 @@ export function pickAttachment(): Promise<string | null> {
   });
 }
 
-/**
- * A saved photo as a JPEG on the device, for the crop editor: downloaded
- * with the Bearer token, then redrawn under Documents/receipts (so
- * `cropImage` and `removeReceiptImage` work on it like on a picked photo).
- */
 export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
   if (!FtReceipts) throw new Error("Cropping needs the phone app");
   const tmp = new File(Paths.cache, `att-${a.id}-${a.v}`);
@@ -277,9 +240,6 @@ export async function downloadForCrop(a: Attachment): Promise<ReceiptImage> {
   }
 }
 
-/** Swaps a saved photo for an edited copy (`PUT /api/attachments/:id/file`).
- * Sent natively from the file on disk: React Native's fetch here can't send
- * `{ uri }` file parts, and `FtUpload.uploadFile` only POSTs. */
 export async function replaceAttachment(id: number, uri: string) {
   let res: { status: number; body: string };
   try {

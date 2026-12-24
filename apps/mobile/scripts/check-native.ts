@@ -1,15 +1,3 @@
-/**
- * Keeps modules/ft-native honest (part of `bun run typecheck`):
- * - every `Module` class in Swift/Kotlin is registered in
- *   expo-module.config.json, and every registered one exists;
- * - every module has a typed handle in src/ (exported from index.ts);
- * - the functions match: each native function is typed in TS, and each TS
- *   function exists on every platform its module is on, unless its JSDoc
- *   says `@platform ios` or `@platform android`.
- *
- *   bun apps/mobile/scripts/check-native.ts
- */
-
 import { basename, join, relative } from "node:path";
 
 import { Glob } from "bun";
@@ -28,7 +16,6 @@ async function files(pattern: string) {
   return out.sort();
 }
 
-/** Module classes, their `Name("…")` and functions, from one platform. */
 async function natives(pattern: string, classRe: RegExp, pkg: boolean) {
   const found: Native[] = [];
   for (const file of await files(pattern)) {
@@ -43,8 +30,6 @@ async function natives(pattern: string, classRe: RegExp, pkg: boolean) {
     const fns = new Set(
       [...src.matchAll(/\b(?:Async)?Function\("(\w+)"/g)].map((m) => m[1]!),
     );
-    // A module with Events(…) is an event emitter: JS subscribes with
-    // addListener. Events inside a View(…) block are the view's props.
     if (/\bEvents\(/.test(src.split(/\bView\(/)[0] ?? ""))
       fns.add("addListener");
     const fq = pkg ? `${/^package ([\w.]+)/m.exec(src)?.[1]}.${cls}` : cls;
@@ -85,7 +70,6 @@ for (const p of ["ios", "android"] as const) {
       errors.push(`expo-module.config.json: ${c} (${p}) has no source file`);
 }
 
-/** TS handles: JS module name → functions and their platform tags. */
 const handles = new Map<
   string,
   { file: string; fns: Map<string, Platform | null> }
@@ -100,7 +84,6 @@ for (const file of await files("src/*.ts")) {
     continue;
   }
   const fns = new Map<string, Platform | null>();
-  // Each member with the JSDoc right above it.
   for (const m of body.matchAll(
     /((?:\s*\/\*\*[\s\S]*?\*\/)?)\s*\n {2}(\w+)\??\(/g,
   )) {
@@ -153,12 +136,6 @@ for (const name of [...names].sort()) {
   }
 }
 
-/**
- * Widget / share colours: every `Color("Name")` in targets/ needs a colorset
- * with real colours. apple-targets takes `{ light, dark }` (or a string) in
- * `colors`; any other shape writes an empty colorset, and SwiftUI then draws
- * that colour as nothing (a white widget in light mode, blank buttons).
- */
 const TARGETS = join(import.meta.dir, "../targets");
 for (const cfg of await Array.fromAsync(
   new Glob("*/expo-target.config.js").scan({ cwd: TARGETS, absolute: true }),

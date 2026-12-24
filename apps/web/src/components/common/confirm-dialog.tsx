@@ -18,7 +18,6 @@ type State = ConfirmOpts & {
 
 const useConfirmStore = create<State>(() => ({ open: false, title: "" }));
 
-/** `if (await confirm({ title: "Delete?" })) …` — rendered once in the root. */
 export function confirm(opts: ConfirmOpts) {
   return new Promise<boolean>((resolve) => {
     useConfirmStore.setState({ ...opts, open: true, resolve });

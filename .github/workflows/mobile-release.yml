@@ -13,7 +13,7 @@
 #   bun app:version android patch   /   bun app:version ios patch   /   bun app:version all patch
 #
 # Secrets come from Proton Pass, vault "SpentOwl CI" (read-only token in the
-# GitHub environment `production` as PROTON_PASS_TOKEN). Setup: docs/ci-cd.md.
+# GitHub environment `production` as PROTON_PASS_TOKEN). Setup: CLAUDE.md.
 #   Android  pass://SpentOwl CI/Android upload key/{keystore_b64, store_password, key_alias, key_password}
 #            (keystore_b64 = base64 of ~/.android-keys/spentowl-upload.jks)
 #   iOS      pass://SpentOwl CI/App Store Connect/{key_id, issuer_id, key_p8_b64,
@@ -74,7 +74,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    # Holds PROTON_PASS_TOKEN; limited to main and v* tags (docs/ci-cd.md).
+    # Holds PROTON_PASS_TOKEN; limited to main and v* tags (CLAUDE.md).
     environment: production
     permissions:
       contents: write # attach to the release

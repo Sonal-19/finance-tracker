@@ -24,7 +24,6 @@ import { shortDate } from "@/lib/format";
 import { ShareLinkSheet } from "./share-link-sheet";
 import { copyLink, periodLabel } from "./share-utils";
 
-/** A book's public links: create, copy, edit, delete. */
 export function ShareLinks({
   bookId,
   bookName,
@@ -32,7 +31,6 @@ export function ShareLinks({
 }: {
   bookId: number;
   bookName: string;
-  /** Still to get back for the whole book (separate books), else null. */
   outstanding: number | null;
 }) {
   const { data: all = [] } = useShares();
@@ -164,7 +162,6 @@ export function ShareLinks({
         message={qrFor?.message ?? null}
         upiId={qrFor?.upiId}
         payeeName={qrFor?.payeeName}
-        // A link limited to dates owes its own range's total: left off.
         due={qrFor && !qrFor.fromDate && !qrFor.toDate ? outstanding : null}
       />
     </SectionCard>

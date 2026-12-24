@@ -9,14 +9,6 @@ import { API_URL, SITE_URL } from "./config";
 import { haptic } from "./haptics";
 import { IOS } from "./platform";
 
-/**
- * Public read-only links (same endpoints and query keys as the web's
- * `use-shares.ts` / `use-person-shares.ts`): a book's `/s/<token>` page and
- * a person's `/p/<token>` page, and the "I've paid" reports they send back.
- * All of it needs a connection.
- */
-
-/** Where the public pages are served: the web app (port 3300 in dev). */
 const LINK_BASE = __DEV__ ? API_URL.replace(/:4300$/, ":3300") : SITE_URL;
 export const bookLinkUrl = (token: string) => `${LINK_BASE}/s/${token}`;
 export const personLinkUrl = (token: string) => `${LINK_BASE}/p/${token}`;
@@ -47,7 +39,6 @@ export const usePersonClaims = (personId: number) =>
     enabled: personId > 0,
   });
 
-/** What the form sends; `password` null removes it, omitted keeps it. */
 export type BookLinkInput = {
   title?: string | null;
   message?: string | null;
@@ -117,7 +108,6 @@ export function useSavePersonLink() {
   });
 }
 
-/** Asks first: the link stops working for everyone who has it. */
 export function useDeleteLink(kind: "book" | "person") {
   const refresh = useRefresh(
     kind === "book" ? ["shares", "books"] : ["person-shares", "people"],
@@ -150,7 +140,6 @@ export function useDeleteLink(kind: "book" | "person") {
   };
 }
 
-/** Confirm (records the money) or dismiss an "I've paid" report. */
 export function useAnswerClaim(kind: "book" | "person") {
   const refresh = useRefresh(
     kind === "book"
@@ -185,9 +174,6 @@ export function copyLink(url: string) {
   haptic("success");
 }
 
-/** The system share sheet. iPhone gets the link as a link (a preview card in
- * chats) with the message beside it, not repeated inside it; Android's sheet
- * takes text only. */
 export const shareLink = (url: string, message?: string | null) =>
   Share.share(
     IOS
@@ -197,8 +183,6 @@ export const shareLink = (url: string, message?: string | null) =>
       : { message: message ? `${message}\n${url}` : url },
   );
 
-/** The QR poster of a link (`/share-card`). A link without its own UPI ID
- * uses the profile's; `due` (paise) shows what they still owe. */
 export function openLinkQr(
   link: {
     url: string;

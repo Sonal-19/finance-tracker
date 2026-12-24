@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fills the Proton Pass vault the GitHub workflows read (docs/ci-cd.md):
+# Fills the Proton Pass vault the GitHub workflows read (CLAUDE.md):
 #
 #   vault "SpentOwl CI"
 #     item "Android upload key"  keystore_b64, store_password, key_alias, key_password
@@ -10,7 +10,7 @@
 #
 # Re-running updates the fields in place. Needs `pass-cli login` on this Mac.
 # The workflows get a read-only token for this vault only; create it and
-# hand it to GitHub with the commands in docs/ci-cd.md.
+# hand it to GitHub with the commands in CLAUDE.md.
 #
 # Usage: bun secrets:ci
 set -euo pipefail
@@ -31,7 +31,7 @@ item() {
   local title="$1"; shift
   if ! pass-cli item view --vault-name "$VAULT" --item-title "$title" >/dev/null 2>&1; then
     pass-cli item create note --vault-name "$VAULT" --title "$title" \
-      --note "Read by GitHub Actions (finance-tracker). Fields: see docs/ci-cd.md." >/dev/null
+      --note "Read by GitHub Actions (finance-tracker). Fields: see CLAUDE.md." >/dev/null
   fi
   local args=()
   for f in "$@"; do args+=(--field "$f"); done

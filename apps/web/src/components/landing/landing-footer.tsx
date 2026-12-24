@@ -5,7 +5,6 @@ import { Logo } from "@/components/common/logo";
 import type { AuthMode } from "@/components/landing/auth-card";
 import { type Theme, useThemeStore } from "@/stores/theme-store";
 
-/** The closing call to action and the footer. */
 export function LandingFooter({
   theme,
   onTop,
@@ -72,9 +71,6 @@ export function LandingFooter({
         </motion.div>
       </section>
 
-      {/* -------------------------------------------------------------------- */}
-      {/*                               FOOTER                                 */}
-      {/* -------------------------------------------------------------------- */}
       <footer className="pb-safe border-t border-border/70 bg-card/60">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">

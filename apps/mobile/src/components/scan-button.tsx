@@ -18,30 +18,12 @@ type NativeProps = ViewProps & {
   onPick: (e: NativeSyntheticEvent<{ source: Source; held: boolean }>) => void;
 };
 
-/** The iPhone's own view (modules/ft-native/ios/ScanButton); null on
- * Android and in builds made before it. */
 const ScanButtonView = FtScanButton
   ? requireNativeView<NativeProps>("FtScanButton")
   : null;
 
-/** Size of a nav-bar circle on iOS 26. */
 const SIZE = 44;
 
-/**
- * The AI scan in the nav bar of Home and Transactions, on its own at the
- * far right: a clear Liquid Glass circle with a tinted sparkle (a photo of
- * a bill → a filled-in entry). Tap: a native menu, Scan with camera ·
- * Choose a photo (`openScan` opens it over this screen; the scan screen
- * only comes up with a photo). Touch and hold: straight into the camera.
- * Null where this phone can't scan.
- *
- * iPhone: a native view of its own in `Stack.Toolbar.View` (UIKit's bar
- * menus open on tap-down, so a hold couldn't be told apart). Android: a
- * `Stack.Toolbar.Menu` with the same two choices.
- *
- * A hook that returns the toolbar element itself: the toolbar only takes
- * its own item types as direct children. Put it last.
- */
 export function useScanButton() {
   const icon = useToolbarIcon("sparkles");
   const cameraIcon = useToolbarIcon("doc.viewfinder");
@@ -59,7 +41,6 @@ export function useScanButton() {
           label="Scan a bill with AI"
           onPick={(e) => {
             const { source, held } = e.nativeEvent;
-            // The hold already buzzed natively.
             if (!held) haptic("medium");
             void openScan({ source });
           }}

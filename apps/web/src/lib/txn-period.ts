@@ -21,7 +21,6 @@ export type Mode = (typeof MODES)[number];
 
 export type Range = { from: string; to: string };
 
-/** Longest from/to range that still gets a bar per day. */
 export const MAX_CHART_DAYS = 62;
 
 export const ymdOf = (d: Date) => format(d, "yyyy-MM-dd");
@@ -47,7 +46,6 @@ export const MODE: Record<
     end: same,
     step: addDays,
   },
-  // Weeks run Monday to Sunday, as in Reports.
   week: {
     label: "Weekly",
     short: "Week",
@@ -74,7 +72,6 @@ export const MODE: Record<
   },
 };
 
-/** The day, week, month or year that `date` falls in. */
 export function periodRange(mode: Mode, date: string): Range {
   const d = parseISO(date);
   return { from: ymdOf(MODE[mode].start(d)), to: ymdOf(MODE[mode].end(d)) };
@@ -86,7 +83,6 @@ export function spanLabel(mode: Mode, r: Range, today: string) {
     case "day":
       return dayLabel(r.from);
     case "week": {
-      // The year is left out for this year's weeks so the label fits a phone.
       const to = parseISO(r.to);
       const end = r.to.slice(0, 4) === today.slice(0, 4) ? "d MMM" : "d MMM yy";
       return `${format(from, r.from.slice(0, 7) === r.to.slice(0, 7) ? "d" : "d MMM")} – ${format(to, end)}`;
@@ -98,10 +94,6 @@ export function spanLabel(mode: Mode, r: Range, today: string) {
   }
 }
 
-/**
- * What a period is compared with: the whole period before, or, while the
- * period is still running, the same number of days at the start of that one.
- */
 export function previousSpan(mode: Mode, r: Range, today: string) {
   const start = MODE[mode].step(parseISO(r.from), -1);
   const whole = MODE[mode].end(start);

@@ -1,21 +1,13 @@
-import type { PaletteOverrides } from "$/lib/utils/theme";
+import type { PaletteOverrides } from "$/lib/utils/theme-tokens";
 import {
   getMaterialColors,
   isDynamicColorAvailable,
 } from "@expo/ui/jetpack-compose";
 
-/** Wallpaper colours (Material You) exist on Android 12+ only. */
 export const materialYouAvailable = isDynamicColorAvailable;
 
-/** Compose gives `#RRGGBBAA`; the theme maths wants `#rrggbb`. */
 const hex = (c: string) => c.slice(0, 7).toLowerCase();
 
-/**
- * Theme tokens from the wallpaper palette: accent, surfaces, text and
- * borders follow Material You; income/expense/warning keep the app's own
- * colours so money still reads the same. Read fresh on every call: the
- * palette changes when the wallpaper does (`useColors` re-runs on resume).
- */
 export function materialYouColors(scheme: "light" | "dark") {
   if (!isDynamicColorAvailable) return null;
   const m = getMaterialColors({ scheme });
@@ -25,6 +17,7 @@ export function materialYouColors(scheme: "light" | "dark") {
     card: hex(
       scheme === "dark" ? m.surfaceContainer : m.surfaceContainerLowest,
     ),
+    fill: hex(m.surfaceContainerHigh),
     foreground: hex(m.onSurface),
     mutedText: hex(m.onSurfaceVariant),
     border: hex(m.outlineVariant),
@@ -33,7 +26,6 @@ export function materialYouColors(scheme: "light" | "dark") {
   return {
     tokens,
     navBar: hex(m.surfaceContainer),
-    surface: hex(m.surfaceContainerHigh),
     accent: hex(m.secondaryContainer),
     accentText: hex(m.onSecondaryContainer),
   };

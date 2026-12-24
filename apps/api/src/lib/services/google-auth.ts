@@ -1,10 +1,5 @@
 import { createSign } from "node:crypto";
 
-/**
- * Google service-account sign-in over plain HTTPS, no Google SDK: sign a JWT
- * with the account's key, swap it for an access token, keep that until
- * shortly before it expires. Used by FCM.
- */
 type ServiceAccount = {
   client_email: string;
   private_key: string;
@@ -15,7 +10,6 @@ type ServiceAccount = {
 export class GoogleAuthError extends Error {
   constructor(
     message: string,
-    /** Google was busy or unreachable: worth trying again. */
     readonly retryable = false,
   ) {
     super(message);
@@ -52,7 +46,6 @@ export class GoogleServiceAccount {
     return this.#key !== null;
   }
 
-  /** Forget the cached token (after a 401). */
   reset() {
     this.#token = null;
   }
@@ -79,7 +72,6 @@ export class GoogleServiceAccount {
     return `${unsigned}.${sig}`;
   }
 
-  /** A valid access token; throws GoogleAuthError when sign-in fails. */
   async accessToken() {
     if (this.#token && this.#tokenUntil > Date.now() + 5 * 60_000)
       return this.#token;

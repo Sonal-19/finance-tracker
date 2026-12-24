@@ -5,10 +5,6 @@ import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
-/**
- * The current choice as a button that opens a pick-one menu: SwiftUI's menu
- * Picker on iOS, a Material 3 dropdown on Android (`select-menu.android.tsx`).
- */
 export type SelectMenuProps = {
   value: string;
   options: { value: string; label: string }[];

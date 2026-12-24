@@ -14,8 +14,6 @@ import { DevOtpHint, ResendCode, useCountdown } from "./auth-bits";
 
 export type ResetStep = "email" | "reset";
 
-/** Email → emailed code + new password. `step` lives in the page, which
- * words its header by it. */
 export function ForgotPasswordForm({
   initialEmail,
   step,

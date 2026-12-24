@@ -14,20 +14,10 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/**
- * Continue with Google: the system's account sheet (Credential Manager),
- * ending in an ID token the API checks (`/api/auth/social/sign-in`). Google
- * recognises the app by its package and signing certificate, so each
- * certificate needs an Android client in the Google Cloud project. Apple has
- * no Android sheet: that one goes through its web page (lib/social.ts).
- * JS: `FtSocial` (src/social.ts).
- */
 class FtSocialModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FtSocial")
 
-    // `clientId` is the *web* client: the token is made out to the server.
-    // Null when the person closes the sheet.
     AsyncFunction("googleSignIn") Coroutine { clientId: String, nonce: String ->
       val activity = appContext.currentActivity ?: throw SocialException("Open SpentOwl and try again")
       val option = GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build()
@@ -39,7 +29,6 @@ class FtSocialModule : Module() {
         ) throw SocialException("Google sent no sign-in. Try again")
         mapOf("idToken" to GoogleIdTokenCredential.createFrom(credential.data).idToken)
       } catch (e: GetCredentialCancellationException) {
-        // Also what a missing Android client looks like: "[16] …" in the log.
         Log.w("FtSocial", "Google sign-in closed: ${e.message}")
         null
       } catch (e: NoCredentialException) {

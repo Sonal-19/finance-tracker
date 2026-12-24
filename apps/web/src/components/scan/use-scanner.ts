@@ -9,9 +9,7 @@ import { fromAmount, toAmount, todayStr } from "@/lib/format";
 import { useScanStore } from "@/stores/scan-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
 
-import type { Crop, CropView } from "./crop-editor";
 import { revealTargets } from "./reveal-targets";
-import type { ScanForm } from "./review-card";
 import {
   type AppliedCrop,
   applyCrop as applyCropFx,
@@ -20,9 +18,11 @@ import {
   turnUpright as turnUprightFx,
   undoCrop as undoCropFx,
 } from "./scan-animations";
+import type { ScanForm } from "./scan-form";
 import { ScanFx } from "./scan-fx";
 import { prepareImage } from "./scan-image";
 import { useAutoCrop } from "./use-auto-crop";
+import type { Crop, CropView } from "./use-crop-editor";
 import { useOverlayListeners } from "./use-overlay-listeners";
 
 export type Step = "pick" | "reading" | "reveal" | "review" | "error";
@@ -34,8 +34,6 @@ export const HINTS = [
   "Working out what it was for…",
 ];
 
-/** Everything the receipt scanner does; the overlay (receipt-scanner.tsx)
- * only lays it out. */
 export function useScanner() {
   const { open, session, file: handed, close } = useScanStore();
   const openNew = useTxnSheet((s) => s.openNew);
@@ -59,13 +57,11 @@ export function useScanner() {
   const [hint, setHint] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [form, setForm] = useState<ScanForm | null>(null);
-  /** The photo as first read, before any crop; crops always start from it. */
   const [original, setOriginal] = useState<Original | null>(null);
   const [crop, setCrop] = useState<AppliedCrop | null>(null);
   const [cropping, setCropping] = useState(false);
   const [cropError, setCropError] = useState(false);
   const [cropAnimating, setCropAnimating] = useState(false);
-  /** Turning a sideways/upside-down photo upright (the OCR said how). */
   const [turning, setTurning] = useState(false);
   const [turned, setTurned] = useState(false);
   const autoTried = useRef(false);
@@ -109,7 +105,6 @@ export function useScanner() {
     autoTried.current = false;
   }, []);
 
-  /** Shows and attaches `next` in place of the current photo. */
   const swapPhoto = useCallback((next: File, nextRatio: number) => {
     setFile(next);
     setRatio(nextRatio);
@@ -119,7 +114,6 @@ export function useScanner() {
     });
   }, []);
 
-  // Refs and setters only: stable for the scanner's lifetime.
   const ctx = useMemo<ScanCtx>(
     () => ({
       runRef,
@@ -151,14 +145,12 @@ export function useScanner() {
     if (original && crop) await undoCropFx(ctx, original, crop);
   };
 
-  /** Reads the cropped photo again (counts towards the daily scan limit). */
   const rescan = async () => {
     if (!file) return;
     const run = ++runRef.current;
     setStep("reading");
     setLanded(new Set());
     setScan(null);
-    // A fresh sweep over the cropped photo (the effect below rebuilds it).
     fxRef.current?.destroy();
     fxRef.current = null;
     try {
@@ -236,7 +228,6 @@ export function useScanner() {
     [reset, turnUpright],
   );
 
-  // Every open starts fresh; a handed-over file (paste/drop) goes straight in.
   useEffect(() => {
     if (!open) return;
     if (handed) void start(handed);
@@ -251,7 +242,6 @@ export function useScanner() {
     if (!open) reset();
   }, [open, reset]);
 
-  // Rotating hints while Google reads it.
   useEffect(() => {
     if (step !== "reading") return;
     setHint(0);
@@ -259,7 +249,6 @@ export function useScanner() {
     return () => clearInterval(t);
   }, [step]);
 
-  // The sweep starts as soon as the photo is on screen.
   useEffect(() => {
     if (!imgReady || !canvasRef.current || !imgRef.current || fxRef.current)
       return;
@@ -267,7 +256,6 @@ export function useScanner() {
     if (step === "reading") fxRef.current.scan();
   }, [imgReady, step]);
 
-  // The words are back: fill the form (ghosted) and fly the words into it.
   useEffect(() => {
     if (step !== "reveal" || !scan || !imgReady) return;
     const fallbackAccount = defaultAccount?.id ?? null;
@@ -283,7 +271,6 @@ export function useScanner() {
     const words = scan.words;
     const targets = revealTargets(scan, refs);
     let cancelled = false;
-    // One frame so the card is laid out before measuring where words go.
     const raf = requestAnimationFrame(() => {
       const fx = fxRef.current;
       const land = (key: string) =>
@@ -330,7 +317,6 @@ export function useScanner() {
     );
   };
 
-  /** Everything into the full form (more fields, or no category yet). */
   const moreOptions = () => {
     const f = form;
     close();

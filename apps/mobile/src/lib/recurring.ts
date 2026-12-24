@@ -5,14 +5,6 @@ import { api, call } from "./api";
 import { formatDay } from "./format";
 import { haptic } from "./haptics";
 
-/**
- * Recurring rules (same endpoints and query key as the web's
- * `use-recurring.ts`): the server posts each one on its date and reminds
- * before it. Shared rules: the owner shares with tagged people for a
- * per-person amount; they accept (their own copy follows the owner) or
- * decline. Needs an account and a connection.
- */
-
 const fetchRules = () => call(api.recurring.get());
 export type Rule = Awaited<ReturnType<typeof fetchRules>>[number];
 const fetchInvites = () => call(api.recurring.shared.get());
@@ -29,7 +21,6 @@ export const FREQUENCIES: { value: Frequency; label: string; every: string }[] =
 export const frequencyLabel = (f: Frequency) =>
   FREQUENCIES.find((x) => x.value === f)?.label ?? f;
 
-/** What one rule comes to in an average month. */
 export const perMonth = (amount: number, f: Frequency) =>
   f === "daily"
     ? (amount * 365) / 12
@@ -39,7 +30,6 @@ export const perMonth = (amount: number, f: Frequency) =>
         ? amount / 12
         : amount;
 
-/** "Today", "Tomorrow", "in 5 days", else the date. */
 export function nextLabel(ymd: string) {
   const [y, m, d] = ymd.split("-").map(Number);
   const due = new Date(y ?? 2000, (m ?? 1) - 1, d ?? 1);
@@ -84,7 +74,6 @@ const failed = (title: string) => (e: Error) => {
 
 function useRefresh() {
   const qc = useQueryClient();
-  // Running a rule can post entries, so the money screens refresh too.
   return () =>
     Promise.all(
       ["recurring", "transactions", "reports", "budgets", "accounts"].map((k) =>
@@ -121,7 +110,6 @@ export function useRuleStatus() {
   });
 }
 
-/** Asks first; entries it already made are kept. */
 export function useDeleteRule() {
   const refresh = useRefresh();
   const m = useMutation({

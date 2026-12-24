@@ -4,13 +4,6 @@ import type { SocialProvider } from "$/db/schema";
 import { APPLE_SIGN_IN, GOOGLE_CLIENTS, SITE_URL } from "$/env";
 import { AppError } from "$/lib/errors";
 
-/*
- * Talking to Apple and Google, plain `fetch` and no SDK: check an ID token,
- * build the sign-in page's address, and (Apple) trade a code for the refresh
- * token that lets us revoke access later. What a verified identity means for
- * SpentOwl accounts is social-auth-service.ts.
- */
-
 export const PROVIDER_NAMES: Record<SocialProvider, string> = {
   apple: "Apple",
   google: "Google",
@@ -34,14 +27,11 @@ const PROVIDERS = {
   { issuers: string[]; keysUrl: string; audiences: string[] }
 >;
 
-/** Who the provider says this is. */
 export type SocialIdentity = {
   provider: SocialProvider;
   subject: string;
-  /** Only when the provider has verified it. */
   email: string | null;
   name: string | null;
-  /** The client the token was made for. */
   clientId: string;
 };
 
@@ -52,16 +42,13 @@ type Claims = {
   sub?: string;
   nonce?: string;
   email?: string;
-  /** Apple sends "true" as text in some tokens. */
   email_verified?: boolean | string;
   name?: string;
 };
 type Jwk = JsonWebKey & { kid?: string };
 
 const KEYS_TTL_MS = 60 * 60_000;
-/** An unknown key id refetches at most this often. */
 const KEYS_RETRY_MS = 60_000;
-/** Allowed clock difference with the provider. */
 const SKEW_S = 60;
 
 const keyCache = new Map<SocialProvider, { keys: Jwk[]; at: number }>();
@@ -81,7 +68,6 @@ async function signingKey(provider: SocialProvider, kid: string) {
     keyCache.set(provider, { keys, at: Date.now() });
     return keys.find((k) => k.kid === kid);
   } catch (err) {
-    // The keys rarely change: an old one beats turning people away.
     if (known) return known;
     console.error(`[social] ${provider} keys:`, (err as Error).message);
     throw new AppError(
@@ -94,11 +80,7 @@ async function signingKey(provider: SocialProvider, kid: string) {
 const decode = <T>(part: string) =>
   JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as T;
 
-/**
- * Checks an ID token (signature, issuer, audience, expiry, nonce) and
- * returns who it is. `nonce` ties the token to one sign-in we started, so a
- * token copied from elsewhere can't be used.
- */
+// `nonce` ties the token to one sign-in we started, so a copied token can't be used.
 export async function verifyIdToken(
   provider: SocialProvider,
   idToken: string,
@@ -155,9 +137,6 @@ export async function verifyIdToken(
   };
 }
 
-/** The provider's sign-in page, for the website and Apple on Android. The
- * answer comes back as a form POST to `SOCIAL_CALLBACK_URL` with a signed
- * ID token in it, so no client secret is needed. */
 export function authorizeUrl(
   provider: SocialProvider,
   { state, nonce }: { state: string; nonce: string },
@@ -168,7 +147,6 @@ export function authorizeUrl(
     state,
     nonce,
   };
-  // Spaces as %20: Apple doesn't read "+" as one.
   const query = (params: Record<string, string>) =>
     new URLSearchParams({ ...common, ...params })
       .toString()
@@ -187,8 +165,6 @@ export function authorizeUrl(
       })}`;
 }
 
-/** Apple wants a short-lived JWT signed with our key as the client secret;
- * null when the server has no key (then nothing can be revoked). */
 function appleClientSecret(clientId: string) {
   const { keyId, teamId, keyP8B64 } = APPLE_SIGN_IN;
   if (!keyId || !teamId || !keyP8B64) return null;
@@ -237,13 +213,10 @@ async function applePost(
   return null;
 }
 
-/** The refresh token behind an authorization code. Never stops a sign-in:
- * null when Apple refuses or the server has no key. */
 export async function appleRefreshToken(clientId: string, code: string) {
   const res = await applePost("token", clientId, {
     grant_type: "authorization_code",
     code,
-    // Only codes from the web page were asked for with a redirect.
     ...(clientId === APPLE_SIGN_IN.serviceId && {
       redirect_uri: SOCIAL_CALLBACK_URL,
     }),
@@ -254,8 +227,6 @@ export async function appleRefreshToken(clientId: string, code: string) {
   return body?.refresh_token ?? null;
 }
 
-/** Tells Apple the link is over, so SpentOwl leaves the person's "Sign in
- * with Apple" list. */
 export async function revokeApple(link: {
   refreshToken: string | null;
   clientId: string | null;

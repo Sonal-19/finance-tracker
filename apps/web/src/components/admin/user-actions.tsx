@@ -31,8 +31,6 @@ import {
   SetPasswordSheet,
 } from "./user-sheets";
 
-/** What an admin may do to this account: sign out, edit, role, master,
- * password, suspend, delete. Each button shows only when allowed. */
 export function UserActions({ u }: { u: AdminUserDetail }) {
   const { user: me } = useAuth();
   const { master, can } = useAdminCan();
@@ -46,8 +44,6 @@ export function UserActions({ u }: { u: AdminUserDetail }) {
   const setRole = useSetUserRole();
   const setStatus = useSetUserStatus();
   const transfer = useTransferMaster();
-  // `canManage`: the API's answer to "may I touch this account at all"
-  // (the master is untouchable, and only the master manages admins).
   const manage = (p: AdminPermission) => u.canManage && can(p);
 
   const show = {

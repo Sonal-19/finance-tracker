@@ -1,27 +1,17 @@
-/**
- * What each festival show schedules (engine.ts runs it). Every piece is
- * added at the start with a negative age, so the whole show is laid out up
- * front. The iPhone (FestivalKit.swift) and Android (FestivalKit.kt) keep the
- * same programmes, timings and colours; the colours are the illustration's
- * own, not theme tokens, like the Christmas scene's.
- */
 import type { FestivalTheme } from "$/lib/utils/festivals";
 
 import { type Banner, type Particle, pick, rand } from "./draw";
 
-/** When the sky starts to clear; the last pieces fade by SHOW + 1. */
 export const SHOW = 6.6;
 
 export type Stage = {
   width: number;
   height: number;
-  /** Scale with the screen so a piece reads the same everywhere. */
   unit: number;
   add(p: Partial<Particle> & Pick<Particle, "kind" | "x" | "y">): void;
 };
 
 export type Look = {
-  /** A night sky dimmed over the app (top, bottom), or none. */
   sky?: [string, string];
   banner: Banner;
   programme(s: Stage): void;
@@ -38,7 +28,6 @@ const CONFETTI = [
 ];
 const HOLI = ["#ff2e93", "#ffd400", "#00c853", "#2979ff", "#aa00ff", "#ff6d00"];
 
-/** A rocket from below the bottom edge to a point in the sky. */
 function rocket(s: Stage, delay: number, shells: string[][], big = false) {
   const { width: w, height: h } = s;
   const x = rand(w * 0.1, w * 0.9);
@@ -61,7 +50,6 @@ function rocket(s: Stage, delay: number, shells: string[][], big = false) {
   });
 }
 
-/** Paper strips (or powder) fired up and inwards from a bottom corner. */
 function cannon(
   s: Stage,
   fromLeft: boolean,
@@ -139,7 +127,6 @@ const diwali: Look = {
       ["#ffd166", "#ffffff", "#ff9f1c"],
     ];
     const ground = s.height * 0.86;
-    // A row of diyas along the bottom, lit one after another.
     const n = Math.min(14, Math.max(5, Math.round(s.width / 64)));
     for (let i = 0; i < n; i++)
       s.add({
@@ -151,7 +138,6 @@ const diwali: Look = {
         age: -0.1 - i * 0.07,
         rot: rand(0, 6),
       });
-    // Flower pots (anar): fountains of sparks between them.
     const pots: [number, number][] = [
       [0.5, 0.6],
       [0.22, 1.2],
@@ -185,7 +171,6 @@ const holi: Look = {
   },
   programme(s) {
     const u = s.unit;
-    // Clouds of gulal bursting all over the screen.
     for (let i = 0; i < 18; i++) {
       const x = rand(s.width * 0.05, s.width * 0.95);
       const y = rand(s.height * 0.08, s.height * 0.92);
@@ -218,7 +203,6 @@ const holi: Look = {
         });
       }
     }
-    // Handfuls of powder thrown up from both corners.
     cannon(s, true, 60, 0.7, HOLI, true);
     cannon(s, false, 60, 0.75, HOLI, true);
     cannon(s, true, 45, 3.3, HOLI, true);
@@ -249,7 +233,6 @@ const eid: Look = {
       ttl: SHOW + 0.6,
       age: -0.2,
     });
-    // Stars twinkling in and out across the sky.
     for (let i = 0; i < 45; i++)
       s.add({
         kind: "star",

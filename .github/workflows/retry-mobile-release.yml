@@ -1,0 +1,39 @@
+# GitHub sometimes has no free macOS runner: the job waits 15 minutes and is
+# cancelled without running. Runs such jobs again, up to 3 attempts in all.
+# A job that really failed, or that a person cancelled, is left alone.
+name: Retry mobile release
+
+on:
+  workflow_run:
+    workflows: [Mobile release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run jobs again that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id')
+          for id in $jobs; do
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' \
+              | grep -q "not acquired by Runner"; then
+              echo "Job $id never got a runner; running it again."
+              gh api -X POST "repos/$REPO/actions/jobs/$id/rerun"
+              exit 0
+            fi
+          done
+          echo "Nothing to run again."

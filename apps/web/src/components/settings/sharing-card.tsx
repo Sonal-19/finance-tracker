@@ -32,8 +32,6 @@ const SHOWN = [
   { value: "hidden" as const, label: "Hide" },
 ];
 
-/** What Share on a transaction or balance sends from the phone apps, so it
- * is one tap there (`USER_CONFIG.SHARE`). Each share can still change it. */
 export function SharingCard() {
   const config = useUserConfig().data;
   const save = useSaveUserConfig({ quiet: true });

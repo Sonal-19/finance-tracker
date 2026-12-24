@@ -7,21 +7,16 @@ import {
   splitSharesTable,
   splitsTable,
 } from "$/db/schema";
-import {
-  computeShares,
-  type Participant,
-  splitService,
-} from "$/lib/services/split-service";
+import { syncOwnShare } from "$/lib/services/split-prepare";
+import { computeShares, type Participant } from "$/lib/services/split-shares";
 import { rupees } from "$/lib/utils/money";
 import { addDays } from "$/lib/utils/period";
 
-/** Demo people, a trip group, a few shared bills and one repayment. */
 export async function seedSplits(
   tx: TX,
   userId: number,
   cat: (name: string) => number,
   end: string,
-  /** Goa trip event: the group's bills are tagged to it. */
   goaEventId: number,
 ) {
   const people = await tx
@@ -137,7 +132,7 @@ export async function seedSplits(
       .insert(splitSharesTable)
       .values(result.shares.map((s) => ({ ...s, splitId: split!.id })));
     const mine = result.shares.find((s) => s.personId === null)?.amount ?? 0;
-    await splitService.syncOwnShare(tx, split!, mine);
+    await syncOwnShare(tx, split!, mine);
   }
 
   await tx.insert(settlementsTable).values({

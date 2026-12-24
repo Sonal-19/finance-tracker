@@ -24,12 +24,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Receipt photos on Android, mirroring ReceiptKit.swift: saved upright as
- * JPEG under filesDir/receipts (the same folder expo-file-system's
- * `Paths.document` gives JS), read with ML Kit, paper found from the pixels
- * (the web app's method), flattened with a perspective matrix.
- */
 object ReceiptFiles {
   const val MAX_SIDE = 2560
 
@@ -37,8 +31,6 @@ object ReceiptFiles {
 
   private const val MAX_PDF_BYTES = 10L * 1024 * 1024
 
-  /** A picked PDF copied as `<uuid>--<its name>.pdf` (≤ 10 MB), like one
-   * shared in, so `localPdfName` shows its name. */
   fun copyPdf(ctx: Context, uri: Uri): Map<String, Any> {
     val name = ctx.contentResolver.query(
       uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
@@ -56,7 +48,6 @@ object ReceiptFiles {
     return mapOf("uri" to Uri.fromFile(out).toString(), "width" to 0, "height" to 0, "size" to out.length())
   }
 
-  /** A saved photo's file now; found again by name if the path moved. */
   fun resolve(ctx: Context, uri: String): File? {
     val path = Uri.parse(uri).path ?: return null
     val f = File(path)
@@ -73,7 +64,6 @@ object ReceiptFiles {
       FileInputStream(resolve(ctx, uri) ?: File(Uri.parse(uri).path ?: uri))
     }
 
-  /** Decoded upright (EXIF applied), at most about 2×MAX_SIDE before scaling. */
   fun decode(ctx: Context, uri: String, maxSide: Int = MAX_SIDE): Bitmap {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open(ctx, uri).use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -111,7 +101,6 @@ object ReceiptFiles {
     return out
   }
 
-  /** Scaled to MAX_SIDE, saved as JPEG; the ReceiptImage JS expects. */
   fun save(ctx: Context, image: Bitmap): Map<String, Any> {
     val k = min(1.0, MAX_SIDE.toDouble() / max(image.width, image.height).coerceAtLeast(1))
     val bmp = if (k < 1.0) {
@@ -139,7 +128,6 @@ object ReceiptFiles {
     }
   }
 
-  /** Pages of one long receipt, one under the other at the same width. */
   fun stitch(pages: List<Bitmap>): Bitmap {
     if (pages.size == 1) return pages[0]
     val width = min(pages.maxOf { it.width }, MAX_SIDE)
@@ -170,7 +158,6 @@ object ReceiptFiles {
 object ReceiptOcr {
   private val client by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-  /** Words with [left, top, right, bottom] boxes (0–1), like Vision's. */
   fun read(ctx: Context, uri: String): Map<String, Any> {
     val bmp = ReceiptFiles.decode(ctx, uri)
     try {
@@ -209,15 +196,6 @@ object ReceiptOcr {
     }
   }
 
-  /**
-   * Quarter turns clockwise that make the photo upright (0 when it already
-   * is). ML Kit reads sideways text almost as well as upright text, so
-   * (unlike Vision on iOS) comparing how much is read at each turn can't
-   * tell them apart; it reports each line's angle instead. The angles vote,
-   * weighted by letters; a turn wins only with a clear majority. Upside-down
-   * text often reads as noise at 0°, so 0 vs 180° is still settled by
-   * reading both ways.
-   */
   fun uprightTurns(ctx: Context, uri: String): Int {
     val small = ReceiptFiles.decode(ctx, uri, maxSide = 1280)
     try {
@@ -226,7 +204,6 @@ object ReceiptOcr {
       for (b in text.textBlocks) for (l in b.lines) {
         val letters = l.text.count { it.isLetterOrDigit() }
         if (letters < 3) continue
-        // angle: the line's rotation, degrees clockwise from horizontal.
         val turn = Math.floorMod((-l.angle / 90f).roundToInt(), 4)
         votes[turn] += letters * l.confidence.toDouble().coerceIn(0.1, 1.0)
       }
@@ -234,7 +211,6 @@ object ReceiptOcr {
       val best = votes.indices.maxByOrNull { votes[it] } ?: 0
       if (total >= 20 && best != 0 && votes[best] >= total * 0.6) return best
 
-      // Upright or upside down: whichever way reads more, clearly.
       fun score(bmp: Bitmap) = Tasks.await(client.process(InputImage.fromBitmap(bmp, 0)))
         .textBlocks.sumOf { b ->
           b.lines.sumOf { l ->
@@ -309,13 +285,6 @@ object ReceiptCrop {
     return sign != 0
   }
 
-  /**
-   * The paper: the largest bright, unsaturated patch on a small copy, its
-   * corners the points furthest towards each corner (the web app's
-   * `paperQuad`, `apps/web/src/components/scan/crop.ts`). Corners as
-   * [tlx, tly, trx, try, brx, bry, blx, bly], 0–1; null when no patch looks
-   * like a sheet.
-   */
   fun detect(ctx: Context, uri: String): List<Double>? {
     val full = ReceiptFiles.decode(ctx, uri, maxSide = 1024)
     val k = SMALL.toDouble() / max(full.width, full.height)
@@ -402,11 +371,6 @@ object ReceiptCrop {
     return q.flatMap { listOf(it[0], it[1]) }
   }
 
-  /**
-   * The photo turned `turns` quarter turns clockwise, then the four corners
-   * (0–1 on the turned photo, clockwise from top-left) flattened into an
-   * upright rectangle and saved like any receipt photo.
-   */
   fun crop(ctx: Context, uri: String, quad: List<Double>, turns: Int): Map<String, Any> {
     require(quad.size == 8) { "A crop needs four corners" }
     val src = ReceiptFiles.decode(ctx, uri)

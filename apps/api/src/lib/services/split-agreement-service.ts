@@ -1,13 +1,11 @@
 import { formatAmount } from "$/lib/utils/money";
 import type { SplitDecision } from "$/lib/validations/split-validations";
 
-import { postToSplitRooms } from "./chat-service";
-import { deliver } from "./reminder-service";
+import { postToSplitRooms } from "./chat/cards";
+import { deliver } from "./reminder-delivery";
 import { splitDisputeService } from "./split-dispute-service";
 import { splitTaggingService } from "./split-tagging-service";
 
-/** The tagged user's answer to a bill; agreeing to one that was waiting for
- * them also closes their open dispute and tells its owner in the chat. */
 export async function decideSharedSplit(
   user: { id: number; name: string },
   splitId: number,

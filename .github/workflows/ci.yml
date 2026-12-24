@@ -39,6 +39,9 @@ jobs:
       - name: Lint
         run: bun lint --no-script --format github
 
+      - name: File sizes and docs
+        run: bun run check:size
+
       - name: Format
         run: bun fmt --check
 

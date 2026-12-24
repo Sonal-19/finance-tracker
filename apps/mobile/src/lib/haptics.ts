@@ -2,10 +2,6 @@ import * as Haptics from "expo-haptics";
 
 import { usePrefs } from "./prefs";
 
-/**
- * One place for every buzz, so Settings → Haptics can turn them all off.
- * Same vocabulary as the web's `haptic()`.
- */
 type Kind =
   | "tap"
   | "select"

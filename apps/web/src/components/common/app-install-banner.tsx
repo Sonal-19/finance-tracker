@@ -8,10 +8,6 @@ import {
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-/**
- * Opens the app when it is installed; otherwise Chrome follows the fallback
- * to the Play Store page (Install, or Update for an old version).
- */
 const ANDROID_OPEN_URL = `intent://open#Intent;scheme=${APP_SCHEME};package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
 
 const DISMISS_KEY = "ft-app-banner-dismissed-at";
@@ -20,7 +16,6 @@ const DISMISS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 type Platform = "android" | "ios";
 
 function detectPlatform(): Platform | null {
-  // Installed web app: the person chose the PWA, leave them be.
   if (window.matchMedia?.("(display-mode: standalone)").matches) return null;
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return "android";
@@ -28,8 +23,6 @@ function detectPlatform(): Platform | null {
     /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (isIOS && IOS_APP_LIVE) {
-    // Safari draws its own Smart App Banner from the apple-itunes-app meta
-    // tag in index.html; other iOS browsers get this one.
     const isSafari = !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram/i.test(
       ua,
     );
@@ -47,11 +40,6 @@ function recentlyDismissed() {
   }
 }
 
-/**
- * "Get the app" banner for phone browsers on the public pages: Google Play on
- * Android, the App Store on iOS browsers other than Safari. Closing it hides
- * it for a week.
- */
 export function AppInstallBanner() {
   const [platform, setPlatform] = useState<Platform | null>(null);
 

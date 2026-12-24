@@ -5,13 +5,11 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { qk } from "@/lib/query-keys";
 
-/** Loaded on demand so the WebAuthn code stays out of the main bundle. */
 const webauthn = () => import("@passwordless-id/webauthn");
 
 export const isPasskeySupported = () =>
   typeof window !== "undefined" && !!window.PublicKeyCredential;
 
-/** A dismissed or timed-out native prompt throws; that isn't a failure. */
 function passkeyErrorMessage(e: unknown) {
   const name = (e as { name?: string })?.name;
   if (name === "NotAllowedError" || name === "AbortError")
@@ -21,7 +19,6 @@ function passkeyErrorMessage(e: unknown) {
   return (e as Error)?.message || "Passkey isn't available on this device";
 }
 
-/** Public slice of the system config (sign-ups open, passkey login, notice). */
 export const usePublicConfig = () =>
   useQuery({
     queryKey: qk.auth.config,
@@ -29,13 +26,11 @@ export const usePublicConfig = () =>
     staleTime: 5 * 60 * 1000,
   });
 
-/** Runs the passkey login ceremony; resolves like the password login call. */
 export function usePasskeyLogin() {
   return useMutation({
     mutationFn: async () => {
       const options = await call(api.auth.passkey.login.options.post());
       const { client } = await webauthn();
-      // No allowCredentials: the browser shows every passkey for this site.
       const credential = await client.authenticate({
         challenge: options.challenge,
         userVerification: "required",
@@ -70,7 +65,6 @@ export function useAddPasskey() {
         user: options.user,
         challenge: options.challenge,
         userVerification: "required",
-        // Discoverable, so login needs no email first.
         discoverable: "required",
         attestation: false,
         customProperties: {
@@ -108,8 +102,6 @@ export function useRemovePasskey() {
     onError,
   });
 }
-
-/* ---------- admin: system config ---------- */
 
 export const useSystemConfig = () =>
   useQuery({

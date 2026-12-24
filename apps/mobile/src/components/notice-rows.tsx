@@ -10,13 +10,11 @@ import { useColors } from "@/lib/theme";
 
 export type NoticeRowsProps = {
   items: Notice[];
-  /** The screen a notice opens, if any. */
   target: (n: Notice) => Href | undefined;
   onOpen: (n: Notice) => void;
   onMenu: (n: Notice) => void;
 };
 
-/** The inbox's rows. Android: one native list (`notice-rows.android.tsx`). */
 export function NoticeRows({ items, ...rest }: NoticeRowsProps) {
   return items.map((n) => <Row key={n.id} n={n} {...rest} />);
 }
@@ -42,7 +40,7 @@ function Row({ n, ...props }: { n: Notice } & Omit<NoticeRowsProps, "items">) {
             style={[
               styles.row,
               {
-                backgroundColor: pressed && !ripple ? c.border : c.background,
+                backgroundColor: pressed && !ripple ? c.surface : c.background,
               },
             ]}
           >

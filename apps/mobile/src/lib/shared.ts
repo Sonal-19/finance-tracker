@@ -1,7 +1,6 @@
 import { ExtensionStorage } from "@bacons/apple-targets";
-import { type Href, router } from "expo-router";
 import { useEffect, useMemo, useRef } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 
 import {
   type ActivityState,
@@ -9,17 +8,13 @@ import {
   FtSession,
 } from "../../modules/ft-native";
 import { API_URL } from "./config";
-import { queueIntentTxn, type TxnBody, useOutbox } from "./outbox";
-import { refetchMoney } from "./outbox/send";
+import { APP_GROUP, INTENT_INBOX, ios, storage } from "./intent-inbox";
 import { usePrefs } from "./prefs";
 import {
   useAccounts,
   useBudget,
   useCategories,
   useMe,
-  useMonthSummary,
-  useTodaySummary,
-  useTotalBalance,
   useTransactions,
 } from "./queries";
 import { useRecurring } from "./recurring";
@@ -29,24 +24,11 @@ import {
   useReminders,
   useUpcomingReminders,
 } from "./reminders";
+import { useMonthSummary, useTodaySummary, useTotalBalance } from "./reports";
 import { useIsGuest } from "./session";
 import { type Palette, paletteFor, useThemeStore } from "./theme";
 
-/**
- * Everything the app hands to the widget extension (targets/widget):
- * the session (Keychain, for Siri/Shortcuts to log entries) and a snapshot
- * of the numbers the widgets and Live Activity draw. Must match `Snapshot`
- * in targets/widget/_shared/Shared.swift.
- */
-export const APP_GROUP = "group.lol.u4.ft";
-const ios = Platform.OS === "ios";
-const storage = ios ? new ExtensionStorage(APP_GROUP) : null;
-
-/**
- * Called on sign-in, app start and sign-out (null). `signedOut` drops the
- * previous user's snapshot; a guest start (also no token) must keep it, or
- * the widgets and Siri never see the guest's categories.
- */
+// A guest start (also no token) must keep the snapshot, or the widgets and Siri never see the guest's categories.
 export function shareSession(token: string | null, signedOut = false) {
   try {
     FtSession?.setSession(token, API_URL, APP_GROUP);
@@ -86,11 +68,7 @@ type Snapshot = {
     type: string;
     color: string | null;
   }[];
-  /** Active payment methods, the default first (Siri's "Paid with"). */
   accounts: { id: number; name: string }[];
-  /** Home's "Coming up", most urgent first: what the widget's changing
-   * line can lead with. Bills carry their due `day`, reminders their `at`;
-   * the widget words them for the moment it draws. */
   upcoming: {
     title: string;
     kind: "bill" | "income" | "reminder";
@@ -99,13 +77,11 @@ type Snapshot = {
     amount: number | null;
     href: string;
   }[];
-  /** The app's theme resolved for each iOS appearance (`useWidgetTheme`). */
   theme: { light: WidgetColors; dark: WidgetColors };
   updatedAt: string;
 };
 
-/** The colours the widget draws with, as hex. Must match `WidgetColors`
- * in Shared.swift. */
+// Must match `WidgetColors` in Shared.swift.
 type WidgetColors = {
   background: string;
   card: string;
@@ -130,11 +106,6 @@ const widgetColors = (p: Palette): WidgetColors => ({
   warning: p.warning,
 });
 
-/**
- * The widget follows iOS's appearance, so it gets both: what the app would
- * show in light and in dark. A fixed choice in Appearance (Light, Dark,
- * AMOLED) is used for both, like the app itself.
- */
 function useWidgetTheme() {
   const mode = useThemeStore((s) => s.mode);
   const systemDark = useThemeStore((s) => s.systemDark);
@@ -150,7 +121,6 @@ function useWidgetTheme() {
   }, [mode, systemDark, admin, user]);
 }
 
-/** yyyy-MM-dd in Asia/Kolkata. */
 export const todayIST = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
     new Date(),
@@ -162,11 +132,6 @@ const monthName = () =>
     timeZone: "Asia/Kolkata",
   }).format(new Date());
 
-/**
- * Mounted once while signed in: whenever the numbers change, writes the
- * snapshot, reloads the widgets and updates (or starts/ends) the Live
- * Activity.
- */
 export function useWidgetSync() {
   const me = useMe();
   const month = useMonthSummary();
@@ -216,7 +181,6 @@ export function useWidgetSync() {
         date: t.date,
         color: t.category.color ?? null,
       })),
-      // Most used first, so Quick Add shows the ones you actually use.
       categories: [...(cats.data ?? [])]
         .sort((a, b) => b.txnCount - a.txnCount)
         .map((c) => ({ id: c.id, name: c.name, type: c.type, color: c.color })),
@@ -224,8 +188,6 @@ export function useWidgetSync() {
         .filter((a) => a.status === "active")
         .sort((a, b) => Number(!!b.defaultSince) - Number(!!a.defaultSince))
         .map((a) => ({ id: a.id, name: a.name })),
-      // Wider than Home's window (a week) so the widget can say "next" too;
-      // it still only leads with what's close. Hidden on Home (0), hidden here.
       upcoming:
         guest || days <= 0
           ? []
@@ -288,7 +250,6 @@ export function useWidgetSync() {
     theme,
   ]);
 
-  // Coming back to the app refreshes what the widgets show.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") {
@@ -318,95 +279,3 @@ async function syncActivity(on: boolean, state: ActivityState) {
 
 export const liveActivitiesAvailable = () =>
   !!FtLiveActivity && FtLiveActivity.areActivitiesEnabled();
-
-const INTENT_INBOX = "intentTxns";
-type InboxTxn = TxnBody & { clientId: string; currency?: string };
-
-/**
- * Siri / Shortcuts "Log Transaction" writes each entry to the App Group
- * (`IntentInbox` in targets/widget/_shared/Api.swift) before sending it. On
- * launch and whenever the app comes to the front they're moved into the
- * outbox under the intent's `clientId`, so they show at once and are sent
- * from here when the intent was offline (the API dedupes one it already
- * saved). A non-INR entry (a USD receipt) only refreshes the lists: the
- * outbox overlay would show its dollars as rupees.
- */
-export function useIntentInbox() {
-  useEffect(() => {
-    if (!storage) return;
-    let wait: ReturnType<typeof setTimeout> | undefined;
-    const take = () => {
-      // Queued before the outbox is read back from disk, it'd be lost.
-      if (!useOutbox.getState().hydrated) {
-        clearTimeout(wait);
-        wait = setTimeout(take, 150);
-        return;
-      }
-      const raw = storage.get(INTENT_INBOX);
-      if (!raw) return;
-      let list: InboxTxn[] = [];
-      try {
-        list = JSON.parse(raw) as InboxTxn[];
-      } catch {
-        storage.remove(INTENT_INBOX);
-        return;
-      }
-      if (!list.length) return;
-      let refresh = false;
-      for (const { clientId, currency, ...body } of list) {
-        if (currency && currency !== "INR") refresh = true;
-        else queueIntentTxn(body, clientId);
-      }
-      // Leave anything the intent added while we read.
-      const taken = new Set(list.map((t) => t.clientId));
-      const now = storage.get(INTENT_INBOX);
-      const rest = now
-        ? (JSON.parse(now) as InboxTxn[]).filter((t) => !taken.has(t.clientId))
-        : [];
-      if (rest.length) storage.set(INTENT_INBOX, JSON.stringify(rest));
-      else storage.remove(INTENT_INBOX);
-      if (refresh) void refetchMoney();
-    };
-    take();
-    // A cold start for the intent can mount us before it has written.
-    const timers = [400, 1200, 2500].map((ms) => setTimeout(take, ms));
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") take();
-    });
-    return () => {
-      sub.remove();
-      clearTimeout(wait);
-      for (const t of timers) clearTimeout(t);
-    };
-  }, []);
-}
-
-/**
- * Opens the screen an App Intent left in the App Group (`pendingOpen`, e.g.
- * the Control Center "Add Expense" / "Scan Receipt" buttons), on launch and whenever the app
- * comes to the front. Only app paths are taken.
- */
-export function usePendingOpen() {
-  useEffect(() => {
-    if (!storage) return;
-    const take = () => {
-      const path = storage.get("pendingOpen");
-      if (!path) return;
-      storage.remove("pendingOpen");
-      if (/^\/(add|scan)(\?|$)/.test(path))
-        // After the navigator has mounted on a cold start.
-        setTimeout(() => router.push(path as Href), 50);
-    };
-    // A cold start for the intent can mount us before its perform() has
-    // written the key, so look again for the first few seconds too.
-    take();
-    const timers = [400, 1200, 2500, 5000].map((ms) => setTimeout(take, ms));
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") take();
-    });
-    return () => {
-      sub.remove();
-      for (const t of timers) clearTimeout(t);
-    };
-  }, []);
-}

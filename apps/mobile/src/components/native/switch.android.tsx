@@ -7,7 +7,6 @@ import { useColors } from "@/lib/theme";
 
 import type { NativeSwitchProps } from "./switch";
 
-/** Material 3 switch in the app's (or the wallpaper's) colours. */
 export function NativeSwitch(props: NativeSwitchProps) {
   const c = useColors();
   return (

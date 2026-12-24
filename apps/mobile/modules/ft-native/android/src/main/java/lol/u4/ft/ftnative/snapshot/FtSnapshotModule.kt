@@ -10,7 +10,6 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.util.UUID
 
-/** A view drawn into a JPEG (share cards). JS: `FtSnapshot` (src/snapshot.ts). */
 class FtSnapshotModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FtSnapshot")

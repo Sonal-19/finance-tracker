@@ -26,14 +26,8 @@ import {
 } from "@/lib/attachments";
 import { haptic } from "@/lib/haptics";
 
-/**
- * A list row ("📎 Add bill or receipt · 2 of 5") that opens a native menu of
- * where the file comes from: SwiftUI `Menu` on iOS, a Material bottom sheet
- * on Android (`attach-menu.android.tsx`). Same props on both.
- */
 export type AttachMenuProps = {
   title: string;
-  /** Right-aligned, muted (e.g. "2 of 5"). */
   detail?: string;
   onPick: (source: AttachSource) => void;
   color: string;

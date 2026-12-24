@@ -14,10 +14,6 @@ import {
   useLocal,
 } from "./store";
 
-/* Writes for account-free mode, with the server's rules (`local.ts`). */
-
-/* ── writes ──────────────────────────────────────────────────────────── */
-
 const refuse = (message: string) => {
   throw new Error(message);
 };
@@ -223,7 +219,6 @@ export const localWrite = {
   },
 };
 
-/** Archive / restore / make default / delete, same rules as the API. */
 function lifecycle(
   table: "accounts" | "books",
   id: number,

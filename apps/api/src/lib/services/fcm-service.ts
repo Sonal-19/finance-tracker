@@ -4,20 +4,12 @@ import type { PushChannel } from "$/lib/utils/push-channels";
 import type { SendResult } from "./apns-service";
 import { GoogleAuthError, GoogleServiceAccount } from "./google-auth";
 
-/**
- * Firebase Cloud Messaging HTTP v1 (Android app pushes), plain `fetch` with
- * the service-account sign-in from google-auth.ts. iOS doesn't go through
- * here: it talks to APNs directly (apns-service.ts).
- */
 export type FcmMessage = {
   title: string;
   body: string;
-  /** Same tag = replaces the earlier notification on the device. */
   tag: string;
   ttl: number;
   data: Record<string, string>;
-  /** Android notification channel (`$/lib/utils/push-channels`). An app too
-   * old to have it shows the push in its fallback channel. */
   channel: PushChannel;
 };
 
@@ -74,8 +66,6 @@ class FcmService {
         error?: { status?: string; message?: string };
       } | null;
       const status = body?.error?.status ?? "";
-      // INVALID_ARGUMENT is also a malformed payload: only one that names
-      // the token means the token is bad.
       if (
         status === "UNREGISTERED" ||
         status === "NOT_FOUND" ||

@@ -1,10 +1,6 @@
-import {
-  contrast,
-  normalizeHex,
-  type Palette,
-  type ThemeProblem,
-  type ThemeToken,
-} from "$/lib/utils/theme";
+import { contrast, normalizeHex } from "$/lib/utils/color-math";
+import { type ThemeProblem } from "$/lib/utils/theme-checks";
+import { type Palette, type ThemeToken } from "$/lib/utils/theme-tokens";
 import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -12,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-/** The number shown beside a colour: its contrast where it's used. */
 function measure(token: ThemeToken, p: Palette) {
   switch (token) {
     case "background":
     case "card":
+    case "fill":
       return contrast(p.foreground, p[token]);
     case "border":
     case "chartIncome":
@@ -77,8 +73,6 @@ export function TokenRow({
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
-      {/* Narrow screens: the label keeps its line and the controls wrap
-          under it, right-aligned. */}
       <div className="min-w-0 flex-1 basis-36">
         <p className="truncate text-sm font-medium">{label}</p>
         <p className="truncate text-xs text-muted-foreground">{hint}</p>

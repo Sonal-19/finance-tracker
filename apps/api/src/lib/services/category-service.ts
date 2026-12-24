@@ -54,12 +54,10 @@ const ownedDebitQuery = db.query.categoriesTable
   .prepare("category_owned_debit");
 
 class CategoryService {
-  /** The user's expense category, if it is one. */
   ownedDebit(userId: number, id: number) {
     return ownedDebitQuery.execute({ id, userId });
   }
 
-  /** The user's category, and of the transaction's type. */
   async ofType(userId: number, id: number, type: TxnType) {
     const cat = await findQuery.execute({ id, userId });
     if (!cat) return { ok: false as const, message: "Category not found" };
@@ -101,7 +99,6 @@ class CategoryService {
     return row;
   }
 
-  /** A category in use needs `reassignTo` (same type); its rows move there first. */
   async remove(userId: number, id: number, reassignTo?: number) {
     const cat = await findQuery.execute({ id, userId });
     if (!cat) throw new AppError(404, "Category not found");

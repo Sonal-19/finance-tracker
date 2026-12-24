@@ -23,7 +23,6 @@ import { useSheetSession } from "@/hooks/use-sheet-session";
 import type { TxnType } from "@/hooks/use-transactions";
 import { cn } from "@/lib/utils";
 
-/** New / edit category. */
 export function CategorySheet({
   value,
   defaultType,
@@ -84,7 +83,7 @@ function CategoryForm({
           ...toCategoryPayload(v),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -162,7 +161,6 @@ function CategoryForm({
   );
 }
 
-/** Delete a category, moving its transactions to another one first. */
 export function DeleteCategorySheet({
   value,
   all,
@@ -218,7 +216,7 @@ function DeleteCategoryForm({
           reassignTo: v.reassignTo ?? undefined,
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

@@ -1,9 +1,3 @@
-/**
- * What a new user starts with: categories, payment methods and one book.
- * Pure data, imported by the API's seeds and by the iOS app, which seeds an
- * account-free (on-device) user with exactly the same set.
- */
-
 type Def = { name: string; icon: string; color: string };
 
 export const DEFAULT_CATEGORIES: Record<"credit" | "debit", Def[]> = {

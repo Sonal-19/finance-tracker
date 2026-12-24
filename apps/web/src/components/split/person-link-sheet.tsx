@@ -26,12 +26,10 @@ type Props = {
   personId: number;
   first: string;
   editing: PersonShare | null;
-  /** UPI details of an earlier link, to start a new one with. */
   lastUpi?: { upiId: string | null; payeeName: string | null };
   onClose: () => void;
 };
 
-/** Create / edit a person's public link. */
 export function PersonLinkSheet({ open, ...props }: Props & { open: boolean }) {
   const { session } = useSheetSession(open);
   return (
@@ -72,7 +70,7 @@ function PersonLinkForm({ personId, first, editing, lastUpi, onClose }: Props) {
           ...toPersonSharePayload(value),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
       if (editing) toast.success(saved.message);

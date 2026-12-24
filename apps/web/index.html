@@ -55,14 +55,16 @@
       // with applyTheme in src/stores/theme-store.ts.
       (() => {
         try {
-          const s =
-            JSON.parse(localStorage.getItem("ft-theme") || "{}").state || {};
+          const saved = JSON.parse(localStorage.getItem("ft-theme") || "{}");
+          const s = saved.state || {};
+          // Before version 1 these held the old default colours.
+          if (!saved.version) delete s.systemDark, delete s.vars;
           const t = s.theme || "system";
           const mode =
             t !== "system"
               ? t
               : matchMedia("(prefers-color-scheme: dark)").matches
-                ? s.systemDark || "dark"
+                ? s.systemDark || "amoled"
                 : "light";
           const root = document.documentElement;
           if (mode !== "light") root.classList.add("dark");

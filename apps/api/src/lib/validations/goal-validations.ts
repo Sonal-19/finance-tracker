@@ -10,7 +10,6 @@ export const CreateGoalSchema = t.Object({
   icon: tIcon,
 });
 export const UpdateGoalSchema = t.Partial(CreateGoalSchema);
-/** Positive adds money, negative records a withdrawal. */
 export const AddContributionSchema = t.Object({
   amount: t.Integer(),
   date: t.Optional(tDate),

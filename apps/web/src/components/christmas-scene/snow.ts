@@ -1,22 +1,13 @@
-/**
- * The Christmas scene's snow: six-armed crystal flakes in three depths
- * (far, middle, near) that drift and sway on the way down. The apps'
- * ChristmasSceneKit draws the same layers.
- */
-
 import * as THREE from "three";
 
 import { rand } from "./models";
 
-/** Snow: flakes per layer (far, middle, near), their size and fall speed. */
 const SNOW_LAYERS = [
   { n: 170, size: 0.32, speed: [1.1, 1.9], z: [-14, -4] },
   { n: 110, size: 0.55, speed: [1.6, 2.6], z: [-4, 6] },
   { n: 36, size: 0.95, speed: [2.4, 3.4], z: [6, 14] },
 ] as const;
 
-/** A six-armed snow crystal with a soft glow, edged in a faint blue so it
- * still shows over a white page. */
 function flakeTexture() {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -39,7 +30,6 @@ function flakeTexture() {
         x.beginPath();
         x.moveTo(0, 0);
         x.lineTo(0, -50);
-        // Two pairs of branches on each arm.
         for (const [at, len] of [
           [20, 14],
           [34, 10],
@@ -65,8 +55,6 @@ function flakeTexture() {
   return t;
 }
 
-/** Adds the snow to `scene`, spread over half the view (`halfW`, `halfH`
- * at depth 0) seen from `camZ`. */
 export function makeSnow(
   scene: THREE.Scene,
   camZ: number,
@@ -81,7 +69,6 @@ export function makeSnow(
     const attr = new THREE.BufferAttribute(pos, 3);
     geo.setAttribute("position", attr);
     const mat = new THREE.PointsMaterial({
-      // Icy blue rather than white, so it still shows on the white page.
       color: 0xd6e6f8,
       size: l.size,
       map: flake,
@@ -103,8 +90,6 @@ export function makeSnow(
   });
 
   return {
-    /** One frame at time t; `on` (0–1) fades it in and out. The view may
-     * have changed size since. */
     update(
       t: number,
       on: number,

@@ -19,8 +19,6 @@ import type { Pending } from "./chat-timeline";
 import { HoverMenu, QuoteBlock } from "./message-bars";
 import { SettlementCard } from "./payment-card";
 
-/** A photo or PDF sent from the phone app. The API lets every member of the
- * room read it (`/api/attachments/:id/file` redirects to a signed link). */
 function ChatFile({ msg }: { msg: ChatMessage }) {
   const a = msg.attachment;
   const name = a?.fileName ?? msg.meta.file?.name ?? "File";
@@ -199,7 +197,6 @@ function Bubble({
 
 export type Tick = "sent" | "delivered" | "seen";
 
-/** ✓ sent, ✓✓ delivered (faint), ✓✓ seen (solid, bold). */
 export function Ticks({ tick }: { tick: Tick }) {
   if (tick === "sent")
     return <Check className="size-3.5 opacity-70" aria-label="Sent" />;

@@ -30,7 +30,6 @@ const ICONS = [
   "home",
 ];
 
-/** Add / edit a payment method (bank, cash, card, wallet…). */
 export function AccountSheet({
   value,
   onClose,
@@ -38,8 +37,6 @@ export function AccountSheet({
   value: EditableAccount | null;
   onClose: () => void;
 }) {
-  // The last value stays on screen while the sheet animates closed; each
-  // opening gets a fresh form.
   const [shown, setShown] = useState(value);
   const [session, setSession] = useState(0);
   if (value && value !== shown) {
@@ -80,7 +77,7 @@ function AccountForm({
       try {
         await save.mutateAsync({ id: value.id, ...toAccountPayload(v) });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -111,7 +108,6 @@ function AccountForm({
                 type="button"
                 aria-pressed={f.state.value === t.value}
                 onClick={() => {
-                  // Follow the type's look unless the user customised it.
                   if (ACCOUNT_TYPES.some((x) => x.icon === icon)) {
                     form.setFieldValue("icon", t.icon);
                     form.setFieldValue("color", t.color);

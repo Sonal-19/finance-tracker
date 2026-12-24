@@ -13,22 +13,15 @@ import {
   resolveShortcuts,
   shortcutProblems,
 } from "$/lib/utils/shortcuts";
-import {
-  cleanThemeColors,
-  DEFAULT_PRESET,
-  themeErrors,
-} from "$/lib/utils/theme";
+import { cleanThemeColors } from "$/lib/utils/theme";
+import { themeErrors } from "$/lib/utils/theme-checks";
+import { DEFAULT_PRESET } from "$/lib/utils/theme-tokens";
 import type { UpdateSystemConfig } from "$/lib/validations/system-config-validations";
 
 import { mailService } from "./mail-service";
 
 export type SystemConfigPatch = DeepPartial<SystemConfig>;
 
-/**
- * Runtime-editable config, loaded once at boot (like CoreAuthService's
- * token cache) and shared by every request from memory. The `system_config`
- * row is the source of truth; `update` writes it and swaps the cached copy.
- */
 class SystemConfigService {
   #config: SystemConfig = SYSTEM_CONFIG;
   #initialized: Promise<void> | null = null;
@@ -53,9 +46,7 @@ class SystemConfigService {
     return this.#config;
   }
 
-  /** The admin page's save: checks and cleans shortcuts and colours first. */
   save(body: UpdateSystemConfig, modifiedBy: number) {
-    // Without a mail key no code can be delivered, so this would lock sign-ups.
     if (
       body.AUTH?.REGISTRATION_OTP_REQUIRED &&
       IS_PROD &&

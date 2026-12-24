@@ -2,8 +2,6 @@ import ExpoModulesCore
 import Foundation
 import SQLite3
 
-/// The app's key-value store (outbox, drafts, local mode, query cache, …).
-/// JS: `FtKv` (src/kv.ts), wrapped by `lib/kv.ts`.
 public class FtKvModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtKv")
@@ -49,14 +47,10 @@ final class KvStore {
     try? Data(value.utf8).write(to: file(key), options: .atomic)
   }
 
-  /// Hex of the key, so any key is a safe file name.
   private func file(_ key: String) -> URL {
     dir.appendingPathComponent(key.utf8.map { String(format: "%02x", $0) }.joined())
   }
 
-  /// Builds up to 1.1.1 kept these keys in expo-sqlite's kv-store
-  /// (Documents/SQLite/ExpoSQLiteStorage, table `storage`). Copied once, then
-  /// the old database is deleted. Remove once no installed build predates FtKv.
   private func migrateFromExpoSQLite() {
     let fm = FileManager.default
     let old = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -82,7 +76,6 @@ final class KvStore {
     }
     sqlite3_finalize(stmt)
     sqlite3_close(db)
-    // Keep the old file if it couldn't be read to the end: the next launch retries.
     guard done else { return }
     for suffix in ["", "-wal", "-shm", "-journal"] {
       try? fm.removeItem(atPath: old.path + suffix)

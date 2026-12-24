@@ -16,14 +16,12 @@ import {
   useUnlinkSocial,
 } from "@/hooks/use-social";
 
-/** Settings section: link and unlink Apple and Google. */
 export function ConnectedAccountsCard() {
   const { data: links, isLoading } = useSocialAccounts();
   const offered = useSocialProviders();
   const start = useStartSocial();
   const unlink = useUnlinkSocial();
 
-  // One turned off by the admin stays listed while it's linked.
   const shown = [
     ...offered,
     ...(links ?? []).map((l) => l.provider).filter((p) => !offered.includes(p)),

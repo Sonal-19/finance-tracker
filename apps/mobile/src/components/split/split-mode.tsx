@@ -18,7 +18,6 @@ const HINTS = {
   none: "Not chosen yet: new bills they add count in your balance at once, and in your expenses only if you add tagged expenses automatically.",
 };
 
-/** The person's screen: a tap saves at once. */
 export function SplitModePicker(props: {
   personId: number;
   name: string;
@@ -34,10 +33,7 @@ export function SplitModePicker(props: {
   );
 }
 
-/** How new bills this person adds with the user on them are handled: the
- * control alone, for the add / edit form to save with the rest. */
 export function SplitModeField(props: {
-  /** First name; left out while nobody is picked yet. */
   name?: string;
   mode: SplitMode | null;
   onChange: (m: SplitMode) => void;
@@ -52,7 +48,6 @@ export function SplitModeField(props: {
       <View style={styles.box}>
         <Segmented
           style={styles.control}
-          // Nothing chosen: neither side is selected.
           value={(props.mode ?? "") as SplitMode}
           options={MODES}
           onChange={props.onChange}

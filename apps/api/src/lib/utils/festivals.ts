@@ -1,13 +1,3 @@
-/**
- * The dashboard's festival scenes (web System config, the web's
- * `components/season-scene.tsx`, the apps' `lib/season-scene.ts`). Shared
- * code: pure, no server-only imports.
- *
- * - christmas: 3D trees and gifts (three.js / SceneKit / Android renderer)
- * - new_year, diwali, holi, eid: the festival show (fireworks, diyas,
- *   colour clouds, crescent moon...; `festival-scene/` on the web,
- *   `FtFestival` in the apps)
- */
 export const SCENES = [
   "new_year",
   "diwali",
@@ -16,10 +6,8 @@ export const SCENES = [
   "christmas",
 ] as const;
 export type SceneName = (typeof SCENES)[number];
-/** The shows drawn by the festival engine (everything but Christmas). */
 export type FestivalTheme = Exclude<SceneName, "christmas">;
 
-/** Each scene's SYSTEM_CONFIG key. */
 export const SCENE_KEYS = {
   christmas: "CHRISTMAS_SCENE",
   new_year: "NEW_YEAR_SCENE",
@@ -30,11 +18,6 @@ export const SCENE_KEYS = {
 
 type SceneWindow = { ENABLED: boolean; START_DATE: string; END_DATE: string };
 
-/**
- * The scene to play on `day` ("yyyy-MM-dd"), or null. When several are on,
- * the one whose window started last wins (a dated festival beats an
- * open-ended one); a tie goes by SCENES' order.
- */
 export function sceneFor(
   config: Record<(typeof SCENE_KEYS)[SceneName], SceneWindow>,
   day: string,
@@ -55,8 +38,6 @@ export function sceneFor(
   return best;
 }
 
-/** The year the New Year scene celebrates: the coming one through
- * December, the new one from January (Asia/Kolkata). */
 export function celebratedYear(now = new Date()): number {
   const [year, month] = now
     .toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })

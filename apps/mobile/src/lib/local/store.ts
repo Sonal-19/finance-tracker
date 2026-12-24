@@ -9,18 +9,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { AccountType } from "../icons";
 import { kv } from "../kv";
 
-/**
- * The account-free mode: everything lives on this phone, in the kv store, and
- * nothing is sent anywhere. The hooks in `queries.ts` / `manage.ts` answer
- * from here instead of the API, in exactly the API's shapes (`localApi`
- * below), so every screen works the same. Signing up or in later moves it
- * all into the account (`lib/upgrade.ts`).
- *
- * Same rules as the server: amounts in paise, dates `yyyy-MM-dd` in
- * Asia/Kolkata, the default payment method and book when none is picked,
- * and only `included` books count in totals and budgets.
- */
-
 export type Timestamp = string;
 
 export type LocalCategory = {
@@ -67,7 +55,7 @@ export type LocalTxn = {
   categoryId: number;
   accountId: number;
   bookId: number;
-  /** Sent as `clientId` when moved into an account, so a retry never doubles it. */
+  // Sent as `clientId` when moved into an account, so a retry never doubles it.
   clientId: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -115,7 +103,6 @@ export const useLocal = create<Data & { hydrated: boolean }>()(
 export const get = () => useLocal.getState();
 export const now = () => new Date().toISOString();
 
-/** Waits for the kv store to be read, so nothing is answered from an empty store. */
 export async function localReady() {
   if (get().hydrated) return;
   await new Promise<void>((resolve) => {
@@ -128,7 +115,6 @@ export async function localReady() {
   });
 }
 
-/** Today in the app's time zone (the server's APP_TZ). */
 export const todayYmd = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
     new Date(),
@@ -152,9 +138,6 @@ export const daysBetween = (a: string, b: string) =>
       86_400_000,
   );
 
-/* ── seeding ─────────────────────────────────────────────────────────── */
-
-/** A new guest starts with the same categories, methods and book as a new account. */
 export function seedLocal(name = "") {
   if (get().seeded) return;
   let seq = 0;
@@ -201,7 +184,6 @@ export function seedLocal(name = "") {
   });
 }
 
-/** Everything on the device is gone (after moving it into an account, or on reset). */
 export function wipeLocal() {
   useLocal.setState({ ...empty() });
 }
@@ -211,8 +193,6 @@ export const nextId = () => {
   useLocal.setState({ seq: id });
   return id;
 };
-
-/* ── reads, in the API's shapes ──────────────────────────────────────── */
 
 export const byDefault = <
   T extends { defaultSince: string | null; id: number },

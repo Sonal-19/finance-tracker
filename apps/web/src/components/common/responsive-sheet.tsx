@@ -12,7 +12,6 @@ import { useBackToClose } from "@/hooks/use-back-to-close";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
-/** Bottom sheet on phones (native feel, swipe to dismiss), dialog on larger screens. */
 export function ResponsiveSheet({
   open,
   onOpenChange,
@@ -29,7 +28,6 @@ export function ResponsiveSheet({
   className?: string;
 }) {
   const isMobile = useIsMobile();
-  // Phone/browser back closes the sheet, like a native app.
   useBackToClose(open, () => onOpenChange(false));
 
   if (isMobile) {

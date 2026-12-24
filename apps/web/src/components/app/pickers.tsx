@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 const chip =
   "flex shrink-0 items-center gap-2 rounded-xl border py-1.5 pr-3 pl-1.5 text-left text-sm transition-colors";
 
-/** Horizontal chips of active payment methods (default first). */
 export function AccountPicker({
   value,
   onChange,
@@ -53,10 +52,6 @@ export function AccountPicker({
   );
 }
 
-/**
- * Which book an entry goes in. Hidden while the user only has one book,
- * since there is nothing to choose.
- */
 export function BookPicker({
   value,
   onChange,
@@ -96,10 +91,6 @@ export function BookPicker({
   );
 }
 
-/**
- * "No event" + events. The active event and events whose dates cover
- * `date` come first; long-past events are tucked after them.
- */
 export function EventPicker({
   value,
   onChange,

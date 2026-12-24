@@ -4,10 +4,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { kv } from "./kv";
 import { useBooks } from "./manage";
 
-/**
- * Home's book switcher (the web's `stores/book-store.ts`): one book, or
- * `null` for all books. Per user: `clearBookScope()` on sign-out.
- */
 type BookScopeState = {
   bookId: number | null;
   setBookId: (id: number | null) => void;
@@ -30,16 +26,11 @@ export const useBookScopeStore = create<BookScopeState>()(
 export const clearBookScope = () =>
   useBookScopeStore.setState({ bookId: null });
 
-/** Active books, default first. */
 export function useActiveBooks() {
   const books = useBooks().data ?? [];
   return books.filter((b) => b.status === "active");
 }
 
-/**
- * The chosen book, or `undefined` for "All books" (also when the stored
- * book was archived, deleted or belongs to someone else).
- */
 export function useBookScope() {
   const selected = useBookScopeStore((s) => s.bookId);
   const list = useActiveBooks();

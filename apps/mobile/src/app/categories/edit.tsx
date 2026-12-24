@@ -2,33 +2,23 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
+import { ColorPicker, IconPicker } from "@/components/look-pickers";
 import { Segmented } from "@/components/native/segmented";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
-import {
-  Card,
-  ColorPicker,
-  EntityIcon,
-  Field,
-  IconPicker,
-  SectionLabel,
-  SheetHeader,
-  ui,
-} from "@/components/ui";
+import { Card, EntityIcon, Field, SectionLabel, ui } from "@/components/ui";
 import { useSaveCategory } from "@/lib/manage";
 import { handBack, idOf } from "@/lib/pick-return";
 import { useCategories } from "@/lib/queries";
 import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
 
-/** Add or edit a category (the type can't change once it exists). */
 export default function EditCategory() {
   const c = useColors();
   const p = useLocalSearchParams<{
     id?: string;
     type?: string;
-    /** Prefilled name (e.g. what was searched for in the picker). */
     name?: string;
-    /** Hand the new id back to the picker that opened this. */
     pick?: string;
   }>();
   const id = Number(p.id) || 0;

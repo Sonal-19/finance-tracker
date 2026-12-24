@@ -12,20 +12,16 @@ import { useUiStore } from "@/stores/ui-store";
 const same = (a: ShortcutMap, b: ShortcutMap) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** The user's own keyboard shortcuts, on top of the admin's defaults. */
 export function ShortcutsCard() {
   const admin = useAdminShortcuts();
   const current = useShortcutMap();
   const update = useSaveUserConfig();
   const setShortcutsOpen = useUiStore((s) => s.setShortcutsOpen);
 
-  // `current` is the default: until the user edits, newer saved shortcuts
-  // show as they arrive.
   const form = useAppForm({
     defaultValues: { keys: current },
     onSubmit: async ({ value, formApi }) => {
-      // Only what differs from the defaults is stored, so later changes to
-      // the defaults still reach every other action.
+      // Only what differs is stored, so later changes to the defaults still reach every other action.
       const own = Object.fromEntries(
         Object.entries(value.keys).filter(
           ([k, v]) => v !== admin[k as keyof ShortcutMap],
@@ -34,9 +30,9 @@ export function ShortcutsCard() {
       try {
         await update.mutateAsync({ SHORTCUTS: own });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
-      formApi.reset(value); // untouched again: follows the saved shortcuts
+      formApi.reset(value);
     },
   });
   const keys = useSelector(form.store, (s) => s.values.keys);

@@ -1,4 +1,4 @@
-import type { ThemeColors } from "$/lib/utils/theme";
+import type { ThemeColors } from "$/lib/utils/theme-tokens";
 import { useQuery } from "@tanstack/react-query";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
@@ -12,18 +12,11 @@ import { type ThemePrefs, useColors, useThemeStore } from "./theme";
 
 export const CONFIG_KEY = ["profile", "config"] as const;
 
-/**
- * Applies the theme to everything native (headers, sheets, alerts, keyboard,
- * SF Symbols follow `Appearance`; the root view behind screens and sheets
- * gets the page colour), and keeps it in step with the server: the admin's
- * colours for everyone, the user's own choice with an account.
- */
 export function useThemeSync(signedIn: boolean) {
   const mode = useThemeStore((s) => s.mode);
   const c = useColors();
 
   useEffect(() => {
-    // AMOLED is a dark interface with a black palette on top.
     Appearance.setColorScheme(
       mode === "system" ? "unspecified" : mode === "light" ? "light" : "dark",
     );
@@ -39,7 +32,6 @@ export function useThemeSync(signedIn: boolean) {
       queryFn: () => call(api.auth.config.get()),
       staleTime: 60 * 60_000,
     },
-    // Runs in RootLayout, above the QueryClientProvider it renders.
     queryClient,
   );
   useEffect(() => {
@@ -74,10 +66,6 @@ type ThemePatch = Partial<Pick<ThemePrefs, "mode" | "systemDark">> & {
   colors?: Partial<ThemeColors>;
 };
 
-/**
- * Changes the theme at once on this iPhone, and saves it to the account
- * (shared with the web) when there is one. A refused save puts it back.
- */
 export async function saveTheme(patch: ThemePatch) {
   const store = useThemeStore.getState();
   const before = {

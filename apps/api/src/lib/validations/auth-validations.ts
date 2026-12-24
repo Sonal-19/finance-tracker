@@ -18,17 +18,14 @@ export const RegisterSchema = t.Object({
   username: tUsername,
   email: tEmail,
   password: tPassword,
-  /** Required only while REGISTRATION_OTP_REQUIRED is on. */
   otp: t.Optional(tOtp),
 });
-/** `email` takes an email or a username (`@` ⇒ email). */
 export const LoginSchema = t.Object({
   email: t.String({ minLength: 3 }),
   password: t.String({ minLength: 1 }),
 });
 export const PasskeyLoginSchema = t.Object({
   challengeId: t.String({ maxLength: 64 }),
-  // Opaque WebAuthn payload: the library does the real validation.
   credential: t.Any(),
 });
 export const ForgotPasswordSchema = t.Object({ email: tEmail });

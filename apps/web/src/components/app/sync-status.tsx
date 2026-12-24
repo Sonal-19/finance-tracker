@@ -22,7 +22,6 @@ import { discardOp, retryOp, syncNow } from "@/lib/offline/sync";
 import { usePwa } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 
-/** Re-renders every 30s so "2 min ago" stays true. */
 function useTick() {
   const [, set] = useState(0);
   useEffect(() => {
@@ -59,7 +58,7 @@ const TONE = {
   offline: "text-muted-foreground",
   failed: "text-destructive",
   syncing: "text-primary",
-  pending: "text-amber-600 dark:text-amber-400",
+  pending: "text-warning",
   synced: "text-income",
 };
 
@@ -100,11 +99,6 @@ function headline(s: ReturnType<typeof useSyncState>) {
   return "All changes synced";
 }
 
-/**
- * Connection and sync status: online/offline, last sync, unsynced changes
- * (with retry / discard), and a "Sync now" button. `compact` is the icon-only
- * form for the phone header and the collapsed sidebar.
- */
 export function SyncStatus({ compact }: { compact?: boolean }) {
   useTick();
   const s = useSyncState();
@@ -125,7 +119,7 @@ export function SyncStatus({ compact }: { compact?: boolean }) {
         <StatusIcon state={s.state} />
         {compact ? (
           count > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">
+            <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-warning px-1 text-[10px] font-semibold text-background">
               {count}
             </span>
           )
@@ -162,7 +156,7 @@ export function SyncStatus({ compact }: { compact?: boolean }) {
                 <span
                   className={cn(
                     "mt-1.5 size-2 shrink-0 rounded-full",
-                    op.status === "failed" ? "bg-destructive" : "bg-amber-500",
+                    op.status === "failed" ? "bg-destructive" : "bg-warning",
                   )}
                 />
                 <div className="min-w-0 flex-1">

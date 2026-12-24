@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/** Green under 80%, amber 80–100%, red over budget. */
 export function budgetTone(ratio: number) {
   if (ratio > 1) return "bg-expense";
   if (ratio >= 0.8) return "bg-warning";

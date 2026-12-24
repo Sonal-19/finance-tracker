@@ -1,11 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-/** Shell UI state. Only the sidebar choice is remembered across visits. */
 interface UiState {
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
-  /** The keyboard shortcuts cheat sheet ("?"). */
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
 }

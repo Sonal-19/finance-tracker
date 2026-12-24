@@ -18,12 +18,9 @@ import { useActionSheet } from "@/lib/action-sheet";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
-/** The Android side of `showActionSheet`: a Material 3 bottom sheet with
- * one row per option (Cancel is the scrim / back / swipe down). */
 export function ActionSheetHost() {
   const c = useColors();
   const req = useActionSheet((s) => s.open);
-  // State, not a ref: rows' click modifiers are built during render.
   const [sheet, setSheet] = useState<ModalBottomSheetRef | null>(null);
   if (!req) return null;
 
@@ -39,7 +36,6 @@ export function ActionSheetHost() {
     req.onPick(i);
   };
   const cancel = () => finish(req.cancelButtonIndex ?? -1);
-  /** A row: the sheet slides away, then the pick is reported. */
   const pick = (i: number) => {
     haptic("tap");
     void sheet?.hide().then(() => finish(i));

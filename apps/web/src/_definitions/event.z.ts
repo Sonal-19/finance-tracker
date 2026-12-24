@@ -10,8 +10,6 @@ import {
   zOptionalDateInput,
 } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/event-validations.ts.
-
 export type EventFormValues = {
   name: string;
   icon: string;
@@ -34,7 +32,6 @@ export const isEventReady = (v: EventFormValues) =>
   isRangeOk(v.startDate, v.endDate) &&
   zEventBudget.safeParse(v.budget).success;
 
-/** Today's request body (the name is sent as typed). */
 export const toEventPayload = (v: EventFormValues): EventInput => ({
   name: v.name,
   icon: v.icon,

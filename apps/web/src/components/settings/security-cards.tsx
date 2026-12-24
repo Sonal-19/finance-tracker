@@ -23,8 +23,6 @@ import {
   useStartSocial,
 } from "@/hooks/use-social";
 
-/** Change password, or how to set one for someone who signed up with Apple
- * or Google. */
 export function PasswordCard() {
   const { user } = useAuth();
   if (user?.hasPassword !== false) return <ChangePasswordCard />;
@@ -43,7 +41,6 @@ export function PasswordCard() {
   );
 }
 
-/** Other devices are logged out. */
 function ChangePasswordCard() {
   const change = useChangePassword();
   const form = useAppForm({
@@ -55,7 +52,7 @@ function ChangePasswordCard() {
           newPassword: value.next,
         });
       } catch {
-        return; // onError already told the user
+        return;
       }
       formApi.reset();
     },
@@ -135,7 +132,6 @@ function ChangePasswordCard() {
   );
 }
 
-/** Delete the account, after the password (or Apple / Google again). */
 export function DangerZoneCard() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -165,8 +161,6 @@ export function DangerZoneCard() {
   );
 }
 
-/** No password to ask for: the provider confirms it's them, and /social asks
- * once more before deleting. */
 function DeleteWithSocial() {
   const { data: links } = useSocialAccounts();
   const start = useStartSocial();

@@ -25,7 +25,6 @@ const MODES: {
   },
 ];
 
-/** How new bills this person adds with the user on them are handled. */
 export function SplitModeCard({
   personId,
   first,

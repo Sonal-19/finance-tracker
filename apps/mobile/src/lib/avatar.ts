@@ -14,7 +14,6 @@ import { CONFIG_KEY } from "./theme-sync";
 
 const fetchConfig = () => call(api.profile.config.get());
 
-/** What the avatar shows: a photo, an emoji, else the name's initials. */
 export type AvatarLook =
   | {
       kind: "photo";
@@ -27,7 +26,6 @@ export type AvatarLook =
   | { kind: "emoji"; emoji: string; bg?: string | null }
   | { kind: "initials"; initials: string };
 
-/** Someone else's avatar as the API sends it (people, chats, search). */
 export type Face = {
   kind: "initials" | "emoji" | "photo";
   emoji: string | null;
@@ -35,7 +33,6 @@ export type Face = {
   photo: string | null;
 };
 
-/** What to draw for another user's face (`GET /api/users/:id/avatar/:photo`). */
 export function faceLook(
   face: Face | null | undefined,
   userId: number | null | undefined,
@@ -63,20 +60,14 @@ export const initialsOf = (name?: string | null) =>
     .join("")
     .toUpperCase();
 
-/** What the avatar sheet will save: nothing changes until ✓. */
 export type AvatarDraft = {
   kind: "photo" | "emoji" | "initials";
   emoji: string | null;
-  /** The emoji's disc colour. */
   bg: string;
-  /** A new photo picked on this phone, uploaded on save. */
   newPhoto: string | null;
-  /** The uploaded photo is to be removed on save. */
   dropPhoto: boolean;
 };
 
-/** Uploads the user's photo (`POST /api/profile/avatar`); it becomes their
- * avatar. */
 export async function uploadAvatar(uri: string) {
   if (!FtUpload) throw new Error("Photos need the phone app");
   const token = currentToken();
@@ -98,11 +89,7 @@ export async function uploadAvatar(uri: string) {
     throw new Error(body.message ?? `Upload failed (${res.status})`);
 }
 
-/**
- * A photo picked without an account lives in `Documents/avatar`, and only
- * its file name is kept in `prefs.guestAvatar.photo`: the app's folder path
- * changes with every update, so a stored full path would go stale.
- */
+// Only the file name is kept: the app's folder path changes with every update.
 const GUEST_DIR = "avatar";
 const guestDir = () => new Directory(Paths.document, GUEST_DIR);
 const guestPhotoUri = (photo: string) =>
@@ -113,7 +100,6 @@ const dropGuestPhotos = () => {
     if (dir.exists) dir.delete();
   } catch {}
 };
-/** Moves a picked (cropped) photo into the guest folder; returns its name. */
 function keepGuestPhoto(uri: string) {
   dropGuestPhotos();
   const dir = guestDir();
@@ -123,24 +109,14 @@ function keepGuestPhoto(uri: string) {
   return name;
 }
 
-/** What a guest's avatar shows (saves before `kind` existed: the photo,
- * else the emoji). */
 const guestKindOf = (g: Prefs["guestAvatar"]) =>
   g.kind ?? (g.photo ? "photo" : g.emoji ? "emoji" : "initials");
 
-/** Drops the avatar picked without an account (sign-out, or once it moved
- * into the account). */
 export function forgetGuestAvatar() {
   dropGuestPhotos();
   usePrefs.getState().set({ guestAvatar: {} });
 }
 
-/**
- * At sign-in, the avatar picked without an account goes to the account:
- * always into a new one (over its random emoji), into an existing one only
- * while it still shows initials (its own pick wins). The phone's copy is
- * dropped either way.
- */
 export async function carryGuestAvatar(isNew: boolean) {
   const g: Prefs["guestAvatar"] = usePrefs.getState().guestAvatar;
   if (!g.emoji && !g.photo) return;
@@ -149,7 +125,6 @@ export async function carryGuestAvatar(isNew: boolean) {
       const config = await call(api.profile.config.get());
       if (config?.AVATAR.KIND !== "initials") return;
     }
-    // The emoji and photo both go (to go back to); then the one shown.
     const kind = guestKindOf(g);
     if (g.emoji)
       await call(
@@ -171,12 +146,6 @@ export async function carryGuestAvatar(isNew: boolean) {
   }
 }
 
-/**
- * The user's own avatar beside their name (Home's top left, Settings):
- * `USER_CONFIG.AVATAR` with an account (the photo uploaded to
- * `POST /api/profile/avatar`, read back with the Bearer header), else
- * `prefs.guestAvatar` on the phone. The sheet edits a draft and `save`s it.
- */
 export function useAvatar() {
   const guest = useIsGuest();
   const qc = useQueryClient();
@@ -189,7 +158,6 @@ export function useAvatar() {
   });
   const a = q.data?.AVATAR;
   const name = me.data?.name ?? "";
-  /** The saved photo, whichever kind shows now. */
   const photoSource: Extract<AvatarLook, { kind: "photo" }>["source"] | null =
     guest
       ? guestAvatar.photo
@@ -247,14 +215,10 @@ export function useAvatar() {
     look,
     name,
     photoSource,
-    /** An uploaded (or on-device) photo exists to go back to / remove. */
     hasPhoto: !!photoSource,
-    /** The saved emoji (kept while a photo or initials show). */
     emoji: (guest ? guestAvatar.emoji : a?.EMOJI) || null,
-    /** The emoji's disc colour as saved ("" = none picked yet). */
     bg: (guest ? guestAvatar.bg : a?.BG) ?? "",
     saving: save.isPending,
-    /** Applies the sheet's draft; resolves true once saved. */
     save: async (d: AvatarDraft) => {
       if (guest) {
         let photo = d.dropPhoto ? undefined : guestAvatar.photo;
@@ -266,7 +230,6 @@ export function useAvatar() {
           Alert.alert("Couldn't save", "That photo couldn't be kept.");
           return false;
         }
-        // The emoji and photo stay saved under each other, to go back to.
         usePrefs.getState().set({
           guestAvatar: {
             kind: d.kind === "photo" && !photo ? "initials" : d.kind,

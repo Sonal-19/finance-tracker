@@ -2,11 +2,6 @@ import AppIntents
 import Foundation
 import WidgetKit
 
-/**
- App Intents: Siri, Shortcuts, Spotlight, the Action button and the Control
- Center buttons. Linked into both the app and the widget extension.
- */
-
 enum TxnKind: String, AppEnum {
   case expense, income
 
@@ -39,9 +34,6 @@ struct CategoryEntity: AppEntity {
   }
 }
 
-/** Categories from the snapshot the app last saved, most used first. In
- Log Transaction only the chosen type's (no income categories for an
- expense). */
 struct CategoryQuery: EntityStringQuery {
   @IntentParameterDependency<AddTransactionIntent>(\.$kind) var add
 
@@ -65,7 +57,6 @@ struct CategoryQuery: EntityStringQuery {
   func suggestedEntities() async throws -> [CategoryEntity] { offered }
 }
 
-/** A payment method ("Accounts" in the code, "Payment methods" in the UI). */
 struct PaymentMethodEntity: AppEntity {
   var id: Int
   var name: String
@@ -81,7 +72,6 @@ struct PaymentMethodEntity: AppEntity {
   }
 }
 
-/** Active payment methods from the snapshot, the default first. */
 struct PaymentMethodQuery: EntityStringQuery {
   private var all: [PaymentMethodEntity] {
     (Snapshot.load()?.accounts ?? []).map(PaymentMethodEntity.init)
@@ -190,7 +180,6 @@ struct AddTransactionIntent: AppIntent {
     ]
     if let paidWith { body["accountId"] = paidWith.id }
     if let note, !note.isEmpty { body["note"] = note }
-    // Offline it's kept on the phone and the app sends it (local first).
     let id = try await Api.addTransaction(body, category: cat, offline: true)
 
     let what = kind == .expense ? "expense" : "income"
@@ -237,12 +226,6 @@ struct AddTransactionIntent: AppIntent {
   }
 }
 
-/**
- Shortcuts / share sheet: a photo of a bill in, a saved entry out. The server
- reads it (the same scanner as the app's Scan receipt: amount, date, shop,
- category, payment method), the entry is saved and the photo attached. What
- it got wrong can be fixed in the app afterwards.
- */
 struct ScanReceiptIntent: AppIntent {
   static var title: LocalizedStringResource = "Scan Receipt"
   static var description = IntentDescription(
@@ -324,7 +307,6 @@ struct ScanReceiptIntent: AppIntent {
   }
 }
 
-/** "How much have I spent?" */
 struct SpendingSummaryIntent: AppIntent {
   static var title: LocalizedStringResource = "Spending This Month"
   static var description = IntentDescription(
@@ -366,9 +348,6 @@ struct OpenAddIntent: AppIntent {
     self.kind = kind
   }
 
-  /** Leaves the screen to open in the App Group; the app opens it as soon as
-   * it's in front (`usePendingOpen`). Handing over a URL instead
-   * (OpenURLIntent) is lost when the app is cold-started for it. */
   @MainActor
   func perform() async throws -> some IntentResult {
     FT.defaults?.set("/add?type=\(kind.apiType)", forKey: FT.pendingOpenKey)
@@ -376,7 +355,6 @@ struct OpenAddIntent: AppIntent {
   }
 }
 
-/** Opens the scan screen on the camera; behind the Control Center button. */
 struct OpenScanIntent: AppIntent {
   static var title: LocalizedStringResource = "Scan a Bill"
   static var description = IntentDescription(

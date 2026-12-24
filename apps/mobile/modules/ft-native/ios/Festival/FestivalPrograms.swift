@@ -11,7 +11,6 @@ private let HOLI = ["#ff2e93", "#ffd400", "#00c853", "#2979ff", "#aa00ff", "#ff6
 
 private func shells(_ list: [[String]]) -> [[Color]] { list.map { $0.map { fxHex($0) } } }
 
-/** A rocket from below the bottom edge to a point in the sky. */
 private func rocket(_ s: FestivalShow, _ delay: Double, _ shells: [[Color]], big: Bool = false) {
   let x = fxRand(s.width * 0.1, s.width * 0.9)
   let tx = x + fxRand(-0.08, 0.08) * s.width
@@ -22,7 +21,6 @@ private func rocket(_ s: FestivalShow, _ delay: Double, _ shells: [[Color]], big
                          size: 2.2 * s.unit, color: fxHex("#fff1c1"), colors: fxPick(shells), big: big ? 1.4 : 1))
 }
 
-/** Paper strips (or powder) fired up and inwards from a bottom corner. */
 private func cannon(_ s: FestivalShow, left: Bool, _ count: Int, _ delay: Double, _ colors: [Color], powder: Bool = false) {
   let u = s.unit
   for _ in 0..<count {
@@ -67,13 +65,11 @@ private let diwali = FestivalLook(
       ["#d946ef", "#ff7a00", "#ffd166"], ["#ffd166", "#ffffff", "#ff9f1c"],
     ])
     let ground = s.height * 0.86
-    // A row of diyas along the bottom, lit one after another.
     let n = min(14, max(5, Int((s.width / 64).rounded())))
     for i in 0..<n {
       s.add(FestivalParticle(kind: .diya, x: (Double(i) + 0.5) * s.width / Double(n), y: ground,
                              age: -0.1 - Double(i) * 0.07, ttl: FX_SHOW + 0.6, size: 12 * s.unit, rot: fxRand(0, 6)))
     }
-    // Flower pots (anar): fountains of sparks between them.
     let sparks = ["#ffd166", "#fff3c4", "#ff9f1c", "#ffffff"].map { fxHex($0) }
     for (fx, at) in [(0.5, 0.6), (0.22, 1.2), (0.78, 1.2), (0.36, 3.8), (0.64, 3.8)] {
       s.add(FestivalParticle(kind: .fountain, x: s.width * fx, y: ground - 6 * s.unit, age: -at, ttl: 2, colors: sparks))
@@ -89,7 +85,6 @@ private let holi = FestivalLook(
                          across: true, glow: Color.white.opacity(0.95)),
   programme: { s in
     let u = s.unit
-    // Clouds of gulal bursting all over the screen.
     for i in 0..<18 {
       let x = fxRand(s.width * 0.05, s.width * 0.95)
       let y = fxRand(s.height * 0.08, s.height * 0.92)
@@ -103,7 +98,6 @@ private let holi = FestivalLook(
                                ttl: fxRand(0.6, 1.1), size: fxRand(2, 4) * u, color: color, drag: 0.05, gravity: 220 * u))
       }
     }
-    // Handfuls of powder thrown up from both corners.
     cannon(s, left: true, 60, 0.7, HOLI, powder: true)
     cannon(s, left: false, 60, 0.75, HOLI, powder: true)
     cannon(s, left: true, 45, 3.3, HOLI, powder: true)
@@ -120,7 +114,6 @@ private let eid = FestivalLook(
     ])
     s.add(FestivalParticle(kind: .moon, x: s.width * 0.74, y: s.height * 0.16, age: -0.2, ttl: FX_SHOW + 0.6,
                            size: min(64, s.width * 0.15)))
-    // Stars twinkling in and out across the sky.
     let stars = ["#fff6d5", "#f5c542", "#ffffff"].map { fxHex($0) }
     for _ in 0..<45 {
       s.add(FestivalParticle(kind: .star, x: fxRand(0, s.width), y: fxRand(s.height * 0.03, s.height * 0.62),

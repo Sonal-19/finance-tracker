@@ -12,12 +12,10 @@ import { useColors } from "@/lib/theme";
 
 import { Row, Section } from "./row";
 
-/** Link and unlink Apple and Google (account only). */
 export function SocialSection() {
   const c = useColors();
   const offered = useSocialProviders();
   const { links, link, unlink } = useSocialAccounts();
-  // One the server turned off stays listed while it's linked.
   const shown = [
     ...offered,
     ...(links.data ?? [])

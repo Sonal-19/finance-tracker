@@ -7,11 +7,6 @@ import { haptic } from "@/lib/haptics";
 import { confirmBlock, reportChat } from "@/lib/safety";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-/**
- * The chat header's buttons. Selecting messages: Reply (one), Copy (text
- * only), Delete (for me / for everyone on your own texts) and Report.
- * Otherwise a ••• menu with their page, Report and Block (App Review 1.2).
- */
 export function RoomToolbars(props: {
   d: RoomData | undefined;
   messages: ShownMessage[];
@@ -20,7 +15,6 @@ export function RoomToolbars(props: {
   onReply: (m: ShownMessage) => void;
   onDelete: (everyone: boolean) => void;
   done: () => void;
-  /** Opens the other person's page (the group owner's, in a group). */
   onPerson: () => void;
 }) {
   const tb_arrowshape_turn_up_left = useToolbarIcon("arrowshape.turn.up.left");

@@ -8,11 +8,6 @@ import { usePrefs } from "./prefs";
 import { useIsGuest } from "./session";
 import { CONFIG_KEY } from "./theme-sync";
 
-/**
- * What Share sends by default (`USER_CONFIG.SHARE`, the same on the web and
- * every phone): picture / text / both, the picture's look, and which parts
- * are shown. Guests keep theirs on the device. Saving is optimistic.
- */
 export function useSharePrefs() {
   const guest = useIsGuest();
   const qc = useQueryClient();

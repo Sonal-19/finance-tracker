@@ -1,8 +1,5 @@
 import { U4_SERVICES } from "$/env";
-import type { OcrPage } from "$/lib/utils/receipt";
-
-// Reads the words in a photo through U4 Services
-// (https://apis.u4.lol/docs/services/ocr), with the same key as our emails.
+import type { OcrPage } from "$/lib/utils/receipt-types";
 
 type Reply =
   | {
@@ -25,7 +22,6 @@ const FIELDS = "width,height,turns,words.text,words.box,words.line";
 export class OcrError extends Error {
   constructor(
     message: string,
-    /** worth trying again (busy, timeout) */
     readonly retryable = false,
   ) {
     super(message);
@@ -37,7 +33,6 @@ class OcrService {
     return !!U4_SERVICES.key;
   }
 
-  /** Words of one image with normalised boxes. Tried once more when U4 is busy or restarting. */
   async read(data: Uint8Array<ArrayBuffer>, type: string): Promise<OcrPage> {
     if (!this.configured)
       throw new OcrError("Receipt scanning isn't set up on the server");
@@ -47,7 +42,6 @@ class OcrService {
       method: "POST",
       headers: {
         authorization: `Bearer ${U4_SERVICES.key}`,
-        // The same on both tries: a photo that was read is not paid for twice.
         "idempotency-key": crypto.randomUUID(),
       },
       body: form,
@@ -73,7 +67,6 @@ class OcrService {
           ...page,
           words: words.map(({ line, ...word }, i) => ({
             ...word,
-            // A word outside every line is a line of its own.
             line: line ?? -1 - i,
           })),
         };

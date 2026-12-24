@@ -11,11 +11,6 @@ import {
 } from "$/lib/services/recurring-service";
 import { and, eq, gte, isNull } from "drizzle-orm";
 
-// Usage: bun run --cwd apps/api db:split-shared-recurring [--apply]
-// Before shared expense rules posted as splits, each occurrence was booked
-// whole as the owner's expense and nobody owed their share. This turns those
-// occurrences (posted after the share was accepted) into splits. Dry run
-// unless --apply. Sends no notices or chat cards: balances read the splits.
 const apply = process.argv.includes("--apply");
 
 const rules = await db
@@ -29,7 +24,6 @@ for (const { rule } of rules) {
   const shares = await acceptedShares(db, rule.id);
   const owed = shares.reduce((a, s) => a + s.amount, 0);
   if (!shares.length || owed > rule.amount) continue;
-  // Only occurrences on or after the last acceptance owe every share.
   const [since] = await db
     .select({ at: S.decidedAt })
     .from(S)

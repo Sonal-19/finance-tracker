@@ -5,10 +5,6 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
-/**
- * A segmented control: SwiftUI's segmented Picker on iOS, Material 3
- * segmented buttons on Android (`segmented.android.tsx`). Same props on both.
- */
 export type SegmentedProps<T extends string> = {
   value: T;
   options: readonly { value: T; label: string }[];

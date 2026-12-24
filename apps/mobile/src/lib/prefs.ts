@@ -3,23 +3,13 @@ import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-/**
- * Device-only preferences (the web keeps its equivalents in
- * `USER_CONFIG.GESTURES`). Small, so the Keychain-backed SecureStore is fine.
- */
 export type Prefs = {
   haptics: boolean;
-  /** A chime after adding income or an expense. Off until turned on in
-   * Settings → Sounds. */
   saveSound: boolean;
   swipe: boolean;
-  /** Keep today's spending on the Lock Screen / Dynamic Island. */
   liveActivity: boolean;
-  /** Share choices without an account (with one they're in user_config). */
+  hideAmounts: boolean;
   guestShare: Partial<SharePrefs>;
-  /** The avatar without an account (with one it's `USER_CONFIG.AVATAR`):
-   * an emoji and/or a photo kept on this phone (its file name in
-   * `Documents/avatar`, see `lib/avatar.ts`). */
   guestAvatar: {
     kind?: "photo" | "emoji" | "initials";
     emoji?: string;
@@ -36,14 +26,13 @@ export const usePrefs = create<Prefs>()(
       saveSound: false,
       swipe: true,
       liveActivity: false,
+      hideAmounts: false,
       guestShare: {},
       guestAvatar: {},
       set: (patch) => set(patch),
     }),
     {
       name: "prefs",
-      // v1: the chime became opt-in, so phones that kept the old "on"
-      // default start quiet too.
       version: 1,
       migrate: (state, version) =>
         version < 1

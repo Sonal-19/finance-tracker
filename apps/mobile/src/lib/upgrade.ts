@@ -1,16 +1,6 @@
 import { api, call } from "./api";
 import { type LocalTxn, useLocal, wipeLocal } from "./local";
 
-/**
- * Moving what was kept on the device (account-free mode) into the account
- * the user just made or signed in to. Safe to run again after a failure:
- * categories, payment methods and books are matched by name (so ones made
- * by an earlier try are reused), every transaction carries its `clientId`
- * (the API returns the saved row instead of adding it twice), and budgets
- * are upserts. The device copy is wiped only when everything went through.
- */
-
-/** Something worth moving: an entry, a budget, or a custom list item. */
 export function hasLocalData() {
   const s = useLocal.getState();
   return (
@@ -37,8 +27,6 @@ export async function moveLocalIntoAccount(
   const usedAccounts = new Set(s.txns.map((t) => t.accountId));
   const usedBooks = new Set(s.txns.map((t) => t.bookId));
 
-  // Categories: theirs by name and type, else a new one (only if it's used
-  // or was made by the user).
   const cats = new Map<number, number>();
   const serverCats = (await call(api.categories.get())) ?? [];
   for (const c of s.categories) {
@@ -59,7 +47,6 @@ export async function moveLocalIntoAccount(
     }
   }
 
-  // Payment methods: by name, else new when it has entries or a balance.
   const accounts = new Map<number, number>();
   const serverAccounts = (await call(api.accounts.get()))?.accounts ?? [];
   for (const a of s.accounts) {
@@ -79,7 +66,6 @@ export async function moveLocalIntoAccount(
     }
   }
 
-  // Books: by name, else new when it has entries.
   const books = new Map<number, number>();
   const serverBooks = (await call(api.books.get())) ?? [];
   for (const b of s.books) {
@@ -99,7 +85,6 @@ export async function moveLocalIntoAccount(
     }
   }
 
-  // Entries, a few at a time, oldest first.
   const txns = [...s.txns].sort((a, b) =>
     a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1,
   );
@@ -112,7 +97,6 @@ export async function moveLocalIntoAccount(
         type: t.type,
         amount: t.amount,
         categoryId: cats.get(t.categoryId) ?? 0,
-        // Unmatched → the account's default (the API picks it when omitted).
         accountId: accounts.get(t.accountId),
         bookId: books.get(t.bookId),
         date: t.date,

@@ -27,7 +27,6 @@ export function useUpdateProfile() {
   });
 }
 
-/** People who may not tag you on splits. */
 export const useBlockedUsers = () =>
   useQuery({
     queryKey: qk.profile.blocks,
@@ -57,7 +56,6 @@ export function useUnblockUser() {
   });
 }
 
-/** Changes the password (other devices are logged out). */
 export const useChangePassword = () =>
   useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string }) =>
@@ -66,8 +64,6 @@ export const useChangePassword = () =>
     onError,
   });
 
-/** Deletes the account (after the password, or Apple / Google again), then
- * signs out to the landing page. */
 export function useDeleteAccount() {
   const qc = useQueryClient();
   const clearUser = useAuthStore((s) => s.clearUser);

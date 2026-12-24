@@ -21,8 +21,6 @@ import { IOS } from "@/lib/platform";
 import { balanceText, usePeople, useSplitGroup } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 
-/** A split group, laid out like a person: what it cost, actions, each
- * member's balance with you, its bills. */
 export default function GroupScreen() {
   const page = usePageScroll();
   const c = useColors();
@@ -31,7 +29,6 @@ export default function GroupScreen() {
   const d = q.data;
   const people = usePeople().data;
 
-  /** Payments are with one person: ask who, unless only one is left. */
   const settle = () => {
     const due = (d?.members ?? []).filter((m) => Math.abs(m.balance.net) >= 1);
     const open = (personId: number) =>
@@ -123,7 +120,6 @@ export default function GroupScreen() {
                     leadMorph={personMorph(m.id, "avatar")}
                     title={m.name}
                     titleMorph={personMorph(m.id, "name")}
-                    // Their whole balance with the user, not this group's.
                     subtitle={
                       Math.abs(net) < 1
                         ? "Settled up"

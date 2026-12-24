@@ -5,12 +5,6 @@ import { api, call } from "./api";
 import { queryClient } from "./cache";
 import { haptic } from "./haptics";
 
-/**
- * Report and block in chat (App Store guideline 1.2 for user-generated
- * content). A report goes to support by email with the messages quoted;
- * blocking uses `POST /api/profile/blocks`, which also ends a direct chat
- * (rooms need both sides tagged and not blocked).
- */
 export const SUPPORT_EMAIL = "support@spentowl.com";
 
 export async function reportChat(

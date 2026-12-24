@@ -10,11 +10,6 @@ import { normalizeUsername, USERNAME_MAX } from "@/lib/username";
 import { useFieldContext, useFieldError } from "./form-context";
 import { TextField } from "./text-fields";
 
-/**
- * Validators for a username field: the local rules on every change, then
- * (debounced) whether it is free. `current` (the user's own name) always
- * passes. Results are cached by TanStack Query, so retyping a name is free.
- */
 export function useUsernameValidators(current?: string) {
   const qc = useQueryClient();
   return useMemo(
@@ -36,7 +31,6 @@ export function useUsernameValidators(current?: string) {
   );
 }
 
-/** "@" + username input showing checking / free / taken. */
 export function UsernameField({
   label = "Username",
   current,

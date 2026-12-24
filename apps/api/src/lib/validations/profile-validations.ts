@@ -14,7 +14,11 @@ import {
   SHARE_TEMPLATES,
   SHARE_VISIBILITY,
 } from "$/lib/utils/share";
-import { DARK_STYLES, GLASS_STYLES, THEME_CHOICES } from "$/lib/utils/theme";
+import {
+  DARK_STYLES,
+  GLASS_STYLES,
+  THEME_CHOICES,
+} from "$/lib/utils/theme-tokens";
 import { t } from "elysia";
 
 import { SocialProofSchema } from "./social-validations";
@@ -23,8 +27,6 @@ export const UpdateProfileSchema = t.Object({
   username: t.Optional(t.String({ pattern: USERNAME_PATTERN })),
   taggedExpenses: t.Optional(tEnum(taggedExpenseModes)),
   name: t.Optional(t.String({ minLength: 2, maxLength: 80 })),
-  /** e.g. name@okbank; null or "" clears it. Shown to people the user
-   * splits with so they can pay them from a UPI app. */
   upiId: t.Optional(
     t.Nullable(
       t.String({
@@ -38,13 +40,7 @@ export const UpdateProfileSchema = t.Object({
 
 const tPalette = t.Record(t.String(), t.String({ maxLength: 9 }));
 
-// NOTE TO FUTURE EDITORS: the write contract for USER_CONFIG
-// (db/schema/users/user-config.sql.ts). A key missing here is stripped from
-// patches. Each group is optional; inside one, every key is optional too and
-// replaces the saved value as a whole.
 export const UpdateUserConfigSchema = t.Object({
-  /** Initials or an emoji; "photo" goes back to the uploaded one (PHOTO is
-   * only set by `POST /profile/avatar`). */
   AVATAR: t.Optional(
     t.Partial(
       t.Object({
@@ -54,7 +50,6 @@ export const UpdateUserConfigSchema = t.Object({
       }),
     ),
   ),
-  /** action id → keys; only the differences from the admin's defaults */
   SHORTCUTS: t.Optional(t.Record(t.String(), t.String({ maxLength: 40 }))),
   THEME: t.Optional(
     t.Partial(
@@ -117,7 +112,6 @@ export const ChangePasswordSchema = t.Object({
   currentPassword: t.String({ minLength: 1 }),
   newPassword: t.String({ minLength: 8, maxLength: 128 }),
 });
-/** The password, or Apple / Google again for someone who has none. */
 export const DeleteAccountSchema = t.Object({
   password: t.Optional(t.String({ minLength: 1 })),
   social: t.Optional(SocialProofSchema),

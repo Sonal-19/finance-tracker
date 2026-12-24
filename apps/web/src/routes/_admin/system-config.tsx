@@ -6,7 +6,7 @@ import {
   systemConfigValuesOf,
   toSystemConfigPayload,
 } from "@/_definitions/system-config.z";
-import { RequirePermission } from "@/components/admin/admin-common";
+import { RequirePermission } from "@/components/admin/permissions";
 import { SCENE_CARDS, SceneSection } from "@/components/admin/scene-sections";
 import {
   CurrencySection,
@@ -31,13 +31,6 @@ export const Route = createFileRoute("/_admin/system-config")({
   component: SystemConfigPage,
 });
 
-// NOTE TO FUTURE EDITORS: every admin-editable SYSTEM_CONFIG key needs a
-// field in components/admin/system-config-sections.tsx, in lockstep with the
-// defaults and UpdateSystemConfigSchema in apps/api - see
-// docs/HOW_TO_ADD_SYSTEM_CONFIG_FIELD.md. The form state is typed off the
-// API response, so a key added on the server and not handled here still
-// round-trips untouched.
-
 function SystemConfigPage() {
   return (
     <RequirePermission permission="system_config.edit">
@@ -60,7 +53,6 @@ function SystemConfigScreen() {
       ) : error || !data ? (
         <ErrorState error={error} />
       ) : (
-        // Re-seed the form whenever the saved config changes.
         <SystemConfigForm key={JSON.stringify(data)} config={data} />
       )}
     </div>
@@ -89,7 +81,6 @@ function SystemConfigForm({ config }: { config: SystemConfigData }) {
   const theme = useSelector(form.store, (s) => s.values.config.THEME);
   const themeDirty = JSON.stringify(theme) !== JSON.stringify(config.THEME);
 
-  // The colours being edited show across the app (under the admin's own).
   const setPreview = useThemePreview((s) => s.setPreview);
   useEffect(() => {
     setPreview(themeDirty ? { admin: theme } : null);

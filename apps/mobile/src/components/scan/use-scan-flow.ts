@@ -35,24 +35,22 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const message = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message : fallback;
 
+const cameraMessage = (e: unknown) => {
+  const text = message(e, "Couldn't open the camera");
+  return /AVFoundationErrorDomain/.test(text)
+    ? "SpentOwl can't use the camera. Allow it in Settings, or choose a photo."
+    : text;
+};
+
 let turnIds = 0;
 
-/**
- * The scan's steps: photo → turned upright (when it was sideways or upside
- * down) → on-device reading → auto-crop (when the bill is clearly smaller
- * than the photo) → (AI check) → review. Everything lands in
- * `useScanStore`; returns `take` for "Scan again" and `read` for "Read again".
- * `area` is where the photo sits while it's read; `autoCrop` plays a crop.
- */
 export function useScanFlow(
   source: string | undefined,
   reduce: boolean,
   opts: {
     area: () => Rect;
     autoCrop: (quad: Quad) => Promise<void>;
-    /** A photo shared from another app, read at once. */
     shared?: string;
-    /** Opened on the camera / Photos and nothing was picked. */
     onCancel: () => void;
   },
 ) {
@@ -69,8 +67,6 @@ export function useScanFlow(
       haptic("light");
       let img = first;
       try {
-        // Sideways or upside down: turn it upright before reading, and let
-        // the photo swing round to it.
         const turns = await uprightTurns(img.uri);
         if (store.getState().original !== first) return;
         if (turns) {
@@ -101,7 +97,6 @@ export function useScanFlow(
         const [s, paper] = await Promise.all([
           readOnDevice(img, cats.data ?? [], accounts.data?.accounts ?? []),
           detectPaper(img.uri),
-          // Long enough for the sweep to be seen, even when Vision is quick.
           wait(reduce ? 0 : 900),
         ]);
         if (store.getState().image !== img) return;
@@ -130,8 +125,6 @@ export function useScanFlow(
     [cats.data, accounts.data, reduce, store, optsRef],
   );
 
-  // Cancelling the camera or Photos leaves the screen as it was (the photo
-  // being reviewed, or the error). Says whether a photo came back.
   const take = useCallback(
     async (from: "camera" | "photos") => {
       try {
@@ -145,7 +138,7 @@ export function useScanFlow(
       } catch (e) {
         store.getState().set({
           phase: "error",
-          error: message(e, "Couldn't open the camera"),
+          error: cameraMessage(e),
         });
         return true;
       }
@@ -153,7 +146,6 @@ export function useScanFlow(
     [read, store],
   );
 
-  /** A photo shared from another app (`?shared=`, `lib/share-in.ts`). */
   const readShared = async (name: string) => {
     try {
       const img = await takeSharedReceipt(name);
@@ -170,10 +162,6 @@ export function useScanFlow(
     }
   };
 
-  // There's no page to pick from: the photo was usually taken before the
-  // screen opened (`openScan` hands it over). A deep link (widget, Control
-  // Center, Siri, a tile or launcher shortcut: `?source=camera|photos`)
-  // opens the camera or Photos here, and cancelling it closes the screen.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -182,13 +170,10 @@ export function useScanFlow(
     prewarmAI();
     const handed = takeHandedPhoto();
     if (handed) {
-      // No sweep now: it would delete this photo too (the next scan sweeps).
       void read(handed.image, handed.from);
       return;
     }
-    // Only when the outbox is loaded, or a queued photo could look orphaned.
     if (useOutbox.getState().hydrated) sweepReceiptImages();
-    // After the modal has finished sliding in, or UIKit won't present.
     setTimeout(async () => {
       if (shared) return void readShared(shared);
       const got = await take(source === "photos" ? "photos" : "camera");
@@ -196,7 +181,6 @@ export function useScanFlow(
     }, 450);
   }, [source, shared, take, read, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A photo nobody saved doesn't stay on the phone.
   useEffect(
     () => () => {
       forgetPhotos();
@@ -205,8 +189,7 @@ export function useScanFlow(
     [store],
   );
 
-  // found → AI check → review. Keyed on the scan alone: a phase change
-  // mustn't cancel the run.
+  // Keyed on the scan alone: a phase change mustn't cancel the run.
   const scan = useScanStore((s) => s.scan);
   useEffect(() => {
     if (!scan) return;
@@ -215,11 +198,7 @@ export function useScanFlow(
     void (async () => {
       await wait(reduce ? 300 : 1100);
       if (!live) return;
-      // Trim the photo to the bill when its paper was found and is clearly
-      // smaller than the photo. Not after the document camera (it already
-      // did), and never to the text alone: on a screenshot (a payment app's
-      // receipt) that box is off-centre or tilted by stray words, and the
-      // photo is better left whole. "Adjust" still offers it.
+      // Never trim to the text alone: a screenshot would lose its lines without text.
       const { autoQuad, autoPaper, source: from } = store.getState();
       if (
         autoQuad &&
@@ -259,7 +238,6 @@ export function useScanFlow(
   return { take, read };
 }
 
-/** Deletes this scan's photos from the phone, except one saved with an entry. */
 export function forgetPhotos() {
   const { image, original, kept } = useScanStore.getState();
   const uris = new Set([image?.uri, original?.uri].filter((u) => !!u));

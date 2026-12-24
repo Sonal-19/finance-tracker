@@ -1,4 +1,7 @@
+import { adminOverview } from "$/lib/services/admin-overview";
+import { adminRoleService } from "$/lib/services/admin-role-service";
 import { adminService } from "$/lib/services/admin-service";
+import { adminSessionService } from "$/lib/services/admin-session-service";
 import { ok } from "$/lib/utils";
 import {
   AdminIdParams,
@@ -16,16 +19,14 @@ import {
 import { protectedAdmin } from "$/pre-processor";
 import Elysia from "elysia";
 
-/** The admin console. The only routes that read across users; they never
- * return anyone's amounts (see admin-service.ts). */
+// The only routes that read across users; they never return anyone's amounts.
 export const adminController = new Elysia({
   name: "admin_controller",
   prefix: "/admin",
 })
   .use(protectedAdmin)
-  /** The signed-in admin's own access, so the console shows only what works. */
-  .get("/me", async ({ user }) => ok(await adminService.access(user)))
-  .get("/overview", async () => ok(await adminService.overview()))
+  .get("/me", async ({ user }) => ok(await adminRoleService.access(user)))
+  .get("/overview", async () => ok(await adminOverview()))
   .get(
     "/users",
     async ({ user, query }) => ok(await adminService.users(user, query)),
@@ -48,25 +49,28 @@ export const adminController = new Elysia({
   .delete(
     "/users/:id/sessions",
     async ({ user, params, token }) =>
-      ok(null, await adminService.revokeAllSessions(user, params.id, token)),
+      ok(
+        null,
+        await adminSessionService.revokeAllSessions(user, params.id, token),
+      ),
     { params: AdminIdParams },
   )
   .get(
     "/sessions",
     async ({ user, query, token }) =>
-      ok(await adminService.sessions(user, query, token)),
+      ok(await adminSessionService.sessions(user, query, token)),
     { query: ListSessionsQuerySchema },
   )
   .delete(
     "/sessions/:id",
     async ({ user, params }) =>
-      ok(null, await adminService.revokeSession(user, params.id)),
+      ok(null, await adminSessionService.revokeSession(user, params.id)),
     { params: AdminIdParams },
   )
   .patch(
     "/users/:id/role",
     async ({ user, params, body }) =>
-      ok(null, await adminService.setRole(user, params.id, body.role)),
+      ok(null, await adminRoleService.setRole(user, params.id, body.role)),
     { params: AdminIdParams, body: RoleSchema },
   )
   .patch(
@@ -102,7 +106,7 @@ export const adminController = new Elysia({
   .put(
     "/users/:id/permissions",
     async ({ user, params, body }) => {
-      const { permissions, username } = await adminService.setPermissions(
+      const { permissions, username } = await adminRoleService.setPermissions(
         user,
         params.id,
         body.permissions,
@@ -114,6 +118,6 @@ export const adminController = new Elysia({
   .post(
     "/users/:id/master",
     async ({ user, params }) =>
-      ok(null, await adminService.transferMaster(user, params.id)),
+      ok(null, await adminRoleService.transferMaster(user, params.id)),
     { params: AdminIdParams },
   );

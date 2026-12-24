@@ -1,9 +1,4 @@
-/**
- * What an edit changed on a shared bill, saved on its chat card and drawn by
- * the web and the phone app. Pure and React Native-safe.
- */
 export type BillParty = { userId: number | null; name: string };
-/** `percent` only when the bill is split by %. */
 export type BillPart = { amount: number; percent: number | null };
 
 export type BillChange =
@@ -14,7 +9,6 @@ export type BillChange =
     }
   | { field: "total"; from: number; to: number }
   | { field: "paidBy"; from: BillParty; to: BillParty }
-  /** `from` null = added to the bill, `to` null = taken off it. */
   | {
       field: "share";
       who: BillParty;
@@ -22,7 +16,6 @@ export type BillChange =
       to: BillPart | null;
     };
 
-/** One line of a change card; `from` / `to` null = there was / is nothing. */
 export type ChangeLine = {
   key: string;
   label: string;
@@ -45,7 +38,6 @@ export const SPLIT_METHOD_LABELS: Record<string, string> = {
   shares: "By shares",
 };
 
-/** Changes as lines for one viewer ("You" for `meId`). */
 export function changeLines(
   changes: BillChange[],
   opts: {
@@ -105,7 +97,6 @@ type Bill = {
   note: string | null;
   category: string | null;
   payer: BillParty & { key: string };
-  /** `key` tells people apart (names can repeat). */
   shares: (BillParty & BillPart & { key: string })[];
 };
 export type BillSnapshot = Bill;
@@ -116,7 +107,6 @@ const partOf = ({ amount, percent }: BillPart): BillPart => ({
   percent,
 });
 
-/** Everything the people on a bill can see that differs between two states. */
 export function billChanges(was: Bill, now: Bill): BillChange[] {
   const out: BillChange[] = [];
   const text = (

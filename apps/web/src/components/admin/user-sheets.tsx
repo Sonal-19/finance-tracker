@@ -30,7 +30,6 @@ type Props = {
 type FormProps = Omit<Props, "open">;
 
 export function SetPasswordSheet({ user, open, onClose }: Props) {
-  // A fresh form on every opening.
   const { session } = useSheetSession(open);
   return (
     <ResponsiveSheet
@@ -52,7 +51,7 @@ function SetPasswordForm({ user, onClose }: FormProps) {
       try {
         await save.mutateAsync({ id: user.id, password: value.password });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -95,7 +94,6 @@ function SetPasswordForm({ user, onClose }: FormProps) {
 }
 
 export function EditUserSheet({ user, open, onClose }: Props) {
-  // A fresh form on every opening.
   const { session } = useSheetSession(open);
   return (
     <ResponsiveSheet
@@ -126,7 +124,7 @@ function EditUserForm({ user, onClose }: FormProps) {
           ...toEditUserPayload(value, was),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -184,7 +182,6 @@ function EditUserForm({ user, onClose }: FormProps) {
 }
 
 export function DeleteUserSheet({ user, open, onClose }: Props) {
-  // A fresh form on every opening.
   const { session } = useSheetSession(open);
   return (
     <ResponsiveSheet
@@ -206,10 +203,9 @@ function DeleteUserForm({ user, onClose }: FormProps) {
     defaultValues: { confirm: "" },
     onSubmit: async ({ value }) => {
       try {
-        // Sent as typed, like before; the API compares it too.
         await remove.mutateAsync({ id: user.id, confirm: value.confirm });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
       navigate({ to: "/admin/users", replace: true });

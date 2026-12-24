@@ -1,10 +1,4 @@
-/**
- * Incoming links before the router sees them. The share extension opens
- * `financetracker://shared-receipt` only to bring the app forward;
- * `useSharedReceipt` (`lib/share-in.ts`) then opens the right screen, so
- * here it changes nothing (or starts on Home on a cold start). The same for
- * `social-auth`, Apple's way back on Android: `lib/social.ts` reads it.
- */
+// The share extension's link only brings the app forward; `useSharedReceipt` then opens the right screen.
 export function redirectSystemPath({
   path,
   initial,

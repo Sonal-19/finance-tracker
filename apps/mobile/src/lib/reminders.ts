@@ -6,14 +6,6 @@ import { haptic } from "./haptics";
 import { isGuest } from "./session";
 import { CONFIG_KEY } from "./theme-sync";
 
-/**
- * Reminders (`/api/reminders`, rules shared with the web in
- * `$/lib/utils/reminders`): the user's own (a date + time that can repeat)
- * and the ones recurring entries send before they're due. The server's
- * scheduler sends them as notifications either way; these hooks only show
- * and edit them.
- */
-
 const fetchMine = () => call(api.reminders.get());
 export type Reminder = Awaited<ReturnType<typeof fetchMine>>[number];
 const fetchUpcoming = () => call(api.reminders.upcoming.get());
@@ -35,7 +27,6 @@ export const useReminders = () =>
     enabled: !isGuest(),
   });
 
-/** Recurring entries' reminders still to go off. */
 export const useUpcomingReminders = () =>
   useQuery({
     queryKey: ["reminders", "upcoming"],
@@ -44,7 +35,6 @@ export const useUpcomingReminders = () =>
     staleTime: 5 * 60_000,
   });
 
-/** "in 25 min", "in 3 h", "tomorrow 09:00", "Mon 18:30", "12 Dec". */
 export function whenLabel(at: Date, now = new Date()) {
   const ms = at.getTime() - now.getTime();
   const time = at.toLocaleTimeString("en-IN", {
@@ -72,7 +62,6 @@ const failed = (title: string) => (e: Error) => {
   Alert.alert(title, e.message);
 };
 
-/** How many days ahead Home's "Coming up" card looks (0 = no card). */
 export function useComingUpDays() {
   const qc = useQueryClient();
   const q = useQuery({
@@ -171,22 +160,16 @@ export function useDeleteReminder() {
   };
 }
 
-/** Something on the Home "Coming up" card. */
 export type ComingItem = {
   key: string;
-  /** When it matters: the reminder's time, or the day an entry is due. */
   at: Date;
   title: string;
-  /** "Due today", "Reminder in 20 min", "Expected tomorrow"… */
   when: string;
-  /** yyyy-MM-dd an entry is due (recurring only; `at` may be a reminder
-   * slot or today). */
   day?: string;
   detail: string | null;
   amount?: number;
   type?: "debit" | "credit";
   href: string;
-  /** Higher = more urgent; the card is ordered and coloured by it. */
   score: number;
   level: "now" | "soon" | "later";
 };
@@ -213,18 +196,10 @@ const daysUntil = (ymd: string, now: Date) => {
   );
 };
 
-/**
- * Everything worth a glance, most urgent first: your own reminders and
- * recurring entries from `days` before they're due (with
- * their next reminder when one is set). Urgency rises as the time gets
- * close; due today beats a reminder tonight, which beats due tomorrow; a
- * bigger amount nudges an entry up among equals.
- */
 export function comingUp(
   mine: Reminder[] | undefined,
   rules: RuleLike[] | undefined,
   upcoming: Upcoming[] | undefined,
-  /** Show things from this many days before (the user's setting). */
   days = 3,
   now = new Date(),
 ): ComingItem[] {
@@ -265,7 +240,6 @@ export function comingUp(
         : left === 1
           ? `${verb} tomorrow`
           : `${verb} in ${left} days`;
-    // Money going out matters a little more than money coming in.
     const weight = Math.min(8, Math.log10(Math.max(1, rule.amount / 100)) * 2);
     const score =
       (left === 0 ? 90 : left === 1 ? 70 : left === 2 ? 45 : 30) +

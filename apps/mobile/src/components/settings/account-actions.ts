@@ -11,7 +11,6 @@ import { useMe } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { confirmWithSocial } from "@/lib/social";
 
-/** Settings' account actions: sign out, delete, UPI ID, erase device data. */
 export function useAccountActions() {
   const me = useMe();
   const signOut = useSession((s) => s.signOut);
@@ -26,7 +25,6 @@ export function useAccountActions() {
         text: "Sign out",
         style: "destructive",
         onPress: async () => {
-          // Revoke on the server too; sign out locally even if it fails.
           await api.auth.logout.post().catch(() => {});
           await signOut();
         },
@@ -61,7 +59,6 @@ export function useAccountActions() {
           text: "Continue",
           style: "destructive",
           onPress: () => {
-            // Signed up with Apple or Google: they confirm it instead.
             if (me.data?.hasPassword === false) return void deleteWithSocial();
             promptText({
               title: "Enter your password",

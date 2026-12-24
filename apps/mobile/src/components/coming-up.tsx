@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -18,8 +18,6 @@ import {
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
-/** Re-renders once a minute so "in 5 min" counts down and items come and
- * go on their own. */
 function useNow() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -31,12 +29,6 @@ function useNow() {
 
 const MAX = 3;
 
-/**
- * Home's "Coming up" card: whatever needs attention next, decided by time
- * and urgency (see `comingUp`). The most urgent leads in a filled banner
- * when it's due now; nothing coming means no card. The notifications still
- * go out as usual; this is the heads-up before them.
- */
 export function ComingUpCard() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });
@@ -47,7 +39,6 @@ export function ComingUpCard() {
   const { days } = useComingUpDays();
   const now = useNow();
   if (guest) return null;
-  // Nothing within the window: no card at all.
   const items = comingUp(mine.data, rules.data, upcoming.data, days, now);
   if (!items.length) return null;
   const [lead, ...rest] = items;

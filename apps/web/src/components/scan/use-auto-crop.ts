@@ -1,22 +1,17 @@
 import { type RefObject, useEffect } from "react";
 
-import type { Crop } from "./crop-editor";
 import { loadCrop, type Original } from "./scan-animations";
+import type { Crop } from "./use-crop-editor";
 
-/** An auto-crop is applied only when it trims at least this much. */
 const AUTO_CROP_BELOW = 0.85;
 
 export function useAutoCrop(
   reviewing: boolean,
   original: Original | null,
   runRef: RefObject<number>,
-  /** Set once tried; the scanner clears it for each new photo. */
   autoTried: RefObject<boolean>,
   applyCrop: (next: Crop, how: "auto") => Promise<void>,
 ) {
-  // Once the form is filled: trim the photo to the bill when that's clearly
-  // smaller than the photo (paper edges, else the box around the text). Runs
-  // when the browser is idle so the reveal never stutters. Once per photo.
   useEffect(() => {
     if (!reviewing || !original || autoTried.current) return;
     autoTried.current = true;

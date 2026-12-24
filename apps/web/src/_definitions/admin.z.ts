@@ -2,10 +2,6 @@ import { z } from "zod";
 
 import { normalizeUsername } from "@/lib/username";
 
-// Mirrors apps/api/src/lib/validations/admin-validations.ts. Name, email,
-// password and username rules are the sign-up ones (auth.z / form-fields.z);
-// username availability comes from `useUsernameValidators`.
-
 export { zFullName as zAdminName } from "./auth.z";
 export { zEmail as zAdminEmail, zNewPassword } from "./form-fields.z";
 
@@ -17,7 +13,6 @@ export type NewUserFormValues = {
   role: "user" | "admin";
 };
 
-/** Today's create body: trimmed name, normalised username. */
 export const toNewUserPayload = (v: NewUserFormValues) => ({
   name: v.name.trim(),
   email: v.email,
@@ -32,7 +27,6 @@ export type EditUserFormValues = {
   username: string;
 };
 
-/** Only what changed, trimmed / normalised as before. */
 export const toEditUserPayload = (
   v: EditUserFormValues,
   was: EditUserFormValues,
@@ -45,7 +39,6 @@ export const toEditUserPayload = (
   };
 };
 
-/** "Type <username> to confirm" for deleting an account. */
 export const zDeleteConfirm = (username: string) =>
   z
     .string()

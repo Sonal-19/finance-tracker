@@ -6,7 +6,6 @@ import { useColors } from "@/lib/theme";
 
 import type { NativeProgressProps } from "./progress";
 
-/** Material 3 linear progress in `color` on the app's border track. */
 export function NativeProgress(props: NativeProgressProps) {
   const c = useColors();
   return (
@@ -15,7 +14,7 @@ export function NativeProgress(props: NativeProgressProps) {
         <LinearProgressIndicator
           progress={Math.max(0, Math.min(1, props.value))}
           color={props.color}
-          trackColor={c.border}
+          trackColor={c.surface}
         />
       </ThemedHost>
     </View>

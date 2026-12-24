@@ -4,8 +4,6 @@ import { fromYmd } from "@/lib/ymd";
 
 import type { ReceiptImage } from "../../../modules/ft-native";
 
-/** The assistant glow, same as the web's scan-fx. Decorative only (never
- * behind text), so not theme tokens. */
 export const GLOW = [
   "#ff4fd8",
   "#a35cff",
@@ -28,7 +26,6 @@ export type FieldGroup = {
 export const prettyDate = (s: string) =>
   fromYmd(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
-/** The words' box, as fractions of the photo. */
 export function unionBox(words: Scan["words"], ids: number[]) {
   const boxes = ids.map((i) => words[i]?.b).filter((b) => !!b);
   if (!boxes.length) return null;
@@ -40,7 +37,6 @@ export function unionBox(words: Scan["words"], ids: number[]) {
   ] as const;
 }
 
-/** A photo's size when fitted into an area. */
 export function fit(img: ReceiptImage, area: Rect): Rect {
   const s = Math.min(area.w / img.width, area.h / img.height);
   const w = img.width * s;
@@ -48,7 +44,6 @@ export function fit(img: ReceiptImage, area: Rect): Rect {
   return { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
 }
 
-/** Which words became which field (the AI's pick wins). */
 export function fieldGroups(
   scan: Scan | null,
   ai: AiPatch | null,

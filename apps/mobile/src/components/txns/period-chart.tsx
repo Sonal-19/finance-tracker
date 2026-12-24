@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -17,10 +17,8 @@ import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 
 const H = 150;
-// Android's Roboto runs wider than SF: give the labels more room.
 const AXIS = process.env.EXPO_OS === "android" ? 54 : 44;
 
-/** A round top for the axis: 1, 2, 2.5, 5 × 10ⁿ above `max`. */
 function niceMax(max: number) {
   if (max <= 0) return 100;
   const p = 10 ** Math.floor(Math.log10(max));
@@ -28,11 +26,6 @@ function niceMax(max: number) {
   return 10 * p;
 }
 
-/**
- * One payment far above the rest (rent) would flatten every other bar. When
- * the biggest is over 3× the next, the axis fits the others and the big one
- * is drawn cut, with a gap across it and its value written on top.
- */
 function scaleOf(values: number[]) {
   const sorted = [...values].sort((a, b) => b - a);
   const top = sorted[0] ?? 0;
@@ -43,18 +36,10 @@ function scaleOf(values: number[]) {
 
 export type Bar = { key: string; value: number; label: string | null };
 
-/**
- * Bars like the Health app's: rounded, the axis on the right, a dashed
- * average. Touch and drag across them to read each one (the headline
- * follows `onScrub`, with a tick per bar); tap one to open it.
- * Bars grow into place when the period changes; one far above the rest is
- * cut (`scaleOf`).
- */
 export function PeriodChart(props: {
   bars: Bar[];
   color: string;
   average: number | null;
-  /** What it's drawn on: the gap across a cut bar. */
   background: string;
   onScrub: (index: number | null) => void;
   onPick: (key: string) => void;
@@ -195,7 +180,6 @@ export function PeriodChart(props: {
                 style={[
                   styles.cutLabel,
                   { color },
-                  // Beside the bar, on the side with room for it.
                   cutAt < n / 2
                     ? { left: (cutAt + 0.5) * slot + barW / 2 + 5 }
                     : {
@@ -258,9 +242,6 @@ function BarView(props: {
   const grown = useRef(false);
   useEffect(() => {
     const to = Math.max(props.h, props.h > 0 ? 3 : 0);
-    // Ease in place, no spring: the first time the bars rise left to
-    // right in one short sweep; after that (another period, new data)
-    // they all glide to their new heights together.
     const ease = withTiming(to, EASE);
     height.value = grown.current
       ? ease

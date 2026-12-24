@@ -7,16 +7,9 @@ import { and, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { avatarService } from "./avatar-service";
 import { rateLimitService } from "./rate-limit-service";
 
-/** Typed letters before anyone is listed: fewer would list half the app. */
 export const SEARCH_MIN = 4;
 const LIMIT = 8;
 
-/**
- * Name and username anywhere in them (`%q%`), email only as the whole
- * address. Best first: username starts with it, then a word of the name,
- * then anywhere. Plain ILIKE: no extension needed, and the user table is
- * small enough to scan.
- */
 const searchQuery = db
   .select({
     id: usersTable.id,
@@ -46,7 +39,6 @@ const searchQuery = db
   .limit(LIMIT + 20)
   .prepare("user_search");
 
-/** Blocks either way between the viewer and anyone. */
 const blocksQuery = db
   .select({
     userId: userBlocksTable.userId,
@@ -61,12 +53,7 @@ const blocksQuery = db
   )
   .prepare("user_search_blocks");
 
-/**
- * "Add a person → On SpentOwl": people by username, name or their exact
- * email (≥ `SEARCH_MIN` letters), so the user picks them instead of typing
- * the exact username. Emails are never returned. Never the viewer, a
- * blocked user or someone who blocked them.
- */
+// Emails are never returned.
 class UserSearchService {
   async search(userId: number, q: string) {
     const text = q.trim().replace(/^@/, "").toLowerCase();

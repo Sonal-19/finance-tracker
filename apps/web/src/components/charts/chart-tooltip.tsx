@@ -7,7 +7,6 @@ type Item = {
   dataKey?: unknown;
 };
 
-/** Shared hover card: label + one row per series, text in ink colors, swatch carries identity. */
 export function ChartTooltip({
   active,
   payload,

@@ -9,23 +9,12 @@ import { cn } from "@/lib/utils";
 
 import { startReply, toggleSelect, useChatUi } from "./message-actions";
 
-/* --------------------------- swipe to reply --------------------------- */
-
-/** How far a bubble must travel (px) to reply when let go. */
 const REPLY_AT = 64;
 
 const MAX_PULL = 96;
 
-/** Movement before the gesture is decided as a swipe or a scroll. */
 const SLOP = 10;
 
-/**
- * Swipe right to reply, on touch screens. The row has `touch-action:
- * pan-y`, so vertical moves still scroll natively and only a mostly
- * horizontal drag is ours. The bubble follows the finger (transform only,
- * no re-renders), a reply arrow fades in, a tick says "let go to reply",
- * and it springs back either way.
- */
 function useSwipeReply(onReply: () => void, enabled: boolean) {
   const content = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
@@ -86,20 +75,18 @@ function useSwipeReply(onReply: () => void, enabled: boolean) {
         const dy = e.clientY - d.y;
         if (!d.on) {
           if (Math.abs(dy) > SLOP || dx < -SLOP) {
-            drag.current = null; // a scroll, or the wrong way
+            drag.current = null;
             return;
           }
           if (dx <= SLOP || dx < Math.abs(dy) * 1.5) return;
           d.on = true;
           try {
-            // Keeps the drag ours if the finger wanders off the row.
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           } catch {
             // The pointer is already gone; the drag still works without it.
           }
         }
         const pull = Math.max(0, dx - SLOP);
-        // Follows the finger up to the reply point, then resists.
         const x = Math.min(
           pull < REPLY_AT ? pull : REPLY_AT + (pull - REPLY_AT) * 0.3,
           MAX_PULL,
@@ -114,7 +101,6 @@ function useSwipeReply(onReply: () => void, enabled: boolean) {
       onPointerUp: end,
       onPointerCancel: end,
     },
-    /** The click that ends a swipe does nothing else. */
     swallowClick: (e: React.MouseEvent) => {
       if (!swiped.current) return false;
       swiped.current = false;
@@ -125,13 +111,6 @@ function useSwipeReply(onReply: () => void, enabled: boolean) {
   };
 }
 
-/* ------------------------------ the row ------------------------------ */
-
-/**
- * Wraps one message (bubble or card) with the gestures: swipe to reply,
- * long press / right-click to select, tap to toggle while selecting. The
- * full-width tint shows it is selected.
- */
 export function MessageGestures({
   msg,
   children,
@@ -179,7 +158,6 @@ export function MessageGestures({
       onClickCapture={(e) => {
         if (swipe.swallowClick(e)) return;
         if (selecting) {
-          // While selecting, a tap only toggles (card buttons don't act).
           e.preventDefault();
           e.stopPropagation();
           haptic("selection");

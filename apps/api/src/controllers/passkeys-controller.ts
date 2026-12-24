@@ -5,8 +5,6 @@ import { RegisterPasskeySchema } from "$/lib/validations/passkey-validations";
 import { protectedUser } from "$/pre-processor";
 import Elysia from "elysia";
 
-/** Self-service passkey management for the logged-in user. Login with a
- * passkey is public and lives in auth-controller. */
 export const passkeysController = new Elysia({
   name: "passkeys_controller",
   prefix: "/passkeys",

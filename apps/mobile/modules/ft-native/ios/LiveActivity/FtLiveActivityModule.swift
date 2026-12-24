@@ -2,10 +2,7 @@ import ActivityKit
 import ExpoModulesCore
 import Foundation
 
-/// Today's spending on the Lock Screen and Dynamic Island. JS: `FtLiveActivity`
-/// (src/live-activity.ts). iPhone only.
 public class FtLiveActivityModule: Module {
-  /// Ends at the end of the day it was started (Asia/Kolkata).
   private func endOfToday() -> Date {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "Asia/Kolkata") ?? .current
@@ -31,7 +28,6 @@ public class FtLiveActivityModule: Module {
     }
 
     AsyncFunction("startActivity") { (title: String, state: ActivityStateRecord) -> String in
-      // One at a time: a second start just updates the running one.
       if let running = self.current {
         await running.update(ActivityContent(state: state.state, staleDate: self.endOfToday()))
         return running.id

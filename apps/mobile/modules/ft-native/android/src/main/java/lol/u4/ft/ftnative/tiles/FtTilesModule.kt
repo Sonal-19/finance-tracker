@@ -22,8 +22,6 @@ class FtTilesModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("FtTiles")
 
-    // Android 13+: the system asks "Add tile?" on the app's behalf.
-    // Resolves "added" / "already" / "declined" / "unsupported".
     AsyncFunction("addQuickTile") { which: String, promise: Promise ->
       if (Build.VERSION.SDK_INT < 33) return@AsyncFunction promise.resolve("unsupported")
       val (cls, label, icon) = when (which) {

@@ -8,7 +8,6 @@ import { useScanStore } from "@/lib/scan-store";
 
 import type { Rect } from "./geometry";
 
-/** Under the scanned photo: what was cropped, and the crop tools. */
 export function CropBar(props: {
   photo: Rect;
   onEdit: () => void;

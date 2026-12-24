@@ -22,10 +22,6 @@ import {
 import { withForm } from "@/components/forms/app-form";
 import { useReceiptConfig } from "@/hooks/use-receipt-scan";
 
-// One `withForm` per card of the system config form (routes/_admin/
-// system-config.tsx). Every admin-editable SYSTEM_CONFIG key needs a field
-// in one of these: see docs/HOW_TO_ADD_SYSTEM_CONFIG_FIELD.md.
-
 export const systemConfigOptions = formOptions({
   defaultValues: {} as SystemConfigFormValues,
 });

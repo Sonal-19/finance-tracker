@@ -1,23 +1,6 @@
 import ExpoModulesCore
 import UIKit
 
-/// Shared elements across a push / pop (Telegram-style). Wrap the same
-/// thing on both screens in `<Morph id="txn-5-icon">` (components/morph.tsx):
-/// when a screen holding one comes in, and the screen going out holds the
-/// same id, both real views hide and a
-/// flyer (a picture of each, cross-faded) moves from the old place to the
-/// new one on the transition's own clock. The rest of the screen does
-/// whatever the transition does (the zoom from `Link.AppleZoom`), so the
-/// icon, title and amount land in place instead of growing with the page.
-///
-/// How it finds the moment: a navigation controller takes the outgoing
-/// screen's view out of the window after a push and puts it back for the
-/// pop, so a morph view entering a window while its controller has a
-/// `transitionCoordinator` is on the incoming screen. Its partner is the
-/// view with the same id in the outgoing screen. When a finger drives it
-/// (swipe back, drag down on a zoomed screen) the outgoing view rides its
-/// page under the finger and only flies once the finger lets go and the
-/// screen closes, from wherever it shows at that moment.
 public class FtMorphModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtMorph")
@@ -31,7 +14,6 @@ public class FtMorphModule: Module {
 }
 
 final class FtMorphView: ExpoView {
-  /// Every mounted morph view by id (weak).
   private static var registry: [String: NSHashTable<FtMorphView>] = [:]
 
   var morphId = "" {
@@ -39,15 +21,12 @@ final class FtMorphView: ExpoView {
       guard morphId != oldValue else { return }
       Self.registry[oldValue]?.remove(self)
       guard !morphId.isEmpty else { return }
-      // Not `registry[id, default: …].add(self)`: a method call on the
-      // default reads it without storing it back.
       let table = Self.registry[morphId] ?? .weakObjects()
       table.add(self)
       Self.registry[morphId] = table
     }
   }
 
-  /// Set while a flyer stands in for this view.
   private var morphing = false
 
   /// Hidden because the screen it's on is covered by one holding its
@@ -56,28 +35,21 @@ final class FtMorphView: ExpoView {
   /// page; with the pieces hidden that picture holds no second copy of them.
   private var parked = false
 
-  /// Set while a flyer is drawn in this view's place.
   private var flying = false
 
-  /// Brings a hidden view back if nothing stands in for it any more (see
-  /// `armWatchdog`).
   private var watchdog: MorphDriver?
 
   deinit {
-    // NSHashTable drops it by itself; nothing to restore.
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     guard !morphId.isEmpty else { return }
     guard window != nil else {
-      // The covering screen went away without a morph (popped to root,
-      // replaced): show the parked partners again.
       if !morphing { unparkPeers() }
       return
     }
     if !startMorph() {
-      // Some pushes hand out the coordinator a turn later.
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         if !self.startMorph(), self.parked { self.showAfterMorph() }
@@ -92,7 +64,6 @@ final class FtMorphView: ExpoView {
     }
   }
 
-  /// True once there was a transition to look at (whether or not it morphed).
   @discardableResult
   private func startMorph() -> Bool {
     let tc = transitionCoordinator()
@@ -119,9 +90,6 @@ final class FtMorphView: ExpoView {
     }
 
     let container = tc.containerView
-    // Runs on the transition's own clock (its duration and curve, and the
-    // finger while one drives it): the flyer reads its progress from this
-    // view's alpha each frame.
     let clock = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
     clock.isUserInteractionEnabled = false
     clock.alpha = 0
@@ -134,26 +102,15 @@ final class FtMorphView: ExpoView {
     morphing = true
     partner.morphing = true
     var flight: (flyer: MorphFlyer, driver: MorphDriver)?
-    // The transition can end before the finger's release is reported.
     var done = false
 
-    // A pop (the outgoing screen has already left the stack) follows the
-    // shrinking page; a push mustn't: the growing page matches that search.
     let closing = !((toVC.navigationController ?? fromVC.navigationController)?
       .viewControllers.contains(fromVC) ?? true)
 
-    // A finger-driven close hands over to a flight of its own on release.
     var freeFlying = false
 
     if tc.isInteractive {
-      // A finger drives it (drag down, swipe from the edge): the partner
-      // stays in its page and rides it under the finger as the page
-      // shrinks. Let go and it closes: from where it shows in that small
-      // page, it drops into place on a short flight of its own (the zoom's
-      // clock jumps once the finger is gone). Let go and it stays: nothing.
       hideForMorph()
-      // The zoom doesn't report the release through
-      // `notifyWhenInteractionChanges`, so watch for it each frame.
       var watch: MorphDriver?
       watch = MorphDriver { [weak self, weak partner] in
         if done {
@@ -199,9 +156,6 @@ final class FtMorphView: ExpoView {
         partner?.flying = false
         if !freeFlying { self?.flying = false }
         clock.removeFromSuperview()
-        // The screen left underneath keeps its pieces hidden (parked):
-        // after a push the outgoing one, after a cancelled close the one
-        // that was coming back.
         let stack = (toVC?.navigationController ?? fromVC?.navigationController)?
           .viewControllers ?? []
         let covered: FtMorphView? =
@@ -212,7 +166,6 @@ final class FtMorphView: ExpoView {
           if v === covered {
             v.park()
           } else if v !== self || !freeFlying {
-            // A drop-in still running shows this view when it lands.
             v.showAfterMorph()
           }
         }
@@ -246,9 +199,6 @@ final class FtMorphView: ExpoView {
     var start = first
     let driver = MorphDriver { [weak self, weak flyer, weak partner, weak container] in
       guard let self, let flyer, let container else { return }
-      // Closing: the page shrinks into the row, so the piece starts from
-      // where it shows in that page now and stays with it while it
-      // lands, instead of leaving it behind.
       if closing, let partner, let live = partner.shownFrame(onPage: fromView) {
         start = container.convert(live, from: nil)
       }
@@ -285,8 +235,6 @@ final class FtMorphView: ExpoView {
       width: local.width * scale, height: local.height * scale)
   }
 
-  /// The layer the zoom scales to draw the closing page: one of the
-  /// page's own size, scaled below 1. Skips React Native's own trees.
   private static func shrunkPage(in layer: CALayer, size: CGSize, depth: Int) -> CALayer? {
     guard depth < 14 else { return nil }
     let scale = (layer.presentation() ?? layer).transform.m11
@@ -304,9 +252,6 @@ final class FtMorphView: ExpoView {
     return nil
   }
 
-  /// After a finger-driven close: from `start` (window space, inside the
-  /// small page) down onto this view's place, eased out, on the window so
-  /// it outlives the transition's container. Shows this view on landing.
   private func dropIn(
     from first: CGRect, fromImage: UIImage, toImage: UIImage, screen: UIView,
     live: @escaping () -> CGRect?, landed: @escaping () -> Void
@@ -333,12 +278,8 @@ final class FtMorphView: ExpoView {
         driver = nil
         return
       }
-      // Rides the shrinking page while it can still be found, so the
-      // piece is carried down with it (like a window into the Dock)
-      // rather than leaving it in mid-air.
       if let now = live() { start = now }
       let t = CGFloat(min((CACurrentMediaTime() - began) / duration, 1))
-      // Ease in-out: stays with the page at first, settles at the end.
       let p = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
       let rest = self.restingFrame(in: screen)
       let to = window.convert(rest, from: nil)
@@ -361,10 +302,6 @@ final class FtMorphView: ExpoView {
     driver?.tick()
   }
 
-  /// Hidden with `isHidden`, not `alpha` or a mask: React Native sets the
-  /// opacity and the mask again whenever the incoming screen re-renders
-  /// mid-transition, and the real view then showed under the flyer. Each
-  /// frame of the flight hides it again, in case.
   fileprivate func hideForMorph() {
     if !isHidden { isHidden = true }
     armWatchdog()
@@ -377,8 +314,6 @@ final class FtMorphView: ExpoView {
   /// shows its partner. Otherwise it shows.
   private func armWatchdog() {
     guard watchdog == nil else { return }
-    // A slow check (10 a second): it runs as long as the screen above stays
-    // open, and at the screen's full rate it kept ProMotion from idling.
     watchdog = MorphDriver(slow: true) { [weak self] in
       guard let self else { return }
       let keep: Bool
@@ -416,18 +351,12 @@ final class FtMorphView: ExpoView {
     armWatchdog()
   }
 
-  /// Where this view is once `screen` stands still: its place inside the
-  /// screen, so the zoom's transform on the screen doesn't count.
   private func restingFrame(in screen: UIView) -> CGRect {
     convert(bounds, to: screen).offsetBy(
       dx: screen.center.x - screen.bounds.width / 2,
       dy: screen.center.y - screen.bounds.height / 2)
   }
 
-  /// The running push / pop this view's screen takes part in. The nearest
-  /// controller can be one that isn't in the navigation tree (a row inside
-  /// a SwiftUI List sits in a hosting controller), so walk up to the first
-  /// one that has a coordinator.
   private func transitionCoordinator() -> UIViewControllerTransitionCoordinator? {
     var r: UIResponder? = self
     while let next = r?.next {
@@ -439,12 +368,6 @@ final class FtMorphView: ExpoView {
     return nil
   }
 
-  /// This view as drawn, at screen scale (works off screen, unlike a
-  /// snapshot view, which can come back blank before its first frame).
-  /// Drawn even while hidden: a row parked under the screen that closes
-  /// is hidden, and `render(in:)` draws a hidden layer as nothing, so the
-  /// flight back faded into an empty picture and the row stayed blank
-  /// until the transition ended.
   private func picture() -> UIImage? {
     guard bounds.width > 0, bounds.height > 0 else { return nil }
     let wasHidden = layer.isHidden
@@ -495,19 +418,15 @@ private final class MorphFlyer: UIView {
       guard let size = v.image?.size, size.height > 0 else { continue }
       let h = bounds.height
       let w = h * size.width / size.height
-      // From the leading edge, where both texts start.
       v.frame = CGRect(x: 0, y: 0, width: w, height: h)
     }
   }
 }
 
-/// Calls `step` every screen frame (or ~10 a second when `slow`) until
-/// stopped.
 private final class MorphDriver: NSObject {
   private let step: () -> Void
   private var link: CADisplayLink?
 
-  /// `slow`: about 10 calls a second instead of every frame.
   init(slow: Bool = false, step: @escaping () -> Void) {
     self.step = step
     super.init()
@@ -519,8 +438,6 @@ private final class MorphDriver: NSObject {
     self.link = link
   }
 
-  /// Kept alive through the step: a step may stop its own driver and drop
-  /// the last reference to it (and so to the closure still running).
   @objc func tick() { withExtendedLifetime(self) { step() } }
 
   func stop() {

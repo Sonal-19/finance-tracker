@@ -13,9 +13,6 @@ import type { SyncMark } from "./outbox";
 
 const nowIso = () => new Date().toISOString();
 
-/* ------------------------------ builders ------------------------------ */
-
-/** A transaction row as the server would return it, from cached lookups. */
 export function buildTxn(
   qc: QueryClient,
   id: number,
@@ -64,8 +61,7 @@ export function buildTxn(
     splitId: base?.splitId ?? null,
     sharedSplitId: base?.sharedSplitId ?? null,
     createdAt: base?.createdAt ?? nowIso(),
-    // The server's version this edit started from, never this device's clock:
-    // it's the base the next edit's conflict check is sent with.
+    // The server's version, never this device's clock: the next edit's conflict check is based on it.
     updatedAt: base?.updatedAt ?? nowIso(),
     clientId: base?.clientId ?? clientId ?? null,
     attachmentCount: base?.attachmentCount ?? 0,
@@ -112,7 +108,6 @@ export function buildTxn(
   } as unknown as Txn & SyncMark;
 }
 
-/** Best known USD→INR rate for a date while offline. */
 function cachedFxRate(qc: QueryClient, date: string): number | null {
   const exact = qc.getQueryData<{ rate: number }>(qk.fx.rate("USD", date));
   if (exact) return exact.rate;

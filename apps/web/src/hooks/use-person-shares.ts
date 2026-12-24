@@ -5,19 +5,14 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { invalidate, qk } from "@/lib/query-keys";
 
-/* ---------- the owner's side ---------- */
-
 const personSharesQuery = (personId: number) => ({
   queryKey: qk.personShares.of(personId),
   queryFn: () => call(api["person-shares"].get({ query: { personId } })),
 });
 
-/** One person's public links, newest first. */
 export const usePersonShares = (personId: number) =>
   useQuery(personSharesQuery(personId));
 
-/** Loads a person's links ahead of a tap that may need them (Remind from
- * a list), so the share sheet opens inside the tap. */
 export function usePrefetchPersonShares() {
   const qc = useQueryClient();
   return (personId: number) =>
@@ -27,7 +22,6 @@ export function usePrefetchPersonShares() {
     });
 }
 
-/** A person's links from the cache, if they were loaded. */
 export function useCachedPersonShares() {
   const qc = useQueryClient();
   return (personId: number) =>
@@ -43,7 +37,6 @@ export const personShareUrl = (token: string) =>
 export type PersonShareInput = {
   message?: string | null;
   expiresOn?: string | null;
-  /** A string sets it, null removes it, omitted keeps it. */
   password?: string | null;
   upiId?: string | null;
   payeeName?: string | null;
@@ -88,7 +81,6 @@ export const useSettlementClaims = (personId: number) =>
       call(api["person-shares"].claims.get({ query: { personId } })),
   });
 
-/** Confirming records a settlement, so balances everywhere refresh. */
 export function useDecideSettlementClaim() {
   const qc = useQueryClient();
   return useMutation({
@@ -110,8 +102,6 @@ export function useDecideSettlementClaim() {
     onError,
   });
 }
-
-/* ---------- the public page (no login) ---------- */
 
 export const usePublicPersonShare = (token: string) =>
   useQuery({

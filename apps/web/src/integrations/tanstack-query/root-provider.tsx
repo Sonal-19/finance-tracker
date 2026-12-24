@@ -5,22 +5,16 @@ import { queryPersister } from "@/lib/offline/idb";
 
 const DAY = 24 * 60 * 60_000;
 
-/** One client for the app. The sync engine (lib/offline) patches its cache
- * directly, so it lives at module level rather than inside React. */
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
       retry: 1,
       refetchOnWindowFocus: false,
-      // The sync engine refetches after it has pushed pending changes, so
-      // fresh server data never briefly hides them.
+      // The sync engine refetches after pushing, so fresh server data never briefly hides pending changes.
       refetchOnReconnect: false,
-      // Kept long enough to be saved for offline use.
       gcTime: 7 * DAY,
     },
-    // Writes fail fast with "you're offline" instead of waiting silently;
-    // the ones that work offline go through the outbox instead.
     mutations: { networkMode: "always" },
   },
 });
@@ -50,7 +44,6 @@ export function Provider({
         dehydrateOptions: {
           shouldDehydrateQuery: (q) =>
             q.state.status === "success" &&
-            // Exchange rates and file links go stale quickly.
             !["fx", "attachments"].includes(String(q.queryKey[0])),
         },
       }}

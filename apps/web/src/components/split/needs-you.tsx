@@ -16,11 +16,6 @@ import { formatAmount, shortDate } from "@/lib/format";
 import { type Disputable, DisputeSheet } from "./dispute-sheet";
 import { PaymentStatus } from "./payment-status";
 
-/**
- * What waits for the user, with the answer one tap away: payments to confirm
- * and bills to agree to (from everyone, or only the `userId` a person page is
- * about), then their own payments others still have to confirm.
- */
 export function NeedsYou({ userId }: { userId?: number }) {
   const { data: payments } = usePendingSettlements();
   const { data: shared = [] } = useSharedSplits();

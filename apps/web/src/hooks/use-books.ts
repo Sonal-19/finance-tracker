@@ -16,7 +16,6 @@ export const useBook = (id: number) =>
     queryFn: () => call(api.books({ id }).get()),
   });
 
-/** Active books, default first — for pickers. */
 export function useActiveBooks() {
   const q = useBooks();
   const list = (q.data ?? []).filter((b) => b.status === "active");
@@ -27,10 +26,6 @@ export function useActiveBooks() {
   };
 }
 
-/**
- * The book chosen in the header switcher, or `undefined` for "All books"
- * (also when the stored book was archived or deleted).
- */
 export function useBookScope() {
   const selected = useBookStore((s) => s.bookId);
   const { list } = useActiveBooks();

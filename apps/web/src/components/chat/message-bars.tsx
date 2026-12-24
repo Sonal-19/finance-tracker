@@ -36,9 +36,6 @@ import {
   useChatUi,
 } from "./message-actions";
 
-/* -------------------------- quote & preview -------------------------- */
-
-/** The quoted original inside a reply bubble; a tap jumps to it. */
 export function QuoteBlock({
   quote,
   chatKey,
@@ -46,7 +43,6 @@ export function QuoteBlock({
 }: {
   quote: ChatQuote;
   chatKey?: string;
-  /** Sits in my (filled) bubble. */
   onMine: boolean;
 }) {
   return (
@@ -79,7 +75,6 @@ export function QuoteBlock({
   );
 }
 
-/** Above the composer while replying. */
 export function ReplyPreview() {
   const reply = useChatUi((s) => s.reply);
   if (!reply) return null;
@@ -108,9 +103,6 @@ export function ReplyPreview() {
   );
 }
 
-/* --------------------------- selection bar --------------------------- */
-
-/** Replaces the room header while messages are selected. */
 export function SelectionBar({
   data,
   chatKey,
@@ -124,7 +116,6 @@ export function SelectionBar({
   const one = msgs.length === 1 ? msgs[0]! : null;
   const hasText = msgs.some((m) => m.kind === "text" && !m.deleted);
 
-  // Esc leaves selection mode; messages that went away drop out of it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && clearSelection();
     window.addEventListener("keydown", onKey);
@@ -189,13 +180,6 @@ export function SelectionBar({
   );
 }
 
-/* ---------------------------- mouse menu ---------------------------- */
-
-/**
- * On a mouse: a chevron that shows on hover opens the message's actions.
- * Touch screens never see it (swipe / long press instead). `inline` sits
- * next to a card's time; otherwise it floats in the bubble's corner.
- */
 export function HoverMenu({
   msg,
   chatKey,

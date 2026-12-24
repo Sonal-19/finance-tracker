@@ -11,10 +11,8 @@ import { haptic } from "./haptics";
 import { useSession } from "./session";
 import { hasLocalData, localEntryCount, moveLocalIntoAccount } from "./upgrade";
 
-/** Passkeys are made on the website for this domain (the API's RP_ID). */
 const RP_ID = "spentowl.com";
 
-/** What the sign-in screen may offer: sign-ups open, email code, passkeys. */
 export const useAuthConfig = () =>
   useQuery({
     queryKey: ["auth", "config"],
@@ -61,11 +59,6 @@ export const passkeySupported = () => {
   }
 };
 
-/**
- * Sign in with a passkey saved in iCloud Keychain (or a password manager).
- * Works because the app and spentowl.com are associated
- * (`webcredentials:spentowl.com` + the site's apple-app-site-association).
- */
 export async function passkeyLogin() {
   const options = await call(api.auth.passkey.login.options.post());
   if (!options) throw new ApiError("Passkey sign-in isn't available", 0);
@@ -78,15 +71,11 @@ export async function passkeyLogin() {
     });
   } catch (e) {
     const err = e as { error?: string; message?: string };
-    // Closing the sheet isn't an error worth showing. iOS reports that as
-    // RequestFailed; on Android RequestFailed is a real failure.
     if (
       err?.error === "UserCancelled" ||
       (err?.error === "RequestFailed" && Platform.OS === "ios")
     )
       return null;
-    // Android: no passkey for spentowl.com in Google Password Manager (or
-    // the app/site link in assetlinks.json doesn't match this build).
     if (err?.error === "NoCredentials")
       throw new ApiError(
         "No SpentOwl passkey on this phone. Add one at spentowl.com (Settings → Passkeys) with Google Password Manager, or sign in with your email.",
@@ -104,12 +93,6 @@ export async function passkeyLogin() {
   );
 }
 
-/**
- * The last step of every sign-in and sign-up: keep the token, drop the
- * previous answers, take along the avatar picked without an account
- * (`isNew`: the account was just made), and if this phone was used without
- * an account, offer to move what's on it into the account.
- */
 export async function finishSignIn(token: string, isNew = false) {
   const fromDevice = hasLocalData();
   await useSession.getState().signIn(token);
@@ -138,7 +121,6 @@ export async function finishSignIn(token: string, isNew = false) {
   );
 }
 
-/** Moves the device's entries into the signed-in account, with feedback. */
 export async function moveDeviceData() {
   try {
     const moved = await moveLocalIntoAccount();

@@ -14,13 +14,6 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
-/**
- * A full-width button with an icon and a label, tinted in `color`: a SwiftUI
- * Button on iOS (Liquid Glass on iOS 26, bordered before), a tonal card
- * button on Android (`action-button.android.tsx`). Same props on both.
- * `stacked` puts the icon over the label in a taller tile, for three or more
- * side by side.
- */
 export type ActionButtonProps = {
   label: string;
   symbol: SFSymbol;
@@ -45,14 +38,11 @@ export function ActionButton(p: ActionButtonProps) {
         }}
         modifiers={[
           buttonStyle(glass ? "glass" : "bordered"),
-          // Extra large pads the tile past its own height, over what follows.
           controlSize(p.stacked ? "regular" : "extraLarge"),
           tint(p.color),
           ...(p.stacked ? [buttonBorderShape("roundedRectangle", 22)] : []),
         ]}
       >
-        {/* The frame goes on the label: the glass is drawn around it, so a
-            frame on the Button alone left a capsule hugging the text. */}
         {p.stacked ? (
           <VStack
             spacing={4}
@@ -63,7 +53,6 @@ export function ActionButton(p: ActionButtonProps) {
               }),
             ]}
           >
-            {/* One height for every symbol, or the tiles differ. */}
             <Image
               systemName={p.symbol}
               size={22}

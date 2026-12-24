@@ -15,8 +15,6 @@ import { cn } from "@/lib/utils";
 
 const settled = (n: number) => Math.abs(n) < 1;
 
-/** Always-visible strip under the chat header: who owes whom right now, with
- * Pay (UPI) for whoever owes and the breakdown one tap away. */
 export function BalanceBar({
   balance,
   isGroupOwner,
@@ -196,9 +194,6 @@ export type PayTarget = {
   note: string;
 };
 
-/** Pay someone's UPI ID: a QR to scan and the ID to copy. No `upi://` intent
- * is ever opened (NPCI blocks payments started from links); nothing moves
- * through the app, "I've paid" records it afterwards. */
 export function PaySheet({
   value,
   onClose,
@@ -235,7 +230,6 @@ export function PaySheet({
       {value && (
         <div className="space-y-4">
           <div className="flex flex-col items-center gap-3">
-            {/* QR codes need dark-on-light to scan, whatever the theme. */}
             <div className="rounded-2xl bg-white p-3">
               <QRCodeSVG value={link} size={168} marginSize={0} />
             </div>

@@ -33,7 +33,6 @@ const lastSentQuery = db
   .limit(1)
   .prepare("otp_last_sent");
 
-/** The newest code not used yet. */
 const openCodeQuery = db
   .select()
   .from(emailOtpsTable)
@@ -84,7 +83,6 @@ class OtpService {
     return sent ? { ok: true } : { ok: false, reason: "mail_failed" };
   }
 
-  /** Verifies and consumes the latest OTP. In dev, DEV_OTP always passes. */
   async verify(email: string, purpose: OtpPurpose, code: string) {
     const [otp] = await openCodeQuery.execute({ email, purpose });
 

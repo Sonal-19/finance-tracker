@@ -4,8 +4,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { ListRow, type ListRowProps, RowCard } from "@/components/native/rows";
 import { useColors } from "@/lib/theme";
 
-/** One settings row: icon, title, optional subtitle and a control. `icon` is
- * drawn instead of `symbol` (a brand mark), only in a `custom` section. */
 export function Row({
   icon,
   ...props
@@ -13,8 +11,6 @@ export function Row({
   return <ListRow {...props} left={icon} wrap />;
 }
 
-/** A titled group of rows (title optional). `custom`: it holds more than
- * `Row`s, so Android can't draw it as one native list. */
 export function Section(props: {
   title?: string;
   custom?: boolean;

@@ -14,14 +14,8 @@ import { S3Client } from "bun";
 
 const SAFE_KEY = /^[a-zA-Z0-9][a-zA-Z0-9/_\-.]*$/;
 
-/** How long a signed download URL works. Short, because every view asks
- * the API for a fresh one after checking who is asking. */
 const SIGNED_URL_SECONDS = 5 * 60;
 
-/** Object storage behind one interface: Cloudflare R2 (or any S3) through
- * Bun's built-in S3 client when the S3_* env is present, else a folder on
- * local disk (dev). The bucket is private: nothing is reachable without a
- * signed URL, and those are only handed out by routes that check access. */
 class StorageService {
   readonly backend: "s3" | "local" = S3_CONFIGURED ? "s3" : "local";
   #s3: S3Client | null = S3_CONFIGURED
@@ -76,15 +70,12 @@ class StorageService {
     await unlink(this.#localPath(key)).catch(() => {});
   }
 
-  /** The stored bytes, read by the API itself (for edits on the device,
-   * which can't read a cross-origin signed URL into a canvas). */
   async read(key: string) {
     this.assertKey(key);
     if (this.#s3) return this.#s3.file(key).bytes();
     return Bun.file(this.#localPath(key)).bytes();
   }
 
-  /** Short-lived signed URL (S3 only; null on the local backend). */
   signedUrl(key: string) {
     this.assertKey(key);
     return (
@@ -95,8 +86,6 @@ class StorageService {
     );
   }
 
-  /** The HTTP response that shows a stored file to someone already allowed
-   * to see it: a redirect to a signed URL (S3) or the file itself (local). */
   async serve(
     key: string,
     meta: { contentType: string; fileName: string },
@@ -120,7 +109,6 @@ class StorageService {
     });
   }
 
-  /** write, read back through a signed URL, delete - proves the credentials */
   async probe() {
     const key = `probes/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`;
     const body = new TextEncoder().encode(`storage probe ${Date.now()}`);
@@ -150,7 +138,6 @@ class StorageService {
   }
 }
 
-/** `inline` so images and PDFs open in the browser tab. */
 function contentDisposition(fileName: string) {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;

@@ -54,7 +54,6 @@ const categoryQuery = db.query.categoriesTable
   .prepare("budget_category");
 
 class BudgetService {
-  /** Each budget with what was spent in its category this month, plus the overall budget. */
   async month(
     userId: number,
     monthlyBudget: number | null,
@@ -83,7 +82,6 @@ class BudgetService {
     };
   }
 
-  /** Creates or replaces the budget of an expense category. */
   async save(userId: number, { categoryId, amount }: SaveBudget) {
     const cat = await categoryQuery.execute({ id: categoryId, userId });
     if (!cat) throw new AppError(404, "Category not found");

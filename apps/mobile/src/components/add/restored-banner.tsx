@@ -4,7 +4,6 @@ import { NativeButton } from "@/components/native/button";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
 
-/** "Picked up where you left off. Start over" over a restored draft. */
 export function RestoredBanner({ onStartOver }: { onStartOver: () => void }) {
   const c = useColors();
   return (

@@ -1,4 +1,8 @@
-import type { GlassStyle, ThemeChoice, ThemeColors } from "$/lib/utils/theme";
+import type {
+  GlassStyle,
+  ThemeChoice,
+  ThemeColors,
+} from "$/lib/utils/theme-tokens";
 import { useSelector } from "@tanstack/react-form";
 import { Monitor, Moon, MoonStar, Sun } from "lucide-react";
 import { useEffect } from "react";
@@ -34,7 +38,6 @@ const GLASS: { value: GlassStyle; label: string }[] = [
   { value: "liquid", label: "Liquid" },
 ];
 
-/** Why this device shows less glass than was picked, if it does. */
 function glassNote(glass: GlassStyle) {
   const shown = glassOf(glass);
   if (glass === shown) return null;
@@ -46,8 +49,6 @@ function glassNote(glass: GlassStyle) {
 const same = (a: ThemeColors, b: ThemeColors) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** Light / dark / AMOLED and glass (saved as you pick), and the user's own
- * colours over the admin's (a form: edit, then save or cancel). */
 export function AppearanceCard() {
   const { theme, systemDark, setTheme, setSystemDark, glass, setGlass } =
     useThemeChoice();
@@ -64,17 +65,15 @@ export function AppearanceCard() {
       }
     : EMPTY_THEME;
 
-  // `saved` is the default: until the user edits, a newer saved theme
-  // (another device, "Use defaults") shows as it arrives.
   const form = useAppForm({
     defaultValues: { colors: saved },
     onSubmit: async ({ value, formApi }) => {
       try {
         await save.mutateAsync({ THEME: value.colors });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
-      formApi.reset(value); // untouched again: follows the saved theme
+      formApi.reset(value);
     },
   });
   const colors = useSelector(form.store, (s) => s.values.colors);
@@ -85,7 +84,6 @@ export function AppearanceCard() {
       (p) => Object.keys(p).length,
     );
 
-  // The colours being edited show across the whole app until saved.
   useEffect(() => {
     setPreview(dirty ? { user: colors } : null);
   }, [dirty, colors, setPreview]);

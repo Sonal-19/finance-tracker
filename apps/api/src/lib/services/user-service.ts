@@ -24,18 +24,11 @@ import { userCacheService } from "./user-cache-service";
 import { userConfigService } from "./user-config-service";
 import { usernameService } from "./username-service";
 
-/**
- * Inserts a user with a random emoji avatar, their default categories,
- * payment methods and books, and registers the username. Shared by sign-up, admin-created users and
- * the seed. `email` and `username` must already be normalised and checked;
- * the unique indexes still reject a duplicate (see `isUniqueViolation`).
- */
 export async function createUser(
   input: {
     name: string;
     email: string;
     username: string;
-    /** Null = signs in with Apple or Google only. */
     password: string | null;
     role?: UserRole;
   },
@@ -55,7 +48,6 @@ export async function createUser(
       })
       .returning();
     if (!u) throw new Error("user insert failed");
-    // A random emoji face to start with (merged over `USER_CONFIG`).
     await t.insert(userConfigTable).values({
       userId: u.id,
       config: {
@@ -72,26 +64,14 @@ export async function createUser(
   return user;
 }
 
-/**
- * Deletes a user and everything they own (rows cascade), signs them out and
- * forgets them in every cache. Shared by self-deletion and the admin console.
- */
 export async function deleteUser(user: { id: number; username: string }) {
-  // The attachment rows cascade away with the user, so note their files first.
   const storedKeys = await attachmentService.keysOf(user.id);
   await avatarService.forget(user.id);
-  // Same for the Apple link, revoked once the user is gone.
   const links = await db
     .select()
     .from(socialAccountsTable)
     .where(eq(socialAccountsTable.userId, user.id));
-  // One cascade from `users` can't do it all, so some rows go first, in the
-  // same transaction:
-  // - splits (and their shares) and settlements point at the user's people
-  //   with RESTRICT, which Postgres checks before the cascade reaches them;
-  // - the user's chat rooms (direct, and their groups') would be cascaded
-  //   while the same delete sets `sender_id` null on those rooms' messages,
-  //   and that update then fails its own `room_id` check.
+  // One cascade can't do it all: splits/settlements RESTRICT on people, and chat rooms would cascade while messages' sender_id is being nulled.
   await db.transaction(async (t) => {
     await t.delete(splitsTable).where(eq(splitsTable.userId, user.id));
     await t
@@ -114,7 +94,6 @@ export async function deleteUser(user: { id: number; username: string }) {
       );
     await t.delete(usersTable).where(eq(usersTable.id, user.id));
   });
-  // Only now: if the delete fails the user stays signed in.
   await coreAuthService.revokeAllForUser(user.id);
   userCacheService.invalidate(user.id);
   userConfigService.invalidate(user.id);

@@ -1,17 +1,13 @@
 import type { ReceiptScan } from "$/lib/services/receipt-service";
 import type { Quad } from "$/lib/utils/crop";
-import {
-  type Box,
-  normalizeWord,
-  readReceipt,
-  type ReceiptFields,
-  receiptNote,
-} from "$/lib/utils/receipt";
+import { readReceipt, receiptNote } from "$/lib/utils/receipt";
 import {
   type Guess,
   guessAccount,
   guessCategoryByWords,
 } from "$/lib/utils/receipt-guess";
+import { normalizeWord } from "$/lib/utils/receipt-rows";
+import { type Box, type ReceiptFields } from "$/lib/utils/receipt-types";
 import type { InfiniteData } from "@tanstack/react-query";
 
 import {
@@ -30,16 +26,6 @@ import { useOutbox } from "./outbox";
 import { ANDROID } from "./platform";
 import { currentToken } from "./session";
 
-/**
- * Receipt reading on the phone, no server: VisionKit camera / photo picker
- * → Vision OCR (`modules/ft-native`, ReceiptKit.swift) → the same parser the
- * API runs on Document AI's words (`$/lib/utils/receipt`) → the same
- * category / payment-method guesses (`$/lib/utils/receipt-guess`) → then,
- * where on-device AI is on, the model reads the text once
- * more and its answers are kept only when the words back them up.
- * Works offline and without an account.
- */
-
 export type Word = { t: string; b: Box };
 
 type Category = { id: number; name: string; type: "credit" | "debit" };
@@ -56,7 +42,6 @@ export type Scan = {
   ms: number;
 };
 
-/** What the AI changed (and the words it points at). */
 export type AiPatch = {
   amount?: { value: number; words: number[] };
   merchant?: { value: string; words: number[] };
@@ -71,12 +56,6 @@ const ymd = (d: Date) =>
 export const canScan = () => !!FtReceipts;
 export const canUseCamera = () => FtReceipts?.canScanDocuments() ?? false;
 
-/**
- * Android has no on-device model: "AI" there is the API's reader
- * (`POST /api/receipts/scan`, Google Document AI + the same parser), for
- * signed-in users while the server offers it. Guests and offline scans still
- * get the on-device reading (ML Kit + the shared parser).
- */
 const SCAN_CONFIG = ["receipts", "config"] as const;
 const serverAi = () =>
   !!currentToken() &&
@@ -90,7 +69,6 @@ export const aiStatus = (): AiStatus =>
       : "unsupported"
     : (FtReceiptAI?.aiStatus() ?? "unsupported");
 
-/** "Same as your last bill from X", from transactions already on the phone. */
 function lastFromShop(f: ReceiptFields, categories: Category[]): Guess | null {
   const shop = f.merchant?.value.trim().toLowerCase();
   if (!shop || shop.length < 3) return null;
@@ -117,7 +95,6 @@ function lastFromShop(f: ReceiptFields, categories: Category[]): Guess | null {
   return null;
 }
 
-/** OCR + reading + guesses: everything the reveal needs, in ~1 s. */
 export async function readOnDevice(
   image: ReceiptImage,
   categories: Category[],
@@ -146,7 +123,6 @@ export async function readOnDevice(
   };
 }
 
-/** The receipt's text line by line (rows of words, top to bottom). */
 function linesOf(words: Word[]) {
   const sorted = words
     .map((w, i) => ({ ...w, i, cy: (w.b[1] + w.b[3]) / 2 }))
@@ -163,7 +139,6 @@ function linesOf(words: Word[]) {
 
 const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, "");
 
-/** The words that spell `value` on one line (for the highlight). */
 function wordsFor(words: Word[], value: string): number[] {
   const want = squash(value);
   if (!want) return [];
@@ -182,23 +157,15 @@ function wordsFor(words: Word[], value: string): number[] {
   return [];
 }
 
-/** Paise from "1,234.50" / "₹ 678" (null when it isn't a plain amount). */
 function paiseOf(s: string) {
   const m = s.replace(/[,\s₹]|rs\.?|inr/gi, "").match(/^\d+(?:\.\d{1,2})?$/);
   return m ? Math.round(Number(m[0]) * 100) : null;
 }
 
-/**
- * Asks the on-device AI, then keeps only what the receipt backs up: a
- * total that is one of the amounts on it, a shop name printed on it, a real
- * date (only when the parser found none), a category the user has.
- * Resolves to null without the model, on errors, or after `timeoutMs`.
- */
 export async function refineWithAI(
   scan: Scan,
   categories: Category[],
   timeoutMs = 15_000,
-  /** the photo as it is now (after an auto-crop); Android sends it */
   uri = scan.image.uri,
 ): Promise<AiPatch | null> {
   if (ANDROID) return readOnServer(scan, uri, timeoutMs);
@@ -241,16 +208,12 @@ export async function refineWithAI(
   const patch: AiPatch = {};
   const f = scan.fields;
 
-  // Total: only an amount the parser also saw on the receipt, and only when
-  // the parser wasn't sure: the small model is a tie-breaker, not a judge
-  // (it once picked "TOT.DISTANCE: 112.0" over a printed ₹170.00).
   const total = ai.total ? paiseOf(ai.total) : null;
   if (total && total !== f.amount?.value && f.confidence !== "high") {
     const hit = f.candidates.find((c) => c.amount === total);
     if (hit) patch.amount = { value: hit.amount, words: hit.words };
   }
 
-  // Shop: printed on the receipt, and not just a word or two of noise.
   const shop = ai.merchant?.trim();
   if (
     shop &&
@@ -261,7 +224,6 @@ export async function refineWithAI(
     if (ids.length) patch.merchant = { value: shop, words: ids };
   }
 
-  // Date: a real one, not in the future, only when the parser had none.
   if (!f.date && ai.date && /^\d{4}-\d{2}-\d{2}$/.test(ai.date)) {
     const d = new Date(`${ai.date}T12:00:00`);
     const age = (Date.now() - d.getTime()) / 86_400_000;
@@ -269,8 +231,6 @@ export async function refineWithAI(
       patch.date = { value: ai.date, words: [] };
   }
 
-  // Category: one of theirs, unless their own history already decided it.
-  // Exact name first, then a loose match ("FOOD" → "Food & Dining").
   const said = ai.category?.trim().toLowerCase() ?? "";
   const cat = said
     ? (own.find((c) => c.name.toLowerCase() === said) ??
@@ -288,7 +248,6 @@ export async function refineWithAI(
   )
     patch.category = { id: cat.id, reason: "Suggested by AI" };
 
-  // A note when the parser found no items.
   const items = (ai.items ?? []).map((s) => s.trim()).filter(Boolean);
   if (!f.items.length && items.length) {
     const name = patch.merchant?.value ?? f.merchant?.value;
@@ -303,12 +262,6 @@ export async function refineWithAI(
   return patch;
 }
 
-/**
- * Android's "AI": the API reads the photo (Document AI, sharper than the
- * phone's OCR on faded thermal paper) and its answers correct the phone's,
- * keeping the user's own history ("Same as your last bill…") where the
- * phone already found it. Null when offline, refused or slow.
- */
 async function readOnServer(
   scan: Scan,
   uri: string,
@@ -369,7 +322,6 @@ async function readOnServer(
   return patch;
 }
 
-/** Android: whether the API reads receipts for this user (cached). */
 async function loadScanConfig() {
   if (!ANDROID || !currentToken()) return;
   try {
@@ -381,7 +333,6 @@ async function loadScanConfig() {
   } catch {}
 }
 
-/** The paper's corners on a photo (Vision), or null. Never throws. */
 export async function detectPaper(uri: string): Promise<Quad | null> {
   try {
     const q = await FtReceipts?.detectReceipt(uri);
@@ -397,7 +348,6 @@ export async function detectPaper(uri: string): Promise<Quad | null> {
   }
 }
 
-/** Quarter turns clockwise that make a photo upright; 0 on any doubt. */
 export async function uprightTurns(uri: string): Promise<number> {
   try {
     return (await FtReceipts?.uprightTurns(uri)) ?? 0;
@@ -406,7 +356,6 @@ export async function uprightTurns(uri: string): Promise<number> {
   }
 }
 
-/** A new photo: `image` turned `turns` quarter turns, `quad` flattened. */
 export async function cropReceipt(
   image: ReceiptImage,
   quad: Quad,
@@ -422,18 +371,14 @@ export const prewarmAI = () => {
   if (ANDROID) void loadScanConfig();
   else if (aiStatus() === "available") FtReceiptAI?.aiPrewarm();
 };
-/** Removes photos left by scans that never finished (app closed mid-way);
- * the ones queued for upload stay. */
 export function sweepReceiptImages() {
   const keep = useOutbox
     .getState()
     .ops.flatMap((o) => (o.kind === "attach.add" ? [o.uri] : []));
-  // Files a half-filled form still holds (`lib/drafts.ts`).
   for (const d of Object.values(useDraftStore.getState().drafts))
     keep.push(...((d.value as { photos?: string[] }).photos ?? []));
   FtReceipts?.sweepReceiptImages(keep);
 }
 
-/** Drops a photo that wasn't kept (cancelled scan, or uploaded). */
 export const forgetReceiptImage = (uri: string) =>
   FtReceipts?.removeReceiptImage(uri);

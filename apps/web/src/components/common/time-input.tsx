@@ -12,17 +12,11 @@ import { cn } from "@/lib/utils";
 const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 
-/** "21:05" → "9:05 PM". */
 export function timeLabel(value: string) {
   const [h = 0, m = 0] = value.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-/**
- * Time of day as `HH:mm` (24h). A grid of hours, five-minute steps and
- * AM/PM instead of `<input type="time">`, so it looks the same everywhere
- * and needs no scrolling inside a phone drawer.
- */
 export function TimeInput({
   value,
   onChange,

@@ -14,10 +14,6 @@ import { haptic } from "@/lib/haptics";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/**
- * A password field with a show/hide eye on the right. Takes the same props
- * as the TextInput it wraps (the eye replaces `secureTextEntry`).
- */
 export function PasswordInput({
   ref,
   style,

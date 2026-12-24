@@ -1,1142 +1,52 @@
 import { db } from "$/db";
-import {
-  type ChatMessageKind,
-  chatMessagesTable,
-  type ChatMeta,
-  chatRoomsTable,
-  type DisputeStatus,
-  peopleTable,
-  type SelectChatMessage,
-  type SelectChatRoom,
-  settlementsTable,
-  type SettlementStatus,
-  type splitGroupsTable,
-  type splitsTable,
-} from "$/db/schema";
+import { peopleTable, type SelectChatRoom } from "$/db/schema";
 import { AppError } from "$/lib/errors";
-import {
-  billChanges,
-  type BillSnapshot,
-  changeLines,
-} from "$/lib/utils/bill-changes";
-import { amountOf, formatAmount } from "$/lib/utils/money";
 import type {
   MessagesQuery,
   SendAttachment,
   SendMessage,
 } from "$/lib/validations/chat-validations";
-import { eq, sql } from "drizzle-orm";
 
 import { attachmentService } from "./attachment-service";
-import { avatarService, type Face } from "./avatar-service";
-import { type ChatEvent, chatHub, type TypingTarget } from "./chat-hub";
+import { chatHub } from "./chat-hub";
 import {
   announceOnline,
   markDelivered,
-  onlineSet,
   presenceOf,
   receipts,
   touchPresence,
   unreadSummary,
 } from "./chat-presence";
+import { roomBalance } from "./chat/balance";
+import { markRead, postMessage } from "./chat/messages";
+import { openRoom } from "./chat/open";
 import {
-  bumpRoomQuery,
-  cardAwaitingQuery,
-  cardDisputesQuery,
-  cardSharesQuery,
-  cardSplitsQuery,
   deleteForEveryoneQuery,
-  directRoomQuery,
-  directSettlementsQuery,
-  directSplitsQuery,
-  groupLinkedUsersQuery,
-  groupMemberPeopleQuery,
-  groupNameQuery,
-  groupQuery,
-  groupRoomQuery,
-  groupsByIdsQuery,
-  groupSettlementsQuery,
-  groupSplitsQuery,
   hideQuery,
   inRoomQuery,
-  lastMessagesQuery,
-  latestMessagesQuery,
   linkedPersonQuery,
-  markReadQuery,
   messageByClientIdQuery,
-  messageDateQuery,
   messageRoomQuery,
-  messagesAfterQuery,
-  messagesBeforeQuery,
-  messagesByIdsQuery,
-  ownedSplitQuery,
   PAGE,
-  pairBlockQuery,
-  pairLinkQuery,
-  pairPersonsQuery,
-  personPartyQuery,
-  readUpToQuery,
   roomQuery,
-  roomsByIdsQuery,
-  roomsOfUserQuery,
-  senderNamesQuery,
-  settlementQuery,
-  splitCardInRoomQuery,
-  splitForParticipantQuery,
-  splitLinkedUsersQuery,
   unhideQuery,
-  unreadCountsQuery,
-  userCardQuery,
   userNameQuery,
-  usersByIdsQuery,
 } from "./chat/queries";
-import { pushService } from "./push-service";
+import { keyFor, refreshRoom, roomMembers } from "./chat/rooms";
+import {
+  hydrateMessages,
+  memberProfiles,
+  roomMessages,
+  roomsFor,
+} from "./chat/views";
 import { rateLimitService } from "./rate-limit-service";
-import { splitBalanceService } from "./split-balance-service";
 
 export { PAGE };
 
-/* ============================ room keys ============================ */
-
-/** A room as one viewer names it: `u<otherUserId>` (direct) or `g<groupId>`. */
-export type RoomRef =
-  { kind: "direct"; otherId: number } | { kind: "group"; groupId: number };
-
-export function parseKey(key: string): RoomRef | null {
-  const m = /^([ug])(\d{1,9})$/.exec(key);
-  if (!m) return null;
-  const id = Number(m[2]);
-  if (!id) return null;
-  return m[1] === "u"
-    ? { kind: "direct", otherId: id }
-    : { kind: "group", groupId: id };
-}
-
-export const keyFor = (room: SelectChatRoom, viewerId: number) =>
-  room.kind === "group"
-    ? `g${room.groupId}`
-    : `u${room.userLo === viewerId ? room.userHi : room.userLo}`;
-
-/* ============================ membership ============================ */
-
-/** A group's owner and every member person linked to a platform user. */
-export async function groupInfo(groupId: number) {
-  const [group] = await groupQuery.execute({ groupId });
-  if (!group) return null;
-  const linked = await groupLinkedUsersQuery.execute({ groupId });
-  const memberIds = [
-    ...new Set([group.userId, ...linked.map((l) => l.userId!)]),
-  ];
-  return { group, memberIds };
-}
-
-/** Two users may chat when either has tagged the other (a linked person)
- * and neither has blocked the other. */
-async function canDirect(a: number, b: number) {
-  if (a === b) return false;
-  const [link] = await pairLinkQuery.execute({ a, b });
-  if (!link) return false;
-  const [block] = await pairBlockQuery.execute({ a, b });
-  return !block;
-}
-
-export async function roomMembers(room: SelectChatRoom) {
-  if (room.kind === "direct") return [room.userLo!, room.userHi!];
-  return (await groupInfo(room.groupId!))?.memberIds ?? [];
-}
-
-/* ============================ rooms ============================ */
-
-async function findDirect(a: number, b: number) {
-  const [lo, hi] = a < b ? [a, b] : [b, a];
-  const [room] = await directRoomQuery.execute({ lo, hi });
-  return room ?? null;
-}
-
-async function findGroup(groupId: number) {
-  const [room] = await groupRoomQuery.execute({ groupId });
-  return room ?? null;
-}
-
-/** The pair's room, made (and filled with their past splits) on first use. */
-export async function ensureDirect(a: number, b: number) {
-  const found = await findDirect(a, b);
-  if (found) return found;
-  const [lo, hi] = a < b ? [a, b] : [b, a];
-  const [made] = await db
-    .insert(chatRoomsTable)
-    .values({ kind: "direct", userLo: lo, userHi: hi })
-    .onConflictDoNothing()
-    .returning();
-  if (!made) return (await findDirect(a, b))!;
-  await backfill(made);
-  return made;
-}
-
-export async function ensureGroup(groupId: number) {
-  const found = await findGroup(groupId);
-  if (found) return found;
-  const [made] = await db
-    .insert(chatRoomsTable)
-    .values({ kind: "group", groupId })
-    .onConflictDoNothing()
-    .returning();
-  if (!made) return (await findGroup(groupId))!;
-  await backfill(made);
-  return made;
-}
-
-/** Opens (or makes) the room `key` for `viewerId`; null when they may not. */
-export async function openRoom(viewerId: number, key: string) {
-  const ref = parseKey(key);
-  if (!ref) return null;
-  if (ref.kind === "direct") {
-    if (!(await canDirect(viewerId, ref.otherId))) return null;
-    const room = await ensureDirect(viewerId, ref.otherId);
-    return { room, memberIds: [viewerId, ref.otherId], group: null };
-  }
-  const info = await groupInfo(ref.groupId);
-  if (!info?.memberIds.includes(viewerId)) return null;
-  const room = await ensureGroup(ref.groupId);
-  return { room, memberIds: info.memberIds, group: info.group };
-}
-
-/* ============================ cards for splits & payments ============================ */
-
-type Who = { userId: number | null; name: string };
-
-/** Who paid whom for a settlement, in plain names. */
-async function settlementParties(s: typeof settlementsTable.$inferSelect) {
-  const [[row], [owner]] = await Promise.all([
-    personPartyQuery.execute({ personId: s.personId }),
-    userNameQuery.execute({ id: s.userId }),
-  ]);
-  const person: Who = {
-    userId: row?.linked ?? null,
-    name: row?.linkedName ?? row?.personName ?? "Someone",
-  };
-  const me: Who = { userId: s.userId, name: owner?.name ?? "Someone" };
-  return s.direction === "received"
-    ? { from: person, to: me, linked: row?.linked ?? null }
-    : { from: me, to: person, linked: row?.linked ?? null };
-}
-
-/** Puts every split and payment two users (or a group) already share into
- * a room the first time it is made, dated when each happened. */
-async function backfill(room: SelectChatRoom) {
-  const pair = { lo: room.userLo!, hi: room.userHi! };
-  const [splits, settlements] =
-    room.kind === "group"
-      ? await Promise.all([
-          groupSplitsQuery.execute({ groupId: room.groupId! }),
-          groupSettlementsQuery.execute({ groupId: room.groupId! }),
-        ])
-      : await Promise.all([
-          directSplitsQuery.execute(pair),
-          directSettlementsQuery.execute(pair),
-        ]);
-
-  const rows: (typeof chatMessagesTable.$inferInsert)[] = splits.map((s) => ({
-    roomId: room.id,
-    senderId: s.userId,
-    kind: "split" as const,
-    splitId: s.id,
-    meta: {
-      action: "created" as const,
-      description: s.description,
-      total: s.total,
-    },
-    createdAt: s.createdAt,
-  }));
-  for (const s of settlements) {
-    const p = await settlementParties(s);
-    rows.push({
-      roomId: room.id,
-      senderId: s.userId,
-      kind: "settlement",
-      settlementId: s.id,
-      meta: { amount: s.amount, from: p.from, to: p.to, status: s.status },
-      createdAt: s.createdAt,
-    });
-  }
-  if (!rows.length) return;
-  // Oldest first, so ids follow the dates the room is shown in.
-  rows.sort((a, b) => a.createdAt!.getTime() - b.createdAt!.getTime());
-  await db.insert(chatMessagesTable).values(rows);
-  const last = rows.reduce(
-    (a, r) => (r.createdAt! > a ? r.createdAt! : a),
-    new Date(0),
-  );
-  await db
-    .update(chatRoomsTable)
-    .set({ lastMessageAt: last })
-    .where(eq(chatRoomsTable.id, room.id));
-}
-
-/** The rooms a split's card belongs in: its group's, else one per linked
- * person on it (sharing or paying) with the owner. */
-export async function splitRooms(ownerId: number, splitId: number) {
-  const [split] = await ownedSplitQuery.execute({ splitId, ownerId });
-  if (!split) return [];
-  if (split.groupId) {
-    const info = await groupInfo(split.groupId);
-    if (!info || info.memberIds.length < 2) return [];
-    return [await ensureGroup(split.groupId)];
-  }
-  const linked = await splitLinkedUsersQuery.execute({
-    splitId,
-    payer: split.payer,
-  });
-  const rooms: SelectChatRoom[] = [];
-  for (const l of linked)
-    if (l.userId && l.userId !== ownerId)
-      rooms.push(await ensureDirect(ownerId, l.userId));
-  return rooms;
-}
-
-/** A bill as everyone on it sees it, to work out what an edit changed. */
-export async function billSnapshot(
-  splitId: number,
-): Promise<BillSnapshot | null> {
-  const ids = [splitId];
-  const [[row], shares] = await Promise.all([
-    cardSplitsQuery.execute({ ids }),
-    cardSharesQuery.execute({ ids }),
-  ]);
-  if (!row) return null;
-  const sp = row.split;
-  const owner = { key: "owner", userId: sp.userId, name: row.ownerName };
-  const payer = shares.find((x) => x.personId === sp.paidByPersonId);
-  return {
-    description: sp.description,
-    total: sp.total,
-    date: sp.date,
-    method: sp.method,
-    note: sp.note,
-    category: row.category?.name ?? null,
-    payer:
-      sp.paidByPersonId === null
-        ? owner
-        : {
-            key: `p${sp.paidByPersonId}`,
-            userId: row.payerLinked,
-            name: payer?.linkedName ?? row.payerName ?? "Someone",
-          },
-    shares: shares.map((x) => ({
-      ...(x.personId === null
-        ? owner
-        : {
-            key: `p${x.personId}`,
-            userId: x.linked,
-            name: x.linkedName ?? x.name ?? "Someone",
-          }),
-      amount: x.amount,
-      percent: sp.method === "percent" ? x.value : null,
-    })),
-  };
-}
-
-/** After an edit: a card saying what changed, old → new, in every chat the
- * bill was or is in (so someone taken off it hears about it too). Edits to the
- * owner's private fields (account, book, event) change nothing others see. */
-export async function postSplitEdit(
-  ownerId: number,
-  splitId: number,
-  before: { bill: BillSnapshot | null; rooms: SelectChatRoom[]; at: Date },
-) {
-  const bill = await billSnapshot(splitId);
-  if (!bill) return;
-  const changes = before.bill ? billChanges(before.bill, bill) : [];
-  const rooms = new Map(before.rooms.map((r) => [r.id, r]));
-  for (const r of await splitRooms(ownerId, splitId)) rooms.set(r.id, r);
-  const info = { description: bill.description, total: bill.total };
-  for (const room of rooms.values()) {
-    // Made just now for someone new on the bill: it starts with the bill in it.
-    if (room.createdAt >= before.at) continue;
-    const [had] = await splitCardInRoomQuery.execute({
-      roomId: room.id,
-      splitId,
-    });
-    // New to this chat (someone just added to the bill): the whole bill.
-    if (!had) await postSplitCard(ownerId, splitId, "created", info, [room]);
-    else if (changes.length)
-      await postSplitCard(ownerId, splitId, "updated", { ...info, changes }, [
-        room,
-      ]);
-  }
-}
-
-/** A line from `senderId` in the bill's chat with its owner (or its group). */
-export async function postToSplitRooms(
-  ownerId: number,
-  senderId: number,
-  split: { id: number; groupId: number | null },
-  body: string,
-) {
-  for (const room of await disputeRooms(
-    { ...split, userId: ownerId },
-    senderId,
-  )) {
-    await postMessage(room, { senderId, kind: "system", body });
-    await broadcast(room, { t: "refresh" });
-  }
-}
-
-/** Posts a split card (made / changed / deleted) to every room it belongs in.
- * `rooms` is passed for a delete, worked out before the split was gone. */
-export async function postSplitCard(
-  ownerId: number,
-  splitId: number,
-  action: "created" | "updated" | "deleted",
-  info: Pick<ChatMeta, "changes"> & { description: string; total: number },
-  rooms?: SelectChatRoom[],
-) {
-  const targets = rooms ?? (await splitRooms(ownerId, splitId));
-  for (const room of targets) {
-    if (action === "created") {
-      // The room may have just been made, with this split backfilled.
-      const [had] = await splitCardInRoomQuery.execute({
-        roomId: room.id,
-        splitId,
-      });
-      if (had) continue;
-    }
-    await postMessage(room, {
-      senderId: ownerId,
-      kind: "split",
-      splitId: action === "deleted" ? null : splitId,
-      meta: { action, ...info },
-    });
-    // Older cards of the same split show its new state.
-    if (action !== "created") await broadcast(room, { t: "refresh" });
-  }
-}
-
-type Settlement = typeof settlementsTable.$inferSelect;
-
-/** The chat a payment shows in, with both sides (null = they share none). */
-export async function settlementRoom(s: Settlement) {
-  const p = await settlementParties(s);
-  const room = s.groupId
-    ? (await groupInfo(s.groupId))?.memberIds.includes(p.linked ?? -1)
-      ? await ensureGroup(s.groupId)
-      : null
-    : p.linked && p.linked !== s.userId
-      ? await ensureDirect(s.userId, p.linked)
-      : null;
-  return { room, ...p };
-}
-
-export async function postSettlementCard(settlementId: number) {
-  const [s] = await settlementQuery.execute({ id: settlementId });
-  if (!s) return;
-  const { room, from, to } = await settlementRoom(s);
-  if (!room) return;
-  await postMessage(room, {
-    senderId: s.userId,
-    kind: "settlement",
-    settlementId: s.id,
-    meta: { amount: s.amount, from, to, status: s.status },
-  });
-}
-
-/** The payee confirmed or refused a payment: its card changes in place and a
- * line in the chat says so. */
-export async function postSettlementDecision(
-  s: Settlement,
-  decider: { id: number; name: string },
-) {
-  await patchSettlementCards(s.id, { status: s.status });
-  const { room, from } = await settlementRoom(s);
-  if (!room) return;
-  const amount = formatAmount(s.amount);
-  await postMessage(room, {
-    senderId: decider.id,
-    kind: "system",
-    body:
-      s.status === "confirmed"
-        ? `${decider.name} confirmed ${amount} from ${from.name}`
-        : `${decider.name} hasn't received ${amount} from ${from.name}`,
-  });
-}
-
-/** `userId` and `otherId` are both members of group `groupId` (its owner
- * or a linked member person). */
-export async function sharesGroup(
-  userId: number,
-  otherId: number | null,
-  groupId: number,
-) {
-  if (!otherId) return false;
-  const info = await groupInfo(groupId);
-  return !!info?.memberIds.includes(userId) && info.memberIds.includes(otherId);
-}
-
-/** Changes what a payment's cards say (confirmed, refused, or `removed` before
- * it is deleted: they keep their names and amount), and refreshes every room
- * showing one, since its balance moved. The caller checked whose payment it is. */
-export async function patchSettlementCards(
-  settlementId: number,
-  patch: { status: SettlementStatus } | { removed: true },
-) {
-  const M = chatMessagesTable;
-  // Built in SQL: a JSON parameter would be encoded twice (a jsonb string).
-  const change =
-    "status" in patch
-      ? sql`jsonb_build_object('status', ${patch.status}::text)`
-      : sql`'{"removed":true}'::jsonb`;
-  const rows = await db
-    .update(M)
-    .set({ meta: sql`${M.meta} || ${change}` })
-    .where(eq(M.settlementId, settlementId))
-    .returning({ roomId: M.roomId });
-  const ids = [...new Set(rows.map((r) => r.roomId))];
-  if (!ids.length) return;
-  const rooms = await roomsByIdsQuery.execute({ ids });
-  for (const room of rooms) await broadcast(room, { t: "refresh" });
-}
-
-/* ============================ posting ============================ */
-
-async function broadcast(
-  room: SelectChatRoom,
-  event: { t: "refresh" } | { t: "new"; id: number; from?: number | null },
-  members?: number[],
-) {
-  for (const m of members ?? (await roomMembers(room)))
-    chatHub.send(m, { ...event, key: keyFor(room, m) } as ChatEvent);
-}
-
-/** One line for a push / the room list. */
-export function previewOf(
-  m: Pick<SelectChatMessage, "kind" | "body" | "meta" | "deletedAt">,
-  senderName: string | null,
-) {
-  const meta = m.meta;
-  if (m.deletedAt) return "Message deleted";
-  switch (m.kind) {
-    case "text":
-      return m.body;
-    case "attachment":
-      return meta.file?.type.startsWith("image/")
-        ? "Photo"
-        : `File: ${meta.file?.name ?? "attachment"}`;
-    case "split": {
-      const who = senderName ?? "Someone";
-      const [first, ...more] = changeLines(meta.changes ?? [], {
-        meId: null,
-        amount: formatAmount,
-        day: (d) => d.split("-").reverse().join("/"),
-      });
-      if (first)
-        return `${who} changed "${meta.description}" · ${first.label}: ${first.from ?? "none"} → ${first.to ?? "none"}${more.length ? ` and ${more.length} more` : ""}`;
-      const verb =
-        meta.action === "deleted"
-          ? "deleted"
-          : meta.action === "updated"
-            ? "updated"
-            : "added";
-      return `${who} ${verb} "${meta.description}" · ${formatAmount(meta.total)}`;
-    }
-    case "settlement":
-      return meta.status === "pending"
-        ? `${meta.from?.name} says they paid ${meta.to?.name} ${formatAmount(meta.amount)} · waiting for confirmation`
-        : `${meta.from?.name} paid ${meta.to?.name} ${formatAmount(meta.amount)}${meta.status === "rejected" ? " · not received" : ""}`;
-    case "dispute":
-      return meta.step === "opened"
-        ? `${senderName} disputed "${meta.description}"`
-        : meta.step === "resolved"
-          ? `Dispute on "${meta.description}" resolved`
-          : `${senderName} withdrew the dispute on "${meta.description}"`;
-    default:
-      return m.body;
-  }
-}
-
-/** Saves a message, moves the room up the list, pings every member's open
- * tabs and pushes it to members with none open. */
-export async function postMessage(
-  room: SelectChatRoom,
-  values: {
-    senderId: number | null;
-    kind: ChatMessageKind;
-    body?: string;
-    splitId?: number | null;
-    settlementId?: number | null;
-    meta?: ChatMeta;
-    clientId?: string | null;
-    replyToId?: number | null;
-  },
-  /** Runs once the row exists, before anyone hears of it (a chat file is
-   * tied to its message here, so no member ever sees one without it). */
-  saved?: (row: SelectChatMessage) => Promise<unknown>,
-) {
-  const [row] = await db
-    .insert(chatMessagesTable)
-    .values({ roomId: room.id, ...values, meta: values.meta ?? {} })
-    .onConflictDoNothing()
-    .returning();
-  if (!row) {
-    // The same clientId came in twice: answer with the first.
-    const [again] = await messageByClientIdQuery.execute({
-      senderId: values.senderId,
-      clientId: values.clientId,
-    });
-    return again!;
-  }
-  if (saved) await saved(row);
-  await bumpRoomQuery.execute({ id: room.id, at: row.createdAt });
-  if (values.senderId)
-    await markRead(room.id, values.senderId, row.id).catch(() => {});
-
-  const members = await roomMembers(room);
-  // Members with a chat screen open get it this instant: delivered.
-  const live = members.filter(
-    (m) => m !== values.senderId && chatHub.online(m),
-  );
-  await Promise.all(
-    live.map((m) => markDelivered(m, [{ roomId: room.id, id: row.id }])),
-  ).catch(() => {});
-  if (values.senderId) chatHub.stopTyping(values.senderId, room.id);
-  await broadcast(
-    room,
-    { t: "new", id: row.id, from: values.senderId },
-    members,
-  );
-  void pushOffline(room, row, members).catch((e) =>
-    console.error("[Chat] push failed", e),
-  );
-  return row;
-}
-
-async function pushOffline(
-  room: SelectChatRoom,
-  row: SelectChatMessage,
-  members: number[],
-) {
-  const away = members.filter((m) => m !== row.senderId && !chatHub.online(m));
-  if (!away.length) return;
-  const [[sender], [group]] = await Promise.all([
-    row.senderId ? userNameQuery.execute({ id: row.senderId }) : [],
-    room.kind === "group" ? groupNameQuery.execute({ id: room.groupId! }) : [],
-  ]);
-  const text = previewOf(row, sender?.name ?? null).slice(0, 180);
-  for (const m of away) {
-    const key = keyFor(room, m);
-    await pushService.sendToUser(m, [
-      {
-        title: group ? group.name : (sender?.name ?? "Split & share"),
-        body:
-          group && (row.kind === "text" || row.kind === "attachment")
-            ? `${sender?.name}: ${text}`
-            : text,
-        tag: `chat:${key}`,
-        url: `/chat/${key}`,
-        channel: "chat",
-      },
-    ]);
-  }
-}
-
-/** Reading message `id` reads everything shown above it. The room is shown
- * by date but unread counts go by id, and backfilled cards carry old dates
- * with new ids, so the read mark is the highest id at or before `id` in
- * display order, not `id` itself. */
-export async function markRead(roomId: number, userId: number, id: number) {
-  const [row] = await readUpToQuery.execute({ roomId, id });
-  const upTo = Math.max(id, Number(row?.upTo ?? 0));
-  await markReadQuery.execute({ roomId, userId, upTo });
-}
-
-/** user:key → the room and who hears typing there. Typing repeats every
- * few seconds, so this saves two queries per ping; membership changes show
- * up within TYPING_CACHE_MS. */
-const typingRooms = new Map<
-  string,
-  { roomId: number; targets: TypingTarget[]; at: number } | null
->();
-const TYPING_CACHE_MS = 30_000;
-
-async function typingRoom(userId: number, key: string) {
-  const id = `${userId}:${key}`;
-  const hit = typingRooms.get(id);
-  if (hit !== undefined && Date.now() - (hit?.at ?? 0) < TYPING_CACHE_MS)
-    return hit;
-  const ref = parseKey(key);
-  const room = !ref
-    ? null
-    : ref.kind === "direct"
-      ? await findDirect(userId, ref.otherId)
-      : await findGroup(ref.groupId);
-  const members = room ? await roomMembers(room) : [];
-  const value =
-    room && members.includes(userId)
-      ? {
-          roomId: room.id,
-          targets: members
-            .filter((m) => m !== userId)
-            .map((m) => ({ userId: m, key: keyFor(room, m) })),
-          at: Date.now(),
-        }
-      : null;
-  if (typingRooms.size > 5000) typingRooms.clear();
-  typingRooms.set(id, value ?? null);
-  return value;
-}
-
-/** Typing start/stop goes to the other members' open tabs only; nothing is
- * saved. */
-export async function relayTyping(
-  userId: number,
-  name: string,
-  key: string,
-  on: boolean,
-) {
-  const room = await typingRoom(userId, key);
-  if (!room) return;
-  chatHub.typing(userId, name, room.roomId, room.targets, on);
-}
-
-/* ============================ reading ============================ */
-
-/** Rooms this user is in, newest first, with the last message and unread count. */
-export async function roomsFor(userId: number) {
-  const rooms = await roomsOfUserQuery.execute({ userId });
-  if (!rooms.length) return [];
-  const ids = rooms.map((r) => r.id);
-
-  const [lasts, unread, groups] = await Promise.all([
-    lastMessagesQuery.execute({ ids, viewerId: userId }),
-    unreadCountsQuery.execute({ ids, viewerId: userId }),
-    groupsByIdsQuery.execute({
-      ids: rooms.filter((r) => r.groupId).map((r) => r.groupId!),
-    }),
-  ]);
-  const otherIds = [
-    ...new Set([
-      ...rooms
-        .filter((r) => r.kind === "direct")
-        .map((r) => (r.userLo === userId ? r.userHi! : r.userLo!)),
-      ...lasts.map((l) => l.senderId).filter((x): x is number => !!x),
-    ]),
-  ];
-  const users = otherIds.length
-    ? await usersByIdsQuery.execute({ ids: otherIds })
-    : [];
-  const userById = new Map(users.map((u) => [u.id, u]));
-  const faces = await avatarService.faces(otherIds);
-  const online = await onlineSet(
-    userId,
-    rooms
-      .filter((r) => r.kind === "direct")
-      .map((r) => (r.userLo === userId ? r.userHi! : r.userLo!)),
-  );
-  type Item = {
-    key: string;
-    kind: SelectChatRoom["kind"];
-    lastMessageAt: Date;
-    unread: number;
-    /** The newest message (display order), for "mark read" from the list. */
-    last: {
-      id: number;
-      text: string;
-      mine: boolean;
-      senderName: string | null;
-      kind: ChatMessageKind;
-    } | null;
-    title: string;
-    icon: string | null;
-    color: string | null;
-    userId: number | null;
-    username: string | null;
-    /** Direct chats: the other person's avatar. */
-    avatar: Face | null;
-    /** Direct chats: the other person is in the app now (when both show it). */
-    online: boolean;
-  };
-  return rooms.flatMap((r): Item[] => {
-    const last = lasts.find((l) => l.roomId === r.id) ?? null;
-    const sender = last?.senderId ? userById.get(last.senderId) : null;
-    const base = {
-      key: keyFor(r, userId),
-      kind: r.kind,
-      lastMessageAt: r.lastMessageAt,
-      unread: unread.find((u) => u.roomId === r.id)?.n ?? 0,
-      last: last
-        ? {
-            id: last.id,
-            text: previewOf(last, sender?.name ?? null),
-            mine: last.senderId === userId,
-            senderName: sender?.name ?? null,
-            kind: last.kind,
-          }
-        : null,
-    };
-    if (r.kind === "group") {
-      const g = groups.find((x) => x.id === r.groupId);
-      if (!g) return [];
-      return [
-        {
-          ...base,
-          title: g.name,
-          icon: g.icon,
-          color: g.color,
-          userId: null,
-          username: null,
-          avatar: null,
-          online: false,
-        },
-      ];
-    }
-    const other = userById.get(r.userLo === userId ? r.userHi! : r.userLo!);
-    return [
-      {
-        ...base,
-        title: other?.name ?? "Someone",
-        icon: null,
-        color: null,
-        userId: other?.id ?? null,
-        username: other?.username ?? null,
-        avatar: other ? (faces.get(other.id) ?? null) : null,
-        online: !!other && online.has(other.id),
-      },
-    ];
-  });
-}
-
-/** Messages of a room: the latest page, older than `before`, or newer than `after`. */
-export async function roomMessages(
-  roomId: number,
-  viewerId: number,
-  page: { before?: number; after?: number },
-) {
-  if (page.after !== undefined)
-    return messagesAfterQuery.execute({
-      roomId,
-      after: page.after,
-      viewerId,
-    });
-  const [ref] =
-    page.before !== undefined
-      ? await messageDateQuery.execute({ roomId, id: page.before })
-      : [];
-  const rows = ref
-    ? await messagesBeforeQuery.execute({
-        roomId,
-        viewerId,
-        beforeAt: ref.createdAt.toISOString(),
-        beforeId: page.before,
-      })
-    : await latestMessagesQuery.execute({ roomId, viewerId });
-  return rows.reverse();
-}
-
-export type DisputeView = {
-  userId: number;
-  name: string;
-  status: DisputeStatus;
-  reason: string;
-  createdAt: Date;
-  decidedAt: Date | null;
-};
-
-/** Messages as `viewerId` sees them: split cards say what each bill means
- * for them (their share, who paid, disputes). */
-export async function hydrateMessages(
-  viewerId: number,
-  rows: SelectChatMessage[],
-) {
-  if (!rows.length) return [];
-  // Quoted originals (replies): fetched by id, so a quote shows even when
-  // the original is on an older page or hidden from this viewer.
-  const replyIds = [
-    ...new Set(rows.map((r) => r.replyToId).filter((x): x is number => !!x)),
-  ];
-  const quoted = replyIds.length
-    ? await messagesByIdsQuery.execute({ ids: replyIds })
-    : [];
-  const senderIds = [
-    ...new Set(
-      [...rows, ...quoted]
-        .map((r) => r.senderId)
-        .filter((x): x is number => !!x),
-    ),
-  ];
-  const splitIds = [
-    ...new Set(rows.map((r) => r.splitId).filter((x): x is number => !!x)),
-  ];
-  const fileIds = rows
-    .filter((r) => r.kind === "attachment" && !r.deletedAt)
-    .map((r) => r.id);
-  const [senders, cards, files] = await Promise.all([
-    senderIds.length ? senderNamesQuery.execute({ ids: senderIds }) : [],
-    splitCards(viewerId, splitIds),
-    attachmentService.byMessage(fileIds),
-  ]);
-  const nameOf = (id: number | null) =>
-    senders.find((s) => s.id === id)?.name ?? null;
-  return rows.map((r) => {
-    const sender = senders.find((s) => s.id === r.senderId);
-    const meta = { ...r.meta };
-    if (meta.total !== undefined) meta.total = amountOf(meta.total);
-    if (meta.amount !== undefined) meta.amount = amountOf(meta.amount);
-    const q = r.replyToId ? quoted.find((x) => x.id === r.replyToId) : null;
-    return {
-      id: r.id,
-      clientId: r.clientId,
-      kind: r.kind,
-      body: r.deletedAt ? "" : r.body,
-      createdAt: r.createdAt,
-      deleted: !!r.deletedAt,
-      mine: r.senderId === viewerId,
-      sender: sender ? { id: sender.id, name: sender.name } : null,
-      meta,
-      split: r.splitId ? (cards.get(r.splitId) ?? null) : null,
-      /** settlement cards: the payment, for confirming it (`canConfirm` =
-       * the viewer is the one who was paid and hasn't answered yet). */
-      settlement: r.settlementId
-        ? {
-            id: r.settlementId,
-            status: meta.status ?? ("confirmed" as const),
-            canConfirm:
-              meta.status === "pending" && meta.to?.userId === viewerId,
-          }
-        : null,
-      /** attachment messages: the photo or PDF (null once it's gone). */
-      attachment: files.get(r.id) ?? null,
-      replyTo: q
-        ? {
-            id: q.id,
-            kind: q.kind,
-            mine: q.senderId === viewerId,
-            senderName: nameOf(q.senderId),
-            preview: previewOf(q, nameOf(q.senderId)).slice(0, 200),
-          }
-        : null,
-    };
-  });
-}
-export type ChatMessageView = Awaited<
-  ReturnType<typeof hydrateMessages>
->[number];
-
-/** What each split means for the viewer: their share, who paid, its effect
- * on what they and the owner owe each other, and any disputes. */
-async function splitCards(viewerId: number, ids: number[]) {
-  const out = new Map<number, ReturnType<typeof card>>();
-  if (!ids.length) return out;
-  const [splits, shares, disputes, awaiting] = await Promise.all([
-    cardSplitsQuery.execute({ ids }),
-    cardSharesQuery.execute({ ids }),
-    cardDisputesQuery.execute({ ids }),
-    cardAwaitingQuery.execute({ ids }),
-  ]);
-
-  function card(s: (typeof splits)[number]) {
-    const sp = s.split;
-    const mine = shares.filter((x) => x.splitId === sp.id);
-    const ownerShare = mine.find((x) => x.personId === null)?.amount ?? 0;
-    const isOwner = sp.userId === viewerId;
-    const viewerShare = isOwner
-      ? ownerShare
-      : (mine.find((x) => x.linked === viewerId)?.amount ?? null);
-    const payerIsViewer = isOwner
-      ? sp.paidByPersonId === null
-      : s.payerLinked === viewerId;
-    // Same rules as splitBalanceService.ofPeople: only the owner ↔ viewer debt moves.
-    let effect = 0;
-    if (isOwner)
-      effect = sp.paidByPersonId === null ? sp.total - ownerShare : -ownerShare;
-    else if (sp.paidByPersonId === null && viewerShare !== null)
-      effect = -viewerShare;
-    else if (payerIsViewer) effect = ownerShare;
-    const waiting = awaiting.filter((w) => w.splitId === sp.id);
-    const ds = disputes.filter((d) => d.splitId === sp.id);
-    return {
-      id: sp.id,
-      description: sp.description,
-      total: amountOf(sp.total),
-      date: sp.date,
-      note: sp.note,
-      method: sp.method,
-      updatedAt: sp.updatedAt,
-      category: s.category?.name ? s.category : null,
-      owner: { id: sp.userId, name: s.ownerName },
-      paidBy: {
-        name:
-          sp.paidByPersonId === null ? s.ownerName : (s.payerName ?? "Someone"),
-        isMe: payerIsViewer,
-      },
-      shares: mine.map((x) => ({
-        name:
-          x.personId === null ? s.ownerName : (x.linkedName ?? x.name ?? "?"),
-        amount: amountOf(x.amount),
-        percent: sp.method === "percent" ? x.value : null,
-        isMe: x.personId === null ? isOwner : x.linked === viewerId,
-      })),
-      role: isOwner
-        ? ("owner" as const)
-        : viewerShare !== null || payerIsViewer
-          ? ("participant" as const)
-          : ("viewer" as const),
-      myShare: viewerShare === null ? null : amountOf(viewerShare),
-      /** + the viewer is owed this by the owner (or, for the owner, by the
-       * others), − the viewer owes it. */
-      myEffect: amountOf(effect),
-      /** Who still has to agree; until then it doesn't count between them
-       * and the owner. */
-      awaiting: waiting.map(({ userId, name }) => ({ userId, name })),
-      needsMyAgreement: waiting.some((w) => w.userId === viewerId),
-      disputes: ds.map(({ splitId: _s, ...d }) => ({
-        ...d,
-        isMe: d.userId === viewerId,
-      })),
-      myDispute: ds.find((d) => d.userId === viewerId)?.status ?? null,
-    };
-  }
-  for (const s of splits) out.set(s.split.id, card(s));
-  return out;
-}
-
-/* ============================ balances ============================ */
-
-/** Between two users: both users' books combined (the same number
- * `splitBalanceService.combined` gives each of them for the other). + `otherId` owes the
- * viewer, − the viewer owes them. */
-async function pairBalance(viewerId: number, otherId: number) {
-  const persons = await pairPersonsQuery.execute({ a: viewerId, b: otherId });
-  const myPerson = persons.find((p) => p.userId === viewerId) ?? null;
-  const theirPerson = persons.find((p) => p.userId === otherId) ?? null;
-  const [mine, theirs] = await Promise.all([
-    myPerson
-      ? splitBalanceService
-          .ofPeople(viewerId)
-          .then((m) => m.get(myPerson.id)?.net ?? 0)
-      : 0,
-    theirPerson
-      ? splitBalanceService
-          .ofPeople(otherId)
-          .then((m) => m.get(theirPerson.id)?.net ?? 0)
-      : 0,
-  ]);
-  return { mine, theirs, myPersonId: myPerson?.id ?? null };
-}
-
-const userCard = async (id: number) =>
-  (await userCardQuery.execute({ id }))[0]!;
-
-/** What the viewer and the room's other side owe each other right now, with
- * the UPI IDs needed to pay. Every number is the overall balance between two
- * people (both their books, every group and bill), the same one the people,
- * person and group pages show, so a payment recorded anywhere moves it
- * everywhere. Direct: the viewer and the other user. Group, as a member:
- * them and the group's owner (group bills live in the owner's books).
- * Group, as the owner: each member. */
-export async function roomBalance(
-  viewerId: number,
-  room: SelectChatRoom,
-  group: typeof splitGroupsTable.$inferSelect | null,
-) {
-  type Member = {
-    personId: number;
-    userId: number | null;
-    name: string;
-    net: number;
-  };
-  const otherId =
-    room.kind === "direct"
-      ? room.userLo === viewerId
-        ? room.userHi!
-        : room.userLo!
-      : group!.userId;
-
-  if (room.kind === "direct" || otherId !== viewerId) {
-    const [pair, other, me] = await Promise.all([
-      pairBalance(viewerId, otherId),
-      userCard(otherId),
-      userCard(viewerId),
-    ]);
-    return {
-      kind: room.kind,
-      /** + they owe the viewer, − the viewer owes them. */
-      net: amountOf(pair.mine - pair.theirs),
-      fromMyBooks: amountOf(pair.mine),
-      fromTheirBooks: amountOf(-pair.theirs),
-      myPersonId: pair.myPersonId,
-      myUpiId: me.upiId,
-      other,
-      members: [] as Member[],
-    };
-  }
-
-  // The group's owner: each member person, linked or not.
-  const g = group!;
-  const [owner, people, balances] = await Promise.all([
-    userCard(g.userId),
-    groupMemberPeopleQuery.execute({ groupId: g.id }),
-    splitBalanceService.combined(g.userId),
-  ]);
-  const members: Member[] = people.map((p) => ({
-    personId: p.id,
-    userId: p.linked,
-    name: p.linkedName ?? p.name,
-    net: amountOf(balances.get(p.id)?.net ?? 0),
-  }));
-  return {
-    kind: "group" as const,
-    net: members.reduce((a, m) => a + m.net, 0),
-    fromMyBooks: 0,
-    fromTheirBooks: 0,
-    myPersonId: null as number | null,
-    myUpiId: owner.upiId,
-    other: owner,
-    members,
-  };
-}
-
-/** Members of a room with names (for the header and "who's typing"). */
-export async function memberProfiles(ids: number[]) {
-  if (!ids.length) return [];
-  const [rows, faces] = await Promise.all([
-    usersByIdsQuery.execute({ ids }),
-    avatarService.faces(ids),
-  ]);
-  return rows.map((u) => ({ ...u, avatar: faces.get(u.id) ?? null }));
-}
-
-/* ============================ disputes ============================ */
-
-/** The split as a tagged user on it sees it (null = they aren't on it). */
-export async function splitForParticipant(userId: number, splitId: number) {
-  const [row] = await splitForParticipantQuery.execute({ splitId, userId });
-  return row?.split ?? null;
-}
-
-/** Rooms where both the split's owner and `userId` see the split's card. */
-export async function disputeRooms(
-  split: Pick<typeof splitsTable.$inferSelect, "id" | "groupId" | "userId">,
-  userId: number,
-) {
-  if (split.groupId) {
-    const info = await groupInfo(split.groupId);
-    return info ? [await ensureGroup(split.groupId)] : [];
-  }
-  return [await ensureDirect(split.userId, userId)];
-}
-
-/* ============================ the chat screens ============================ */
-
 const NOT_FOUND = "Chat not found";
+
 const MESSAGE_NOT_FOUND = "Message not found";
 
-/** Tells every member's open chat (and this user's other devices) to reload. */
-function refreshRoom(room: SelectChatRoom, memberIds: number[]) {
-  for (const m of memberIds)
-    chatHub.send(m, { t: "refresh", key: keyFor(room, m) });
-}
-
-/** What the chat controller serves; the functions above stay the building
- * blocks splits, settlements and disputes post cards with. */
 class ChatService {
   async #open(userId: number, key: string) {
     const opened = await openRoom(userId, key);
@@ -1144,7 +54,6 @@ class ChatService {
     return opened;
   }
 
-  /** The room of message `id`, when `userId` is (still) one of its members. */
   async #memberRoomOf(userId: number, id: number) {
     const [row] = await messageRoomQuery.execute({ id });
     if (!row || !(await roomMembers(row.room)).includes(userId))
@@ -1156,8 +65,6 @@ class ChatService {
     return roomsFor(userId);
   }
 
-  /** The app shell's minute poll: unread chats for the floating button. It
-   * doubles as the "I'm here" check-in and marks new messages delivered. */
   async unread(userId: number) {
     const wasHere = chatHub.present(userId);
     touchPresence(userId);
@@ -1168,7 +75,6 @@ class ChatService {
         userId,
         rooms.map((r) => ({ roomId: r.room.id, id: r.maxId })),
       );
-      // Senders' grey double ticks.
       for (const r of rooms)
         if (moved.includes(r.room.id))
           for (const m of await roomMembers(r.room))
@@ -1178,7 +84,6 @@ class ChatService {
     return {
       total: rooms.reduce((a, r) => a + r.n, 0),
       rooms: rooms.length,
-      /** The chat with the newest unread message. */
       key: rooms[0] ? keyFor(rooms[0].room, userId) : null,
     };
   }
@@ -1188,7 +93,6 @@ class ChatService {
     return presenceOf(userId, memberIds);
   }
 
-  /** The room header, its balance and the newest page of messages. */
   async room(userId: number, key: string) {
     const { room, memberIds, group } = await this.#open(userId, key);
     const [rows, balance, members, ticks] = await Promise.all([
@@ -1214,7 +118,6 @@ class ChatService {
         icon: group?.icon ?? null,
         color: group?.color ?? null,
         groupId: group?.id ?? null,
-        /** Group splits live in the owner's books, so only they add them. */
         isOwner: group ? group.userId === userId : true,
         members,
       },
@@ -1242,8 +145,7 @@ class ChatService {
     const { room } = await this.#open(userId, key);
     const text = body.body.trim();
     if (!text) throw new AppError(400, "Type a message");
-    // A reply must point at a message in this same room; anything else
-    // (gone, another room) just sends it without the quote.
+    // A reply must point at a message in this same room.
     const replyToId = body.replyToId
       ? ((await inRoomQuery.execute({ id: body.replyToId, roomId: room.id }))
           ?.id ?? null)
@@ -1259,12 +161,10 @@ class ChatService {
     return view!;
   }
 
-  /** A photo or PDF, sent as its own message (with an optional caption). */
   async sendAttachment(userId: number, key: string, body: SendAttachment) {
     if (!rateLimitService.hit(`chat:${userId}`, 60, 60_000))
       throw new AppError(429, "You're sending messages too fast");
     const { room } = await this.#open(userId, key);
-    // A resend after a lost answer: the first one stands, nothing is stored twice.
     if (body.clientId) {
       const [again] = await messageByClientIdQuery.execute({
         senderId: userId,
@@ -1308,8 +208,6 @@ class ChatService {
   async markRead(userId: number, key: string, id: number) {
     const { room, memberIds } = await this.#open(userId, key);
     await markRead(room.id, userId, id);
-    // Other members' ticks (with read receipts off only the grey
-    // "delivered" can move, which reading implies).
     refreshRoom(
       room,
       memberIds.filter((m) => m !== userId),
@@ -1317,8 +215,6 @@ class ChatService {
     chatHub.send(userId, { t: "rooms" });
   }
 
-  /** My person for the other user of a direct chat, made (and tagged) when
-   * missing, so a split can be added straight from the chat. */
   async personFor(userId: number, key: string) {
     const opened = await openRoom(userId, key);
     if (opened?.room.kind !== "direct") throw new AppError(404, NOT_FOUND);
@@ -1337,8 +233,6 @@ class ChatService {
     return made!.id;
   }
 
-  /** Delete for everyone: the sender's own texts and files only (a file
-   * is removed from storage right away). */
   async deleteMessage(userId: number, id: number) {
     const [row] = await deleteForEveryoneQuery.execute({ id, userId });
     if (!row) throw new AppError(404, MESSAGE_NOT_FOUND);
@@ -1347,23 +241,19 @@ class ChatService {
     if (room) refreshRoom(room, await roomMembers(room));
   }
 
-  /** "Delete for me": hides any message (text, card or a deleted
-   * placeholder) from this user's view only. Cards keep counting in
-   * balances; hiding never touches money. */
+  // Hiding never touches money: hidden cards keep counting in balances.
   async hide(userId: number, id: number) {
     const room = await this.#memberRoomOf(userId, id);
     await hideQuery.execute({ id, userId });
     this.#refreshOwn(userId, room);
   }
 
-  /** Undo of "delete for me". */
   async unhide(userId: number, id: number) {
     const room = await this.#memberRoomOf(userId, id);
     await unhideQuery.execute({ id, userId });
     this.#refreshOwn(userId, room);
   }
 
-  /** This user's other tabs and devices. */
   #refreshOwn(userId: number, room: SelectChatRoom) {
     chatHub.send(userId, { t: "refresh", key: keyFor(room, userId) });
     chatHub.send(userId, { t: "rooms" });

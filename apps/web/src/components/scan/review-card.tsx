@@ -1,12 +1,9 @@
 import {
-  ChevronDown,
   ImagePlus,
-  ListChecks,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { useMemo, useState } from "react";
 
 import { AccountPicker } from "@/components/app/pickers";
 import { CategoryIcon } from "@/components/common/category-icon";
@@ -22,41 +19,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCategories } from "@/hooks/use-categories";
 import type { ReceiptScan } from "@/hooks/use-receipt-scan";
-import type { Currency, TxnType } from "@/hooks/use-transactions";
-import { formatAmount, fromAmount, toAmount } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import type { FieldRefs } from "./reveal-targets";
+import { ReviewAmount } from "./review-amount";
+import { ReviewItems } from "./review-items";
+import type { ScanForm } from "./scan-form";
+import { useReviewCard } from "./use-review-card";
 
-export type ScanForm = {
-  type: TxnType;
-  currency: Currency;
-  amount: string;
-  date: string;
-  note: string;
-  categoryId: number | null;
-  accountId: number | null;
-};
-
-const SYMBOL: Record<Currency, string> = { INR: "₹", USD: "$" };
-
-/** What was read off the bill, editable before saving. Its fields are the
- * targets the words fly into (`refs`), and fade in as they land (`shown`). */
-export function ReviewCard({
-  form,
-  setForm,
-  scan,
-  refs,
-  shown,
-  valid,
-  amount,
-  saving,
-  onSave,
-  onMore,
-  onReset,
-}: {
+export function ReviewCard(props: {
   form: ScanForm;
   setForm: (f: (prev: ScanForm | null) => ScanForm | null) => void;
   scan: ReceiptScan | null;
@@ -69,14 +42,22 @@ export function ReviewCard({
   onMore: () => void;
   onReset: () => void;
 }) {
-  const { data: categories = [] } = useCategories();
-  const cats = useMemo(
-    () => categories.filter((c) => c.type === form.type),
-    [categories, form.type],
-  );
-  const set = <K extends keyof ScanForm>(k: K, v: ScanForm[K]) =>
-    setForm((f) => (f ? { ...f, [k]: v } : f));
-  const [showItems, setShowItems] = useState(false);
+  const {
+    form,
+    setForm,
+    scan,
+    refs,
+    shown,
+    valid,
+    amount,
+    saving,
+    onSave,
+    onMore,
+    onReset,
+  } = props;
+  const state = useReviewCard(props);
+  const { cats, set } = state;
+
   return (
     <div className="space-y-4">
       <Segmented
@@ -92,74 +73,13 @@ export function ReviewCard({
         ]}
       />
 
-      <div
-        className={cn("scan-field space-y-2", shown("amount") && "scan-landed")}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-2 rounded-2xl border-2 px-4 py-1.5 focus-within:border-ring",
-            form.type === "credit" ? "border-income/30" : "border-expense/30",
-          )}
-        >
-          <span
-            className={cn(
-              "text-3xl font-bold",
-              form.type === "credit" ? "text-income" : "text-expense",
-            )}
-          >
-            {SYMBOL[form.currency]}
-          </span>
-          <input
-            ref={refs.amount}
-            aria-label={`Amount in ${form.currency}`}
-            inputMode="decimal"
-            placeholder="0"
-            className="tabular min-w-0 flex-1 bg-transparent py-1 text-4xl font-bold outline-none placeholder:text-muted-foreground/40"
-            value={form.amount}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d.]/g, "");
-              if (/^\d{0,10}(\.\d{0,2})?$/.test(v)) set("amount", v);
-            }}
-          />
-          {form.currency === "USD" && (
-            <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">
-              USD
-            </span>
-          )}
-        </div>
-        {scan && scan.candidates.length > 1 && (
-          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
-            {scan.candidates.map((c) => {
-              const active = toAmount(Number(form.amount)) === c.amount;
-              return (
-                <button
-                  key={`${c.amount}-${c.label}`}
-                  type="button"
-                  onClick={() => set("amount", String(fromAmount(c.amount)))}
-                  className={cn(
-                    "shrink-0 rounded-full border px-3 py-1 text-xs transition-colors",
-                    active
-                      ? "border-primary bg-accent font-semibold"
-                      : "hover:bg-muted",
-                  )}
-                >
-                  {c.label ? `${c.label} · ` : ""}
-                  <span className="tabular">
-                    {form.currency === "USD"
-                      ? `$${(c.amount / 100).toFixed(2)}`
-                      : formatAmount(c.amount)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {!scan?.amount && (
-          <p className="text-xs text-muted-foreground">
-            Couldn't spot the total. Type it in.
-          </p>
-        )}
-      </div>
+      <ReviewAmount
+        {...state}
+        shown={shown}
+        form={form}
+        refs={refs}
+        scan={scan}
+      />
 
       <div
         className={cn("scan-field space-y-2", shown("note") && "scan-landed")}
@@ -253,47 +173,7 @@ export function ReviewCard({
         )}
       </div>
 
-      {scan && scan.items.length > 0 && (
-        <div className="rounded-xl border">
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm"
-            onClick={() => setShowItems((s) => !s)}
-            aria-expanded={showItems}
-          >
-            <ListChecks className="size-4 text-primary" />
-            <span className="flex-1 font-medium">
-              {scan.items.length} item
-              {scan.items.length === 1 ? "" : "s"} on the bill
-            </span>
-            <ChevronDown
-              className={cn(
-                "size-4 transition-transform",
-                showItems && "rotate-180",
-              )}
-            />
-          </button>
-          {showItems && (
-            <ul className="space-y-1 border-t px-3 py-2 text-sm">
-              {scan.items.map((it, k) => (
-                <li key={k} className="flex gap-2">
-                  <span className="min-w-0 flex-1 truncate">
-                    {it.qty && it.qty > 1 ? `${it.qty} × ` : ""}
-                    {it.name}
-                  </span>
-                  {it.amount !== null && (
-                    <span className="tabular text-muted-foreground">
-                      {form.currency === "USD"
-                        ? `$${(it.amount / 100).toFixed(2)}`
-                        : formatAmount(it.amount)}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <ReviewItems {...state} scan={scan} form={form} />
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <ImagePlus className="size-3.5" /> The photo is attached to the entry.

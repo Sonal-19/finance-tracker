@@ -1,7 +1,6 @@
 import ExpoModulesCore
 import Network
 
-/// Whether the phone has a usable connection, and a "change" event when that flips. JS: `FtNetwork` (src/network.ts).
 public class FtNetworkModule: Module {
   private let monitor = NWPathMonitor()
 

@@ -5,11 +5,6 @@ import { IOS } from "@/lib/platform";
 import { type FoundUser, USER_SEARCH_MIN, useUserSearch } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 
-/**
- * Other SpentOwl users matching `text` (username, name or exact email),
- * each with their avatar; a tap picks one. `note` labels a row (e.g.
- * "Added" for someone already in the user's people).
- */
 export function UserResults(props: {
   text: string;
   onPick: (u: FoundUser) => void;

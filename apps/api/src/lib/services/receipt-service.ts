@@ -7,27 +7,23 @@ import {
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { today } from "$/lib/utils/period";
-import {
-  normalizeWord,
-  readReceipt,
-  type ReceiptFields,
-  receiptNote,
-} from "$/lib/utils/receipt";
+import { readReceipt, receiptNote } from "$/lib/utils/receipt";
 import { guessAccount, guessCategoryByWords } from "$/lib/utils/receipt-guess";
+import { normalizeWord } from "$/lib/utils/receipt-rows";
+import { type ReceiptFields } from "$/lib/utils/receipt-types";
 import { and, desc, eq, ilike, isNull } from "drizzle-orm";
 
 import {
   isImageType,
   MAX_ATTACHMENT_BYTES,
   sniffType,
-} from "./attachment-service";
+} from "./attachment-files";
 import { OcrError, ocrService } from "./ocr-service";
 import { rateLimitService } from "./rate-limit-service";
 import { systemConfigService } from "./system-config-service";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The category of the user's last own entry whose note starts like the merchant. */
 const lastFromMerchantQuery = db
   .select({ categoryId: T.categoryId })
   .from(T)
@@ -52,8 +48,6 @@ const accountsQuery = db.query.accountsTable
   .findMany({ where: { userId: p("userId") } })
   .prepare("receipt_accounts");
 
-/** "Like your last bill from X" when this shop was seen before, else the
- * category the receipt's words point to most. */
 async function guessCategory(
   userId: number,
   f: ReceiptFields,
@@ -77,7 +71,6 @@ async function guessCategory(
   return guessCategoryByWords(f.type, text, categories);
 }
 
-/** OCR + reading + the user's own guesses, ready for the review screen. */
 async function read(
   userId: number,
   data: Uint8Array<ArrayBuffer>,
@@ -99,13 +92,9 @@ async function read(
   ]);
 
   return {
-    /** the image's pixel size as read (upright) */
     width: page.width,
     height: page.height,
-    /** quarter turns clockwise that make the photo as sent upright; the
-     * boxes are already in that upright frame */
     turns: page.turns ?? 0,
-    /** every word with its normalised box [left, top, right, bottom] */
     words,
     ...fields,
     note: receiptNote(fields),
@@ -116,10 +105,7 @@ async function read(
 }
 export type ReceiptScan = Awaited<ReturnType<typeof read>>;
 
-/** Reads a photo of a bill and suggests the transaction. Nothing is stored:
- * the photo is attached through /attachments once the entry is saved. */
 class ReceiptService {
-  /** Whether this user gets the scan button right now. */
   canScan(user: Pick<SelectUser, "role">) {
     if (!ocrService.configured) return false;
     const { AVAILABILITY } = systemConfigService.SYSTEM_CONFIG.SCAN;
@@ -132,7 +118,6 @@ class ReceiptService {
   config(user: Pick<SelectUser, "role">) {
     return {
       available: this.canScan(user),
-      /** the server has a U4 Services key (shown on the admin page) */
       configured: ocrService.configured,
     };
   }
@@ -156,7 +141,6 @@ class ReceiptService {
       throw new AppError(415, "Scan a JPG, PNG or WebP photo");
     try {
       const scan = await read(user.id, data, type);
-      // Only photos that were read count towards the limit.
       if (limit > 0) rateLimitService.hit(key, limit, DAY);
       return scan;
     } catch (e) {

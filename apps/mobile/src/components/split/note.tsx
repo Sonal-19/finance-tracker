@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -6,7 +6,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
 import { useColors } from "@/lib/theme";
 
-/** A line on a card saying where a bill or payment stands. */
 export function Note({
   symbol,
   tone = "quiet",
@@ -42,11 +41,8 @@ export function Note({
   );
 }
 
-/** "Pending confirmation" / "Not received" for a payment that doesn't count
- * (yet); null for a confirmed one. Same words everywhere it shows. */
 export function paymentStatusText(
   status: "confirmed" | "pending" | "rejected" | undefined,
-  /** Who has to confirm it ("you", or a name). */
   who: string,
 ) {
   return status === "pending"

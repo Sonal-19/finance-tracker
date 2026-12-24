@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'FtNative'
   s.version        = '1.0.0'
-  s.summary        = 'SpentOwl native features: one Expo module per folder (see README.md)'
+  s.summary        = 'SpentOwl native features: one Expo module per folder'
   s.author         = 'Finance Tracker'
   s.homepage       = 'https://spentowl.com'
   s.license        = 'UNLICENSED'

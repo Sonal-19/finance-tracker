@@ -11,7 +11,6 @@ export const STATUS_LABEL = {
   declined: "Declined",
 } as const;
 
-/** "Asha (@asha)", or just the name without a username. */
 export const ownerOf = (x: {
   ownerName: string;
   ownerUsername: string | null;

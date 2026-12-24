@@ -8,11 +8,6 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/**
- * Quick Settings tiles, Android's Control Center buttons: each opens the app
- * on a deep link the router already knows (`financetracker://add?…`,
- * `scan?source=camera`). On a locked phone the user unlocks first.
- */
 abstract class OpenAppTile(private val link: String) : TileService() {
   override fun onStartListening() {
     qsTile?.let {

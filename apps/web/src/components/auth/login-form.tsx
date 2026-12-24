@@ -17,8 +17,6 @@ import { IS_DEV, useOnAuthed } from "./auth-bits";
 const PRIMARY =
   "group relative h-11 w-full overflow-hidden bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/95 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.99]";
 
-/** `initialEmail` / `onAuthed`: when it signs in to link Apple or Google
- * (`social-return.tsx`) rather than to go straight to the app. */
 export function LoginForm({
   initialEmail = "",
   onAuthed: then,

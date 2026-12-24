@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useTestPush } from "@/hooks/use-reminders";
 import { disablePush, enablePush, type PushState, pushState } from "@/lib/push";
 
-/* ---------------- settings & upcoming ---------------- */
-
 const PUSH_TEXT: Record<PushState, string> = {
   on: "This device gets reminders even when the app is closed.",
   off: "Turn on to get reminders on this device when the app is closed.",
@@ -20,11 +18,6 @@ const PUSH_TEXT: Record<PushState, string> = {
     "Notifications aren't set up on the server yet. Reminders still appear in the Notifications tab.",
 };
 
-/**
- * On the Notifications tab: asks to turn notifications on for this device
- * when they aren't (or says how to unblock them). Hidden once on, when the
- * server has no push, or after "Not now" for this visit.
- */
 export function PushPrompt() {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);

@@ -2,12 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { useState } from "react";
 
-import {
-  ActionLine,
-  ago,
-  Pager,
-  RequirePermission,
-} from "@/components/admin/admin-common";
+import { ActionLine } from "@/components/admin/admin-actions";
+import { ago, Pager } from "@/components/admin/admin-common";
+import { RequirePermission } from "@/components/admin/permissions";
 import { SectionCard } from "@/components/app/section-card";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, PageLoader } from "@/components/common/states";

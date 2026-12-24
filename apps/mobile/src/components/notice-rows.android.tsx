@@ -6,7 +6,6 @@ import type { NoticeRowsProps } from "@/components/notice-rows";
 import { ago, NOTICE_ICON } from "@/lib/notice-look";
 import { useColors } from "@/lib/theme";
 
-/** The inbox as one native list; the iPhone's rows are `notice-rows.tsx`. */
 export function NoticeRows(props: NoticeRowsProps) {
   const c = useColors();
   return (

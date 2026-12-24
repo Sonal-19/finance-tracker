@@ -3,7 +3,6 @@ import { APP_TZ } from "$/env";
 export const periods = ["day", "week", "month", "year", "custom"] as const;
 export type Period = (typeof periods)[number];
 
-/** Date-only helpers on "yyyy-MM-dd" strings, using UTC so there's no DST drift. */
 const parse = (s: string) => new Date(`${s}T00:00:00Z`);
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -17,7 +16,6 @@ export function addDays(s: string, n: number) {
   return fmt(d);
 }
 
-/** Adds months, clamping the day (31 Jan + 1 month = 28/29 Feb). */
 export function addMonths(s: string, n: number, anchorDay?: number) {
   const d = parse(s);
   const day = anchorDay ?? d.getUTCDate();
@@ -35,7 +33,6 @@ export function daysBetween(from: string, to: string) {
 
 export type Range = { from: string; to: string };
 
-/** Inclusive date range for a period containing `anchor`. Weeks start Monday. */
 export function rangeFor(period: Exclude<Period, "custom">, anchor: string) {
   const d = parse(anchor);
   switch (period) {
@@ -63,7 +60,6 @@ export function rangeFor(period: Exclude<Period, "custom">, anchor: string) {
   }
 }
 
-/** The range of equal length immediately before `r` (same period type). */
 export function previousRange(period: Period, r: Range): Range {
   if (period === "month" || period === "year" || period === "week") {
     const anchor = addDays(r.from, -1);

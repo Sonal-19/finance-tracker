@@ -1,20 +1,11 @@
-/**
- * What "Share" sends, shared by the API (`USER_CONFIG.SHARE` defaults and
- * validation), the web settings and the phone's share screen. Plain data and
- * string building only: React Native-safe.
- */
-
 import { upiLink } from "./upi";
 
-/** The picture, a text message, or both together. */
 export const SHARE_FORMATS = ["photo", "text", "both"] as const;
 export type ShareFormat = (typeof SHARE_FORMATS)[number];
 
-/** The picture's look: "theme" follows the app's current mode. */
 export const SHARE_TEMPLATES = ["theme", "light", "dark", "amoled"] as const;
 export type ShareTemplate = (typeof SHARE_TEMPLATES)[number];
 
-/** How QR codes on a shared picture are drawn; every style keeps the owl in the middle. */
 export const SHARE_QR_STYLES = ["dots", "smooth", "square"] as const;
 export type QrStyle = (typeof SHARE_QR_STYLES)[number];
 export const DEFAULT_QR_STYLE: QrStyle = "dots";
@@ -28,8 +19,6 @@ export const QR_STYLE_LABEL: Record<QrStyle, string> = {
 export const SHARE_VISIBILITY = ["shown", "hidden"] as const;
 export type ShareVisibility = (typeof SHARE_VISIBILITY)[number];
 
-/** The parts of a shared entry the user can leave out. `UPI` is the
- * sharer's UPI QR (and ID), so whoever gets it can scan and pay. */
 export const SHARE_FIELDS = [
   "AMOUNT",
   "NOTE",
@@ -53,7 +42,6 @@ export type SharePrefs = {
   QR: QrStyle;
 } & Record<ShareField, ShareVisibility>;
 
-/** Ready to go without touching anything: the picture, everything on it. */
 export const SHARE_DEFAULTS: SharePrefs = {
   FORMAT: "photo",
   TEMPLATE: "theme",
@@ -68,7 +56,6 @@ export const SHARE_DEFAULTS: SharePrefs = {
 export const sendsPhoto = (f: ShareFormat) => f !== "text";
 export const sendsText = (f: ShareFormat) => f !== "photo";
 
-/** A transaction or a split balance, as the share screen has it. */
 export type ShareSubject =
   | {
       kind: "txn";
@@ -76,7 +63,6 @@ export type ShareSubject =
       category: string;
       amount: number;
       type: "credit" | "debit";
-      /** yyyy-MM-dd */
       date: string;
       split: boolean;
     }
@@ -84,11 +70,9 @@ export type ShareSubject =
       kind: "balance";
       name: string;
       me: string | null;
-      /** + they owe the sharer, − the sharer owes them (paise). */
       net: number;
     };
 
-/** What a card or a message shows of a transaction, after the prefs. */
 export function visibleTxn(
   s: Extract<ShareSubject, { kind: "txn" }>,
   prefs: SharePrefs,
@@ -98,24 +82,16 @@ export function visibleTxn(
   return {
     amount: prefs.AMOUNT === "shown" ? s.amount : null,
     date: prefs.DATE === "shown" ? s.date : null,
-    /** The headline: the note, else the category, else a plain word. */
     title:
       note ??
       category ??
       (s.split ? "Split bill" : s.type === "credit" ? "Income" : "Expense"),
-    /** The category under a note (not repeated when it is the title). */
     sub: note && category ? category : null,
   };
 }
 
 export type ShareUpi = { id: string; payeeName: string; link: string };
 
-/**
- * The sharer's UPI QR for this share, or null: no UPI ID saved, left out,
- * or a balance nobody owes the sharer (they owe, or it's settled). A
- * balance owed to the sharer fills in the amount, unless the amount is
- * hidden (a scan would show it).
- */
 export function shareUpi(
   s: ShareSubject,
   prefs: SharePrefs,
@@ -132,10 +108,6 @@ export function shareUpi(
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
-/**
- * The message sent with (or instead of) the picture. `fmt` keeps amounts
- * and days in the caller's own formatting (`formatAmount`, `formatDay`).
- */
 export function shareText(
   s: ShareSubject,
   prefs: SharePrefs,

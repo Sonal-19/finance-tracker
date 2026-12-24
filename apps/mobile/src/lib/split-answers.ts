@@ -6,14 +6,6 @@ import { haptic } from "./haptics";
 import { promptText } from "./prompt";
 import { useIsGuest } from "./session";
 
-/**
- * What people on SpentOwl ask each other: confirm a payment, agree to a bill
- * or dispute it, and how one person's new bills are handled. Same endpoints
- * and query keys as the web (`hooks/use-split-answers.ts`); all need a
- * connection, since money only moves on the server's answer.
- */
-
-/** A bill or payment answered: balances, expenses and the chat's cards. */
 const TOUCHED = [
   "people",
   "split-groups",
@@ -35,13 +27,11 @@ function useAnswer<V>(title: string, fn: (v: V) => Promise<unknown>) {
       haptic("error");
       Alert.alert(title, e.message);
     },
-    // Refused usually means it was answered elsewhere: show that.
     onSettled: () =>
       Promise.all(TOUCHED.map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }
 
-/** Payments waiting for my confirmation, and mine waiting for others. */
 export const usePendingSettlements = () =>
   useQuery({
     queryKey: ["settlements", "pending"],
@@ -49,7 +39,6 @@ export const usePendingSettlements = () =>
     enabled: !useIsGuest(),
   });
 
-/** Bills others added with me on them. */
 export const useSharedSplits = () =>
   useQuery({
     queryKey: ["splits", "shared"],
@@ -66,7 +55,6 @@ export const useAnswerSettlement = () =>
         : call(api.settlements({ id }).reject.post()),
   );
 
-/** Agree to a bill that was waiting for me: it counts from now on. */
 export const useAgreeSplit = () =>
   useAnswer("Couldn't agree", (id: number) =>
     call(api.splits.shared({ id }).decision.put({ decision: "added" })),
@@ -77,7 +65,6 @@ export const useWithdrawDispute = () =>
     call(api.chat.splits({ id }).dispute.withdraw.post()),
   );
 
-/** The bill's owner settles someone's dispute. */
 export const useResolveDispute = () =>
   useAnswer(
     "Couldn't resolve the dispute",
@@ -85,7 +72,6 @@ export const useResolveDispute = () =>
       call(api.chat.splits({ id }).disputes({ userId }).resolve.post()),
   );
 
-/** Asks what's wrong with a bill, then tells its owner. */
 export function useDisputeSplit() {
   const send = useAnswer(
     "Couldn't send the dispute",
@@ -111,7 +97,6 @@ export function useDisputeSplit() {
 
 export type SplitMode = "trusted" | "agree";
 
-/** How this person's new bills are handled. */
 export const useSetSplitMode = (personId: number) =>
   useAnswer("Couldn't save", (splitMode: SplitMode) =>
     call(api.people({ id: personId }).patch({ splitMode })),

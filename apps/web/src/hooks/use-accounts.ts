@@ -7,8 +7,6 @@ import { onError, savedToast } from "@/lib/mutation-feedback";
 import { queueAddTransfer, queueDeleteTransfer } from "@/lib/offline/queue";
 import { invalidate, qk } from "@/lib/query-keys";
 
-/* ---------- accounts ---------- */
-
 export const useAccounts = () =>
   useQuery({
     queryKey: qk.accounts.all,
@@ -18,7 +16,6 @@ export type Account = NonNullable<
   ReturnType<typeof useAccounts>["data"]
 >["accounts"][number];
 
-/** Active accounts, default first — for pickers. */
 export function useActiveAccounts() {
   const q = useAccounts();
   const list = (q.data?.accounts ?? []).filter((a) => a.status === "active");
@@ -45,8 +42,6 @@ export type Transfer = NonNullable<
   ReturnType<typeof useTransfers>["data"]
 >[number];
 
-/* ---------- events ---------- */
-
 export const useEvents = () =>
   useQuery({ queryKey: qk.events.all, queryFn: () => call(api.events.get()) });
 export type AppEvent = NonNullable<
@@ -59,13 +54,10 @@ export const useEvent = (id: number) =>
     queryFn: () => call(api.events({ id }).get()),
   });
 
-/** The event new transactions are auto-tagged to, if any. */
 export function useActiveEvent() {
   const { data } = useEvents();
   return data?.find((e) => e.activeSince) ?? null;
 }
-
-/* ---------- mutations ---------- */
 
 function useInvalidateMoney() {
   const qc = useQueryClient();
@@ -141,7 +133,6 @@ export type TransferInput = {
   note?: string | null;
 };
 
-/** Saved on this device first, synced in the background (works offline). */
 export function useAddTransfer() {
   return useMutation({
     mutationFn: async (body: TransferInput) => queueAddTransfer(body),

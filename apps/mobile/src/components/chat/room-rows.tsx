@@ -8,8 +8,6 @@ import { haptic } from "@/lib/haptics";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/** Rooms in Chats. iPhone: rows of our own with a peek on touch and hold;
- * Android: one native list (`room-rows.android.tsx`). */
 export function RoomRows({ rooms }: { rooms: ChatRoomItem[] }) {
   return rooms.map((r) => <Row key={r.key} room={r} />);
 }
@@ -27,16 +25,12 @@ function Row({ room }: { room: ChatRoomItem }) {
   return (
     <Link href={`/chat/${room.key}`} asChild>
       <Link.Trigger>
-        {/* Layout on an inner view: Link passes props through and
-            can't carry a style function. A plain push, no AppleZoom: a
-            zoomed screen closes on a downward drag, and a chat needs that
-            drag to scroll back through its messages. */}
         <Pressable android_ripple={ripple} onPressIn={() => haptic("select")}>
           {({ pressed }) => (
             <View
               style={[
                 styles.row,
-                pressed && !ripple && { backgroundColor: c.border },
+                pressed && !ripple && { backgroundColor: c.surface },
               ]}
             >
               <View>
@@ -56,7 +50,12 @@ function Row({ room }: { room: ChatRoomItem }) {
                   />
                 )}
                 {room.online ? (
-                  <View style={[styles.dot, { borderColor: c.background }]} />
+                  <View
+                    style={[
+                      styles.dot,
+                      { borderColor: c.background, backgroundColor: c.income },
+                    ]}
+                  />
                 ) : null}
               </View>
               <View style={styles.middle}>
@@ -102,7 +101,6 @@ function Row({ room }: { room: ChatRoomItem }) {
           )}
         </Pressable>
       </Link.Trigger>
-      {/* Touch and hold: peek at the chat (not marked read) + actions. */}
       <Link.Preview />
       {room.unread && last ? (
         <Link.Menu>
@@ -144,7 +142,6 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: "#22c55e",
     borderWidth: 2,
   },
 });

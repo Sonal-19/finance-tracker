@@ -7,27 +7,7 @@ const {
   AndroidConfig,
 } = require("expo/config-plugins");
 
-/**
- * Android-only native settings.
- *
- * - Launcher label "SpentOwl". `expo.name` stays "Finance Tracker" because
- *   it also names the iOS Xcode project/scheme (iOS shows SpentOwl through
- *   CFBundleDisplayName).
- * - Release signing: the upload key named by SPENTOWL_UPLOAD_* in
- *   ~/.gradle/gradle.properties (kept off the repo; Play App Signing holds
- *   the real app key). Without them release builds fall back to debug.
- * - Share sheet: MainActivity takes a shared photo or PDF (ACTION_SEND
- *   image/*, application/pdf, or text/plain; SEND_MULTIPLE);
- *   `modules/ft-native` copies it in and `lib/share-in.ts` opens the scan.
- * - Gradle: the template's 2 GB heap makes the dex merge fail or crawl on
- *   this project; the build cache lets repeat builds skip unchanged modules.
- * - Dialogs: React Native's `Alert` in Material 3 (`FtAlertDialog` in
- *   modules/ft-native/android/src/main/res).
- * - Size: no Fresco GIF / WebP decoders (only React Native's own `Image`
- *   uses Fresco and no Android screen does; expo-image has its own, and
- *   Android reads WebP itself), and only English strings from the libraries
- *   (they bring 100 languages, the app has one).
- */
+// `expo.name` stays "Finance Tracker": it also names the iOS Xcode project.
 const APP_LABEL = "SpentOwl";
 
 const GRADLE_PROPS = {
@@ -89,7 +69,6 @@ function withAppGradle(config) {
     let g = cfg.modResults.contents;
     if (!g.includes("SPENTOWL_UPLOAD_STORE_FILE")) {
       g = g.replace(/(signingConfigs \{\s*debug \{[^}]*\})/, `$1${SIGNING}`);
-      // The release build type uses the release config when the key exists.
       g = g.replace(
         /(release \{\s*\/\/ Caution![^\n]*\n[^\n]*\n\s*)signingConfig signingConfigs\.debug/,
         "$1signingConfig project.hasProperty('SPENTOWL_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug",
@@ -117,9 +96,6 @@ function withShareTarget(config) {
         (a) => a.$["android:name"] === "android.intent.action.SEND",
       ),
     );
-    // ML Kit downloads the on-device text model with the app, not on the
-    // first scan. The debug dev launcher declares its own (barcode_ui), so
-    // the app's value lists both and replaces it.
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
       cfg.modResults,
     );
@@ -139,12 +115,6 @@ function withShareTarget(config) {
           "tools:replace": "android:value",
         },
       });
-    // A photo or a PDF bill, a photo sent with a line of text (payment apps'
-    // "share receipt" often types that text/plain), or several files at once (any
-    // type, as the list's type is often */*). The module keeps only the
-    // first image, else the first PDF, else the text, and says so when there is none
-    // (FtShareModule.takeShare in modules/ft-native).
-    // Not SEND */*: that would list SpentOwl for every file of any kind.
     const share = (action, mimeTypes) => ({
       action: [{ $: { "android:name": `android.intent.action.${action}` } }],
       category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],

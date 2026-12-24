@@ -8,11 +8,6 @@ import { useScanStore } from "@/stores/scan-store";
 const loadScanner = () => import("./receipt-scanner");
 const ReceiptScanner = lazy(loadScanner);
 
-/**
- * Mounts the scanner overlay once it has been opened. Its code (and the
- * canvas effects) is fetched in the background when the browser is idle,
- * so the first tap opens it at once, and never at all for users without it.
- */
 export function ScannerHost() {
   const open = useScanStore((s) => s.open);
   const session = useScanStore((s) => s.session);
@@ -35,13 +30,11 @@ export function ScannerHost() {
   );
 }
 
-/** "Scan receipt", shown only to users who have the feature. */
 export function ScanButton({
   variant,
   className,
   onOpen,
 }: {
-  /** icon: header; tile: in the add-transaction sheet; fab: phones' mini button */
   variant: "icon" | "tile" | "fab";
   className?: string;
   onOpen?: () => void;

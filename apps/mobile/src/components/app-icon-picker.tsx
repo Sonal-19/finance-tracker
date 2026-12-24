@@ -8,8 +8,6 @@ import { useColors } from "@/lib/theme";
 
 import { FtAppIcon } from "../../modules/ft-native";
 
-/** Same ids as `brand/build.ts` (assets/icons/variants.json). Classic is the main icon; the rest
- * are the alternate icon sets `plugins/with-alternate-icons.js` adds as `AppIcon-<id>`. */
 const ICONS = [
   {
     id: "classic",
@@ -57,7 +55,6 @@ const nativeName = (id: string) => (id === "classic" ? null : `AppIcon-${id}`);
 const idOf = (name: string | null) =>
   name?.replace(/^AppIcon-/, "") ?? "classic";
 
-/** Grid of the Home Screen icons; null where the build can't switch icons. */
 export function AppIconPicker() {
   const c = useColors();
   const [current, setCurrent] = useState<string | null>(null);

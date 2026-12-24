@@ -28,7 +28,6 @@ const kb = (n: number) =>
     ? `${(n / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-/** One photo, pinch / double-tap to zoom (UIScrollView's own zooming). */
 function Page({ a, w, h }: { a: Attachment; w: number; h: number }) {
   return (
     <ScrollView
@@ -51,15 +50,9 @@ function Page({ a, w, h }: { a: Attachment; w: number; h: number }) {
   );
 }
 
-/**
- * A transaction's photos, full screen on black: swipe between them, pinch
- * to zoom, remove. Params: `txnId`, `start` (index among the photos); or
- * `photo` (one attachment as JSON, e.g. a payment screenshot), view only.
- */
 export default function AttachmentsViewer() {
   const p = useLocalSearchParams<{
     txnId?: string;
-    /** Whose files `txnId` names: a bill's or a recurring rule's. */
     owner?: "split" | "recurring";
     start?: string;
     photo?: string;
@@ -138,7 +131,6 @@ export default function AttachmentsViewer() {
             />
           </View>
         ) : (
-          // Keeps the counter centred; nothing to press here.
           <View style={styles.spacer} />
         )}
       </View>

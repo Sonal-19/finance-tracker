@@ -15,30 +15,15 @@ import { MAX_ATTACHMENT_BYTES } from "./attachments";
 import { queryClient } from "./cache";
 import { fromAmount } from "./format";
 import { haptic } from "./haptics";
+import { APP_GROUP } from "./intent-inbox";
 import type { useAccounts, useCategories } from "./queries";
 import { useSession } from "./session";
-import { APP_GROUP } from "./shared";
 import { toYmd } from "./ymd";
 
-/**
- * A photo, PDF or text shared to "SpentOwl" from the share sheet
- * (targets/share): the extension copies it into the App Group's
- * `SharedReceipts/`, leaves its file name under `sharedReceipt` and opens the
- * app. Signed in, a photo opens the scan screen (`/scan?shared=<name>`), a
- * PDF a new entry with it attached (`/add?receipt=<uri>`) and text (a bank
- * SMS, a payment message, a link) a new entry filled in from it; otherwise
- * sign-in (or sign-up for a guest) comes first and the file waits until then.
- * Text needs no account, only the app set up.
- */
 const KEY = "sharedReceipt";
 const FOLDER = "SharedReceipts";
 const ANDROID = Platform.OS === "android";
 
-/**
- * Android: MainActivity takes "Share → SpentOwl" (a photo, PDF or text) and
- * `modules/ft-native` copies it into Documents/SharedReceipts; its
- * name is held here (in memory) until it's opened, like the App Group key.
- */
 let androidPending: string | null = null;
 const androidStorage = {
   get: () => {
@@ -69,14 +54,11 @@ function folder(): Directory | null {
 
 function sharedFile(name: string): File | null {
   const dir = folder();
-  // A bare file name only: the key is written by our extension, but it is
-  // still read from shared storage.
   if (!dir || !/^[\w-]+\.\w+$/.test(name)) return null;
   const file = new File(dir, name);
   return file.exists ? file : null;
 }
 
-/** Drops the shared photo and its key (after it's read, or on sign-out). */
 export function forgetSharedReceipt() {
   storage?.remove(KEY);
   try {
@@ -85,8 +67,6 @@ export function forgetSharedReceipt() {
   } catch {}
 }
 
-/** The shared photo, redrawn under Documents/receipts like a picked one
- * (the scan screen calls this with `?shared=`); the shared copy is dropped. */
 export async function takeSharedReceipt(
   name: string,
 ): Promise<ReceiptImage | null> {
@@ -102,17 +82,9 @@ export async function takeSharedReceipt(
   }
 }
 
-/** A PDF bill (`<uuid>--<its name>.pdf`, written by the share extension /
- * FtNativeModule.takeShare): attached to a new entry, not read. */
 export const isSharedPdf = (name: string) =>
   name.toLowerCase().endsWith(".pdf");
 
-/**
- * Moves a shared PDF next to the receipt photos (Documents/receipts, where
- * drafts and the outbox keep their files) and opens a new entry with it
- * attached; the rest is filled in there. Over the API's per-file limit it
- * says so instead (the extensions check too).
- */
 async function attachSharedPdf(name: string) {
   const file = sharedFile(name);
   if (!file) return forgetSharedReceipt();
@@ -128,7 +100,6 @@ async function attachSharedPdf(name: string) {
     const dir = new Directory(Paths.document, "receipts");
     if (!dir.exists) dir.create({ intermediates: true });
     const kept = new File(dir, name);
-    // Finished before the shared folder is cleared (it can run async).
     await file.copy(kept);
     if (!kept.exists) throw new Error("not copied");
     forgetSharedReceipt();
@@ -142,7 +113,6 @@ async function attachSharedPdf(name: string) {
 
 const isSharedText = (name: string) => name.toLowerCase().endsWith(".txt");
 
-/** Shared text (`<uuid>.txt`): a new entry with what it says filled in. */
 async function addFromText(name: string) {
   const text = await sharedFile(name)
     ?.text()
@@ -150,7 +120,6 @@ async function addFromText(name: string) {
   forgetSharedReceipt();
   if (!text?.trim()) return;
   const p = readSharedText(text, toYmd(new Date()));
-  // Guesses only for a payment, from what's already on the phone.
   const categories = p.amount
     ? queryClient.getQueryData<ReturnType<typeof useCategories>["data"]>([
         "categories",
@@ -177,11 +146,9 @@ async function addFromText(name: string) {
   });
 }
 
-/** Mounted once at the root, signed in or not. */
 export function useSharedReceipt() {
   const token = useSession((s) => s.token);
   const guest = useSession((s) => s.guest);
-  /** The photo we already asked to sign in for (asked once per photo). */
   const asked = useRef<string | null>(null);
 
   useEffect(() => {
@@ -209,8 +176,6 @@ export function useSharedReceipt() {
         params: { mode: guest ? "signup" : "signin", reason: SHARE_REASON },
       });
     };
-    // Give a cold start (or a sign-in closing its sheets) time to settle;
-    // a share from a running app arrives as it comes to the front.
     const timers = [300, 1200, 2500].map((ms) => setTimeout(take, ms));
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") setTimeout(take, 150);

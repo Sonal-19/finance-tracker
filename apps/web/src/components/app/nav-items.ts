@@ -17,7 +17,6 @@ import {
   Wallet,
 } from "lucide-react";
 
-/** `shortcut` is the "Go to" action shown beside the item on desktop. */
 export const NAV = [
   {
     to: "/dashboard",
@@ -65,9 +64,6 @@ export const NAV = [
   },
 ] as const;
 
-/** For `role = admin`: the way into the admin console, which has its own
- * shell (`routes/_admin.tsx`). The API enforces the role; this only hides
- * the link. */
 const ADMIN_HOME = {
   to: "/admin",
   label: "Admin console",
@@ -76,7 +72,6 @@ const ADMIN_HOME = {
 
 type NavUser = { role?: string } | null | undefined;
 
-/** Admins land on the admin dashboard; everyone else on their finances. */
 export const homeFor = (user: NavUser) =>
   user?.role === "admin" ? ADMIN_HOME.to : "/dashboard";
 

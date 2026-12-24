@@ -1,10 +1,12 @@
+import { onColor } from "$/lib/utils/color-math";
 import type { QrStyle, ShareUpi } from "$/lib/utils/share";
-import { onColor, QR_COLORS } from "$/lib/utils/theme";
+import { QR_COLORS } from "$/lib/utils/theme-tokens";
 import { Image } from "expo-image";
 import type { Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { CARD_H, CARD_W, type CardRef } from "@/components/share-card";
+import { type CardRef } from "@/components/share-card";
+import { CARD_H, CARD_W } from "@/components/share-card-panels.styles";
 import { formatAmount } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import type { Palette } from "@/lib/theme";
@@ -14,17 +16,10 @@ import { Qr } from "./qr";
 const ICON = require("@/assets/icons/classic-thumb.png");
 const OWL = require("@/assets/images/splash-icon.png");
 
-/** The QR's side on the card (×3 when captured: ~580 px), smaller to
- * make room for the amount. */
 const QR = 188;
 const QR_WITH_AMOUNT = 148;
 
-/**
- * A share link as a poster: one QR of the link (the page it opens has its
- * own UPI QR to pay), the link's title, and, with a UPI ID, who to pay and
- * the ID as text. One QR only, so a camera never picks the wrong one.
- * Same frame as `ShareCard`.
- */
+// One QR only, so a camera never picks the wrong code.
 export function QrCard({
   url,
   title,
@@ -37,7 +32,6 @@ export function QrCard({
   url: string;
   title: string | null;
   upi: ShareUpi | null;
-  /** What they still owe (paise); null or ≤ 0 leaves it off. */
   due?: number | null;
   c: Palette;
   qr?: QrStyle;
@@ -48,7 +42,6 @@ export function QrCard({
   return (
     <View ref={ref} collapsable={false} style={styles.frame}>
       <View style={[StyleSheet.absoluteFill, gradient([c.hero, c.heroEnd])]} />
-      {/* The owl, large and faint, as a watermark. */}
       <Image source={OWL} style={styles.watermark} contentFit="contain" />
 
       <View style={styles.header}>

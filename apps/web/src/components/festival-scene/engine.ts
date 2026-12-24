@@ -1,12 +1,3 @@
-/**
- * The festival shows (System config → New Year / Diwali / Holi / Eid scene),
- * on one full-screen 2D canvas that ignores the pointer and is removed when
- * the show ends. About 8 seconds: the festival's programme (programmes.ts)
- * under an optional night sky, with its banner popping up in the middle.
- * The particle recipes come from the festive tap bursts in the reference
- * project; the iPhone (FestivalKit.swift) and Android (FestivalKit.kt) run
- * the same shows.
- */
 import {
   drawBanner,
   drawParticle,
@@ -20,7 +11,6 @@ import { type Look, SHOW, type Stage } from "./programmes";
 
 export type FestivalHandle = { stop(): void };
 
-/** The Christmas scene's layer: over the page, under the sheets. */
 const Z_INDEX = 60;
 const MAX_PARTICLES = 1100;
 
@@ -43,7 +33,6 @@ export function startFestival(look: Look, onDone: () => void): FestivalHandle {
   document.body.appendChild(canvas);
 
   let particles: Particle[] = [];
-  /** Pieces made during a frame (trails, sparks, shells), kept next frame. */
   let born: Particle[] = [];
   const stage: Stage = {
     width: 0,
@@ -67,7 +56,6 @@ export function startFestival(look: Look, onDone: () => void): FestivalHandle {
     },
   };
   const resize = () => {
-    // Capped at 2x: sharper costs fill rate on phones for nothing.
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     stage.width = window.innerWidth;
     stage.height = window.innerHeight;
@@ -82,7 +70,6 @@ export function startFestival(look: Look, onDone: () => void): FestivalHandle {
   resize();
   window.addEventListener("resize", resize);
 
-  /** A firework shell: a ring of streaks, slow embers, then glitter. */
   const burst = (x: number, y: number, colors: string[], scale: number) => {
     const u = stage.unit * scale;
     const count = Math.round(34 * Math.min(1.3, scale + 0.15));
@@ -135,7 +122,6 @@ export function startFestival(look: Look, onDone: () => void): FestivalHandle {
     }
   };
 
-  /** What moving pieces leave behind each frame. */
   const emit = (p: Particle) => {
     const u = stage.unit;
     if (p.kind === "rocket" && Math.random() < 0.7)
@@ -172,11 +158,8 @@ export function startFestival(look: Look, onDone: () => void): FestivalHandle {
 
   let clock = 0;
   let last = performance.now();
-  /** A frame advances the show 0.05 s at most, so on a struggling device it
-   * would crawl on for minutes; past this real time it fades out anyway. */
   const deadline = last + (SHOW + 2) * 1000;
   let frame = 0;
-  /** Set by stop(): the time it began fading out early. */
   let stopAt: number | null = null;
   let finished = false;
 

@@ -19,7 +19,6 @@ import { type AdminPermission, useAdminCan } from "@/hooks/use-admin";
 import { cn } from "@/lib/utils";
 import type { AppUser } from "@/stores/auth-store";
 
-/** `needs`: the permission that opens the page (the overview needs none). */
 const ADMIN_AREA_NAV: {
   to:
     | "/admin"
@@ -63,7 +62,6 @@ const ADMIN_AREA_NAV: {
   },
 ];
 
-/** `/admin` is active only on itself; the others on their sub-pages too. */
 const isActive = (pathname: string, to: string) =>
   to === "/admin"
     ? pathname === "/admin" || pathname === "/admin/"
@@ -83,7 +81,6 @@ export function AdminShell({
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[220px_1fr] lg:grid-cols-[248px_1fr]">
-      {/* Desktop / tablet sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card md:flex">
         <Link to="/admin" className="flex items-center gap-2 px-5 py-5">
           <Logo />
@@ -169,7 +166,6 @@ export function AdminShell({
         </main>
       </div>
 
-      {/* Phone bottom tab bar */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur-lg md:hidden">
         <div
           className="grid h-16 items-center"

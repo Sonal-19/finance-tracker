@@ -72,7 +72,7 @@ function Line(props: {
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: c.border,
         },
-        pressed && !ripple && { backgroundColor: c.border },
+        pressed && !ripple && { backgroundColor: c.surface },
       ]}
     >
       <View style={styles.top}>
@@ -103,7 +103,6 @@ function Line(props: {
   );
 }
 
-/** This month's budgets: one overall, and per expense category. */
 export default function BudgetsScreen() {
   const page = usePageScroll();
   const c = useColors();

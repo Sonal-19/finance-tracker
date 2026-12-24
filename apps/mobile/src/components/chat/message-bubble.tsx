@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { StyleSheet, Text, View } from "react-native";
 
 import { DisputeNotice, PaymentCard, SplitCard } from "@/components/chat/cards";
@@ -15,7 +15,6 @@ const clock = (at: unknown) =>
     hour12: false,
   });
 
-/** " · Seen" etc. under your own text messages. */
 function tickOf(m: ShownMessage, d: RoomData | undefined) {
   if (!m.mine || (m.kind !== "text" && m.kind !== "attachment")) return "";
   if (m._sync === "failed") return " · Not sent";
@@ -25,8 +24,6 @@ function tickOf(m: ShownMessage, d: RoomData | undefined) {
   return " · Sent";
 }
 
-/** One message: a text bubble (with its quote and time), a bill or payment
- * card, a dispute notice, or a system line. */
 export function MessageBubble({
   m,
   d,
@@ -35,9 +32,7 @@ export function MessageBubble({
 }: {
   m: ShownMessage;
   d: RoomData | undefined;
-  /** Picking messages: a photo or file doesn't open. */
   selecting?: boolean;
-  /** Long press on a photo or file (starts selecting). */
   onHold?: () => void;
 }) {
   const c = useColors();
@@ -45,7 +40,6 @@ export function MessageBubble({
   const tick = (x: ShownMessage) => tickOf(x, d);
   if (m.kind === "split")
     return (
-      // Selecting: a tap anywhere picks the card, its buttons don't act.
       <View style={styles.cardWrap} pointerEvents={selecting ? "none" : "auto"}>
         <SplitCard m={m} meId={meId} />
       </View>

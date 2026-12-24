@@ -8,10 +8,6 @@ import { haptic } from "@/lib/haptics";
 import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/**
- * Home's event card: only while an event is running. With none there is
- * no card at all (no "no event" state), since it would mean nothing.
- */
 export function EventCard() {
   const c = useColors();
   const ripple = useRipple();

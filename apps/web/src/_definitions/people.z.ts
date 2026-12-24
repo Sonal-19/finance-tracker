@@ -6,13 +6,9 @@ import { normalizeUsername, usernameProblem } from "@/lib/username";
 
 import { zNameInput } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/people-validations.ts and
-// split-group-validations.ts.
-
 export type PersonFormValues = Required<{
   [K in Exclude<keyof PersonInput, "splitMode">]: NonNullable<PersonInput[K]>;
 }> & {
-  /** null = not chosen yet, or not on the app. */
   splitMode: SplitMode | null;
 };
 
@@ -31,11 +27,9 @@ export const isPersonReady = (v: PersonFormValues) =>
   zPersonPhone.safeParse(v.phone).success &&
   zPersonEmail.safeParse(v.email).success;
 
-/** "@Rahul_1" as typed → the exact username the API looks up. */
 export const toTagUsername = (raw: string) =>
   normalizeUsername(raw).replace(/^@/, "");
 
-/** Someone's @username, with or without the @. */
 export const zTagUsername = z.string().superRefine((raw, ctx) => {
   const problem = usernameProblem(toTagUsername(raw));
   if (problem) ctx.addIssue({ code: "custom", message: problem });

@@ -4,7 +4,6 @@ import type { Txn } from "@/hooks/use-transactions";
 import { ymd } from "@/lib/format";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 
-/** "Split with friends": turns a saved expense into a split. */
 export function SplitThisOffer({
   editing,
   close,

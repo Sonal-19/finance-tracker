@@ -12,16 +12,11 @@ import {
   zNoteInput,
 } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/split-validations.ts.
-
-/** Participant key: "me" for the user, otherwise the person id. */
 export type SplitKey = "me" | `${number}`;
 export const keyOf = (personId: number | null): SplitKey =>
   personId === null ? "me" : `${personId}`;
 export const idOf = (k: SplitKey) => (k === "me" ? null : Number(k));
 
-/** The split sheet's values. Also the shape kept in the draft store
- * (`split:new`, `split:<id>`), so renaming a key drops saved drafts. */
 export type SplitFormValues = {
   description: string;
   total: string;
@@ -30,7 +25,6 @@ export type SplitFormValues = {
   paidBy: SplitKey;
   method: SplitMethod;
   selected: SplitKey[];
-  /** What was typed per participant (amount, % or shares). */
   values: Record<string, string>;
   categoryId: number | null;
   recordExpense: boolean;
@@ -68,7 +62,6 @@ export const blankSplit = (): SplitFormValues => ({
 
 type SplitDetail = NonNullable<ReturnType<typeof useSplit>["data"]>;
 
-/** The values for editing a saved split. */
 export function splitValuesOf(s: SplitDetail): SplitFormValues {
   return {
     description: s.description,
@@ -95,13 +88,11 @@ export function splitValuesOf(s: SplitDetail): SplitFormValues {
   };
 }
 
-/** What was typed for a participant, in the unit the API expects. */
 export const typedValue = (v: SplitFormValues, k: SplitKey) =>
   v.method === "exact"
     ? inputToAmount(v.values[k] ?? "")
     : Number(v.values[k] ?? 0);
 
-/** Each participant's share (paise) and why it doesn't add up, if it doesn't. */
 export const splitPreview = (v: SplitFormValues) =>
   previewShares(
     inputToAmount(v.total),
@@ -109,7 +100,6 @@ export const splitPreview = (v: SplitFormValues) =>
     v.selected.map((k) => ({ key: k, value: typedValue(v, k) })),
   );
 
-/** Why it can't be saved yet (shown on the submit button), or null. */
 export function splitProblem(
   v: SplitFormValues,
   preview = splitPreview(v),
@@ -131,7 +121,6 @@ export function splitProblem(
   return null;
 }
 
-/** Today's request body. */
 export function toSplitPayload(
   v: SplitFormValues,
   fromTransactionId?: number,

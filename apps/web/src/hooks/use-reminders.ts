@@ -6,9 +6,6 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { qk } from "@/lib/query-keys";
 
-// Reminders and the notification inbox need a connection (like accounts and
-// budgets); the cached lists still show offline.
-
 export const useReminders = () =>
   useQuery({
     queryKey: qk.reminders.all,
@@ -57,11 +54,8 @@ export const useUpdateReminder = () =>
 export const useDeleteReminder = () =>
   useReminderMutation((id: number) => callMsg(api.reminders({ id }).delete()));
 
-/* ---------- inbox ---------- */
-
 const INBOX = qk.reminders.inbox;
 
-/** The inbox, refreshed every minute and whenever a push arrives. */
 export function useNotifications() {
   const qc = useQueryClient();
   useEffect(() => {
@@ -95,7 +89,6 @@ export function useMarkRead() {
 
 type Inbox = { items: AppNotification[]; unread: number };
 
-/** Patches the cached inbox at once; the refetch after settles it. */
 function useInboxPatch<V>(
   fn: (v: V) => Promise<unknown>,
   patch: (inbox: Inbox, v: V) => Inbox,
@@ -120,7 +113,6 @@ function useInboxPatch<V>(
 const countUnread = (items: AppNotification[]) =>
   items.filter((n) => !n.readAt).length;
 
-/** Read or unread again, for one notification (swipe / long press). */
 export const useSetNotificationRead = () =>
   useInboxPatch(
     ({ id, read }: { id: number; read: boolean }) =>
@@ -142,7 +134,6 @@ export const useSetNotificationRead = () =>
     },
   );
 
-/** Removes one notification from the inbox. */
 export const useDismissNotification = () =>
   useInboxPatch(
     (id: number) => call(api.notifications({ id }).delete()),

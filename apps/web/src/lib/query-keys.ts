@@ -1,14 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-/*
- * Every TanStack Query key the app uses, one factory per module. Hooks
- * (hooks/use-<module>.ts), the offline layer and anything that invalidates
- * reach keys through here, never as hand-written arrays, so a key can't
- * drift between the query that fills it and the code that refreshes it.
- * Each module's `all` is the prefix that invalidates everything under it.
- * React-free, so lib/ code can use it. Chat keeps its own (lib/chat/
- * chat-api.ts) because chat must stay out of the main bundle.
- */
 export const qk = {
   auth: {
     all: ["auth"] as const,
@@ -124,12 +115,9 @@ export const qk = {
     activity: (page: number) => ["admin", "activity", page] as const,
     systemConfig: ["admin", "system-config"] as const,
   },
-  /** Chat's own keys live in lib/chat; this prefix refreshes all of them. */
   chat: { all: ["chat"] as const, room: ["chat", "room"] as const },
 } as const;
 
-/** Every view a money change can move (totals, balances, lists). Writes
- * through the outbox refresh these once they reach the server. */
 export const MONEY_VIEWS: readonly QueryKey[] = [
   qk.transactions.all,
   qk.reports.all,
@@ -145,6 +133,5 @@ export const MONEY_VIEWS: readonly QueryKey[] = [
   qk.recurring.all,
 ];
 
-/** Invalidates each key (a prefix: everything under it). */
 export const invalidate = (qc: QueryClient, keys: readonly QueryKey[]) =>
   Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));

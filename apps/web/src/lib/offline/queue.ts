@@ -19,8 +19,6 @@ import { outbox, scheduleFlush } from "./sync";
 
 export const uuid = () => crypto.randomUUID();
 
-/* ============================== enqueue ============================== */
-
 function push(data: OpData, label: string): Op {
   const op = {
     ...data,
@@ -34,7 +32,6 @@ function push(data: OpData, label: string): Op {
   return op;
 }
 
-/** A queued op on `id` that hasn't started sending, and can still be changed. */
 function editable<K extends Op["kind"]>(kind: K, id: number) {
   const { ops, inFlight } = outbox();
   return ops.find(
@@ -46,8 +43,6 @@ function editable<K extends Op["kind"]>(kind: K, id: number) {
   ) as Extract<Op, { kind: K }> | undefined;
 }
 
-/** The create of a row that only exists here (queued or refused, not being
- * sent right now): edits fold into it and a delete just drops it. */
 function unsentCreate<K extends Op["kind"]>(kind: K, id: number) {
   if (id > 0) return undefined;
   const { ops, inFlight } = outbox();
@@ -63,7 +58,6 @@ export function replaceOp(opId: string, patch: Partial<Op>) {
   scheduleFlush(0);
 }
 
-/** Drops every queued op about one local-only row (it never reached the server). */
 function dropLocal(id: number) {
   outbox().update((ops) => ops.filter((o) => opTargetId(o) !== id));
 }
@@ -80,8 +74,6 @@ function txnLabel(b: TxnInput) {
   const cat = catName(b.categoryId);
   return `${b.type === "credit" ? "Income" : "Expense"} ${amount}${cat ? ` · ${cat}` : ""}`;
 }
-
-/* ---- transactions ---- */
 
 export function queueSaveTxn(
   input: TxnInput & { id?: number },
@@ -101,8 +93,6 @@ export function queueSaveTxn(
   const shown = findTxn(qc, id);
   const pendingCreate = unsentCreate("txn.create", id);
   if (pendingCreate) {
-    // Still only on this device: fold the edit into the create (and send a
-    // refused one again with the fix).
     replaceOp(pendingCreate.opId, {
       body,
       files: [...(pendingCreate.files ?? []), ...files],
@@ -151,7 +141,6 @@ export function queueDeleteTxn(id: number): Txn | null {
   return shown;
 }
 
-/** A saved row back as the body that would recreate it (undo, "restore theirs"). */
 export function txnInputOf(t: Txn): TxnInput {
   return {
     type: t.type,
@@ -170,8 +159,6 @@ export function txnInputOf(t: Txn): TxnInput {
     note: t.note,
   };
 }
-
-/* ---- transfers ---- */
 
 export function queueAddTransfer(body: TransferInput) {
   const tempId = newTempId();
@@ -194,8 +181,6 @@ export function queueDeleteTransfer(id: number) {
     );
   if (prev) applyChange(qc, { entity: "transfer", prev, next: null });
 }
-
-/* ---- splits ---- */
 
 export function queueSaveSplit(input: SplitInput & { id?: number }): Split {
   const { id, ...body } = input;
@@ -247,8 +232,6 @@ export function queueDeleteSplit(id: number) {
   }
   if (shown) applyChange(qc, { entity: "split", prev: shown, next: null });
 }
-
-/* ---- settlements ---- */
 
 export function queueAddSettlement(
   body: SettlementInput,

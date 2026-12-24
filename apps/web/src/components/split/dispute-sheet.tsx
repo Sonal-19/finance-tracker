@@ -6,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 export type Disputable = { id: number; description: string; ownerName: string };
 
-/** Says what's wrong with a bill someone added; its owner is told. */
 export function DisputeSheet({
   split,
   onClose,

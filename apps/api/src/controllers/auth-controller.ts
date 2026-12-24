@@ -31,7 +31,6 @@ export const authController = new Elysia({
     ({ query, ip }) => ok(authService.usernameAvailable(query.username, ip)),
     { query: UsernameQuerySchema },
   )
-  /** Step 1 of sign-up when REGISTRATION_OTP_REQUIRED is on. */
   .post(
     "/register/send-otp",
     async ({ body, ip }) =>
@@ -79,7 +78,6 @@ export const authController = new Elysia({
         body.challengeId,
         body.credential,
       );
-      // Same session issuance as password login.
       return ok(
         await signIn(cookie, user, { ip, headers }),
         "Login successful",
@@ -87,7 +85,6 @@ export const authController = new Elysia({
     },
     { body: PasskeyLoginSchema },
   )
-  /** "Continue with Apple / Google" (social-auth-service.ts). */
   .post("/social/nonce", ({ ip }) => ok(authService.socialNonce(ip)))
   .post(
     "/social/start",
@@ -96,7 +93,6 @@ export const authController = new Elysia({
       body: StartSocialSchema,
     },
   )
-  /** Apple and Google post their answer here from the person's browser. */
   .post(
     "/social/callback",
     async ({ body, redirect }) =>

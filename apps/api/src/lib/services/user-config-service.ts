@@ -1,7 +1,12 @@
 import { db } from "$/db";
 import { p, param } from "$/db/prepared";
 import { USER_CONFIG, type UserConfig, userConfigTable } from "$/db/schema";
-import { applyPatch, deepMerge, type DeepPartial } from "$/lib/utils/config";
+import {
+  applyPatch,
+  deepMerge,
+  type DeepPartial,
+  isPlainObject,
+} from "$/lib/utils/config";
 import { eq, sql } from "drizzle-orm";
 
 export type UserConfigPatch = DeepPartial<UserConfig>;
@@ -15,10 +20,7 @@ const configQuery = db
   .limit(1)
   .prepare("user_config_get");
 
-/** `::text::jsonb`, not `::jsonb`: with a bare jsonb parameter the driver
- * encodes the already-stringified config once more and Postgres stores a JSON
- * string, not an object. `updatedAt` is set here because `$onUpdate` runs once,
- * when the statement is prepared. */
+// `::text::jsonb`: with a bare jsonb parameter the driver encodes the string again and Postgres stores a JSON string.
 const saveQuery = db
   .insert(userConfigTable)
   .values({
@@ -31,9 +33,6 @@ const saveQuery = db
   })
   .prepare("user_config_save");
 
-/** Rows saved by the earlier `::jsonb` version hold the config as a JSON string;
- * read as is they'd count as empty and the next save would wipe them. The
- * next save stores them as an object again. */
 export function storedConfig(raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
   try {
@@ -43,16 +42,16 @@ export function storedConfig(raw: unknown): unknown {
   }
 }
 
-/**
- * Each user's preferences (`user_config`, one JSONB row per user) merged
- * over the code defaults. Cached in memory after the first read; this
- * process is the only writer (single API instance, like the other caches).
- */
+// Rows are saved whole, so one without DEFAULTS_VERSION holds the old "dark" default, not a choice.
+export function withNewDefaults(raw: unknown): unknown {
+  if (!isPlainObject(raw) || !isPlainObject(raw.THEME)) return raw;
+  if (raw.THEME.DEFAULTS_VERSION !== undefined) return raw;
+  const { SYSTEM_DARK: _old, ...theme } = raw.THEME;
+  return { ...raw, THEME: theme };
+}
+
 class UserConfigService {
   #cache = new Map<number, UserConfig>();
-  /** Per user, the last read or save still running. A save is read, merge,
-   * write; two at once (or a cold read overlapping a save) would each start
-   * from the same old copy and the later one would undo the earlier. */
   #queue = new Map<number, Promise<unknown>>();
 
   async get(userId: number): Promise<UserConfig> {
@@ -74,12 +73,14 @@ class UserConfigService {
     this.#cache.delete(userId);
   }
 
-  /** Cache first, else the row; only ever called inside `#serial`. */
   async #read(userId: number): Promise<UserConfig> {
     const hit = this.#cache.get(userId);
     if (hit) return hit;
     const [row] = await configQuery.execute({ userId });
-    const config = deepMerge(USER_CONFIG, storedConfig(row?.config));
+    const config = deepMerge(
+      USER_CONFIG,
+      withNewDefaults(storedConfig(row?.config)),
+    );
     this.#remember(userId, config);
     return config;
   }

@@ -29,8 +29,6 @@ import {
 } from "@/hooks/use-reminders";
 import { cn } from "@/lib/utils";
 
-/* ---------------- inbox ---------------- */
-
 export function Inbox() {
   const { data, isLoading } = useNotifications();
   const markRead = useMarkRead();

@@ -9,7 +9,6 @@ export const CreateBookSchema = t.Object({
   icon: tIcon,
   color: tColor,
   note: tNote(300),
-  /** `separate` keeps the book out of the user's own income/expense totals. */
   totals: tEnum(bookTotals),
 });
 export const UpdateBookSchema = t.Composite([

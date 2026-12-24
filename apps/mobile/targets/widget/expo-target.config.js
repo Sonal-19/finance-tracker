@@ -1,9 +1,3 @@
-/**
- * The one extension: home/lock screen widgets, the Live Activity, Control
- * Center buttons and (via `_shared/`, also linked into the app) the App
- * Intents behind Siri and Shortcuts.
- * @type {import('@bacons/apple-targets/app.plugin').ConfigFunction}
- */
 module.exports = (config) => ({
   type: "widget",
   name: "FinanceWidgets",
@@ -13,11 +7,11 @@ module.exports = (config) => ({
   icon: "../../assets/images/icon.png",
   colors: {
     $accent: { light: "#0f766e", dark: "#2dd4bf" },
-    $widgetBackground: { light: "#ffffff", dark: "#121a21" },
-    Income: { light: "#0f766e", dark: "#5eead4" },
+    $widgetBackground: { light: "#ffffff", dark: "#151518" },
+    Income: { light: "#15803d", dark: "#6ee7a0" },
     Expense: { light: "#c2410c", dark: "#fb923c" },
-    Hero: { light: "#0f766e", dark: "#1c8376" },
-    HeroEnd: { light: "#0b534d", dark: "#145c53" },
+    Hero: { light: "#0f766e", dark: "#027a6d" },
+    HeroEnd: { light: "#004b45", dark: "#004e45" },
   },
   frameworks: ["SwiftUI", "WidgetKit", "ActivityKit", "AppIntents"],
   entitlements: {

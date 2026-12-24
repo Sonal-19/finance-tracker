@@ -2,12 +2,9 @@ import { create } from "zustand";
 
 export type ScanSource = "camera" | "gallery";
 
-/** The receipt scanner overlay. Its code loads only the first time it opens. */
 interface ScanState {
   open: boolean;
-  /** Bumped on every open so the overlay starts fresh. */
   session: number;
-  /** A file handed over directly (paste, drop, share), skipping the picker. */
   file: File | null;
   openScan: (file?: File | null) => void;
   close: () => void;

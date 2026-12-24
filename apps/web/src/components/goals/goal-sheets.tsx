@@ -34,7 +34,6 @@ const GOAL_ICONS = [
   "target",
 ];
 
-/** New / edit savings goal. */
 export function GoalSheet({
   value,
   onClose,
@@ -85,7 +84,7 @@ function GoalForm({
           ...toGoalPayload(v),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -152,7 +151,6 @@ function GoalForm({
 
 export type ContributionTarget = { goal: Goal; mode: "add" | "withdraw" };
 
-/** Add money to a goal, or take some out. */
 export function ContributionSheet({
   value,
   onClose,
@@ -195,7 +193,7 @@ function ContributionForm({
           ...toContributionPayload(v),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

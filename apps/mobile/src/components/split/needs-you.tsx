@@ -14,11 +14,6 @@ import {
 } from "@/lib/split-answers";
 import { useColors } from "@/lib/theme";
 
-/**
- * What waits for the user, with the answer one tap away: payments to confirm
- * and bills to agree to (from everyone, or only the `userId` a person's screen
- * is about), then their own payments others still have to confirm.
- */
 export function NeedsYou({ userId }: { userId?: number }) {
   const c = useColors();
   const payments = usePendingSettlements().data;
@@ -35,7 +30,6 @@ export function NeedsYou({ userId }: { userId?: number }) {
       s.agreement === "awaiting" &&
       (userId === undefined || s.ownerId === userId),
   );
-  // Already on their screen: only the full list links to the chat.
   const chat = (id: number | null) =>
     id && userId === undefined ? (
       <NativeButton
@@ -152,7 +146,7 @@ function Item(props: {
         styles.item,
         !props.first && {
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: c.separator,
+          borderTopColor: c.border,
         },
       ]}
     >

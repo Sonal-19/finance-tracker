@@ -18,7 +18,6 @@ import {
 } from "./optimistic-patch";
 import type { Op } from "./outbox";
 
-/** One cached query's data after a transaction goes from `prev` to `next`. */
 export function patchTxnQuery(
   key: QueryKey,
   data: unknown,
@@ -41,7 +40,6 @@ export function patchTxnQuery(
   const inf = data as Infinite<TxnPage>;
   if (!inf.pages) return data;
   const f = key[1] as Filters;
-  // Totals are filter-wide, so every page carries the same ones.
   return {
     ...inf,
     pages: inf.pages.map((p, i) => {
@@ -49,7 +47,6 @@ export function patchTxnQuery(
         first: i === 0,
         last: i === inf.pages.length - 1,
       });
-      // Keep the row on only one page.
       if (
         i > 0 &&
         next &&
@@ -66,9 +63,6 @@ export function patchTxnQuery(
 
 const time = (d: unknown) => new Date(String(d)).getTime() || 0;
 
-/** The freshest cached copy of a transaction, to find what an edit or delete
- * replaces. Lists that aren't on screen aren't refetched after a sync, so
- * they can hold an older copy: the newest `updatedAt` wins. */
 export function findTxn(qc: QueryClient, id: number): Txn | null {
   let best: Txn | null = null;
   for (const [, data] of qc.getQueriesData<unknown>({
@@ -85,8 +79,6 @@ export function findTxn(qc: QueryClient, id: number): Txn | null {
   }
   return best;
 }
-
-/* ----------------------------- transfers ----------------------------- */
 
 export function patchTransferQuery(
   key: QueryKey,
@@ -119,8 +111,6 @@ export function findTransfer(qc: QueryClient, id: number): Transfer | null {
   return null;
 }
 
-/* ------------------------------- splits ------------------------------- */
-
 export function patchSplitQuery(
   key: QueryKey,
   data: unknown,
@@ -148,8 +138,6 @@ export function findSplit(qc: QueryClient, id: number): Split | null {
   return time(listed.updatedAt) > time(detail.updatedAt) ? listed : detail;
 }
 
-/* ------------------------------ applying ------------------------------ */
-
 type Change =
   | { entity: "txn"; prev: Txn | null; next: Txn | null }
   | { entity: "transfer"; prev: Transfer | null; next: Transfer | null }
@@ -168,7 +156,6 @@ function patchQuery(key: QueryKey, data: unknown, c: Change) {
   return patchSplitQuery(key, data, c.prev, c.next);
 }
 
-/** Applies a change to every cached query it touches. */
 export function applyChange(qc: QueryClient, c: Change) {
   for (const queryKey of PREFIX[c.entity])
     for (const [key, data] of qc.getQueriesData<unknown>({ queryKey })) {
@@ -177,7 +164,6 @@ export function applyChange(qc: QueryClient, c: Change) {
     }
 }
 
-/** The change an op makes relative to the server's state (its `prev`). */
 export function changeOf(qc: QueryClient, op: Op): Change | null {
   switch (op.kind) {
     case "txn.create":
@@ -221,8 +207,6 @@ export function changeOf(qc: QueryClient, op: Op): Change | null {
   }
 }
 
-/** Fresh server data for one query with still-pending ops replayed on top.
- * A create the server already has (same clientId in the data) is skipped. */
 export function overlayPending(
   qc: QueryClient,
   key: QueryKey,

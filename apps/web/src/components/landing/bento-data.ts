@@ -1,5 +1,3 @@
-// Demo data for the landing page's feature bento.
-
 export type RailId = "gpay" | "phonepe" | "paytm" | "cred" | "cash";
 export type Period = "Day" | "Week" | "Month" | "Year";
 

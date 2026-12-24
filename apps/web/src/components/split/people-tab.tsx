@@ -37,7 +37,6 @@ import type { EditablePerson } from "./person-sheet";
 import { SettleSheet, type SettleTarget } from "./settle-sheet";
 import { BalanceLabel, PersonAvatar } from "./split-common";
 
-/** The Split page's "People" tab: balances per person, filtered by relation. */
 export function PeopleTab({
   onAdd,
   onEdit,
@@ -171,7 +170,6 @@ export function PeopleTab({
             <Link
               to="/split/people/$personId"
               params={{ personId: String(p.id) }}
-              // Their link goes in a reminder; load it before Remind is tapped.
               onPointerDown={() => p.balance.net > 0.004 && prefetchLinks(p.id)}
               className="flex items-center gap-3 bg-card px-4 py-3 active:bg-muted md:hover:bg-muted/60"
             >

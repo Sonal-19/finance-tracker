@@ -10,11 +10,9 @@ export const Route = createFileRoute("/_app/more")({
   component: MorePage,
 });
 
-/** Phone-only menu for sections that don't fit in the bottom tab bar. */
 function MorePage() {
   const { user } = useAuth();
   const signOut = useSignOut();
-  // Drop what the bottom tab bar already has.
   const tabs: string[] = ["/dashboard", "/transactions", "/reports"];
   const items = navFor(user).filter((n) => !tabs.includes(n.to));
   return (

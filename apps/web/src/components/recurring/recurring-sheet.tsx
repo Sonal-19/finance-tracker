@@ -32,8 +32,6 @@ const FREQ_OPTIONS = Object.entries(FREQ_LABEL).map(([value, label]) => ({
   label,
 }));
 
-/** New / edit recurring entry. For one someone shared with me, only where
- * it's filed and the reminder can change. */
 export function RecurringSheet({
   value,
   onClose,
@@ -71,7 +69,6 @@ function RecurringForm({
   const { defaultBook } = useActiveBooks();
   const save = useSaveRecurring();
   const rule = value === "new" ? null : value;
-  /** Someone else's shared rule: they own the amount, schedule and label. */
   const copy = !!rule?.sharedFrom;
 
   const form = useAppForm({
@@ -85,7 +82,7 @@ function RecurringForm({
             : { id: rule?.id, ...toRecurringPayload(v) },
         );
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -111,7 +108,6 @@ function RecurringForm({
         <form.AppField
           name="type"
           listeners={{
-            // Categories are per type: the old pick doesn't apply any more.
             onChange: () => form.setFieldValue("categoryId", null),
           }}
         >
@@ -213,7 +209,6 @@ function RecurringForm({
 
 const recurringOptions = formOptions({ defaultValues: blankRecurring() });
 
-/** When to be reminded before the entry posts. */
 const ReminderFields = withForm({
   ...recurringOptions,
   render: function Render({ form }) {

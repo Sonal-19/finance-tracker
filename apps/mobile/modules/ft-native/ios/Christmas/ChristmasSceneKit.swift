@@ -1,22 +1,6 @@
 import SceneKit
 import UIKit
 
-/**
- Christmas scene (System Config → Christmas Scene): two real 3D Christmas
- trees rise from the bottom corners of Home, one on each side, wrapped
- gifts pop up between them, everything idles for a few seconds (the trees
- turn and rock, the fairy lights twinkle), then it all sinks back down out
- of sight. Snow crystals fall the whole time, and Santa flies across in his
- sleigh pulled by two reindeer, stopping over the middle to wave
- (SantaKit.swift). SceneKit with physically based materials (metal
- ornaments, glossy wrapping, glowing lights) in a transparent view laid on
- top of the app's own window (over the tab bar and the "+"), so menus,
- sheets and alerts that open later still draw above it; touches go straight
- through. The view exists only while the scene plays.
-
- Same timeline as the website's `components/christmas-scene/scene.ts` and
- the Android ChristmasSceneKit.kt.
- */
 enum ChristmasSceneKit {
   private static var view: SCNView?
   private static var playing: TreeScene?
@@ -49,8 +33,6 @@ enum ChristmasSceneKit {
     v.scene = r.scene
     v.pointOfView = r.camera
     v.delegate = r
-    // The app window's top view: over the screens, tab bar and "+", under
-    // whatever UIKit presents later (menus, sheets: they're added above).
     host.addSubview(v)
     v.alpha = 0
     UIView.animate(withDuration: 0.5) { v.alpha = 1 }
@@ -60,7 +42,6 @@ enum ChristmasSceneKit {
     SceneTune.play("christmas")
   }
 
-  /** Fades it out early: Home left or the app went to the background. */
   static func stop() {
     guard let v = view else { return }
     SceneTune.stop()
@@ -80,7 +61,6 @@ enum ChristmasSceneKit {
   }
 }
 
-/** The app's own window (React Native's), not an alert or keyboard one. */
 func appWindow(_ scene: UIWindowScene) -> UIWindow? {
   let normal = scene.windows.filter { $0.windowLevel == .normal && !$0.isHidden }
   return normal.first(where: \.isKeyWindow) ?? normal.first
@@ -88,15 +68,11 @@ func appWindow(_ scene: UIWindowScene) -> UIWindow? {
 
 // MARK: - The scene
 
-// The timeline, in seconds (same on every platform).
-/** Left tree starts rising; the right one follows. */
 private let treeIn: [Double] = [0.15, 0.4]
 private let treeInFor = 1.2
-/** First gift pops up; the rest follow, from the middle outwards. */
 private let giftIn = 1.05
 private let giftStep = 0.16
 private let giftInFor = 0.75
-/** Everything goes back down from here (gone about 1.5 s later). */
 private let outAt = 7.4
 
 private func rand(_ a: Double, _ b: Double) -> Double { Double.random(in: a..<b) }
@@ -121,12 +97,10 @@ private func pbr(_ hex: UInt32, metal: CGFloat, rough: CGFloat) -> SCNMaterial {
 private struct Actor {
   let node: SCNNode
   let tree: Bool
-  /** -1 left, 1 right (trees). */
   let side: Double
   let index: Int
   let x: Double
   let z: Double
-  /** Resting height, and how far below the screen it starts and ends. */
   let restY: Double
   let hideY: Double
   let inAt: Double
@@ -148,7 +122,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
   private var actors: [Actor] = []
   private let snow = SCNParticleSystem()
   private let santa = SantaTeam()
-  /** Santa's sleigh flies at this depth. */
   private let santaZ = -2.0
   private var start: TimeInterval?
   private var done = false
@@ -216,7 +189,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     scene.rootNode.addChildNode(santa.root)
   }
 
-  /** A soft sky-to-ground gradient for reflections on the metal. */
   private static func environment() -> UIImage {
     let size = CGSize(width: 64, height: 32)
     return UIGraphicsImageRenderer(size: size).image { ctx in
@@ -228,8 +200,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     }
   }
 
-  /** A six-armed snow crystal with a soft glow, edged in a faint blue so it
-   still shows over a white screen. */
   private static func flake() -> UIImage {
     let s = CGSize(width: 64, height: 64)
     return UIGraphicsImageRenderer(size: s).image { ctx in
@@ -251,7 +221,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
           c.rotate(by: CGFloat(i) * .pi / 3)
           c.move(to: .zero)
           c.addLine(to: CGPoint(x: 0, y: -25))
-          // Two pairs of branches on each arm.
           for (at, len) in [(10.0, 7.0), (17.0, 5.0)] {
             c.move(to: CGPoint(x: 0, y: -at))
             c.addLine(to: CGPoint(x: -len, y: -at - len))
@@ -269,8 +238,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     }
   }
 
-  /** Flakes are born all over the view (so it snows at once, top to
-   bottom), fade in and out over their short lives, sway and spin. */
   private func setUpSnow() {
     snow.particleImage = Self.flake()
     snow.birthRate = 0
@@ -305,7 +272,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
 
   // MARK: Models
 
-  /** One tier of the tree: a lathe with concave sides and a ruffled hem. */
   private static func tier(radius: Double, height: Double) -> SCNGeometry {
     var profile: [(Double, Double)] = [(0.001, -height * 0.04), (radius * 0.92, -height * 0.05)]
     let steps = 14
@@ -317,7 +283,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
     var verts: [SCNVector3] = []
     var normals: [SCNVector3] = []
     for (j, p) in profile.enumerated() {
-      // The profile's slope gives the normal's tilt.
       let prev = profile[max(j - 1, 0)]
       let next = profile[min(j + 1, profile.count - 1)]
       let dr = next.0 - prev.0
@@ -449,7 +414,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
           }
         }
       }
-      // A bead garland spiralling down the tree.
       for i in 0..<70 {
         let t = Double(i) / 69
         let y = 3.55 - t * 3.3
@@ -458,11 +422,7 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
         _ = add(bead, SCNVector3(Float(cos(a) * r), Float(y), Float(sin(a) * r)))
       }
       _ = add(starG, SCNVector3(0, 3.72, 0))
-      // One node with one geometry (an element per material): ~150 parts
-      // become a handful of draw calls. Materials stay shared, so the
-      // fairy lights still twinkle.
       let flat = inner.flattenedClone()
-      // Centred on its middle so it turns about its own heart.
       flat.position = SCNVector3(0, -1.6, 0)
       tree.addChildNode(flat)
       return tree
@@ -510,7 +470,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
       for side: Float in [-1, 1] {
         let b = SCNNode(geometry: loop)
         b.position = SCNVector3(side * 0.22, topY + 0.16, 0)
-        // Stand the ring up and lean it out, like a bow's loop.
         b.eulerAngles = SCNVector3(.pi / 2, 0, side * 0.55)
         b.scale = SCNVector3(1, 1, 1.15)
         g.addChildNode(b)
@@ -537,35 +496,27 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
   // MARK: Motion
 
   private func clamp01(_ x: Double) -> Double { min(1, max(0, x)) }
-  /** Overshoots a little and settles, like a spring. */
   private func outBack(_ x: Double, _ k: Double = 1.5) -> Double {
     let t = clamp01(x) - 1
     return 1 + (k + 1) * t * t * t + k * t * t
   }
-  /** Pulls back a touch before it goes. */
   private func inBack(_ x: Double, _ k: Double = 1.4) -> Double {
     let t = clamp01(x)
     return (k + 1) * t * t * t - k * t * t
   }
 
-  // Sizes of the models as built in buildKit(), in their own units.
-  // (SceneKit reports an empty bounding box for the flattened meshes.)
-  /** Tree: pot bottom at -2.33, star tip at +2.54 (after the -1.6 centring). */
   private let treeBottom = 2.33
   private let treeH = 4.87
   private let treeHalfW = 1.6
-  /** Gift i: half its box plus the ribbon below, at the gift's own scale. */
   private func giftBottom(_ i: Int) -> Double {
     ((i % 3 == 2 ? 1.7 : 1.2) / 2 + 0.12) * 0.85
   }
 
-  /** Half the view's height and width at depth z. */
   private func view(at z: Double) -> (h: Double, w: Double) {
     let k = (camZ - z) / camZ
     return (halfH * k, halfW * k)
   }
 
-  /** Two trees in the bottom corners and a row of gifts in front. */
   private func layOut() {
     let tv = view(at: 0)
     let ts = min(tv.h * 2 * 0.38 / treeH, tv.w * 1.05 / treeHalfW)
@@ -604,7 +555,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
       actors.append(Actor(
         node: node, tree: false, side: 0, index: i, x: x, z: gz,
         restY: restY, hideY: restY - 2.5 * gs - 2,
-        // From the middle outwards, so it reads as one burst.
         inAt: giftIn + abs(Double(i) - Double(n - 1) / 2) * giftStep * 1.6,
         inFor: giftInFor,
         outAt: outAt + Double(i) * 0.06, outFor: 0.55,
@@ -627,8 +577,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
       var y = a.hideY + (a.restY - a.hideY) * up
       let di = Double(a.index)
       if a.tree {
-        // Spins in from the side, then keeps turning and rocking gently;
-        // spins away again on the way down.
         let spinIn = (1 - outBack(inP, 1.2)) * -a.side * 2.2
         let spinOut = inBack(outP) * a.side * 1.6
         n.eulerAngles = SCNVector3(
@@ -636,7 +584,6 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
           Float(a.yaw + spinIn + spinOut + sin(t * 0.7 + di * 2) * 0.32),
           Float(sin(t * 1.1 + di) * 0.035 * (1 - outP)))
       } else {
-        // Pops up tumbling and lands square; bobs a little while it waits.
         let loose = 1 - outBack(inP, 1.2) + inBack(outP)
         n.eulerAngles = SCNVector3(
           Float(a.tumble.x * loose + sin(t * 2.2 + di) * 0.05),
@@ -647,16 +594,13 @@ private final class TreeScene: NSObject, SCNSceneRendererDelegate {
       n.position = SCNVector3(Float(a.x), Float(y), Float(a.z))
     }
 
-    // Fairy lights twinkle out of step with each other.
     for (i, m) in bulbs.enumerated() {
       m.emission.intensity = CGFloat(1.1 + sin(t * 5 + Double(i) * 1.7) * 0.9)
     }
 
-    // Santa flies across, slows over the middle and waves.
     let sv = view(at: santaZ)
     santa.update(t: t, w: sv.w, h: sv.h, s: SantaTeam.scale(w: sv.w, h: sv.h), z: santaZ)
 
-    // Snow comes in with the trees and goes with them.
     let snowOn = min(clamp01(t / 1), 1 - clamp01((t - outAt) / 1))
     snow.birthRate = CGFloat((small ? 55 : 80) * snowOn)
 

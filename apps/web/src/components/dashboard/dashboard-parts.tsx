@@ -41,7 +41,6 @@ export function BudgetAlert({
   );
 }
 
-/** Balance per payment method, scrolling sideways, with the total. */
 export function AccountsStrip({
   accounts,
   total,

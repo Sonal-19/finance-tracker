@@ -10,10 +10,6 @@ import { useSplitSheet } from "@/stores/split-sheet-store";
 
 import { BillPill } from "./split-common";
 
-/**
- * One shared bill. `effect` overrides the amount shown on the right
- * (e.g. on a person's page: what that person owes for this bill).
- */
 export function SplitRow({ split, effect }: { split: Split; effect?: number }) {
   const openEdit = useSplitSheet((s) => s.openEdit);
   const del = useDeleteSplit();

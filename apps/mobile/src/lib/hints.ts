@@ -4,18 +4,11 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-/**
- * One-time gesture lessons ("swipe a row to edit or delete", "swipe a
- * message to reply"). Each plays once on this device, on the first place it
- * applies, then never again. Device-only, like `prefs.ts`: it's about this
- * phone's user learning the gestures, not account data.
- */
 export type HintKey = "txn-swipe" | "chat-reply";
 
 type Hints = {
   seen: Partial<Record<HintKey, true>>;
   see: (key: HintKey) => void;
-  /** Settings → "Show gesture tips again". */
   reset: () => void;
 };
 
@@ -38,15 +31,9 @@ export const useHints = create<Hints>()(
   ),
 );
 
-/** Only one row/bubble plays a lesson per run, however many could. */
 const claimed = new Set<HintKey>();
 
-/**
- * Whether this component should play `key` now. The first caller to mount
- * (after the store has loaded) gets it; call `done()` when it has played.
- */
 export function useHint(key: HintKey, on = true) {
-  // Only on the screen in front: tabs stay mounted behind it.
   const enabled = useIsFocused() && on;
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -59,7 +46,6 @@ export function useHint(key: HintKey, on = true) {
     };
     if (useHints.persist.hasHydrated()) tryClaim();
     const unsub = useHints.persist.onFinishHydration(tryClaim);
-    // "Show gesture tips again": screens that stay mounted (tabs) replay too.
     const unsubReset = useHints.subscribe(tryClaim);
     return () => {
       alive = false;
@@ -76,7 +62,6 @@ export function useHint(key: HintKey, on = true) {
   };
 }
 
-/** Settings: play every lesson again (also lets a later row claim one). */
 export function resetHints() {
   claimed.clear();
   useHints.getState().reset();

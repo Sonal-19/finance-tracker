@@ -12,7 +12,6 @@ const API = "http://localhost:4300";
 
 export default defineConfig({
   define: {
-    // Busts the offline query cache when a new build ships.
     __APP_VERSION__: JSON.stringify(new Date().toISOString()),
   },
   plugins: [
@@ -20,7 +19,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     {
-      // The animated owl's styles, and the boot splash that plays before the app's JS loads.
       name: "owl-splash",
       transformIndexHtml: () => [
         { tag: "style", children: OWL_CSS, injectTo: "head" },
@@ -32,9 +30,7 @@ export default defineConfig({
       ],
     },
     VitePWA({
-      // The manifest is hand-written in public/manifest.webmanifest.
       manifest: false,
-      // Registered from src/lib/pwa.ts so the app can offer "Reload to update".
       injectRegister: false,
       registerType: "prompt",
       includeAssets: [
@@ -43,15 +39,12 @@ export default defineConfig({
         "manifest.webmanifest",
       ],
       workbox: {
-        // The whole app shell is precached, so it opens with no connection.
         globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,webmanifest}"],
         globIgnores: ["images/**"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api/, /^\/s\//],
         cleanupOutdatedCaches: true,
-        // Draws reminder pushes and handles their taps (public/push-sw.js).
         importScripts: ["/push-sw.js"],
-        // API data is kept offline by the app (IndexedDB), not the worker.
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) =>
@@ -73,7 +66,6 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // `ws` lets the chat socket (/api/chat/ws) through too.
       "/api": { target: API, changeOrigin: true, ws: true },
     },
   },

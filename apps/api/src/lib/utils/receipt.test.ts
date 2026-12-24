@@ -1,21 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  normalizeWord,
-  type OcrPage,
-  type OcrWord,
-  readReceipt,
-  receiptNote,
-  tidyCase,
-} from "./receipt";
+import { readReceipt, receiptNote } from "./receipt";
+import { normalizeWord, tidyCase } from "./receipt-rows";
+import { type OcrPage, type OcrWord } from "./receipt-types";
 
 const TODAY = "2026-11-27";
 
-/**
- * A fake OCR page: each entry is one printed row; `|` splits it into a left
- * part and a right-aligned part (separate OCR lines on the same band, as
- * Document AI returns "Sub Total" and "₹718.00"). `size` scales the type.
- */
 function page(rows: (string | { text: string; size: number })[]): OcrPage {
   const words: OcrWord[] = [];
   let line = 0;
@@ -119,7 +109,6 @@ describe("readReceipt", () => {
   });
 
   test("a payment screen's headline ₹ read as 7 is dropped, the other reading kept", () => {
-    // ML Kit on a "Payment successful ₹5,000" screenshot: one word "75,000".
     const r = readReceipt(
       page([
         "9:41",
@@ -258,9 +247,7 @@ describe("dates", () => {
     expect(dateOf(["3rd Nov '26", "| ₹99.00"])).toBe("2026-11-03");
   });
   test("day/month order", () => {
-    // Dollars: month first.
     expect(dateOf(["11/02/2026", "Total | $7.45"])).toBe("2026-11-02");
-    // Rupees: day first, unless that isn't a date.
     expect(dateOf(["11/02/2026", "Total | ₹7.45"])).toBe("2026-02-11");
     expect(dateOf(["11/25/2026", "Total | ₹7.45"])).toBe("2026-11-25");
   });
@@ -276,8 +263,6 @@ describe("dates", () => {
 });
 
 describe("tickets and amounts that aren't money", () => {
-  // Punjab Roadways ticket as the iPhone's Vision read it: "KMs" as "KM$",
-  // the ₹ of the big total dropped, "TOT." possibly corrected to "TOTAL".
   const ticket = (distance: string) =>
     page([
       { text: "PUNBUS/PUNJAB ROADWAYS", size: 1.3 },
@@ -305,8 +290,8 @@ describe("tickets and amounts that aren't money", () => {
   test("code tails are not amounts", () => {
     const r = readReceipt(ticket("TOT.DISTANCE: 112.0 KM$"), "2026-12-05");
     const amounts = r.candidates.map((c) => c.amount);
-    expect(amounts).not.toContain(6000); // ASR2CTC60
-    expect(amounts).not.toContain(130); // V1.3
+    expect(amounts).not.toContain(6000);
+    expect(amounts).not.toContain(130);
   });
   test("a close call stays low confidence", () => {
     const r = readReceipt(page(["Tea | 40.00", "Coffee | 45.00"]), TODAY);
@@ -314,12 +299,6 @@ describe("tickets and amounts that aren't money", () => {
   });
 });
 
-/**
- * Real Document AI output for generated receipts (thermal and tilted,
- * pharmacy invoice, petrol slip, long grocery bill, food-app and cab
- * screens, movie ticket, electricity bill, US coffee shop). Regenerate with
- * a real scan when the parser's input format changes.
- */
 describe("generated receipts (saved OCR)", () => {
   const dir = `${import.meta.dir}/receipt-fixtures`;
   const expected = require(`${dir}/expected.json`) as Record<

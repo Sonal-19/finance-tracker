@@ -7,9 +7,6 @@ import { type Op, type OpData, realId, useOutbox } from "./outbox";
 import { queueSaveTxn, replaceOp, txnInputOf, uuid } from "./queue";
 import { outbox, scheduleFlush } from "./sync";
 
-/* ============================== sending ============================== */
-
-/** Thrown when an op's target was made offline and its create hasn't synced. */
 export class Blocked extends Error {}
 
 function target(id: number) {
@@ -19,9 +16,6 @@ function target(id: number) {
   return real;
 }
 
-/** Conflict check for an edit: the version it started from is the newer of
- * the row it was made on and this device's own last confirmed write (a
- * second edit made before the first one's refetch landed is still ours). */
 function editMeta(op: Op, entity: "txn" | "split", id: number, seen?: string) {
   const own = outbox().confirmed[`${entity}:${id}`];
   const base =
@@ -31,7 +25,6 @@ function editMeta(op: Op, entity: "txn" | "split", id: number, seen?: string) {
   return op.force || !base ? {} : { baseUpdatedAt: base, editedAt: op.at };
 }
 
-/** Remembers the version the server gave a write this device made. */
 function rememberVersion(
   entity: "txn" | "split",
   id: number,
@@ -43,7 +36,6 @@ function rememberVersion(
   }));
 }
 
-/** Sends one op. Returns follow-up ops to run next (e.g. file uploads). */
 export async function send(op: Op): Promise<OpData | null> {
   switch (op.kind) {
     case "txn.create": {
@@ -173,7 +165,6 @@ function mapId(tempId: number, id: number) {
   useOutbox.setState((s) => ({ idMap: { ...s.idMap, [tempId]: id } }));
 }
 
-/** Already gone on the server is what a delete wanted anyway. */
 async function ignore404(fn: () => Promise<unknown>) {
   try {
     await fn();
@@ -182,7 +173,6 @@ async function ignore404(fn: () => Promise<unknown>) {
   }
 }
 
-/** This edit won (it was made later), but say what it replaced. */
 function conflictReplaced(
   op: Extract<Op, { kind: "txn.update" }>,
   theirs: Txn,
@@ -206,7 +196,6 @@ function conflictReplaced(
   });
 }
 
-/** A newer change from elsewhere was kept; offer to apply this one anyway. */
 export function conflictStale(op: Op) {
   toast.warning("Kept a newer change made on another device", {
     description: op.label,

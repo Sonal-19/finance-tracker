@@ -6,10 +6,6 @@ import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
-/**
- * The system switch: SwiftUI Toggle on iOS (React Native's Switch draws off
- * centre on current iOS), Material 3 Switch on Android (`switch.android.tsx`).
- */
 export type NativeSwitchProps = {
   value: boolean;
   onChange: (on: boolean) => void;

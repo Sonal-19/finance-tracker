@@ -29,7 +29,6 @@ export const peopleController = new Elysia({
     },
     { body: CreatePersonSchema },
   )
-  /** Tag a platform user by exact @username: creates (or returns) the person linked to them. */
   .post(
     "/link",
     async ({ user, body }) => {
@@ -38,7 +37,6 @@ export const peopleController = new Elysia({
     },
     { body: TagUsernameSchema },
   )
-  /** Tag someone already in the user's people; their past splits are shared at once. */
   .post(
     "/:id/link",
     async ({ user, params, body }) => {
@@ -51,7 +49,6 @@ export const peopleController = new Elysia({
     },
     { params: IdParams, body: TagUsernameSchema },
   )
-  /** Untag: they stop seeing this user's splits and lose their copies. */
   .delete(
     "/:id/link",
     async ({ user, params }) => {

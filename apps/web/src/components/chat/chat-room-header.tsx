@@ -21,8 +21,6 @@ import { TypingLine, useTypers } from "./typing";
 
 export type GroupMember = RoomBalance["members"][number];
 
-/** The group's owner picks who to settle with (same balances as the group
- * page: overall, both sides' records). */
 export function MemberPicker({
   open,
   members,
@@ -172,7 +170,6 @@ export function RoomHeader({
         </Button>
       )}
       {(room.kind === "direct" || !room.isOwner) && (
-        // Their page: history, and how their new bills are handled.
         <Button variant="ghost" size="sm" onClick={openPerson}>
           Details
         </Button>

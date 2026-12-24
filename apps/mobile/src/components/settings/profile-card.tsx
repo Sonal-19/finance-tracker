@@ -13,7 +13,6 @@ import { useColors } from "@/lib/theme";
 
 import { SettingsCard } from "./row";
 
-/** The avatar (Home's flies into it); a tap picks another (`/avatar`). */
 function AvatarButton() {
   return (
     <Pressable
@@ -31,8 +30,6 @@ function AvatarButton() {
   );
 }
 
-/** Who's signed in (with their avatar), or (no account) what an account
- * adds and the way in. */
 export function ProfileCard() {
   const c = useColors();
   const me = useMe();

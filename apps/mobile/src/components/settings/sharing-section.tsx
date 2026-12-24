@@ -20,11 +20,6 @@ const FIELD_SUB = {
   UPI: "Your UPI QR and ID, so they can scan and pay you",
 } as const;
 
-/**
- * Settings → Sharing: what Share sends without asking (`USER_CONFIG.SHARE`,
- * the same on every device). The share screen can still change any of it
- * for one share.
- */
 export function SharingSection() {
   const c = useColors();
   const { prefs, set } = useSharePrefs();

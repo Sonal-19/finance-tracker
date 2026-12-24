@@ -31,14 +31,12 @@ const REPEAT_OPTIONS = (Object.keys(REPEAT_LABEL) as Reminder["repeat"][]).map(
   }),
 );
 
-/** One hour from now, rounded up to the next 5 minutes. */
 function soon() {
   const d = new Date(Date.now() + 60 * 60_000);
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
   return { date: format(d, "yyyy-MM-dd"), time: format(d, "HH:mm") };
 }
 
-/** New / edit a reminder of my own. */
 export function ReminderSheet({
   value,
   onClose,
@@ -84,7 +82,7 @@ function ReminderForm({
         if (value === "new") await create.mutateAsync(body);
         else await update.mutateAsync({ id: value.id, ...body });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

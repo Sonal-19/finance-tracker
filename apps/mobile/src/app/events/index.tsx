@@ -17,7 +17,6 @@ function when(e: EventItem) {
   return null;
 }
 
-/** Settings → Events: every event, the running one first. */
 export default function EventsScreen() {
   const page = usePageScroll();
   const c = useColors();

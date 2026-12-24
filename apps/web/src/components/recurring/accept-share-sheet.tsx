@@ -19,8 +19,6 @@ import { formatAmount, shortDate } from "@/lib/format";
 
 import { FREQ_LABEL } from "./recurring-labels";
 
-/** Accept a recurring entry someone shared with me, choosing where it's
- * filed. */
 export function AcceptShareSheet({
   value,
   onClose,
@@ -76,7 +74,7 @@ function AcceptShareForm({
           ...toAcceptPayload(v),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

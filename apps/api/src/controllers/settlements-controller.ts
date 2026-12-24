@@ -18,11 +18,9 @@ export const settlementsController = new Elysia({
     },
     { body: CreateSettlementSchema },
   )
-  /** "I paid you" waiting for me, and mine waiting for others. */
   .get("/pending", async ({ user }) =>
     ok(await settlementService.pending(user.id)),
   )
-  /** The one who was paid says whether the money arrived. */
   .post(
     "/:id/confirm",
     async ({ user, params }) =>

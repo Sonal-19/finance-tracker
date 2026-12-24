@@ -7,10 +7,6 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.util.concurrent.Executors
 
-/**
- * The app's key-value store (outbox, drafts, local mode, query cache, …).
- * JS: `FtKv` (src/kv.ts), wrapped by `lib/kv.ts`.
- */
 class FtKvModule : Module() {
   private val store by lazy { KvStore(appContext.reactContext!!.applicationContext) }
 
@@ -57,15 +53,9 @@ private class KvStore(context: Context) {
     if (!tmp.renameTo(file(key))) tmp.delete()
   }
 
-  /** Hex of the key, so any key is a safe file name. */
   private fun file(key: String) =
     File(dir, key.toByteArray().joinToString("") { "%02x".format(it) })
 
-  /**
-   * Builds up to 1.1.1 kept these keys in expo-sqlite's kv-store
-   * (filesDir/SQLite/ExpoSQLiteStorage, table `storage`). Copied once, then
-   * the old database is deleted. Remove once no installed build predates FtKv.
-   */
   private fun migrateFromExpoSQLite(old: File) {
     if (!old.exists()) return
     try {
@@ -77,7 +67,6 @@ private class KvStore(context: Context) {
         }
       }
     } catch (_: Exception) {
-      // Keep the old file if it couldn't be read: the next launch retries.
       return
     }
     for (suffix in listOf("", "-wal", "-shm", "-journal")) File(old.path + suffix).delete()

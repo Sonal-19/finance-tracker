@@ -1,12 +1,5 @@
-// Receipt crop geometry, shared by the web (canvas) and the iPhone app (Core
-// Image): corners as fractions of the photo, the box around the words, the
-// projective map between a crop and the photo. Pure, React Native-safe.
-
-/** A normalised point on the image, 0–1. */
 export type Pt = [number, number];
-/** Corners, clockwise from top-left. */
 export type Quad = [Pt, Pt, Pt, Pt];
-/** Word boxes as the scan returns them: [left, top, right, bottom], 0–1. */
 export type CropWord = { b: number[] };
 
 export const FULL: Quad = [
@@ -18,7 +11,6 @@ export const FULL: Quad = [
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-/** Shoelace area of a quad in pixels. */
 export function area(q: Pt[], w = 1, h = 1) {
   let s = 0;
   for (let i = 0; i < q.length; i++) {
@@ -29,10 +21,8 @@ export function area(q: Pt[], w = 1, h = 1) {
   return Math.abs(s) / 2;
 }
 
-/** Share of the image the quad covers. */
 export const coverage = (q: Quad) => area(q);
 
-/** Puts any four points in clockwise-from-top-left order. */
 export function orderQuad(pts: Pt[]): Quad {
   const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
   const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
@@ -40,7 +30,6 @@ export function orderQuad(pts: Pt[]): Quad {
     (a, b) =>
       Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx),
   );
-  // atan2 order (y down) is clockwise on screen; start at the top-left one.
   let start = 0;
   for (let i = 1; i < 4; i++)
     if (sorted[i]![0] + sorted[i]![1] < sorted[start]![0] + sorted[start]![1])
@@ -48,7 +37,6 @@ export function orderQuad(pts: Pt[]): Quad {
   return [0, 1, 2, 3].map((k) => sorted[(start + k) % 4]!) as Quad;
 }
 
-/** Whether the four corners make a convex, non-crossing shape. */
 export function isConvex(q: Quad) {
   let sign = 0;
   for (let i = 0; i < 4; i++) {
@@ -64,7 +52,6 @@ export function isConvex(q: Quad) {
   return true;
 }
 
-/** The quad after turning the image a quarter clockwise `turns` times. */
 export function rotateQuad(q: Quad, turns: number): Quad {
   let pts: Pt[] = q;
   for (let k = 0; k < ((turns % 4) + 4) % 4; k++)
@@ -72,16 +59,12 @@ export function rotateQuad(q: Quad, turns: number): Quad {
   return orderQuad(pts);
 }
 
-/** Undoes `turns` quarter turns on each point, keeping their order (so
- * corner i of a crop still matches corner i of its output). */
 export function unrotatePoints(q: Quad, turns: number): Quad {
   let pts: Pt[] = q;
   for (let k = 0; k < ((turns % 4) + 4) % 4; k++)
     pts = pts.map(([x, y]) => [y, 1 - x] as Pt);
   return pts as Quad;
 }
-
-// ── From the words ─────────────────────────────────────────────────────────
 
 function hull(points: Pt[]): Pt[] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -103,18 +86,9 @@ function hull(points: Pt[]): Pt[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
-/** A tilt beyond this is never a slanted bill (quarter turns are fixed by
- * the upright step, and the paper's own corners cover a photo at an angle). */
 const MAX_TILT = (8 * Math.PI) / 180;
-/** A tilted box is used only when it is this much tighter than an upright one. */
 const TILT_GAIN = 0.85;
 
-/**
- * The rectangle around every word, padded by `pad` of the shorter image
- * side. Null without words. Upright unless the text is clearly slanted a
- * little: the smallest box at any angle tilts a centred layout (a narrow
- * logo, wide amount, narrow footer: a diamond-shaped outline) for nothing.
- */
 export function textQuad(
   words: CropWord[],
   width: number,
@@ -164,7 +138,6 @@ export function textQuad(
     if (!len) continue;
     const ux = (x2 - x1) / len;
     const uy = (y2 - y1) / len;
-    // How far the edge is from the nearest horizontal or vertical.
     const turn = Math.abs(Math.atan2(uy, ux)) % (Math.PI / 2);
     if (Math.min(turn, Math.PI / 2 - turn) > MAX_TILT) continue;
     const f = fit(ux, uy);
@@ -186,7 +159,6 @@ export function textQuad(
   ]);
 }
 
-/** Whether every point of `inner` lies inside `outer` (with some slack). */
 export function contains(outer: Quad, inner: Quad, slack = 0.02) {
   return inner.every(([px, py]) =>
     outer.every(([ax, ay], i) => {
@@ -197,11 +169,6 @@ export function contains(outer: Quad, inner: Quad, slack = 0.02) {
   );
 }
 
-/**
- * The projective map from the unit square onto four points (clockwise from
- * top-left), Heckbert's closed form: (u, v) ↦ ((a·u + b·v + c) / w,
- * (d·u + e·v + f) / w) with w = g·u + h·v + 1.
- */
 export function squareToQuad(P: readonly (readonly number[])[]) {
   const [x0, y0] = P[0] as [number, number];
   const [x1, y1] = P[1] as [number, number];
@@ -232,11 +199,8 @@ export function squareToQuad(P: readonly (readonly number[])[]) {
   };
 }
 
-/** Inverse of `squareToQuad`: a point of the quad back to (u, v) on the
- * unit square. Null for a degenerate quad. */
 export function quadToSquare(P: readonly (readonly number[])[]) {
   const { a, b, c, d, e, f, g, h } = squareToQuad(P);
-  // Adjugate of [[a, b, c], [d, e, f], [g, h, 1]].
   const m = [
     e - f * h,
     c * h - b,
@@ -256,18 +220,12 @@ export function quadToSquare(P: readonly (readonly number[])[]) {
   };
 }
 
-/** A point of the photo turned a quarter clockwise `turns` times. */
 export function turnPoint([x, y]: Pt, turns: number): Pt {
   let p: Pt = [x, y];
   for (let k = 0; k < ((turns % 4) + 4) % 4; k++) p = [1 - p[1], p[0]];
   return p;
 }
 
-/**
- * Word boxes of the uncropped photo moved onto the cropped one (`quad` on
- * the photo turned `turns` times), so highlights still sit on their words.
- * Words outside the crop get boxes outside 0–1.
- */
 export function boxesOnCrop<W extends { b: number[] }>(
   words: W[],
   quad: Quad,
@@ -297,14 +255,8 @@ export function boxesOnCrop<W extends { b: number[] }>(
   });
 }
 
-/** An auto-crop is applied only when it trims at least this much. */
 export const AUTO_CROP_BELOW = 0.85;
 
-/**
- * The best guess at where the bill is, from the paper's corners (found by
- * the device) and the words: the paper when it holds all the text, else the
- * box around the text, else nothing.
- */
 export function pickQuad(
   paper: Quad | null,
   words: CropWord[],

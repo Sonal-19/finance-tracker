@@ -1,42 +1,24 @@
-import { router } from "expo-router";
+import { type ComponentRef, type ReactNode, type Ref, useState } from "react";
 import {
-  type ComponentRef,
-  type ReactNode,
-  type Ref,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FaceView } from "@/components/avatar";
-import { NativeButton } from "@/components/native/button";
 import { SelectMenu } from "@/components/native/select-menu";
-import { SymbolView } from "@/components/symbol";
 import { type Face, faceLook } from "@/lib/avatar";
-import { haptic } from "@/lib/haptics";
-import { COLORS, ICON_NAMES, symbolFor } from "@/lib/icons";
 import { meterLook } from "@/lib/meter";
-import { ANDROID } from "@/lib/platform";
-import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
+import { styles } from "./look-pickers.styles";
+
 export { EntityIcon } from "@/components/entity-icon";
+
 export { ListRow, RowCard } from "@/components/native/rows";
 
-/** Someone's avatar: their own photo or emoji when they're on SpentOwl and
- * set one (`face`, with their `userId` for the photo), else initials,
- * filled when they're on SpentOwl. */
 export function Avatar(props: {
   name: string;
   linked?: boolean;
@@ -49,20 +31,17 @@ export function Avatar(props: {
     <FaceView
       look={faceLook(props.face, props.userId, props.name)}
       size={props.size ?? 36}
-      initialsBg={props.linked ? c.primary : c.border}
+      initialsBg={props.linked ? c.primary : c.surface}
       initialsColor={props.linked ? c.onPrimary : c.foreground}
     />
   );
 }
 
-/** Grey caps label above a grouped card. */
 export function SectionLabel({ children }: { children: ReactNode }) {
   const c = useColors();
   return <Text style={[styles.section, { color: c.muted }]}>{children}</Text>;
 }
 
-/** Inset-grouped card for forms and mixed content. A card of `ListRow`s only
- * is a `RowCard`, which Android draws natively. */
 export function Card({ children }: { children: ReactNode }) {
   const c = useColors();
   return (
@@ -70,8 +49,6 @@ export function Card({ children }: { children: ReactNode }) {
   );
 }
 
-/** A labelled text field. `error` (after a save with it missing) turns the
- * label red and says what's needed under it; `ref` lets the form focus it. */
 export function Field(
   props: TextInputProps & {
     label: string;
@@ -99,20 +76,14 @@ export function Field(
   );
 }
 
-/** A form row: label on the left, a native iOS dropdown menu on the right
- * (for short lists like payment methods and books). */
 export function MenuRow(props: {
   label: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
-  /** A last "New …" item that runs this instead of choosing (e.g. opens
-   * the form for a new payment method, which is picked on save). */
   create?: { label: string; onPress: () => void };
 }) {
   const c = useColors();
-  // The native menu shows whatever was tapped; re-mount it after "New …" so
-  // it goes back to showing the real choice.
   const [nonce, setNonce] = useState(0);
   const options = props.create
     ? [...props.options, { value: NEW, label: `+ ${props.create.label}` }]
@@ -133,231 +104,19 @@ export function MenuRow(props: {
     </View>
   );
 }
+
 const NEW = "__new__";
 
-/**
- * The top of a form sheet. iOS: Cancel · Title · Save. Android: a Material
- * full-screen dialog bar (✕, title, Save pill) clear of the status bar: the
- * sheet opens at full height there and starts under it.
- * Without `onSave` there is no Save (the form has its own button).
- */
-export function SheetHeader(props: {
-  title: string;
-  canSave?: boolean;
-  saving?: boolean;
-  onSave?: () => void;
-  /** Next to the title (e.g. a scan button). */
-  accessory?: ReactNode;
-  /** Instead of going back (Cancel on iOS, ✕ on Android). */
-  onClose?: () => void;
-}) {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  // Android sheets open either below the status bar or (full height, with
-  // no keyboard) under it: pad only by what the bar actually covers. The
-  // view's own top doesn't move with its padding; measured when laid out and
-  // once the sheet has slid in, not on scroll.
-  const bar = useRef<ComponentRef<typeof View>>(null);
-  const [overlap, setOverlap] = useState(0);
-  const top = insets.top;
-  const measure = useCallback(
-    () =>
-      bar.current?.measureInWindow((_x, y) =>
-        setOverlap(Math.max(0, Math.round(top - y))),
-      ),
-    [top],
-  );
-  useEffect(() => {
-    if (!ANDROID) return;
-    const t = setTimeout(measure, 450);
-    return () => clearTimeout(t);
-  }, [measure]);
-  const canSave = props.canSave ?? true;
-  const save = props.onSave ? (
-    <NativeButton
-      label="Save"
-      size="small"
-      busy={props.saving}
-      disabled={!canSave}
-      onPress={props.onSave}
-    />
-  ) : null;
-
-  if (ANDROID)
-    return (
-      <View
-        ref={bar}
-        onLayout={measure}
-        style={[styles.mHeader, { paddingTop: overlap }]}
-      >
-        {/* Material bottom-sheet drag handle; drag down, Back or the scrim
-            closes the sheet. */}
-        <View style={[styles.mHandle, { backgroundColor: c.muted }]} />
-        <View style={styles.mRow}>
-          {/* Not everyone knows a sheet drags away: an explicit way out. */}
-          <Pressable
-            hitSlop={12}
-            onPress={() => (props.onClose ?? router.back)()}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            android_ripple={{ color: c.border, borderless: true, radius: 22 }}
-            style={styles.mClose}
-          >
-            <SymbolView name="xmark" size={24} tintColor={c.foreground} />
-          </Pressable>
-          <View style={styles.mTitleRow}>
-            <Text
-              style={[styles.mTitle, { color: c.foreground }]}
-              numberOfLines={1}
-              accessibilityRole="header"
-            >
-              {props.title}
-            </Text>
-            {props.accessory}
-          </View>
-          {save}
-        </View>
-      </View>
-    );
-
-  // iOS 26 sheet bar: a glass ✕ and a prominent ✓, like the add sheet's.
-  return (
-    <View style={styles.header}>
-      <NativeButton
-        label="Cancel"
-        symbol="xmark"
-        iconOnly
-        variant="glass"
-        color={c.foreground}
-        onPress={() => (props.onClose ?? router.back)()}
-      />
-      <View style={styles.titleRow}>
-        <Text
-          style={[styles.headerTitle, { color: c.foreground }]}
-          numberOfLines={1}
-          accessibilityRole="header"
-        >
-          {props.title}
-        </Text>
-        {props.accessory}
-      </View>
-      {props.onSave ? (
-        <NativeButton
-          label="Save"
-          symbol="checkmark"
-          iconOnly
-          busy={props.saving}
-          disabled={!canSave}
-          onPress={props.onSave}
-        />
-      ) : (
-        <View style={styles.headerSpacer} />
-      )}
-    </View>
-  );
-}
-
-export function ColorPicker(props: {
-  value: string;
-  onChange: (color: string) => void;
-}) {
-  const c = useColors();
-  const ripple = useRipple();
-  return (
-    <View style={styles.swatches}>
-      {COLORS.map((color) => {
-        const on = color.toLowerCase() === props.value.toLowerCase();
-        return (
-          <Pressable
-            android_ripple={ripple}
-            key={color}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`Colour ${color}`}
-            onPress={() => {
-              haptic("select");
-              props.onChange(color);
-            }}
-            style={[
-              rippleClip,
-              styles.swatch,
-              { backgroundColor: color },
-              on && { borderColor: c.foreground, borderWidth: 3 },
-            ]}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-export function IconPicker(props: {
-  value: string;
-  color: string;
-  icons?: readonly string[];
-  onChange: (icon: string) => void;
-}) {
-  const c = useColors();
-  const ripple = useRipple();
-  const all = props.icons ?? ICON_NAMES;
-  // The current icon first, so an edit shows it without scrolling. Frozen
-  // at the first tap so picking doesn't reshuffle the row.
-  const [frozen, setFrozen] = useState<string | null>(null);
-  const first = frozen ?? props.value;
-  const order =
-    first && all.includes(first)
-      ? [first, ...all.filter((i) => i !== first)]
-      : all;
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.icons}
-    >
-      {order.map((icon) => {
-        const on = icon === props.value;
-        return (
-          <Pressable
-            android_ripple={ripple}
-            key={icon}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={icon.replace(/-/g, " ")}
-            onPress={() => {
-              haptic("select");
-              setFrozen(first);
-              props.onChange(icon);
-            }}
-            style={[
-              rippleClip,
-              styles.iconCell,
-              { backgroundColor: on ? props.color : c.card },
-            ]}
-          >
-            <SymbolView
-              name={symbolFor(icon)}
-              size={20}
-              tintColor={on ? "#fff" : c.foreground}
-            />
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-/** Centred grey text for loading / empty / error states. */
 export function Empty({ children }: { children: ReactNode }) {
   const c = useColors();
   return <Text style={[styles.empty, { color: c.muted }]}>{children}</Text>;
 }
 
-/** A thin progress bar (budgets), coloured by `meterLook`. */
 export function Meter({ value, max }: { value: number; max: number }) {
   const c = useColors();
   const { ratio, color } = meterLook(value, max, c);
   return (
-    <View style={[styles.meter, { backgroundColor: c.border }]}>
+    <View style={[styles.meter, { backgroundColor: c.surface }]}>
       <View
         style={{
           width: `${Math.min(100, ratio * 100)}%`,
@@ -373,77 +132,4 @@ export function Meter({ value, max }: { value: number; max: number }) {
 export const ui = StyleSheet.create({
   screen: { padding: 16, gap: 10, paddingBottom: 60 },
   sheet: { padding: 20, paddingTop: 22, gap: 12, paddingBottom: 60 },
-});
-
-const styles = StyleSheet.create({
-  menuRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: 16,
-    paddingRight: 8,
-    minHeight: 50,
-  },
-  section: { fontSize: 13, fontWeight: "600", marginTop: 12, marginLeft: 4 },
-  card: { borderRadius: 16, overflow: "hidden" },
-  field: { paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
-  fieldError: { fontSize: 13, marginTop: 4 },
-  fieldLabel: { fontSize: 12, fontWeight: "600" },
-  fieldInput: { fontSize: 17, paddingVertical: 2 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 4,
-    paddingBottom: 6,
-  },
-  headerTitle: { fontSize: 17, fontWeight: "600" },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  headerSpacer: { width: 48 },
-  mHeader: { marginTop: -14, marginBottom: 2 },
-  mHandle: {
-    alignSelf: "center",
-    width: 32,
-    height: 4,
-    borderRadius: 2,
-    opacity: 0.5,
-    marginBottom: 14,
-  },
-  mRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 44,
-  },
-  mTitleRow: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  mTitle: { fontSize: 22, fontWeight: "500", flexShrink: 1 },
-  mClose: {
-    width: 40,
-    height: 40,
-    marginLeft: -8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  swatch: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderColor: "transparent",
-  },
-  icons: { gap: 8, paddingVertical: 2 },
-  iconCell: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  empty: { padding: 32, textAlign: "center" },
-  meter: { height: 6, borderRadius: 3, overflow: "hidden" },
 });

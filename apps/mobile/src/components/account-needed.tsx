@@ -11,7 +11,6 @@ import { handOffPhoto } from "@/lib/scan-store";
 import { isGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
-/** Opens sign-in / sign-up as a sheet, saying why it's needed. */
 export function askForAccount(
   reason: string,
   mode: "signin" | "signup" = "signup",
@@ -23,13 +22,6 @@ export function askForAccount(
 export const SCAN_REASON =
   "Scan receipts with AI and keep the photo with each entry.";
 
-/**
- * The receipt scan: the camera (or Photos) opens right over the current
- * screen, and the scan screen comes up only with a photo to read, so
- * cancelling leaves things as they were. Without a camera (the Simulator)
- * it's Photos. Someone without an account gets the sign-up sheet instead.
- * `replace` swaps the current screen (the add sheet) for the scan.
- */
 let picking = false;
 export async function openScan(
   params: { source: "camera" | "photos" },
@@ -59,10 +51,6 @@ export async function openScan(
   }
 }
 
-/**
- * Shown in account-free mode where a feature needs other people or the
- * server (split & share, chat): what it does and the way in.
- */
 export function AccountNeeded(props: {
   symbol: SFSymbol;
   title: string;

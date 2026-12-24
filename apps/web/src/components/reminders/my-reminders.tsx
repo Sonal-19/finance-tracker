@@ -27,8 +27,6 @@ import {
 import { formatAmount, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/* ---------------- my reminders ---------------- */
-
 export function MyReminders({ onEdit }: { onEdit: (r: Reminder) => void }) {
   const { data, isLoading } = useReminders();
   const update = useUpdateReminder();

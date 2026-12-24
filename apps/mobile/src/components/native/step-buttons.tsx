@@ -13,17 +13,11 @@ import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
-/**
- * ‹ › to step through periods: two SwiftUI circle buttons (Liquid Glass on
- * iOS 26, bordered before), tonal circles on Android
- * (`step-buttons.android.tsx`). Same props on both.
- */
 export type StepButtonsProps = {
   onPrev: () => void;
   onNext: () => void;
   canPrev?: boolean;
   canNext?: boolean;
-  /** Spoken labels, e.g. "Previous month". */
   prevLabel: string;
   nextLabel: string;
   color: ColorValue;

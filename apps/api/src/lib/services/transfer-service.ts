@@ -74,7 +74,6 @@ class TransferService {
       : listQuery.execute({ userId, limit });
   }
 
-  /** A retried offline create (same `clientId`) is a no-op that returns the first id. */
   async create(userId: number, body: CreateTransfer) {
     if (body.fromAccountId === body.toAccountId)
       throw new AppError(400, "Pick two different accounts");

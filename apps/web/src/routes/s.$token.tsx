@@ -27,7 +27,6 @@ export const Route = createFileRoute("/s/$token")({
   component: SharedBookPage,
 });
 
-/** A book someone shared by link. Read-only, no login. */
 function SharedBookPage() {
   const { token } = Route.useParams();
   const query = usePublicShare(token);
@@ -49,7 +48,6 @@ function SharedBook({ token, data }: { token: string; data: PublicShare }) {
   const [preview, setPreview] = useState<{ src: string; name: string } | null>(
     null,
   );
-  // Spending categories over the whole period, biggest first.
   const categories = useMemo(() => periodCategories(data.months), [data]);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const filtering = picked.size > 0;
@@ -61,9 +59,6 @@ function SharedBook({ token, data }: { token: string; data: PublicShare }) {
       return next;
     });
 
-  // Newest first, so a month's entries are one run of the list. While some
-  // categories are picked, only their spending is shown (payments received
-  // belong to no category, so they're left out).
   const monthSections = data.months
     .map((m) => {
       const inMonth = items.filter((t) => ymd(t.date).startsWith(m.month));

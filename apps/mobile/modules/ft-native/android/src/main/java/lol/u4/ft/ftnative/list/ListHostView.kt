@@ -53,7 +53,6 @@ internal class ListHostView(context: Context, appContext: AppContext) :
   }
 
   override fun onComposableChildrenChanged() {
-    // Runs from the superclass's constructor too, before the field exists.
     @Suppress("SENSELESS_COMPARISON")
     if (childrenVersion != null) childrenVersion.intValue++
   }
@@ -65,8 +64,6 @@ internal class ListHostView(context: Context, appContext: AppContext) :
     )
   }
 
-  /** Tells React Native a row took the touch, so no JS responder around the
-   * list (a sheet, a swipe-back) acts on it as well. */
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
     val handled = super.dispatchTouchEvent(ev)
     if (handled && ev.actionMasked == MotionEvent.ACTION_DOWN)
@@ -119,7 +116,6 @@ internal class ListHostView(context: Context, appContext: AppContext) :
   }
 }
 
-/** One row's data; `ListHostView` draws it. */
 @SuppressLint("ViewConstructor")
 internal class RowView(context: Context, appContext: AppContext) :
   ExpoComposeView<NoProps>(context, appContext) {

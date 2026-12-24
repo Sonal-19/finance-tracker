@@ -14,6 +14,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
+import { recurringInviteService } from "./recurring-invite-service";
 import { recurringService } from "./recurring-service";
 import { OWNER_FIELDS, recurringShareService } from "./recurring-share-service";
 
@@ -35,7 +36,6 @@ const ownedQuery = db.query.recurringRulesTable
   .findFirst({ where: { id: p("id"), userId: p("userId") } })
   .prepare("recurring_owned");
 
-/** The reminder columns to store: the custom ones only for `custom`. */
 function reminderColumns(
   body: Pick<
     UpdateRule,
@@ -75,11 +75,9 @@ class RecurringRuleService {
       return {
         ...rule,
         category,
-        /** Who the user shares this rule with (their own rules only). */
         shares: shares
           .filter((x) => x.ruleId === rule.id)
           .map(({ ruleId: _r, ...x }) => x),
-        /** Set on the user's copy of someone's shared rule: schedule, label and amount follow the owner. */
         sharedFrom: src
           ? {
               shareId: src.shareId,
@@ -92,9 +90,8 @@ class RecurringRuleService {
     });
   }
 
-  /** Rules other users shared with me, waiting for accept / decline. */
   incoming(userId: number) {
-    return recurringShareService.incoming(userId);
+    return recurringInviteService.incoming(userId);
   }
 
   private async owned(userId: number, id: number) {
@@ -103,7 +100,6 @@ class RecurringRuleService {
     return rule;
   }
 
-  /** Posts any occurrences already due; returns the message. */
   async create(userId: number, body: CreateRule) {
     const [cat, account, book] = await Promise.all([
       categoryService.ofType(userId, body.categoryId, body.type),
@@ -134,7 +130,6 @@ class RecurringRuleService {
       .returning({ id: R.id });
     const posted = await recurringService.runDue(userId);
     return {
-      /** The app attaches files to the new rule with it. */
       id: row!.id,
       posted,
       message: posted
@@ -143,11 +138,6 @@ class RecurringRuleService {
     };
   }
 
-  /**
-   * A shared copy follows its owner: only where it's filed, its reminder and
-   * pause/resume are the tagged user's. Changing the start date restarts the
-   * schedule from there (future only).
-   */
   async update(user: Owner, id: number, body: UpdateRule) {
     const rule = await this.owned(user.id, id);
     const copyOf = await recurringShareService.ofCopy(rule.id);
@@ -216,11 +206,10 @@ class RecurringRuleService {
     await recurringService.runDue(user.id);
   }
 
-  /** Shared with others: their copies pause and they're told. A copy: the owner is told this user left. */
   async remove(user: Owner, id: number) {
     const rule = await this.owned(user.id, id);
     await recurringShareService.endAllOf(user, rule);
-    await recurringShareService.leave(user.id, rule.id);
+    await recurringInviteService.leave(user.id, rule.id);
     const [row] = await db
       .delete(R)
       .where(and(eq(R.id, id), eq(R.userId, user.id)))
@@ -228,7 +217,6 @@ class RecurringRuleService {
     if (!row) throw new AppError(404, NOT_FOUND);
   }
 
-  /** Who the rule is shared with, as a whole list (see `setShares`). */
   async setShares(user: Owner, id: number, { shares }: SetRuleShares) {
     const rule = await this.owned(user.id, id);
     if (await recurringShareService.ofCopy(rule.id))
@@ -252,7 +240,7 @@ class RecurringRuleService {
   async accept(userId: number, shareId: number, body: AcceptRuleShare) {
     const account = check(await accountService.resolve(userId, body.accountId));
     const book = check(await bookService.resolve(userId, body.bookId));
-    const ruleId = await recurringShareService.accept(userId, shareId, {
+    const ruleId = await recurringInviteService.accept(userId, shareId, {
       categoryId: body.categoryId,
       accountId: account.id,
       bookId: book.id,
@@ -262,7 +250,7 @@ class RecurringRuleService {
   }
 
   async decline(userId: number, shareId: number) {
-    await recurringShareService.decline(userId, shareId);
+    await recurringInviteService.decline(userId, shareId);
   }
 }
 

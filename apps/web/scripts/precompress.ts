@@ -1,10 +1,4 @@
-/**
- * Writes `<file>.br` (Brotli 11) and `<file>.gz` (gzip 9) beside every
- * built JS/CSS asset. Prod nginx (`/etc/nginx/conf.d/tracker.conf`,
- * `location /assets/`) serves these as they are and labels every JS/CSS
- * response `br` for Brotli clients, so every asset must have its copies.
- * Nothing is compressed per request; Brotli is about 15% smaller than gzip.
- */
+// Prod nginx serves these as they are, so an asset uploaded without them breaks.
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";

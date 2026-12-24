@@ -3,17 +3,10 @@ import Security
 import SwiftUI
 import WidgetKit
 
-/**
- What the app and the extension share through the App Group: the snapshot
- the app writes after every refresh (`src/lib/shared.ts`), the API address,
- and the session token in a Keychain item (written by modules/ft-native).
- Linked into the app as well as the widget extension.
- */
 enum FT {
   static let appGroup = "group.lol.u4.ft"
   static let scheme = "financetracker"
   static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
-  /** A screen an intent wants the app to open (read by `usePendingOpen`). */
   static let pendingOpenKey = "pendingOpen"
 
   static var apiUrl: String {
@@ -46,20 +39,16 @@ enum FT {
     return url(path)
   }
 
-  /** The scan screen, opening the camera at once. */
   static var scanURL: URL { url("scan?source=camera") }
 
-  /** Today as yyyy-MM-dd in Asia/Kolkata, like the API's dates. */
   static func today() -> String { ymd(Date()) }
 
-  /** The Asia/Kolkata calendar, which the API's dates are in. */
   static var calendar: Calendar {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "Asia/Kolkata") ?? .current
     return cal
   }
 
-  /** yyyy-MM-dd → that day's start, in Asia/Kolkata. */
   static func day(_ ymd: String) -> Date? {
     let f = DateFormatter()
     f.calendar = Calendar(identifier: .gregorian)
@@ -69,7 +58,6 @@ enum FT {
     return f.date(from: ymd)
   }
 
-  /** `date` as yyyy-MM-dd in Asia/Kolkata. */
   static func ymd(_ date: Date) -> String {
     let f = DateFormatter()
     f.calendar = Calendar(identifier: .gregorian)
@@ -97,18 +85,12 @@ struct SnapshotCategory: Codable, Hashable {
   var color: String?
 }
 
-/** Amounts are paise (integers), as everywhere else in the project. */
-/** One of Home's "Coming up" items (bills, expected income, reminders). */
 struct SnapshotUpcoming: Codable, Hashable {
   var title: String
-  /** "bill", "income" or "reminder". */
   var kind: String
-  /** yyyy-MM-dd a bill / income is due. */
   var day: String?
-  /** ISO time of a reminder. */
   var at: String?
   var amount: Int?
-  /** App path, e.g. /recurring/edit?id=3. */
   var href: String
 }
 
@@ -129,13 +111,8 @@ struct Snapshot: Codable {
   var count: Int
   var recent: [SnapshotTxn]
   var categories: [SnapshotCategory]
-  /** Active payment methods, the default first. Missing in snapshots
-   saved by older builds. */
   var accounts: [SnapshotAccount]?
-  /** Missing in snapshots saved by older builds. */
   var upcoming: [SnapshotUpcoming]?
-  /** The app's theme for light and dark (Settings → Appearance). Missing
-   in snapshots saved by older builds: then `WidgetTheme.standard`. */
   var theme: WidgetTheme?
   var updatedAt: String
 
@@ -151,7 +128,6 @@ struct Snapshot: Codable {
     FT.defaults?.set(raw, forKey: "snapshot")
   }
 
-  /** Spent today, or 0 when the snapshot is from an earlier day. */
   var spentToday: Int { todayDate == FT.today() ? today : 0 }
 
   var budgetProgress: Double? {
@@ -181,8 +157,6 @@ struct Snapshot: Codable {
     updatedAt: "")
 }
 
-/** One appearance of the app's theme, as hex (`widgetColors` in
- src/lib/shared.ts). */
 struct WidgetColors: Codable, Hashable {
   var background: String
   var card: String
@@ -199,21 +173,18 @@ struct WidgetTheme: Codable, Hashable {
   var light: WidgetColors
   var dark: WidgetColors
 
-  /** The app's default (teal) theme, for a widget with no snapshot yet:
-   the same values as `BASE_PALETTES` in $/lib/utils/theme.ts. */
   static let standard = WidgetTheme(
     light: .init(
-      background: "#f5f7f9", card: "#ffffff", foreground: "#0f172a",
-      muted: "#5b6676", primary: "#0f766e", onPrimary: "#ffffff", income: "#0f766e",
-      expense: "#c2410c", warning: "#b45309"),
+      background: "#f4f5f7", card: "#ffffff", foreground: "#14171c",
+      muted: "#5c6370", primary: "#0f766e", onPrimary: "#ffffff", income: "#15803d",
+      expense: "#c2410c", warning: "#a16207"),
     dark: .init(
-      background: "#0b1015", card: "#121a21", foreground: "#e6edf3",
-      muted: "#8b98a5", primary: "#2dd4bf", onPrimary: "#07201d", income: "#5eead4",
+      background: "#000000", card: "#151518", foreground: "#f5f5f7",
+      muted: "#a1a1aa", primary: "#2dd4bf", onPrimary: "#07201d", income: "#6ee7a0",
       expense: "#fb923c", warning: "#fbbf24"))
 }
 
 enum Money {
-  /// The app's currency and locale: same as `$/lib/utils/currency.ts`.
   static let currencyCode = "INR"
   static let localeId = "en_IN"
 
@@ -239,7 +210,6 @@ enum Money {
     return f
   }()
 
-  /** Rupees as the add form takes them: "250", "99.5". */
   static func plain(_ paise: Int) -> String {
     paise % 100 == 0
       ? String(paise / 100)
@@ -247,12 +217,10 @@ enum Money {
         of: "0$", with: "", options: .regularExpression)
   }
 
-  /** ₹1,23,456.00 */
   static func format(_ paise: Int) -> String {
     full.string(from: NSNumber(value: Double(paise) / 100)) ?? "\(symbol)0.00"
   }
 
-  /** ₹12,340 · ₹1.2L · ₹3.4Cr, for tight spots. */
   static func short(_ paise: Int) -> String {
     let rupees = Double(paise) / 100
     let sign = rupees < 0 ? "−" : ""

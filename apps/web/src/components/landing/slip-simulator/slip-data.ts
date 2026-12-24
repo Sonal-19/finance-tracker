@@ -1,7 +1,5 @@
 import { AlertTriangle, PiggyBank, SmartphoneNfc, Users } from "lucide-react";
 
-// Demo data for the landing page's payment slip simulator.
-
 export type SlipType = "upi" | "budget" | "split" | "goal";
 
 export interface UpiOption {

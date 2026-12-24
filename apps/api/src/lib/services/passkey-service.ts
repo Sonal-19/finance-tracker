@@ -16,17 +16,12 @@ import { systemConfigService } from "./system-config-service";
 type ChallengeEntry = {
   challenge: string;
   purpose: "register" | "login";
-  /** set for "register" only; a login challenge has no user until the
-   * credential arrives */
   userId?: number;
   expiresAt: number;
 };
 
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 
-/** Thrown for failures the user can act on; the message is safe to show.
- * The public methods turn it into an `AppError` (403 on login, 400 when
- * adding one). */
 class PasskeyError extends Error {}
 
 async function as<T>(code: 400 | 403, run: () => T | Promise<T>) {
@@ -44,11 +39,6 @@ const checkOrigin = (origin: string) =>
     ? RP_ALLOWED_ORIGINS.includes(origin)
     : origin.startsWith("http://localhost"));
 
-/**
- * WebAuthn ceremonies. Challenges live a couple of minutes, so they sit in
- * memory (single-process deployment, same as the token cache) and are
- * deleted on first use.
- */
 const countQuery = db
   .select({ n: count() })
   .from(passkeysTable)
@@ -133,18 +123,15 @@ class PasskeyService {
       );
   }
 
-  /** The user's passkeys and whether / how many they may add. */
   async overview(userId: number) {
     const { PASSKEY_LOGIN_ENABLED, MAX_PASSKEYS_PER_USER } = this.#config;
     return {
       passkeys: await this.#list(userId),
       enabled: PASSKEY_LOGIN_ENABLED,
-      /** 0 = unlimited */
       max: MAX_PASSKEYS_PER_USER,
     };
   }
 
-  /** How many the user has. */
   async count(userId: number) {
     const [row] = await countQuery.execute({ userId });
     return row?.n ?? 0;
@@ -154,7 +141,6 @@ class PasskeyService {
     return listQuery.execute({ userId });
   }
 
-  /** Options for `navigator.credentials.create`. */
   registrationOptions(user: { id: number; email: string; name: string }) {
     return as(400, async () => ({
       ...(await this.#beginRegistration(user.id)),
@@ -173,12 +159,10 @@ class PasskeyService {
     );
   }
 
-  /** Options for `navigator.credentials.get` (public: no user yet). */
   loginOptions() {
     return as(403, () => this.#beginLogin());
   }
 
-  /** The user id the credential belongs to; the caller issues the session. */
   login(challengeId: string, credential: unknown) {
     return as(403, () => this.#completeLogin(challengeId, credential));
   }
@@ -189,7 +173,6 @@ class PasskeyService {
     const existing = await credentialIdsQuery.execute({ userId });
     return {
       ...this.#issueChallenge("register", userId),
-      /** stops one authenticator being enrolled twice for the same user */
       excludeCredentialIds: existing.map((p) => p.credentialId),
     };
   }

@@ -1,17 +1,6 @@
 import { db } from "$/db";
-import { anyOf, clientColumns, omitOwner, p } from "$/db/prepared";
-import {
-  peopleTable as P,
-  settlementClaimsTable,
-  settlementsTable,
-  sharedSplitPrefsTable,
-  splitDisputesTable,
-  splitGroupsTable,
-  splitSharesTable,
-  splitsTable,
-  transactionsTable,
-  usersTable,
-} from "$/db/schema";
+import { clientColumns, omitOwner } from "$/db/prepared";
+import { peopleTable as P, splitsTable, transactionsTable } from "$/db/schema";
 import { AppError, isFkViolation, isUniqueViolation } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import type {
@@ -19,198 +8,36 @@ import type {
   TagUsername,
   UpdatePerson,
 } from "$/lib/validations/people-validations";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { type AttachmentInfo, attachmentService } from "./attachment-service";
 import { avatarService } from "./avatar-service";
+import {
+  byLinkedUserQuery,
+  listQuery,
+  ownedQuery,
+  pendingClaimsQuery,
+  personSplitsQuery,
+  settlementsQuery,
+  splitIdsOf,
+  theirSettlementsQuery,
+  theirSharesQuery,
+  theirSplitsQuery,
+  themQuery,
+  toConfirmQuery,
+  usernameQuery,
+} from "./people-queries";
 import { rateLimitService } from "./rate-limit-service";
 import { recurringShareService } from "./recurring-share-service";
 import { splitBalanceService } from "./split-balance-service";
 import { notifyTagged } from "./split-notify-service";
-import { splitService } from "./split-service";
 import { splitTaggingService } from "./split-tagging-service";
+import { hydrateSplits } from "./split-view";
 import { normalizeUsername, usernameService } from "./username-service";
 
 const NOT_FOUND = "Person not found";
+
 type Owner = { id: number; name: string; username?: string | null };
-
-/** Splits this person has a share in (the ones a tagged user sees). */
-const splitIdsOf = (personId: number) =>
-  db
-    .select({ id: splitSharesTable.splitId })
-    .from(splitSharesTable)
-    .where(eq(splitSharesTable.personId, personId));
-
-const listQuery = db
-  .select({ person: P, username: usersTable.username })
-  .from(P)
-  .leftJoin(usersTable, eq(usersTable.id, P.linkedUserId))
-  .where(eq(P.userId, p("userId")))
-  .orderBy(P.name)
-  .prepare("people_list");
-
-// "I've paid" reports from their links, waiting for the user.
-const pendingClaimsQuery = db
-  .select({
-    personId: settlementClaimsTable.personId,
-    count: sql<number>`count(*)::int`,
-  })
-  .from(settlementClaimsTable)
-  .where(
-    and(
-      eq(settlementClaimsTable.userId, p("userId")),
-      eq(settlementClaimsTable.status, "pending"),
-    ),
-  )
-  .groupBy(settlementClaimsTable.personId)
-  .prepare("people_pending_claims");
-
-/** Payments tagged people say they made to the user, waiting for a yes. */
-const toConfirmQuery = db
-  .select({
-    byUserId: settlementsTable.userId,
-    count: sql<number>`count(*)::int`,
-  })
-  .from(settlementsTable)
-  .innerJoin(P, eq(P.id, settlementsTable.personId))
-  .where(
-    and(
-      eq(P.linkedUserId, p("userId")),
-      eq(settlementsTable.status, "pending"),
-    ),
-  )
-  .groupBy(settlementsTable.userId)
-  .prepare("people_to_confirm");
-
-const settlementsQuery = db
-  .select(clientColumns(settlementsTable))
-  .from(settlementsTable)
-  .where(
-    and(
-      eq(settlementsTable.userId, p("userId")),
-      eq(settlementsTable.personId, p("personId")),
-    ),
-  )
-  .orderBy(desc(settlementsTable.date), desc(settlementsTable.id))
-  .prepare("people_settlements");
-
-const usernameQuery = db.query.usersTable
-  .findFirst({
-    where: { id: p("id") },
-    columns: { name: true, username: true },
-  })
-  .prepare("people_username");
-
-const byLinkedUserQuery = db.query.peopleTable
-  .findFirst({
-    where: { userId: p("userId"), linkedUserId: p("linkedUserId") },
-  })
-  .prepare("people_by_linked_user");
-
-/** The person standing for `userId` in `otherId`'s books, with the owner's name. */
-const themQuery = db
-  .select({ id: P.id, ownerName: usersTable.name })
-  .from(P)
-  .innerJoin(usersTable, eq(usersTable.id, P.userId))
-  .where(and(eq(P.userId, p("otherId")), eq(P.linkedUserId, p("userId"))))
-  .limit(1)
-  .prepare("people_counterpart");
-
-const ownedQuery = db
-  .select()
-  .from(P)
-  .where(and(eq(P.userId, p("userId")), anyOf(P.id, "ids")))
-  .prepare("people_owned");
-
-/** Bills `personId` shares in or paid, in `userId`'s books (or `otherId`'s). */
-const billsOf = (ownerId: ReturnType<typeof p>) =>
-  and(
-    eq(splitsTable.userId, ownerId),
-    or(
-      eq(splitsTable.paidByPersonId, p("personId")),
-      inArray(
-        splitsTable.id,
-        db
-          .select({ id: splitSharesTable.splitId })
-          .from(splitSharesTable)
-          .where(eq(splitSharesTable.personId, p("personId"))),
-      ),
-    ),
-  );
-
-const personSplitsQuery = db
-  .select()
-  .from(splitsTable)
-  .where(billsOf(p("userId")))
-  .orderBy(desc(splitsTable.date), desc(splitsTable.id))
-  .prepare("people_person_splits");
-
-const theirSplitsQuery = db
-  .select({
-    split: splitsTable,
-    group: { name: splitGroupsTable.name },
-    payerName: P.name,
-    choice: sharedSplitPrefsTable.decision,
-    dispute: splitDisputesTable.status,
-  })
-  .from(splitsTable)
-  .leftJoin(splitGroupsTable, eq(splitGroupsTable.id, splitsTable.groupId))
-  .leftJoin(P, eq(P.id, splitsTable.paidByPersonId))
-  .leftJoin(
-    sharedSplitPrefsTable,
-    and(
-      eq(sharedSplitPrefsTable.splitId, splitsTable.id),
-      eq(sharedSplitPrefsTable.userId, p("userId")),
-    ),
-  )
-  .leftJoin(
-    splitDisputesTable,
-    and(
-      eq(splitDisputesTable.splitId, splitsTable.id),
-      eq(splitDisputesTable.userId, p("userId")),
-    ),
-  )
-  .where(billsOf(p("otherId")))
-  .prepare("people_their_splits");
-
-const theirSharesQuery = db
-  .select({
-    splitId: splitSharesTable.splitId,
-    personId: splitSharesTable.personId,
-    amount: splitSharesTable.amount,
-  })
-  .from(splitSharesTable)
-  .innerJoin(splitsTable, eq(splitsTable.id, splitSharesTable.splitId))
-  .where(
-    and(
-      eq(splitsTable.userId, p("otherId")),
-      or(
-        sql`${splitSharesTable.personId} is null`,
-        eq(splitSharesTable.personId, p("personId")),
-      ),
-    ),
-  )
-  .prepare("people_their_shares");
-
-/** Only what the person page shows: their person/group/client ids stay theirs. */
-const theirSettlementsQuery = db
-  .select({
-    id: settlementsTable.id,
-    direction: settlementsTable.direction,
-    amount: settlementsTable.amount,
-    date: settlementsTable.date,
-    note: settlementsTable.note,
-    status: settlementsTable.status,
-    decidedAt: settlementsTable.decidedAt,
-  })
-  .from(settlementsTable)
-  .where(
-    and(
-      eq(settlementsTable.userId, p("otherId")),
-      eq(settlementsTable.personId, p("personId")),
-    ),
-  )
-  .prepare("people_their_settlements");
 
 class PeopleService {
   owned(userId: number, ids: number[]) {
@@ -237,19 +64,16 @@ class PeopleService {
     return rows.map(({ person, username }) => ({
       ...person,
       username,
-      /** A tagged person's own avatar (null = not on SpentOwl). */
       avatar: person.linkedUserId
         ? (faces.get(person.linkedUserId) ?? null)
         : null,
       balance: splitBalanceService.toRupees(balances.get(person.id)),
-      /** "I paid you" waiting for the user's yes: from their link or the app. */
       pendingClaims:
         (claims.find((c) => c.personId === person.id)?.count ?? 0) +
         (toConfirm.find((c) => c.byUserId === person.linkedUserId)?.count ?? 0),
     }));
   }
 
-  /** The person page: balance plus every bill and payment between them, both sides' books, newest first. */
   async detail(userId: number, id: number) {
     const person = await this.mustOwn(userId, id);
     const [balances, splitRows, settlements, linked, theirs] =
@@ -265,14 +89,13 @@ class PeopleService {
           : [],
       ]);
     const [splits, files] = await Promise.all([
-      splitService.hydrate(userId, splitRows),
+      hydrateSplits(userId, splitRows),
       attachmentService.bySettlement(settlements.map((st) => st.id)),
     ]);
     const activity = [
       ...splits.map((s) => {
         const theirShare =
           s.shares.find((x) => x.personId === person.id)?.amount ?? 0;
-        // A bill a third person paid doesn't move this balance.
         const effect = !s.paidBy
           ? theirShare
           : s.paidBy.id === person.id
@@ -290,7 +113,6 @@ class PeopleService {
         kind: "settlement" as const,
         key: `p${st.id}`,
         date: st.date,
-        // Only a confirmed payment moves the balance.
         effect:
           st.status !== "confirmed"
             ? 0
@@ -301,11 +123,9 @@ class PeopleService {
           ...st,
           amount: amountOf(st.amount),
           recordedBy: "me" as "me" | "them",
-          /** The payment screenshot, if one was added (owner's only). */
           attachments: files.get(st.id) ?? [],
         },
       })),
-      // What they recorded about the user in their own books: it counts in the balance, so it's listed (read-only).
       ...theirs,
     ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     return {
@@ -318,11 +138,6 @@ class PeopleService {
     };
   }
 
-  /**
-   * Bills and payments a linked user recorded in their own books with the
-   * person there who stands for `userId`, as `userId`'s person page lists
-   * them: `effect` > 0 = they owe `userId`.
-   */
   private async counterpartActivity(userId: number, otherId: number) {
     const [them] = await themQuery.execute({ userId, otherId });
     if (!them) return [];
@@ -339,7 +154,6 @@ class PeopleService {
       ...splits.map(({ split: sp, group, payerName, choice, dispute }) => {
         const myShare = shareOf(sp.id, them.id);
         const theirShare = shareOf(sp.id, null);
-        // They paid: I owe my share. I paid (their person for me): they owe their share. A third person: no effect.
         const effect =
           sp.paidByPersonId === null
             ? -myShare
@@ -356,7 +170,6 @@ class PeopleService {
             description: sp.description,
             total: amountOf(sp.total),
             myShare: amountOf(myShare),
-            /** `awaiting` = it counts once I agree. */
             agreement:
               choice === "awaiting"
                 ? ("awaiting" as const)
@@ -376,7 +189,6 @@ class PeopleService {
         kind: "settlement" as const,
         key: `q${st.id}`,
         date: st.date,
-        // Their "received" (from me) is my "paid", and the other way round.
         effect:
           st.status !== "confirmed"
             ? 0
@@ -389,7 +201,6 @@ class PeopleService {
             "paid" | "received",
           amount: amountOf(st.amount),
           recordedBy: "them" as "me" | "them",
-          // Their file: only its owner may open it.
           attachments: [] as AttachmentInfo[],
         },
       })),
@@ -430,7 +241,6 @@ class PeopleService {
     return row;
   }
 
-  /** Refused while bills or payments still point at them. */
   async remove(owner: Owner, id: number) {
     try {
       const recurring = await recurringShareService.ofPerson(owner.id, id);
@@ -451,11 +261,9 @@ class PeopleService {
     }
   }
 
-  /** The platform user behind an exact @username, if this user may tag them. */
   private async findTaggable(userId: number, username: string) {
     if (!rateLimitService.hit(`tag:${userId}`, 30, 60_000))
       throw new AppError(429, "Too many lookups. Try again shortly.");
-    // Same message for unknown and blocked: don't reveal who blocked whom.
     const notFound = new AppError(404, "No user found with that username");
     const id = usernameService.findUserId(
       normalizeUsername(username.trim().replace(/^@/, "")),
@@ -469,8 +277,6 @@ class PeopleService {
     return { id, target };
   }
 
-  /** Tag a platform user by exact @username: creates (or returns) the person
-   * linked to them. A `splitMode` sent along is set either way. */
   async link(owner: Owner, { username, splitMode }: TagUsername) {
     const { id: targetId, target } = await this.findTaggable(
       owner.id,
@@ -507,11 +313,6 @@ class PeopleService {
     };
   }
 
-  /**
-   * Tag someone already in the user's people (added before they joined).
-   * Every split they're on so far is shared with them at once, as if they'd
-   * been tagged from the start.
-   */
   async linkExisting(
     owner: Owner,
     id: number,
@@ -564,7 +365,6 @@ class PeopleService {
             ),
           );
         for (const split of splits) {
-          // They see these for the first time; anyone else already did.
           const known = await splitTaggingService.termsOf(tx, split.id);
           known.delete(targetId);
           await splitTaggingService.applyModes(tx, split, known);
@@ -595,7 +395,6 @@ class PeopleService {
     };
   }
 
-  /** Untag: they stop seeing this user's splits and lose their copies. */
   async unlink(owner: Owner, id: number) {
     const person = await this.mustOwn(owner.id, id);
     const linked = person.linkedUserId;

@@ -19,7 +19,6 @@ const grantsQuery = db
   .where(eq(adminGrantsTable.userId, p("userId")))
   .prepare("admin_grants");
 
-/** What an admin may do: everything for the master, else their grants. */
 export async function adminPermissionsOf(
   user: Person,
 ): Promise<AdminPermission[]> {
@@ -29,18 +28,12 @@ export async function adminPermissionsOf(
   return rows.map((r) => r.permission);
 }
 
-/** Message for a missing permission, or null when the admin has it. */
 export async function lacks(user: Person, permission: AdminPermission) {
   return (await adminPermissionsOf(user)).includes(permission)
     ? null
     : "You don't have permission to do that";
 }
 
-/**
- * Why `actor` can't change `target`'s account, or null when they can.
- * The master is untouchable (except by themself, where the action allows
- * it), and only the master manages other admins.
- */
 export function targetProblem(actor: Person, target: Person) {
   if (isMaster(target) && actor.id !== target.id)
     return "Only the master admin can change their own account";

@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
@@ -15,11 +15,6 @@ import { useColors } from "@/lib/theme";
 
 import { big, type TxnPeriod } from "./use-txn-period";
 
-/**
- * The period on one card: which one it is with ‹ › to step through them,
- * its total (or the bar under the finger), how that compares with the period
- * before, and the chart.
- */
 export function ReportCard({ v }: { v: TxnPeriod }) {
   const c = useColors();
   const ripple = useRipple({ borderless: true });
@@ -40,7 +35,6 @@ export function ReportCard({ v }: { v: TxnPeriod }) {
           >
             {title}
           </Text>
-          {/* Away from now: one tap back to it. */}
           {mode !== "all" && offset !== 0 ? (
             <Pressable
               android_ripple={ripple}
@@ -98,7 +92,6 @@ export function ReportCard({ v }: { v: TxnPeriod }) {
         >
           {big(scrubbed ? scrubbed.value : v.main)}
         </Animated.Text>
-        {/* Always there while scrubbing, so the chart doesn't jump. */}
         {v.prev && v.s?.previous ? (
           <Compare
             main={v.main}
@@ -130,7 +123,7 @@ export function ReportCard({ v }: { v: TxnPeriod }) {
   );
 }
 
-function Compare(props: {
+export function Compare(props: {
   main: number;
   before: number;
   kind: "income" | "expense";
@@ -145,7 +138,6 @@ function Compare(props: {
       </Text>
     );
   const up = main > before;
-  // Spending more is the bad direction, earning more the good one.
   const tint = (kind === "expense" ? up : !up) ? c.expense : c.income;
   const pct = Math.round((Math.abs(main - before) / before) * 100);
   return (
@@ -169,7 +161,6 @@ function Compare(props: {
   );
 }
 
-/** The period's highlights, only the ones that say something. */
 export function highlightsOf(v: TxnPeriod): Highlight[] {
   const { biggest, perDay, usual, quietDays } = v.highlights;
   const count = v.s?.totals.count ?? 0;
@@ -204,7 +195,6 @@ export function highlightsOf(v: TxnPeriod): Highlight[] {
     title: "Entries",
     icon: "list.bullet",
     value: String(count),
-    // Both sides are counted when nothing is filtered: no average then.
     sub: v.type
       ? `${formatAmountShort(v.main / Math.max(1, count))} each on average`
       : `in ${v.categories.length} ${v.categories.length === 1 ? "category" : "categories"}`,

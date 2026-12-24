@@ -16,7 +16,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 
 import { peopleService } from "./people-service";
 import { splitBalanceService } from "./split-balance-service";
-import { splitService } from "./split-service";
+import { hydrateSplits } from "./split-view";
 
 const NOT_FOUND = "Group not found";
 
@@ -59,7 +59,6 @@ function members(groupIds: number[]) {
   return membersQuery.execute({ ids: groupIds });
 }
 
-/** Replaces the member list with the user's own people among `memberIds`. */
 async function setMembers(
   userId: number,
   groupId: number,
@@ -94,7 +93,6 @@ class SplitGroupService {
     }));
   }
 
-  /** Members carry their overall balance (both sides' books), the number the chats show. */
   async detail(userId: number, id: number) {
     const group = await this.mustOwn(userId, id);
     const [groupMembers, balances, splitRows] = await Promise.all([
@@ -102,7 +100,7 @@ class SplitGroupService {
       splitBalanceService.combined(userId),
       splitsQuery.execute({ userId, groupId: group.id }),
     ]);
-    const splits = await splitService.hydrate(userId, splitRows);
+    const splits = await hydrateSplits(userId, splitRows);
     let totalSpent = 0;
     let myTotalShare = 0;
     let paidByMe = 0;

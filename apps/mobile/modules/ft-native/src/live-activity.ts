@@ -1,6 +1,5 @@
 import { load } from "./load";
 
-/** What the Live Activity shows; amounts in paise, like everywhere else. */
 export type ActivityState = {
   spentToday: number;
   spentMonth: number;
@@ -11,7 +10,6 @@ export type ActivityState = {
   lastType?: "credit" | "debit" | null;
 };
 
-/** ios/LiveActivity. iPhone only. */
 export type FtLiveActivityModule = {
   areActivitiesEnabled(): boolean;
   activeActivityId(): string | null;

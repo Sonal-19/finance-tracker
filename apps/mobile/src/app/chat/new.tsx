@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import {
   Card,
@@ -9,7 +10,6 @@ import {
   ListRow,
   RowCard,
   SectionLabel,
-  SheetHeader,
   ui,
 } from "@/components/ui";
 import { UserResults } from "@/components/user-search";
@@ -17,13 +17,6 @@ import { haptic } from "@/lib/haptics";
 import { type FoundUser, usePeople, useTagPerson } from "@/lib/split";
 import { useColors } from "@/lib/theme";
 
-/**
- * New chat (Chats' top right): search SpentOwl users by username, name or
- * email, the same list as Add a person, and open a chat with one. Two
- * users can chat once either has tagged the other, so someone not in the
- * user's people yet is tagged (added to their people) first. Empty, it
- * lists the people already on SpentOwl.
- */
 export default function NewChat() {
   const c = useColors();
   const [text, setText] = useState("");
@@ -34,7 +27,6 @@ export default function NewChat() {
 
   const open = (userId: number) => {
     router.back();
-    // After the sheet has gone, or the push lands under it.
     setTimeout(() => router.push(`/chat/u${userId}`), 350);
   };
   const pick = (u: FoundUser) => {

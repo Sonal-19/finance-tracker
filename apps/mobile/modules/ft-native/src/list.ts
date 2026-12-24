@@ -1,8 +1,6 @@
 import { load } from "./load";
 
-/** android/…/list: only native views (`ListHostView`, `RowView`, used
- * through `requireNativeView` in components/native/rows.android.tsx).
- * @platform android */
+/** @platform android */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no functions, only the views; check-native reads this shape
 export type FtListModule = {
   // No functions: the module is its views.
@@ -10,7 +8,6 @@ export type FtListModule = {
 
 export const FtList = load<FtListModule>("FtList");
 
-/** The app palette the rows are drawn in. */
 export type ListPalette = {
   dark: boolean;
   card: string;
@@ -24,13 +21,10 @@ export type ListPalette = {
   destructive: string;
 };
 
-/** Colours are hex. Glyphs are characters of the icon font (`glyphFor`). */
 export type LeadSpec = {
   glyph?: string;
   filled?: boolean;
-  /** Initials or an emoji. */
   text?: string;
-  /** Text size against the circle's. */
   textScale?: number;
   photo?: string;
   photoHeaders?: Record<string, string>;
@@ -50,7 +44,6 @@ export type ActionSpec = {
   tint?: string;
 };
 
-/** One row (Specs.kt `RowSpec`). */
 export type RowSpec = {
   title: string;
   titleColor?: string;

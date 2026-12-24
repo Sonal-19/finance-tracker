@@ -29,8 +29,6 @@ export const Route = createFileRoute("/p/$token")({
   component: PersonSharePage,
 });
 
-/** Everything someone split with one person, shared by link. Read-only,
- * no login. */
 function PersonSharePage() {
   const { token } = Route.useParams();
   const query = usePublicPersonShare(token);

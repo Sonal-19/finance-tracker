@@ -28,7 +28,6 @@ import { formatAmount, shortDate } from "@/lib/format";
 import { PersonLinkSheet } from "./person-link-sheet";
 import { copyPersonLink } from "./person-link-utils";
 
-/** A person's public links: create, copy, edit, delete. */
 export function PersonLinks({
   personId,
   name,
@@ -36,11 +35,9 @@ export function PersonLinks({
 }: {
   personId: number;
   name: string;
-  /** The balance (+ they owe you); what they owe goes on the QR picture. */
   net: number;
 }) {
   const { data: links = [] } = usePersonShares(personId);
-  // Start a new link with the UPI details of any earlier link.
   const { data: bookLinks = [] } = useShares();
   const del = useDeletePersonShare();
   const [qrFor, setQrFor] = useState<PersonShare | null>(null);
@@ -177,8 +174,6 @@ export function PersonLinks({
   );
 }
 
-/** "I've paid you back" reports from this person's links. Confirming
- * records a payment received from them; dismissing records nothing. */
 export function SettlementClaims({
   personId,
   name,

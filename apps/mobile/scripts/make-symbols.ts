@@ -1,15 +1,3 @@
-/**
- * The Android icon fonts: Material Symbols cut down to the icons the app
- * uses (the whole font is 1 MB), outlined and filled.
- *
- *   bun scripts/make-symbols.ts           rebuild (needs `brew install harfbuzz`)
- *   bun scripts/make-symbols.ts --check   fail when an icon is missing
- *
- * Icons are found in `src/lib/md-symbols.ts` and as `android: "name"` /
- * `md="name"` in the source. Writes `FtSymbols.ttf` / `FtSymbolsFilled.ttf`
- * into ft-native's Android assets (React Native and Compose both read them
- * from there) and `src/lib/symbol-codes.json` (name → character code).
- */
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -67,7 +55,6 @@ for (const [weight, out] of [
 ] as const) {
   const from = join(google, weight, `MaterialSymbols_${weight}.ttf`);
   const to = join(fonts, `${out}.ttf`);
-  // No layout features: the ligatures (type "home", get the icon) go too.
   await $`hb-subset ${from} --unicodes=${unicodes} --layout-features= --output-file=${to}`;
   console.log(`${out}.ttf  ${(Bun.file(to).size / 1024).toFixed(0)} KB`);
 }

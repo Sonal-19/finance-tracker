@@ -22,7 +22,6 @@ import { eq, sql } from "drizzle-orm";
 
 import { seedSplits } from "./split-data";
 
-// Safety check: prevent accidental seeding on production.
 const isProduction =
   process.env.NODE_ENV === "production" ||
   process.env.DATABASE_URL?.includes("production");
@@ -33,13 +32,10 @@ if (isProduction && process.env.FORCE_SEED !== "true") {
 
 const DEMO_EMAIL = "demo@finance.local";
 const DEMO_PASSWORD = "Demo@1234";
-/** Opens the admin dashboard. "admin" is a reserved username, so nobody
- * can sign up with it. */
 const ADMIN_EMAIL = "admin@finance.local";
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "Admin@1234";
 
-/** Deterministic pseudo-random so every seed produces the same data. */
 let s = 42;
 const rand = () => {
   s = (s * 16807) % 2147483647;
@@ -125,13 +121,10 @@ async function mainSeed() {
       SelectAccount,
       SelectAccount,
     ];
-    /** Cash payments come from the wallet of cash, card swipes from the credit card, the rest from HDFC. */
     type Via = "cash" | "upi" | "bank" | "debit_card" | "credit_card";
     const accountFor = (via: Via) =>
       via === "cash" ? cash.id : via === "credit_card" ? card.id : hdfc.id;
 
-    // Personal and Family count in the user's totals; Office is money
-    // paid on the company's behalf and claimed back.
     const [personal, family, office] = (await tx
       .insert(booksTable)
       .values([
@@ -181,7 +174,6 @@ async function mainSeed() {
         ...extra,
       });
 
-    // Events: a festival visit last week and the Goa trip (used by the split demo).
     const [mela, goaTrip] = await tx
       .insert(eventsTable)
       .values([
@@ -305,7 +297,6 @@ async function mainSeed() {
     });
     await tx.insert(transactionsTable).values(txns);
 
-    // Monthly ATM withdrawal and credit-card bill payment.
     const transfers: (typeof transfersTable.$inferInsert)[] = [];
     for (let d = start; d <= end; d = addDays(d, 1)) {
       const dom = Number(d.slice(8, 10));
@@ -397,7 +388,6 @@ async function mainSeed() {
       },
       tx,
     );
-    // The only admin, so the master (grants other admins their permissions).
     await tx
       .update(usersTable)
       .set({ masterSince: new Date() })

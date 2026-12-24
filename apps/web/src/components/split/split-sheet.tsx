@@ -5,18 +5,14 @@ import { PageLoader } from "@/components/common/states";
 import { preloadWhenIdle } from "@/lib/preload";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 
-// The form (and react-form + zod with it) loads on its own, fetched when
-// the browser is idle so opening the sheet doesn't wait for it.
 const loadForm = () => import("./split-form");
 const SplitForm = lazy(() =>
   loadForm().then((m) => ({ default: m.SplitForm })),
 );
 
-/** The one add / edit split sheet (groups, people, transactions, chat). */
 export function SplitSheet() {
   const { open, editId, prefill, close } = useSplitSheet();
-  // A fresh form per opening: animated closes keep the old one mounted
-  // for a moment, so unmounting alone can't be relied on to reset it.
+  // Animated closes keep the old form mounted for a moment, so unmounting alone doesn't reset it.
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {

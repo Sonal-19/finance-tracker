@@ -3,8 +3,6 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useChatUnread } from "@/lib/chat";
 import { useColors } from "@/lib/theme";
 
-/** Native UITabBar: Liquid Glass on iOS 26, Material on Android. Four
- * tabs; Settings opens from the avatar at Home's top left. */
 const android = process.env.EXPO_OS === "android";
 
 export default function TabsLayout() {
@@ -14,15 +12,11 @@ export default function TabsLayout() {
     <NativeTabs
       tintColor={android ? c.accentText : c.primary}
       badgeBackgroundColor={c.destructive}
-      // Android: a Material 3 navigation bar in the app's (or the
-      // wallpaper's, Material You) colours, labels always shown.
       backgroundColor={android ? c.navBar : undefined}
       indicatorColor={android ? c.accent : undefined}
       iconColor={android ? c.muted : undefined}
       rippleColor={android ? c.accent : undefined}
       labelVisibilityMode={android ? "labeled" : undefined}
-      // iOS 26: the bar tucks in while a list scrolls down, back on
-      // scrolling up.
       minimizeBehavior="onScrollDown"
     >
       <NativeTabs.Trigger name="(home)">

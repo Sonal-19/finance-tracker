@@ -27,11 +27,9 @@ import { cn } from "@/lib/utils";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
 
-/** Swipe / long-press actions for one transaction. */
 function useTxnActions(t: Txn): RowAction[] {
   const { openEdit, openNew } = useTxnSheet.getState();
   const del = useDeleteTransaction();
-  // A split's own share is edited (and deleted) through the split.
   if (t.splitId) {
     const splitId = t.splitId;
     return [
@@ -66,7 +64,6 @@ function useTxnActions(t: Txn): RowAction[] {
           note: t.note ?? undefined,
         }),
     },
-    // An expense recorded alone can become a bill shared with people.
     ...(t.type === "debit" && !t.sharedSplitId
       ? [
           {
@@ -146,7 +143,7 @@ export function TransactionRow({
             )}
             {(t as Txn & SyncMark)._sync && (
               <CloudUpload
-                className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                className="size-3.5 shrink-0 text-warning"
                 aria-label="Saved on this device, waiting to sync"
               />
             )}
@@ -206,7 +203,6 @@ export function TransactionRow({
   );
 }
 
-/** Transactions grouped under sticky day headers with that day's totals. */
 export function GroupedTransactions({
   items,
   dayTotals,

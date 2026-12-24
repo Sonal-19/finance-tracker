@@ -9,17 +9,15 @@ import {
 import { formatAmount } from "$/lib/utils/money";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { dateText } from "./recurring-share-service";
-import { deliver } from "./reminder-service";
+import { dateText } from "./recurring-share-text";
+import { deliver } from "./reminder-delivery";
 
-/** A split as its tagged users see it: their share each, by user id. */
 export type SplitSnapshot = {
   id: number;
   description: string;
   date: string;
   total: number;
   shares: Map<number, number>;
-  /** Who has to agree before it counts. */
   awaiting: Set<number>;
 };
 
@@ -64,7 +62,6 @@ const snapshotSharesQuery = db
   )
   .prepare("split_snapshot_shares");
 
-/** Reads what tagged users currently see of a split (null = gone). */
 export async function splitSnapshot(
   ownerId: number,
   splitId: number,
@@ -91,11 +88,6 @@ const send = (userId: number, splitId: number, title: string, body: string) =>
     body,
   }).catch((err) => console.error("[SplitNotify] failed", err));
 
-/**
- * Tells every tagged user what the owner's change to a split meant for
- * them: added to it, removed from it, deleted, or exactly what changed
- * (their share, the total, the date, the name).
- */
 export async function notifySplitChange(
   owner: Owner,
   before: SplitSnapshot | null,
@@ -170,7 +162,6 @@ export async function notifySplitChange(
   await Promise.all(jobs);
 }
 
-/** One note when an existing person is tagged and past splits reach them. */
 export function notifyTagged(owner: Owner, userId: number, splits: number) {
   const who = owner.username
     ? `${owner.name} (@${owner.username})`

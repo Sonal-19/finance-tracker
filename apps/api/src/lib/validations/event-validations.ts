@@ -9,10 +9,8 @@ export const CreateEventSchema = t.Object({
   color: tColor,
   startDate: t.Optional(t.Nullable(tDate)),
   endDate: t.Optional(t.Nullable(tDate)),
-  /** null = no budget. */
   budget: t.Optional(t.Nullable(t.Integer({ exclusiveMinimum: 0 }))),
   note: tNote(300),
-  /** `active` makes this the event new transactions default to. */
   activation: t.Optional(tEnum(["active", "inactive"] as const)),
 });
 export const UpdateEventSchema = t.Partial(CreateEventSchema);

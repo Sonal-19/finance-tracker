@@ -10,7 +10,6 @@ export const CreateAccountSchema = t.Object({
   type: tEnum(accountTypes),
   icon: tIcon,
   color: tColor,
-  /** Negative for a credit card that already has dues. */
   openingBalance: t.Integer({
     minimum: -100_000_000_000,
     maximum: 100_000_000_000,

@@ -6,7 +6,6 @@ import { useColors } from "@/lib/theme";
 
 import type { StepButtonsProps } from "./step-buttons";
 
-/** Material tonal icon buttons for ‹ ›, in the app's colours. */
 export function StepButtons(p: StepButtonsProps) {
   const c = useColors();
   const one = (

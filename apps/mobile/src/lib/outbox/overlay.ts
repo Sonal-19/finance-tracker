@@ -2,8 +2,6 @@ import { queryClient } from "../cache";
 import { realId } from "./store";
 import type { Op, TxnBody } from "./types";
 
-/* Pending ops drawn on top of cached answers, so screens show them at once. */
-
 type Named = {
   id: number;
   name: string;
@@ -11,7 +9,6 @@ type Named = {
   icon?: string | null;
 };
 
-/** A transaction row built from a queued create/edit, shaped like the API's. */
 export function pendingTxn<T>(id: number, body: TxnBody, base?: T): T {
   const cats = queryClient.getQueryData<Named[]>(["categories"]) ?? [];
   const accounts =
@@ -23,8 +20,6 @@ export function pendingTxn<T>(id: number, body: TxnBody, base?: T): T {
       (Named & { defaultSince: unknown; status: string })[]
     >(["books"]) ?? [];
   const cat = cats.find((c) => c.id === body.categoryId);
-  // Omitted book = the default one (`bookService.resolve`), so a book-scoped
-  // list can tell where a queued row belongs.
   const book =
     books.find((b) => b.id === body.bookId) ??
     (body.bookId ? undefined : books.find((b) => b.defaultSince));
@@ -60,12 +55,10 @@ export function pendingTxn<T>(id: number, body: TxnBody, base?: T): T {
   } as T;
 }
 
-/** Applies queued transaction ops to a list from the server. */
 export function overlayTxns<T extends { id: number; date: string }>(
   items: T[],
   ops: Op[],
   idMap: Record<string, number>,
-  /** Only the newest page gets the new rows. */
   first: boolean,
 ): T[] {
   let out = items;
@@ -81,7 +74,6 @@ export function overlayTxns<T extends { id: number; date: string }>(
   if (first) {
     const fresh = ops
       .filter((o) => o.kind === "txn.create")
-      // Sent but the list hasn't been refetched yet: the real row is coming.
       .filter(
         (o) =>
           !out.some((t) => t.id === idMap[(o as { tempId: number }).tempId]),
@@ -100,7 +92,6 @@ export function overlayTxns<T extends { id: number; date: string }>(
   return out;
 }
 
-/** Queued payments and bills move these balances straight away. */
 export function overlayPeople<
   P extends {
     id: number;
@@ -112,7 +103,6 @@ export function overlayPeople<
   const linked = new Set(people.flatMap((p) => (p.linkedUserId ? p.id : [])));
   for (const op of ops) {
     if (op.kind !== "settlement.create") continue;
-    // "I paid them" to someone on the app counts once they confirm it.
     if (op.body.direction === "paid" && linked.has(op.body.personId)) continue;
     const d =
       op.body.direction === "received" ? -op.body.amount : op.body.amount;

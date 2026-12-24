@@ -56,7 +56,6 @@ export const EVENT_ICONS = [
   "home",
 ];
 
-/** "12 Oct – 14 Oct 2026" / "from 12 Oct" / null */
 export function dateRangeLabel(
   start: string | null,
   end: string | null,

@@ -13,7 +13,6 @@ import { useUsernameValidators } from "@/components/forms/username-field";
 import { useAdminCan, useCreateUser } from "@/hooks/use-admin";
 import { useSheetSession } from "@/hooks/use-sheet-session";
 
-/** Create an account someone can sign in to straight away. */
 export function CreateUserSheet({
   open,
   onClose,
@@ -50,7 +49,7 @@ function CreateUserForm({ onClose }: { onClose: () => void }) {
       try {
         await create.mutateAsync(toNewUserPayload(value));
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -105,7 +104,6 @@ function CreateUserForm({ onClose }: { onClose: () => void }) {
           />
         )}
       </form.AppField>
-      {/* Only the master admin makes admins. */}
       {master && (
         <form.AppField name="role">
           {(f) => (

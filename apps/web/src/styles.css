@@ -1,7 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* Self-hosted (same origin, precached by the service worker): no trip to
-   Google before the first paint. */
 @import "@fontsource-variable/plus-jakarta-sans";
 
 @custom-variant dark (&:is(.dark *));
@@ -11,94 +9,94 @@
    and the user's own. Regenerate these from themeCss when the base palettes
    change. */
 :root {
-  --background: #f5f7f9;
-  --foreground: #0f172a;
+  --background: #f4f5f7;
+  --foreground: #14171c;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #14171c;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #14171c;
   --primary: #0f766e;
   --primary-foreground: #ffffff;
-  --secondary: #eceef1;
-  --secondary-foreground: #0f172a;
-  --muted: #eceef1;
-  --muted-foreground: #5b6676;
+  --secondary: #eceef2;
+  --secondary-foreground: #14171c;
+  --muted: #eceef2;
+  --muted-foreground: #5c6370;
   --accent: #e7f1f1;
   --accent-foreground: #0f766e;
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #d5dbe4;
+  --border: #e1e4ea;
+  --input: #d5d8de;
   --ring: #0f766e;
-  --income: #0f766e;
+  --income: #15803d;
   --expense: #c2410c;
-  --warning: #b45309;
-  --chart-grid: #e2e8f0;
-  --chart-income: #0d9488;
+  --warning: #a16207;
+  --chart-grid: #e1e4ea;
+  --chart-income: #0a9b75;
   --chart-expense: #ea580c;
   --hero: #0f766e;
-  --hero-end: #0b534d;
+  --hero-end: #004b45;
   --radius: 0.85rem;
 }
 
 .dark {
-  --background: #0b1015;
-  --foreground: #e6edf3;
-  --card: #121a21;
-  --card-foreground: #e6edf3;
-  --popover: #182027;
-  --popover-foreground: #e6edf3;
+  --background: #0e1013;
+  --foreground: #eceef1;
+  --card: #181b20;
+  --card-foreground: #eceef1;
+  --popover: #1e2126;
+  --popover-foreground: #eceef1;
   --primary: #2dd4bf;
   --primary-foreground: #07201d;
-  --secondary: #212930;
-  --secondary-foreground: #e6edf3;
-  --muted: #212930;
-  --muted-foreground: #8b98a5;
-  --accent: #16383a;
+  --secondary: #262a31;
+  --secondary-foreground: #eceef1;
+  --muted: #262a31;
+  --muted-foreground: #979da8;
+  --accent: #1b3939;
   --accent-foreground: #2dd4bf;
   --destructive: #f87171;
   --destructive-foreground: #251111;
-  --border: #22303b;
-  --input: #323f4a;
+  --border: #383e48;
+  --input: #464c56;
   --ring: #2dd4bf;
-  --income: #5eead4;
+  --income: #6ee7a0;
   --expense: #fb923c;
   --warning: #fbbf24;
-  --chart-grid: #22303b;
-  --chart-income: #14b8a6;
+  --chart-grid: #383e48;
+  --chart-income: #34d399;
   --chart-expense: #f97316;
-  --hero: #1c8376;
-  --hero-end: #145c53;
+  --hero: #027a6d;
+  --hero-end: #004e45;
 }
 
 :root[data-theme="amoled"] {
   --background: #000000;
-  --foreground: #f5f5f5;
-  --card: #0a0a0a;
-  --card-foreground: #f5f5f5;
-  --popover: #111111;
-  --popover-foreground: #f5f5f5;
+  --foreground: #f5f5f7;
+  --card: #151518;
+  --card-foreground: #f5f5f7;
+  --popover: #1c1c1f;
+  --popover-foreground: #f5f5f7;
   --primary: #2dd4bf;
   --primary-foreground: #07201d;
-  --secondary: #1a1a1a;
-  --secondary-foreground: #f5f5f5;
-  --muted: #1a1a1a;
-  --muted-foreground: #a3a3a3;
-  --accent: #102a27;
+  --secondary: #242428;
+  --secondary-foreground: #f5f5f7;
+  --muted: #242428;
+  --muted-foreground: #a1a1aa;
+  --accent: #193433;
   --accent-foreground: #2dd4bf;
   --destructive: #f87171;
   --destructive-foreground: #251111;
-  --border: #262626;
-  --input: #373737;
+  --border: #36363b;
+  --input: #45454a;
   --ring: #2dd4bf;
-  --income: #5eead4;
+  --income: #6ee7a0;
   --expense: #fb923c;
   --warning: #fbbf24;
-  --chart-grid: #262626;
-  --chart-income: #14b8a6;
+  --chart-grid: #36363b;
+  --chart-income: #34d399;
   --chart-expense: #f97316;
-  --hero: #1c8376;
-  --hero-end: #145c53;
+  --hero: #027a6d;
+  --hero-end: #004e45;
 }
 
 @theme inline {
@@ -151,7 +149,6 @@
   input,
   select,
   textarea {
-    /* iOS zooms into inputs below 16px */
     font-size: max(16px, 1em);
   }
   @media (min-width: 768px) {
@@ -165,8 +162,6 @@
   a {
     touch-action: manipulation;
   }
-  /* Grid items default to min-width:auto, so one long `truncate` line can
-     widen a single-column grid past the phone screen. Let them shrink. */
   .grid > * {
     min-width: 0;
   }
@@ -188,7 +183,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Glassmorphism & Modern SaaS Utilities */
 .glass-card {
   background: color-mix(in oklab, var(--card) 80%, transparent);
   backdrop-filter: blur(16px);
@@ -209,7 +203,6 @@
   -webkit-backdrop-filter: blur(20px);
 }
 
-/* Radiant Mesh & Gradients */
 .bg-grid-pattern {
   background-size: 32px 32px;
   background-image: radial-gradient(
@@ -285,7 +278,6 @@
   left: 200%;
 }
 
-/* Keyframe animations */
 @keyframes float-slow {
   0%,
   100% {
@@ -338,7 +330,6 @@
   animation: shimmer 3s infinite linear;
 }
 
-/* Notebook ledger grid & lines */
 .bg-notebook-lines {
   background-image: repeating-linear-gradient(
     transparent,
@@ -420,7 +411,6 @@
   animation: pulse-ring 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Connected Tree branch & energy beam */
 @keyframes tree-pulse {
   0% {
     top: -10%;
@@ -598,7 +588,6 @@
   animation: scan-spin 3s linear infinite;
 }
 
-/* The photo while it is being read. */
 .scan-ring {
   background: conic-gradient(
     from var(--scan-angle),
@@ -615,7 +604,6 @@
     0 0 90px -20px color-mix(in oklab, var(--glow-4) 60%, transparent);
 }
 
-/* The round camera button. */
 .scan-orb {
   position: relative;
   isolation: isolate;
@@ -651,7 +639,6 @@
     scan-breathe 2.8s ease-in-out infinite;
 }
 
-/* Fields wait as ghosts until their words land, then pop in. */
 .scan-field {
   opacity: 0.18;
   transition: opacity 0.35s ease;
@@ -673,7 +660,6 @@
   }
 }
 
-/* Chat (components/chat): messages slide in, cards pop like posted media. */
 @keyframes chat-in {
   from {
     opacity: 0;
@@ -689,7 +675,6 @@
 .chat-in {
   animation: chat-in 180ms ease-out both;
 }
-/* A message jumped to from a reply's quote: a soft tint that fades. */
 @keyframes chat-flash {
   0%,
   35% {
@@ -702,7 +687,6 @@
 .chat-pop {
   animation: chat-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
-/* Typing dots: a soft wave, like the big chat apps. */
 @keyframes typing-dot {
   0%,
   60%,
@@ -729,7 +713,6 @@
 .badge-pop {
   animation: badge-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
-/* A faint dot grid behind the timeline, from theme tokens. */
 .chat-wallpaper {
   background-color: var(--background);
   background-image: radial-gradient(
@@ -761,7 +744,6 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    /* No bounce on the row itself; extra scroll still reaches the page. */
     overscroll-behavior: chain;
   }
   .swipe-row[data-swipe="on"]::-webkit-scrollbar {
@@ -775,8 +757,6 @@
     display: flex;
     scroll-snap-align: end;
   }
-  /* Inline icon buttons a swipe (and long press) replaces on touch. They
-     come back when swiping is turned off. */
   .swipe-row[data-swipe="on"] .swipe-inline {
     display: none;
   }
@@ -805,7 +785,6 @@
   --glass-fill-strong: color-mix(in oklab, var(--card) 88%, transparent);
   --glass-border: color-mix(in oklab, var(--border) 80%, transparent);
   --glass-shine: #ffffffd9;
-  /* A spring that overshoots a little and settles. */
   --ease-spring: linear(
     0,
     0.21 6%,
@@ -837,14 +816,12 @@
     inset 0 0 0 1px color-mix(in oklab, var(--glass-shine) 35%, transparent),
     0 18px 50px -12px rgb(0 0 0 / 0.35);
 }
-/* Shine on a filled button: a lit top edge and a soft highlight. */
 :root[data-glass] .glass-button {
   background-image: linear-gradient(
     180deg,
     rgb(255 255 255 / 0.28),
     rgb(255 255 255 / 0) 55%
   );
-  /* Keeps Tailwind's ring-* (FAB ring, focus ring), which are box-shadows. */
   box-shadow:
     var(--tw-ring-offset-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000),
@@ -864,9 +841,6 @@
   transition-timing-function: ease-out;
 }
 
-/* Liquid (Chromium only; applyTheme falls back to frosted elsewhere):
-   bends what's behind through the #ft-liquid SVG filter in index.html,
-   with less blur so the bending shows. */
 :root[data-glass="liquid"] .glass-bar,
 :root[data-glass="liquid"] .glass-panel {
   --glass-blur: 6px;

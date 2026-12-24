@@ -29,8 +29,6 @@ import { SharedCategorySheet } from "./shared-category-sheet";
 import { BillPill } from "./split-common";
 import { SplitRow } from "./split-row";
 
-// The Split page's other tabs: groups, activity and "Shared with me".
-
 export function GroupsTab({ onAdd }: { onAdd: () => void }) {
   const { data = [], isLoading } = useSplitGroups();
   if (isLoading) return <PageLoader />;
@@ -94,8 +92,6 @@ export function ActivityTab() {
   );
 }
 
-/** Splits other people tagged me on. Read-only, but I choose whether my
- * share counts as an expense, and in which of my categories. */
 export function SharedTab() {
   const { data = [], isLoading } = useSharedSplits();
   const setAdded = useSetSharedAdded();
@@ -117,7 +113,6 @@ export function SharedTab() {
     <div className="divide-y overflow-hidden rounded-2xl border bg-card">
       {data.map((s) => {
         const added = s.decision === "added";
-        // Filed in the catch-all because nothing matched their category.
         const needsPick = s.categoryMatch === "unmatched" && !!s.sourceCategory;
         return (
           <div key={s.id} className="flex items-center gap-3 px-4 py-3">
@@ -191,7 +186,6 @@ export function SharedTab() {
                     checked={added}
                     disabled={setAdded.isPending}
                     onCheckedChange={(on) => {
-                      // Nothing of mine matches their category: ask first.
                       if (on && !s.suggestedCategoryId) setPicking(s);
                       else
                         setAdded.mutate({

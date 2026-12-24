@@ -23,18 +23,15 @@ import {
 } from "./outbox";
 import { isGuest } from "./session";
 
-/**
- * Every read answers from the device in account-free mode (`lib/local.ts`,
- * same shapes as the API) and from the API otherwise. The cast keeps the
- * hooks typed by the API, which the local answers mirror.
- */
-async function either<T>(remote: () => Promise<T>, local: () => unknown) {
+export async function either<T>(
+  remote: () => Promise<T>,
+  local: () => unknown,
+) {
   if (!isGuest()) return remote();
   await localReady();
   return local() as T;
 }
 
-/** After a change on the device: refresh everything that shows it. */
 export const refreshLocal = () =>
   Promise.all(
     [
@@ -50,7 +47,6 @@ export const refreshLocal = () =>
 
 const PAGE = 50;
 
-/** One page of the plain transaction list; its rows are `Txn`. */
 const fetchPage = (offset = 0, bookId?: number) =>
   call(api.transactions.get({ query: { limit: PAGE, offset, bookId } }));
 const fetchCategories = () => call(api.categories.get());
@@ -61,41 +57,7 @@ export const useMe = () =>
     queryFn: () => either(() => call(api.auth.me.get()), localApi.me),
   });
 
-/** Query key tail for Home's book switcher: nothing for all books, so the
- * widgets (which always show all books) share the same cache entry. */
-const bookKey = (bookId?: number) => (bookId ? [bookId] : []);
-
-/** This month's income, spending and categories: one book, else the
- * counted books only. */
-export const useMonthSummary = (bookId?: number) =>
-  useQuery({
-    queryKey: ["reports", "summary", "month", ...bookKey(bookId)],
-    queryFn: () =>
-      either(
-        () =>
-          call(api.reports.summary.get({ query: { period: "month", bookId } })),
-        () => localApi.summary("month", bookId),
-      ),
-  });
-
-/** Today, same books as the month (for the widgets and Live Activity). */
-export const useTodaySummary = (bookId?: number) =>
-  useQuery({
-    queryKey: ["reports", "summary", "day", ...bookKey(bookId)],
-    queryFn: () =>
-      either(
-        () =>
-          call(api.reports.summary.get({ query: { period: "day", bookId } })),
-        () => localApi.summary("day", bookId),
-      ),
-  });
-
-export const useTotalBalance = () =>
-  useQuery({
-    queryKey: ["reports", "balance"],
-    queryFn: () =>
-      either(() => call(api.reports.balance.get()), localApi.balance),
-  });
+export const bookKey = (bookId?: number) => (bookId ? [bookId] : []);
 
 export const useBudget = (bookId?: number) =>
   useQuery({
@@ -121,9 +83,6 @@ export const useAccounts = () =>
     staleTime: 5 * 60_000,
   });
 
-/** The list from the server with this device's queued changes on top
- * (new rows marked `_sync: "pending"`), so it reads the same offline.
- * `bookId` narrows it to one book (Home's switcher). */
 export function useTransactions(bookId?: number) {
   const ops = useOutbox((s) => s.ops);
   const idMap = useOutbox((s) => s.idMap);
@@ -157,16 +116,10 @@ export function useTransactions(bookId?: number) {
   });
 }
 
-/** The Transactions tab's filters (the API's `filterQuery`; every book
- * unless `bookId`). */
 export type TxnFilters = LocalTxnFilters;
 
 const LIST_PAGE = 100;
 
-/**
- * The Transactions tab's list for one period and its filters, with this
- * device's queued changes on top (only the ones that fall in the period).
- */
 export function useTxnList(f: TxnFilters) {
   const ops = useOutbox((s) => s.ops);
   const idMap = useOutbox((s) => s.idMap);
@@ -212,8 +165,6 @@ export function useTxnList(f: TxnFilters) {
   });
 }
 
-/** Totals, a bar per day and the categories of everything `f` matches,
- * plus the totals over `previous` to compare with. */
 export function useTxnSummary(
   f: TxnFilters,
   previous?: { from: string; to: string },
@@ -239,7 +190,6 @@ export function useTxnSummary(
   });
 }
 
-/** One transaction: from the server, or the queued one made offline. */
 export function useTransaction(id: number) {
   const ops = useOutbox((s) => s.ops);
   const real = id > 0 ? id : (useOutbox.getState().idMap[id] ?? 0);
@@ -281,15 +231,11 @@ export type TxnInput = {
   categoryId: number;
   accountId?: number;
   bookId?: number;
-  /** Event to tag it to; null removes the tag on an edit. */
   eventId?: number | null;
   date: string;
   note?: string | null;
 };
 
-/** Queued, shown at once, sent when there's a connection. Returns the
- * row's id (a negative temp id until the server has it), or null for a
- * guest (their rows live on the phone). */
 export function useSaveTransaction() {
   return {
     save: ({

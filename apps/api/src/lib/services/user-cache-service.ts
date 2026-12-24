@@ -2,8 +2,6 @@ import { db } from "$/db";
 import { type SelectUser, usersTable } from "$/db/schema";
 import { eq, sql } from "drizzle-orm";
 
-/** How long a cached row is trusted. Bounds staleness from changes made
- * outside this process (e.g. `db:make-admin`). */
 const TTL_MS = 60_000;
 const MAX_ENTRIES = 10_000;
 
@@ -14,12 +12,7 @@ const userById = db
   .limit(1)
   .prepare("user_by_id");
 
-/**
- * In-memory copy of the `users` row behind each session, so an authenticated
- * request doesn't start with a `select * from users`. Every write to `users`
- * in this process must call `set` (with the updated row) or `invalidate`.
- * Assumes a single API instance, like the token and username caches.
- */
+// Every write to `users` must call `set` or `invalidate`.
 class UserCacheService {
   #cache = new Map<number, { user: SelectUser; at: number }>();
 
@@ -33,7 +26,6 @@ class UserCacheService {
   }
 
   set(user: SelectUser) {
-    // Oldest-first eviction: Map keeps insertion order.
     this.#cache.delete(user.id);
     if (this.#cache.size >= MAX_ENTRIES) {
       const oldest = this.#cache.keys().next().value;

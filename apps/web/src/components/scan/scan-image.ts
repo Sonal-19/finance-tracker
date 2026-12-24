@@ -1,11 +1,7 @@
 import { todayStr } from "@/lib/format";
 
-// Photo helpers for the receipt scanner.
-
 export const MAX_SIDE = 2000;
 
-/** Upright, at most 2000px, as JPEG: what is sent, shown and attached (so
- * the boxes Google returns line up with what is on screen). */
 export async function prepareImage(file: File) {
   const url = URL.createObjectURL(file);
   try {
@@ -39,8 +35,6 @@ export async function prepareImage(file: File) {
   }
 }
 
-/** How see-through the photo is drawn (the frame fades it while reviewing),
- * so the animation layers match it exactly. */
 export function photoOpacity(img: HTMLImageElement) {
   let o = 1;
   for (let n: HTMLElement | null = img; n; n = n.parentElement)
@@ -48,7 +42,6 @@ export function photoOpacity(img: HTMLImageElement) {
   return o;
 }
 
-/** The first image among pasted/dropped things. */
 export function pickImage(
   list: FileList | DataTransferItemList | null | undefined,
 ) {

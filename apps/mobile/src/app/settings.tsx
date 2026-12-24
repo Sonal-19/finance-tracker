@@ -25,17 +25,11 @@ import { useMe } from "@/lib/queries";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 
-/**
- * Settings, opened from the avatar at Home's top left (it grows out of it,
- * the avatar flying into the profile card). Each group is its own component
- * in `components/settings/`; this file only orders them.
- */
 export default function SettingsScreen() {
   const c = useColors();
   const me = useMe();
   const guest = useIsGuest();
   const actions = useAccountActions();
-  // Entries still on this phone after signing in ("Not now", or a failed move).
   const onDevice = useLocal((s) => s.txns.length);
   const page = usePageScroll();
   const open = (path: string) =>

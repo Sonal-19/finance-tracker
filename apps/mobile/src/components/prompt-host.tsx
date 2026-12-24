@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -15,17 +15,11 @@ import { useRipple } from "@/lib/press";
 import { usePrompt } from "@/lib/prompt";
 import { useColors } from "@/lib/theme";
 
-/**
- * Android's text prompt (`lib/prompt.ts`): a Material 3 dialog with one
- * field, Cancel and the action. Mounted once in the root layout; iOS uses
- * `Alert.prompt` and never opens it.
- */
 export function PromptHost() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });
   const req = usePrompt((s) => s.open);
   const [value, setValue] = useState("");
-  // Each new prompt starts from its own initial text.
   const [shownFor, setShownFor] = useState<typeof req | undefined>(undefined);
   if (shownFor !== req) {
     setShownFor(req);
@@ -51,7 +45,6 @@ export function PromptHost() {
     >
       <KeyboardAvoidingView
         behavior="padding"
-        // Material's scrim is black at 32% in every theme.
         style={[styles.scrim, { backgroundColor: withAlpha("#000000", 0.32) }]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />

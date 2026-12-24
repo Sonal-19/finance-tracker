@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import type { TxnFilters } from "@/hooks/use-transactions";
 import { MODE, type Mode, MODES } from "@/lib/txn-period";
 
-/** Previous / next period, how much is shown at once, and back to today. */
 export function PeriodBar({
   mode,
   ranged,
@@ -89,7 +88,6 @@ export function PeriodBar({
           <DropdownMenuRadioGroup
             value={mode ?? (ranged ? "" : "all")}
             onValueChange={(v) =>
-              // Stay on the period being looked at unless it's the current one.
               showPeriod(
                 v as Mode | "all",
                 current || !span ? undefined : span.from,
@@ -125,7 +123,6 @@ export function PeriodBar({
 
 export type Chip = { label: string; clear: () => void };
 
-/** One removable chip per active filter. */
 export function filterChips(
   {
     filters,
@@ -179,7 +176,6 @@ export function filterChips(
   return chips;
 }
 
-/** Search, expense/income switch and the active filters (sticky on phones). */
 export function FilterBar({
   q,
   setQ,

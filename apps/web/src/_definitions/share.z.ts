@@ -4,9 +4,6 @@ import type { ShareInput } from "@/hooks/use-shares";
 
 import { isRangeOk, zOptionalDateInput } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/share-validations.ts.
-
-/** `name@bank`, as the API's `UPI_ID_PATTERN`. */
 const UPI_ID = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
 
 export type ShareFormValues = {
@@ -15,13 +12,11 @@ export type ShareFormValues = {
   fromDate: string;
   toDate: string;
   expiresOn: string;
-  /** "" = keep the current one (or none). */
   password: string;
   removePassword: boolean;
   upiId: string;
   payeeName: string;
   showFiles: boolean;
-  /** Not editable here; kept so saving doesn't change it. */
   payButton: boolean;
 };
 
@@ -46,8 +41,6 @@ export const isShareReady = (v: ShareFormValues) =>
   zSharePassword.safeParse(v.password).success &&
   isRangeOk(v.fromDate, v.toDate);
 
-/** Today's request body: a typed password sets it, "remove" clears it,
- * otherwise it's left out (kept). */
 export const toSharePayload = (v: ShareFormValues): ShareInput => ({
   title: v.title.trim() || null,
   message: v.message.trim() || null,

@@ -1,6 +1,5 @@
 import { create } from "zustand";
 
-/** Prefill for a new split (from a group, a person, or an existing transaction). */
 export type SplitPrefill = {
   groupId?: number;
   personId?: number;
@@ -26,7 +25,6 @@ interface SplitSheetState {
   close: () => void;
 }
 
-/** Global add/edit split sheet, reachable from anywhere (group, person, transaction). */
 export const useSplitSheet = create<SplitSheetState>((set) => ({
   open: false,
   editId: null,

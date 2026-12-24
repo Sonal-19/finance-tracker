@@ -29,9 +29,6 @@ import {
 const DUPLICATE = "You already have a book with this name";
 const NOT_FOUND = "Book not found";
 
-// Correlated subqueries on `transactions_book_idx` (book id, type, amount):
-// one round trip answered from indexes. drizzle drops the table prefix in a
-// single-table select, so the outer column is spelled out.
 const ofBook = (column: string) => sql.raw(`${column} = "books"."id"`);
 const txnSum = (type: "credit" | "debit") =>
   sql<string>`(select coalesce(sum(t.amount), 0) from ${T} t where ${ofBook("t.book_id")} and t.type = ${sql.raw(`'${type}'`)})`;
@@ -62,7 +59,6 @@ const summaryQuery = db
   .where(and(eq(B.userId, p("userId")), eq(B.id, p("id"))))
   .prepare("book_summary");
 
-/** The default one, else the oldest active one. */
 const defaultQuery = db
   .select({ id: B.id })
   .from(B)
@@ -105,18 +101,14 @@ const toSummary = ({ book, ...r }: SummaryRow) => {
     ...book,
     spent,
     received,
-    /** Spent on someone's behalf and not yet received back. */
     outstanding: spent - received,
     count: r.count,
-    /** "I've paid" reports from share links waiting for a decision. */
     pendingClaims: r.pendingClaims,
-    /** Transactions, recurring rules and splits referencing this book. */
     usage: r.usage,
   };
 };
 
 class BookService {
-  /** Every new user starts with one book that counts in their totals. */
   seedDefaults(ex: Executor, userId: number) {
     return ex
       .insert(B)
@@ -124,7 +116,6 @@ class BookService {
       .returning();
   }
 
-  /** The user's default book, else their oldest active one (created if none). */
   async defaultId(userId: number, ex: Executor = db) {
     const [row] =
       ex === db
@@ -142,7 +133,6 @@ class BookService {
     return ownedQuery.execute({ id, userId });
   }
 
-  /** A requested book (the user's, not archived) or the default one. */
   async resolve(userId: number, requested?: number | null) {
     if (!requested)
       return { ok: true as const, id: await this.defaultId(userId) };
@@ -153,11 +143,6 @@ class BookService {
     return { ok: true as const, id: b.id };
   }
 
-  /**
-   * Which transactions count in the user's own income/expense numbers: one
-   * book when asked for, else every `included` book (money paid on someone's
-   * behalf stays out of reports and budgets).
-   */
   countedCond(
     userId: number | Placeholder,
     bookId?: number | Placeholder,
@@ -210,7 +195,6 @@ class BookService {
     return row!;
   }
 
-  /** Returns the message for what changed (archived / restored / updated). */
   async update(userId: number, id: number, body: UpdateBook) {
     const book = await this.owned(userId, id);
     if (!book) throw new AppError(404, NOT_FOUND);
@@ -259,7 +243,6 @@ class BookService {
     return book;
   }
 
-  /** Only an unused, non-default book can go; others are archived instead. */
   async remove(userId: number, id: number) {
     const book = await this.summary(userId, id);
     if (book.defaultSince)

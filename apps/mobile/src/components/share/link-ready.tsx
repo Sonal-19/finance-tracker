@@ -13,11 +13,6 @@ type Link = {
   payeeName?: string | null;
 };
 
-/**
- * Sending a public link: the address, Share, and QR code / Copy. Shown in
- * the link sheets (`person/link`, `books/link`) as soon as a link is made,
- * and on top when editing one. `made`: it was made just now.
- */
 export function LinkReady({ link, made }: { link: Link; made?: boolean }) {
   const c = useColors();
   const profileUpi = useMe().data?.upiId?.trim() || null;

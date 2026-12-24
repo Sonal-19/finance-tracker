@@ -6,13 +6,9 @@ import { cn } from "@/lib/utils";
 import { FieldShell, type ShellProps } from "./field-shell";
 import { useFieldChange, useFieldContext, useFieldError } from "./form-context";
 
-/** Rupees as typed: up to 10 digits and 2 decimals (the API caps at
- * ₹1,000 crore), optionally signed. */
 const POSITIVE = /^\d{0,10}(\.\d{0,2})?$/;
 const SIGNED = /^-?\d{0,10}(\.\d{0,2})?$/;
 
-/** Keeps only what an amount can hold; a keystroke that would break the
- * shape (a third decimal, an 11th digit) is dropped. */
 function useAmountChange(negative?: boolean) {
   const change = useFieldChange<string>();
   return (raw: string) => {
@@ -26,7 +22,6 @@ type InputProps = Omit<
   "value" | "onChange" | "onBlur" | "name" | "id" | "inputMode"
 >;
 
-/** A labelled amount input (rupees as a string; convert on submit). */
 export function AmountField({
   label,
   hint,
@@ -63,12 +58,6 @@ export function AmountField({
   );
 }
 
-/**
- * The large amount box at the top of the transaction and split sheets: a
- * coloured border, the currency symbol on the left and `end` (a currency
- * toggle) on the right. Labelled by `label` (screen readers only); the
- * error shows under the box.
- */
 export function BigAmountField({
   label,
   prefix,

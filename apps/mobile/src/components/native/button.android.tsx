@@ -1,4 +1,4 @@
-import { onColor, withAlpha } from "$/lib/utils/theme";
+import { onColor, withAlpha } from "$/lib/utils/color-math";
 import {
   ActivityIndicator,
   Pressable,
@@ -13,7 +13,6 @@ import { useColors } from "@/lib/theme";
 
 import type { NativeButtonProps } from "./button";
 
-/** Material 3 Filled / Tonal / Text button, with the same props as iOS. */
 export function NativeButton(p: NativeButtonProps) {
   const c = useColors();
   const variant = p.variant ?? "prominent";
@@ -30,8 +29,6 @@ export function NativeButton(p: NativeButtonProps) {
         ? "white"
         : tone);
   const off = !!p.disabled || !!p.busy;
-  // Material 3 disabled: an onSurface 12% container and 38% content, so a
-  // disabled button reads as off rather than as a faded accent.
   const dead = !!p.disabled && !p.busy;
   const label = dead ? withAlpha(c.foreground, 0.38) : ink;
   const height = p.size === "small" ? 36 : p.size === "regular" ? 40 : 48;
@@ -41,11 +38,6 @@ export function NativeButton(p: NativeButtonProps) {
         ? withAlpha(ink, 0.2)
         : "rgba(255,255,255,0.2)"
       : withAlpha(c.foreground, 0.12);
-  // The fill and the rounded clip live on the outer view; the ripple on the
-  // Pressable inside it. A Pressable's own ripple replaces its background
-  // (a borderless one left filled ✕ / ✓ circles as a bare icon) and isn't
-  // clipped by its own corners (a square flash on a round button); a
-  // parent with `overflow: "hidden"` clips it to the pill.
   return (
     <View
       style={[
@@ -71,8 +63,6 @@ export function NativeButton(p: NativeButtonProps) {
         accessibilityLabel={p.label}
         accessibilityState={{ disabled: off, busy: !!p.busy }}
         disabled={off}
-        // Material's pressed state layer: the content colour at a fifth on
-        // a filled button, onSurface at 12% otherwise.
         android_ripple={{ color: ripple }}
         onPress={() => {
           haptic(variant === "prominent" ? "medium" : "tap");

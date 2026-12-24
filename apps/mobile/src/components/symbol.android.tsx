@@ -5,11 +5,6 @@ import { glyphFor } from "@/lib/glyph";
 
 export type { SFSymbol, SymbolViewProps } from "expo-symbols";
 
-/**
- * Material Symbols from the app's own fonts (scripts/make-symbols.ts), which
- * are in the APK: drawn in the first frame, where `expo-symbols` loads its
- * font from JS first. SF names ending in `.fill` use the filled font.
- */
 export function SymbolView({
   name,
   size = 24,

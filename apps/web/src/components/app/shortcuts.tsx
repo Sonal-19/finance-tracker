@@ -36,8 +36,6 @@ export function Kbd({
   );
 }
 
-/** A binding drawn as keycaps: "g d" → G then D. `compact` draws smaller
- * keys without the "then", for menus. */
 export function ShortcutKeys({
   binding,
   className,
@@ -77,7 +75,6 @@ export function ShortcutKeys({
   );
 }
 
-/** Cheat sheet opened with "?" (or from Settings). */
 export function ShortcutsDialog() {
   const open = useUiStore((s) => s.shortcutsOpen);
   const setOpen = useUiStore((s) => s.setShortcutsOpen);
@@ -125,7 +122,6 @@ export function ShortcutsDialog() {
   );
 }
 
-/** Records the next key press (or two, for a sequence) as a binding. */
 function useRecorder(
   onDone: (binding: string | null) => void,
   active: boolean,
@@ -148,7 +144,6 @@ function useRecorder(
       if (!step) return;
       got = [...got, step];
       setSteps(got);
-      // ⌘/Ctrl combos and a second key end it; otherwise wait briefly for one.
       if (got.length === 2 || step.startsWith("mod+"))
         return finish(got.join(" "));
       timer = setTimeout(() => finish(got.join(" ")), 900);
@@ -163,11 +158,6 @@ function useRecorder(
   return steps;
 }
 
-/**
- * Edits a full shortcut map. `base` is what "Reset" returns each action to
- * (the admin's defaults for a user, the built-in ones for the admin).
- * Bindings the OS or browser already use, and clashes, are flagged inline.
- */
 export function ShortcutEditor({
   value,
   base,
@@ -208,7 +198,6 @@ export function ShortcutEditor({
                 (error?.id === a.id && error.message) || problems[a.id];
               return (
                 <li key={a.id} className="py-2">
-                  {/* Narrow screens: the controls wrap under the label. */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="min-w-0 flex-1 basis-32 text-sm">
                       {a.label}

@@ -18,18 +18,11 @@ import { haptic } from "@/lib/haptics";
 import { useHint } from "@/lib/hints";
 import { useColors } from "@/lib/theme";
 
-/** How far a message must be pulled to reply (points). */
 const REPLY_AT = 56;
 const MAX = 90;
 
 const buzz = () => haptic("medium");
 
-/**
- * Swipe a message right to reply, as in other chat apps: the bubble follows
- * the finger (with resistance), a reply arrow fades in behind it, a tick of
- * haptics says "far enough", and letting go springs it back and replies.
- * Vertical drags stay with the list; off while `enabled` is false.
- */
 export function SwipeReply(props: {
   children: ReactNode;
   onReply: () => void;
@@ -41,8 +34,6 @@ export function SwipeReply(props: {
   const { onReply } = props;
   const hint = useHint("chat-reply", props.enabled);
 
-  // First time on this phone: the newest message slides out to show the
-  // reply arrow, twice, with a caption.
   useEffect(() => {
     if (!hint.show) return;
     const out = () => withTiming(REPLY_AT, { duration: 380 });
@@ -68,7 +59,6 @@ export function SwipeReply(props: {
     onUpdate: (e) => {
       "worklet";
       const t = Math.max(0, e.translationX);
-      // Full speed to the threshold, then resistance.
       x.set(t < REPLY_AT ? t : Math.min(MAX, REPLY_AT + (t - REPLY_AT) / 3));
       const over = x.value >= REPLY_AT;
       if (over !== armed.value) {

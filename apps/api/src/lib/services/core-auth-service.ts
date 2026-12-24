@@ -8,10 +8,6 @@ import { SESSION_DAYS } from "$/env";
 import { type AppInfo, describeDevice } from "$/lib/utils/device";
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 
-/** A browser's push subscription belongs to the session it was made in:
- * when that session ends, the browser stops getting the account's
- * reminders. */
-/** A session's browsers and app installs stop getting pushes with it. */
 const dropPush = (tokens: string[]) =>
   tokens.length
     ? Promise.all([
@@ -28,19 +24,11 @@ type CacheEntry = {
   token: string;
   userId: number;
   expiresAt: Date;
-  /** Last time the rolling expiry was pushed out (ms); 0 = not since boot. */
   extendedAt?: number;
 };
 
-/** A session's expiry is pushed out at most this often. */
 const EXTEND_EVERY_MS = 60 * 60 * 1000;
 
-/**
- * Token cache backing all auth in this codebase — no JWTs. Tokens are
- * opaque random strings, validated with an O(1) in-memory lookup, backed
- * by the `auths` table as the source of truth (loaded at boot, written to
- * async on issue/extend/revoke so the response never waits on the DB).
- */
 class CoreAuthService {
   #cache = new Map<string, CacheEntry>();
   #userTokens = new Map<number, Set<string>>();
@@ -118,8 +106,6 @@ class CoreAuthService {
     return e.userId;
   }
 
-  /** Rolls the expiry forward. Returns the new expiry, or null when the
-   * session was extended recently enough that nothing changed. */
   extendToken(token: string): Date | null {
     const e = this.#cache.get(token);
     if (!e) return null;
@@ -144,8 +130,6 @@ class CoreAuthService {
     await dropPush([token]);
   }
 
-  /** Revoke one session by its `auths.id`, only if it belongs to `userId`.
-   * Returns false when there's no such live session. */
   async revokeSession(userId: number, id: number) {
     const [row] = await db
       .update(authsTable)
@@ -164,7 +148,6 @@ class CoreAuthService {
     return true;
   }
 
-  /** Revoke every session of a user, optionally keeping one (password change/reset). */
   async revokeAllForUser(userId: number, keepToken?: string) {
     const tokens = [...(this.#userTokens.get(userId) ?? [])].filter(
       (t) => t !== keepToken,

@@ -86,11 +86,6 @@ function ReminderRow({ r, first }: { r: Reminder; first: boolean }) {
   );
 }
 
-/**
- * Reminders: your own (a date and time, once or repeating) and the ones
- * recurring entries send before they're due, plus how early Home's
- * "Coming up" card starts showing them.
- */
 function RemindersSigned() {
   const page = usePageScroll();
   const c = useColors();
@@ -212,7 +207,6 @@ export default function RemindersScreen() {
   if (useIsGuest())
     return (
       <>
-        {/* The card has its own title. */}
         <Stack.Screen options={{ title: "" }} />
         <AccountNeeded
           symbol="bell.badge.fill"

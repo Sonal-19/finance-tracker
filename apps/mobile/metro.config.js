@@ -4,11 +4,6 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 
-/**
- * Android gets our own cut of Material Symbols (scripts/make-symbols.ts)
- * wherever `expo-symbols` or the tab bar ask for the whole 1 MB font and its
- * 100 KB table of names.
- */
 const OURS = [
   [
     /MaterialSymbols_400Regular\.ttf$/,

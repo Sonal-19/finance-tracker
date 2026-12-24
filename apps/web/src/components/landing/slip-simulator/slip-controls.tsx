@@ -9,8 +9,6 @@ import {
   type UpiOption,
 } from "./slip-data";
 
-// The controls beside the slip, one panel per face.
-
 export function UpiControls({
   upiData,
   selectedUpi,
@@ -89,7 +87,6 @@ export function BudgetControls({
         budget limit red warning.
       </p>
 
-      {/* Slider */}
       <div className="space-y-2 pt-2">
         <input
           type="range"
@@ -108,7 +105,6 @@ export function BudgetControls({
         </div>
       </div>
 
-      {/* Quick Presets */}
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"

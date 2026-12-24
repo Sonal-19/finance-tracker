@@ -1,9 +1,6 @@
-import { onColor } from "$/lib/utils/theme";
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
-import { useEffect, useMemo } from "react";
+import { onColor } from "$/lib/utils/color-math";
+import { router, Stack } from "expo-router";
 import {
-  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,161 +9,61 @@ import {
   View,
 } from "react-native";
 
-import { openScan } from "@/components/account-needed";
 import { AddAttachments } from "@/components/add/add-attachments";
 import { DetailsCard } from "@/components/add/details-card";
-import { useAddKeyboard } from "@/components/add/keyboard";
 import { RestoredBanner } from "@/components/add/restored-banner";
 import { SaveBar } from "@/components/add/save-bar";
-import { type AddParams, useTxnDraft } from "@/components/add/use-txn-draft";
+import { useAddEntry } from "@/components/add/use-add-entry";
 import { CategoryPicker } from "@/components/category-picker";
 import { Segmented } from "@/components/native/segmented";
+import { SheetHeader } from "@/components/sheet-header";
 import { SymbolView } from "@/components/symbol";
-import { SheetHeader } from "@/components/ui";
 import { showActionSheet } from "@/lib/action-sheet";
-import { isLocalPdf, localPdfName } from "@/lib/attachments";
-import { useActiveEvent } from "@/lib/events";
-import { CURRENCY_SYMBOL, toAmount } from "@/lib/format";
+import { CURRENCY_SYMBOL } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { queueAttachment } from "@/lib/outbox";
 import { ANDROID, IOS } from "@/lib/platform";
-import { rippleClip, useRipple } from "@/lib/press";
-import {
-  useCategories,
-  useSaveTransaction,
-  useTransaction,
-} from "@/lib/queries";
-import { canScan, canUseCamera, forgetReceiptImage } from "@/lib/receipt";
-import { useSaveGuard } from "@/lib/save-guard";
-import { useIsGuest } from "@/lib/session";
-import { useSheetFit } from "@/lib/sheet-fit";
-import { playSaved } from "@/lib/sounds";
-import { useColors } from "@/lib/theme";
+import { rippleClip } from "@/lib/press";
+import { canUseCamera } from "@/lib/receipt";
 
-/**
- * Add / edit / duplicate a transaction. Opened as a sheet from the app, and
- * by deep link (`financetracker://add?type=debit&categoryId=3`) from the
- * widgets, Control Center, Live Activity, quick actions and Shortcuts.
- * The form lives in the draft store (`components/add/use-txn-draft.ts`).
- */
 export default function AddScreen() {
-  const c = useColors();
-  const iconRipple = useRipple({ borderless: true });
-  const ripple = useRipple();
-  const p = useLocalSearchParams<AddParams>();
-  const source = useTransaction(Number(p.id) || Number(p.copy) || 0);
-  const draft = useTxnDraft(p, source.data);
-  const { editId, sourceId, form, set } = draft;
-  const { type, amount, categoryId, accountId, bookId, date, note, photos } =
-    form;
-  const setCategoryId = set("categoryId");
-  const setPhotos = set("photos");
-  const cats = useCategories();
-  const save = useSaveTransaction();
-  const guest = useIsGuest();
-
-  // Events show here only while one is running (or on an entry that is
-  // already tagged): never a "no event" choice. A new entry starts tagged
-  // to the running event, like the web.
-  const running = useActiveEvent();
-  const tagged = source.data?.event ?? null;
-  const eventShown = editId ? (tagged ?? running) : running;
-  const eventId = form.eventId;
-  const eventOn =
-    eventId !== undefined ? eventId !== null : editId ? !!tagged : !!running;
-
-  const options = useMemo(
-    () =>
-      [...(cats.data ?? [])]
-        .filter((x) => x.type === type)
-        .sort((a, b) => b.txnCount - a.txnCount),
-    [cats.data, type],
-  );
-  // A category of the other type doesn't fit after switching.
-  useEffect(() => {
-    if (categoryId && cats.data && !options.some((o) => o.id === categoryId))
-      setCategoryId(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options, categoryId, cats.data]);
-
-  const paise = toAmount(amount);
-  // Save stays tappable: with something missing it says so and goes there.
-  const guard = useSaveGuard();
-  const missing =
-    paise <= 0
-      ? guard.need("amount", "Add an amount")
-      : !categoryId
-        ? guard.need("category", "Pick a category", () => Keyboard.dismiss())
-        : null;
-
-  const submit = () => {
-    if (!guard.ok(missing) || !categoryId) return;
-    const id = save.save({
-      id: editId || undefined,
-      // A string at runtime (Eden `parseDate: false`), typed as Date.
-      updatedAt:
-        editId && source.data ? String(source.data.updatedAt) : undefined,
-      type,
-      amount: paise,
-      categoryId,
-      accountId: accountId ?? undefined,
-      bookId: bookId ?? undefined,
-      // Unchanged on an edit unless the switch was touched.
-      eventId:
-        eventId !== undefined
-          ? eventId
-          : editId
-            ? undefined
-            : (running?.id ?? undefined),
-      date,
-      note: note.trim() || null,
-    });
-    // Saved: drop the draft. Its photos now belong to the outbox (guests
-    // can't attach, so theirs go).
-    if (id === null) for (const u of photos) forgetReceiptImage(u);
-    draft.clear();
-    if (!editId) playSaved(type);
-    if (id !== null && photos.length) {
-      photos.forEach((uri, i) => {
-        queueAttachment(
-          id,
-          uri,
-          isLocalPdf(uri)
-            ? localPdfName(uri)
-            : i === 0 && p.receipt
-              ? "Receipt photo"
-              : "Photo",
-        );
-      });
-    }
-    // Saved on the device; it goes to the server in the background.
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
-  };
-
-  const tint = type === "credit" ? c.income : c.expense;
-  // Android: a form taller than the sheet scrolls (see `lib/sheet-fit.ts`).
-  const { ref: scrollRef, style: fitStyle, measure } = useSheetFit();
-  const kb = useAddKeyboard(scrollRef, fitStyle);
-  const verb = type === "credit" ? "Add income" : "Add expense";
-
-  const title = editId ? "Edit transaction" : "New transaction";
-  // iPhone: the glass nav bar floats over the form (see `_layout.tsx`).
-  const headerHeight = useHeaderHeight();
-  const canScanHere = !sourceId && !photos.length && canScan();
-  /** The scan takes this sheet's place once a photo is picked. */
-  const scanInstead = (source: "camera" | "photos") => {
-    haptic("tap");
-    void openScan({ source }, "replace");
-  };
+  const {
+    c,
+    iconRipple,
+    ripple,
+    draft,
+    editId,
+    sourceId,
+    set,
+    type,
+    amount,
+    categoryId,
+    accountId,
+    bookId,
+    date,
+    note,
+    photos,
+    setCategoryId,
+    setPhotos,
+    guest,
+    eventShown,
+    eventOn,
+    options,
+    guard,
+    missing,
+    submit,
+    tint,
+    scrollRef,
+    measure,
+    kb,
+    verb,
+    title,
+    headerHeight,
+    canScanHere,
+    scanInstead,
+  } = useAddEntry();
 
   return (
     <>
-      {/* iPhone: the sheet's own nav bar (title and look set where the
-          sheet is declared, `_layout.tsx`; options set from in here are
-          ignored for this sheet). ✕ closes (the draft is kept), the scan,
-          and ✓ saves (filled in the entry's colour once it can). Android
-          keeps `SheetHeader`'s Material bar. */}
       {IOS ? (
         <>
           <Stack.Toolbar placement="left">
@@ -219,20 +116,14 @@ export default function AddScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        // Android: lets the bottom sheet hand a downward drag to this list
-        // first (scroll back to the header), then close (see SheetScrollView).
         nestedScrollEnabled
         onContentSizeChange={measure}
-        // Keeps the focused field above the keyboard and its toolbar.
         automaticallyAdjustKeyboardInsets
-        // Padded by the header height above instead: inside a form sheet
-        // the automatic inset opened the form scrolled under the bar.
         contentInsetAdjustmentBehavior="never"
       >
         {ANDROID ? (
           <SheetHeader
             title={title}
-            // Save is the big button below (and over the keyboard).
             accessory={
               canScanHere ? (
                 <Pressable
@@ -345,7 +236,6 @@ export default function AddScreen() {
           maxLength={500}
           returnKeyType="done"
           onSubmitEditing={submit}
-          // Last field: show it and Save above the keyboard's toolbar.
           onFocus={() => {
             kb.setNoteFocused(true);
             setTimeout(
@@ -362,8 +252,6 @@ export default function AddScreen() {
           ]}
         />
 
-        {/* iPhone saves from the nav bar (✓) and the keyboard bar. On Android
-            the keyboard's own bar has Save while it's up: never both. */}
         {ANDROID && !kb.kbUp ? (
           <Pressable
             onPress={submit}

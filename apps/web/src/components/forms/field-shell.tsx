@@ -10,11 +10,6 @@ export type ShellProps = {
   className?: string;
 };
 
-/**
- * Label, control and the hint-or-error line under it, wired for screen
- * readers: the control gets `id`, `aria-invalid` and `aria-describedby`
- * from `children(ids)`. The error replaces the hint while there is one.
- */
 export function FieldShell({
   label,
   hint,
@@ -33,7 +28,6 @@ export function FieldShell({
   const id = useId();
   const msgId = `${id}-msg`;
   return (
-    // min-w-0 lets fields shrink inside grid/flex rows instead of overflowing.
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <Label htmlFor={id} className="text-sm font-medium">
         {label}

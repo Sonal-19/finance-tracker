@@ -10,7 +10,7 @@ import {
   OWL_TALLY,
 } from "$/lib/utils/owl-mark";
 import { DEFAULT_QR_STYLE, type QrStyle } from "$/lib/utils/share";
-import { QR_COLORS } from "$/lib/utils/theme";
+import { QR_COLORS } from "$/lib/utils/theme-tokens";
 import { useId, useMemo } from "react";
 import Svg, {
   Defs,
@@ -24,7 +24,6 @@ import Svg, {
 import { FtQr } from "../../../modules/ft-native";
 
 const FINDER = 7;
-/** Share of the symbol's width the owl badge covers; level H recovers up to 30% damage. */
 const BADGE = 0.24;
 
 type Grid = { n: number; dark: (x: number, y: number) => boolean };
@@ -42,7 +41,6 @@ const isFinder = (n: number, x: number, y: number) =>
   (x >= n - FINDER && y < FINDER) ||
   (x < FINDER && y >= n - FINDER);
 
-/** Odd and centred, so the cleared square sits on whole modules. */
 function badgeBox(n: number) {
   let side = Math.round(n * BADGE);
   if (side % 2 === 0) side++;
@@ -55,7 +53,6 @@ const square = (x: number, y: number) => `M${x} ${y}h1v1h-1z`;
 const dot = (x: number, y: number) =>
   `M${x + 0.07} ${y + 0.5}a.43 .43 0 1 0 .86 0a.43 .43 0 1 0 -.86 0z`;
 
-/** Corners round where neither side touches a neighbour, so runs of modules melt together. */
 function smooth(x: number, y: number, on: (x: number, y: number) => boolean) {
   const up = on(x, y - 1);
   const down = on(x, y + 1);
@@ -84,7 +81,6 @@ function roundRect(x: number, y: number, side: number, r: number) {
   return `M${x + r} ${y}h${s}a${r} ${r} 0 0 1 ${r} ${r}v${s}a${r} ${r} 0 0 1 ${-r} ${r}h${-s}a${r} ${r} 0 0 1 ${-r} ${-r}v${-s}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 }
 
-/** The three corner eyes: square for classic, rounded for the softer styles. */
 function finder(x: number, y: number, style: QrStyle) {
   const round = style !== "square";
   return (
@@ -115,7 +111,6 @@ function modulesPath(grid: Grid, style: QrStyle, logo: boolean) {
   return d;
 }
 
-/** The app icon in miniature: teal tile and owl, drawn as vectors so it stays sharp in any picture. */
 function OwlBadge({ x, size, id }: { x: number; size: number; id: string }) {
   const pad = size * 0.08;
   const tile = size - 2 * pad;
@@ -179,11 +174,6 @@ function OwlBadge({ x, size, id }: { x: number; size: number; id: string }) {
   );
 }
 
-/**
- * A QR code of `value` (a `upiLink` or a page URL), dark on white in every
- * theme so any scanner reads it, with the SpentOwl badge in the middle
- * unless `logo` is off. No quiet zone: the caller pads it.
- */
 export function Qr({
   value,
   size,

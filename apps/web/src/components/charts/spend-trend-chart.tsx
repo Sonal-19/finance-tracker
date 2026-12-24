@@ -14,7 +14,6 @@ import { formatAmountShort } from "@/lib/format";
 import { ChartTooltip, EXPENSE_COLOR } from "./chart-tooltip";
 import { bucketLabel } from "./income-expense-chart";
 
-/** Cumulative spend across the period — shows how fast money leaves. */
 export function SpendTrendChart({
   data,
   height = 220,

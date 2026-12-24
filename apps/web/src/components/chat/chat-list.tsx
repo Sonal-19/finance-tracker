@@ -39,8 +39,6 @@ const when = (d: string | Date) => {
   return format(x, "d MMM");
 };
 
-/** Every chat: direct ones with tagged people and one per group, newest
- * first, plus people and groups you haven't chatted with yet. */
 export function ChatList() {
   useChatSocket();
   const { data: rooms, isLoading } = useChatRooms();
@@ -51,8 +49,6 @@ export function ChatList() {
   const navigate = useNavigate();
   const openSplit = useSplitSheet((s) => s.openNew);
 
-  /** My person for a direct chat's other user (made on the server if I
-   * never added them). */
   const withPerson = async (r: ChatRoomItem, fn: (id: number) => void) => {
     const known = people.find(
       (p) => p.linkedUserId && p.linkedUserId === r.userId,

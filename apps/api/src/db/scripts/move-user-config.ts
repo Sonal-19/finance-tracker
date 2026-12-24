@@ -1,9 +1,6 @@
 import { db } from "$/db";
 import { sql } from "drizzle-orm";
 
-// One-off, safe to re-run: moves `users.shortcuts` into the `user_config`
-// table and drops the column (db:push refuses to drop a non-empty one). Run it before db:push (the
-// backend deploy does). Does nothing once the column is gone.
 const [col] = await db.execute<{ exists: boolean }>(sql`
   select exists (
     select 1 from information_schema.columns
@@ -32,7 +29,6 @@ await db.transaction(async (tx) => {
       set config = user_config.config
         || jsonb_build_object('SHORTCUTS', excluded.config -> 'SHORTCUTS')
     returning user_id`);
-  // Copied, so the column can go (db:push won't drop a non-empty one).
   await tx.execute(sql`alter table users drop column shortcuts`);
   console.info(`✅ user_config: moved shortcuts for ${moved.length} user(s)`);
 });

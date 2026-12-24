@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,7 +12,6 @@ import { useIsGuest } from "@/lib/session";
 
 import { GLOW, HEADER } from "./geometry";
 
-/** Close, what's happening now, and "scan again". */
 export function ScanHeader(props: {
   onClose: () => void;
   onAgain: () => void;
@@ -81,14 +80,12 @@ export function ScanHeader(props: {
           onPress={props.onAgain}
         />
       ) : (
-        // Same width as the close button so the status stays centred; empty.
         <View style={styles.spacer} />
       )}
     </View>
   );
 }
 
-/** The tick after saving. */
 export function SavedOverlay(props: { tint: string; reduce: boolean }) {
   const guest = useIsGuest();
   const amount = useScanStore((s) => s.amount);

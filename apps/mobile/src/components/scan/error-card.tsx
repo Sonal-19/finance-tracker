@@ -9,7 +9,6 @@ import { useScanStore } from "@/lib/scan-store";
 
 type Take = (from: "camera" | "photos") => unknown;
 
-/** Couldn't read it: try again, or type it in. */
 export function ErrorCard(props: { onTake: Take }) {
   const insets = useSafeAreaInsets();
   const error = useScanStore((s) => s.error);
@@ -28,7 +27,7 @@ export function ErrorCard(props: { onTake: Take }) {
           />
         ) : null}
         <ScanButton
-          label="Choose photo"
+          label="Photos"
           icon="photo"
           onPress={() => props.onTake("photos")}
         />

@@ -28,9 +28,7 @@ export function Composer({
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   const reply = useChatUi((s) => s.reply);
-  // Leaving the room (or switching to another) ends my typing there.
   useEffect(() => () => stopTyping(), [chatKey]);
-  // Picking a message to reply to puts the cursor here, like WhatsApp.
   useEffect(() => {
     if (reply) ref.current?.focus();
   }, [reply]);
@@ -97,7 +95,6 @@ export function Composer({
               cancelReply();
               return;
             }
-            // Enter sends on a keyboard; Shift+Enter (and phones) add a line.
             if (
               e.key === "Enter" &&
               !e.shiftKey &&
@@ -115,7 +112,7 @@ export function Composer({
           className="mb-2 shrink-0 rounded-full"
           disabled={!text.trim()}
           aria-label="Send"
-          onMouseDown={(e) => e.preventDefault() /* keep the keyboard up */}
+          onMouseDown={(e) => e.preventDefault()}
         >
           <SendHorizonal />
         </Button>

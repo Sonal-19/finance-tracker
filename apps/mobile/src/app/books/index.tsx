@@ -11,10 +11,6 @@ import { haptic } from "@/lib/haptics";
 import { type Book, useBookAction, useBooks } from "@/lib/manage";
 import { useColors } from "@/lib/theme";
 
-/**
- * Books: who an entry was for. `separate` books (paid on someone's behalf)
- * show what's still due back; the rest only what was spent.
- */
 export default function BooksScreen() {
   const page = usePageScroll();
   const c = useColors();

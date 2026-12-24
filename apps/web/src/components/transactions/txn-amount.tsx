@@ -12,7 +12,7 @@ import { type Currency, useFxRate } from "@/hooks/use-transactions";
 import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import type { TxnSheetValues } from "./transaction-form";
+import type { TxnSheetValues } from "./use-transaction-form";
 
 export const txnFormOptions = formOptions({
   defaultValues: {} as TxnSheetValues,
@@ -20,8 +20,6 @@ export const txnFormOptions = formOptions({
 
 const SYMBOL: Record<Currency, string> = { INR: CURRENCY_SYMBOL, USD: "$" };
 
-/** The big amount box, its INR/USD toggle and, for dollars, what it's
- * saved as in rupees with an editable rate. */
 export const TxnAmount = withForm({
   ...txnFormOptions,
   props: { autoFocus: false },
@@ -65,8 +63,7 @@ export const TxnAmount = withForm({
                       type="button"
                       aria-pressed={currency === c}
                       onClick={() => {
-                        // The rate first, so the draft written on the
-                        // currency change already has it cleared.
+                        // The rate first, so the draft written on the currency change already has it cleared.
                         form.setFieldValue("fxRate", "", {
                           dontRunListeners: true,
                         });

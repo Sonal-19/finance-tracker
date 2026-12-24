@@ -19,7 +19,6 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    // min-w-0 lets fields shrink inside grid/flex rows instead of overflowing.
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <Label htmlFor={htmlFor} className="text-sm font-medium">
         {label}

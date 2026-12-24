@@ -1,8 +1,6 @@
 import { load } from "./load";
 
-/** ios/Upload, android/…/upload. */
 export type FtUploadModule = {
-  /** multipart POST of a file on disk; rejects when there's no answer. */
   uploadFile(
     url: string,
     headers: Record<string, string>,

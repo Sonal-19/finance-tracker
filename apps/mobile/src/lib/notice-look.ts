@@ -8,7 +8,6 @@ export const NOTICE_ICON: Record<string, SFSymbol> = {
   chat: "bubble.left.fill",
 };
 
-/** "5 min ago", "Yesterday", "3 Dec". */
 export function ago(at: unknown) {
   const d = new Date(String(at));
   const ms = Date.now() - d.getTime();

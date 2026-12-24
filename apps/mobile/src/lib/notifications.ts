@@ -5,12 +5,6 @@ import { api, call } from "./api";
 import { haptic } from "./haptics";
 import { isGuest } from "./session";
 
-/**
- * The inbox (`/api/notifications`): reminders, payments people report and
- * shared changes, the same list as the web's bell. Removing only hides one
- * (the server keeps it so the same reminder is never sent twice).
- */
-
 const fetchInbox = () => call(api.notifications.get());
 export type Inbox = Awaited<ReturnType<typeof fetchInbox>>;
 export type Notice = Inbox["items"][number];
@@ -31,7 +25,6 @@ type Change =
   | { kind: "remove"; id: number }
   | { kind: "clear" };
 
-/** Applies a change to the cached inbox at once, then sends it. */
 export function useInboxChange() {
   const qc = useQueryClient();
   return useMutation({

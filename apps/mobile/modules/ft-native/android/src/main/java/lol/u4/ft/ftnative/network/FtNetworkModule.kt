@@ -6,7 +6,6 @@ import android.net.NetworkCapabilities
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** Whether the phone has a usable connection, and a "change" event when that flips. JS: `FtNetwork` (src/network.ts). */
 class FtNetworkModule : Module() {
   private var callback: ConnectivityManager.NetworkCallback? = null
 

@@ -13,11 +13,6 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/**
- * Receipt photos on the device: ML Kit document scanner, the system Photo
- * Picker, OCR, paper detection and crop (ReceiptKit.kt). JS: `FtReceipts`
- * (src/receipts.ts), same names as FtReceiptsModule.swift.
- */
 class FtReceiptsModule : Module() {
   private val ctx get() = requireNotNull(appContext.reactContext) { "No React context" }
 
@@ -31,8 +26,6 @@ class FtReceiptsModule : Module() {
         ConnectionResult.SUCCESS
     }
 
-    // ML Kit's document scanner (Play services): finds the paper, crops
-    // and straightens it, no CAMERA permission needed.
     AsyncFunction("scanDocument") { promise: Promise ->
       val activity = appContext.currentActivity
         ?: return@AsyncFunction promise.reject("E_NO_ACTIVITY", "The app isn't in front", null)
@@ -59,7 +52,6 @@ class FtReceiptsModule : Module() {
         }
     }
 
-    // The system Photo Picker (no storage permission).
     AsyncFunction("pickPhoto") { promise: Promise ->
       val activity = appContext.currentActivity
         ?: return@AsyncFunction promise.reject("E_NO_ACTIVITY", "The app isn't in front", null)
@@ -71,7 +63,6 @@ class FtReceiptsModule : Module() {
       activity.startActivityForResult(intent, REQ_PICK)
     }.runOnQueue(Queues.MAIN)
 
-    // Files (Storage Access Framework): a PDF or an image, no permission.
     AsyncFunction("pickFile") { promise: Promise ->
       val activity = appContext.currentActivity
         ?: return@AsyncFunction promise.reject("E_NO_ACTIVITY", "The app isn't in front", null)

@@ -14,7 +14,7 @@
 #   GitHub environment `production` → secret PROTON_PASS_TOKEN
 #   pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_client_id
 #   pass://SpentOwl CI/Tailscale bombay-beaufort/oauth_secret
-# Setup: docs/ci-cd.md.
+# Setup: CLAUDE.md.
 name: Deploy
 
 on:
@@ -94,7 +94,7 @@ jobs:
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Holds PROTON_PASS_TOKEN; limited to the main branch (docs/ci-cd.md).
+    # Holds PROTON_PASS_TOKEN; limited to the main branch (CLAUDE.md).
     environment:
       name: production
       url: https://spentowl.com

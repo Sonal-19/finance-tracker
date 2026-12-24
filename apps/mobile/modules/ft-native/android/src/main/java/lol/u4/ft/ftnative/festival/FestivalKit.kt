@@ -44,7 +44,6 @@ object FestivalKit {
 
   fun play(activity: Activity, theme: String, year: Int, force: Boolean) {
     if (!force && reduceMotion(activity)) return
-    // A show still fading out (the scene just changed) makes way at once.
     view?.let { (it.parent as? ViewGroup)?.removeView(it) }
     view = null
     val decor = activity.window?.decorView as? ViewGroup ?: return
@@ -65,13 +64,11 @@ object FestivalKit {
     SceneTune.play(activity, theme)
   }
 
-  /** Fades it out early (leaving Home). */
   fun stop() {
     view?.show?.stop()
     SceneTune.stop()
   }
 
-  /** Settings → Accessibility → Remove animations sets the scale to 0. */
   private fun reduceMotion(ctx: Context): Boolean =
     Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }
@@ -85,8 +82,6 @@ private class FestivalView(ctx: Context, val show: FestivalShow) : View(ctx) {
     isClickable = false
     isFocusable = false
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    // No hardware layer: it redraws every frame, so a layer was only an
-    // extra full-screen pass per frame (scrolling under it stuttered).
     elevation = 10_000f
   }
 
@@ -106,7 +101,6 @@ private class FestivalView(ctx: Context, val show: FestivalShow) : View(ctx) {
 }
 
 private const val MAX_PARTICLES = 1100
-/** Seconds of real time after which a show fades out however far it got. */
 private const val WALL_LIMIT = SHOW + 2
 private val TRAIL = hex("#ffd9a0")
 private val GLITTER = hex("#fff6d5")
@@ -116,14 +110,11 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
   private val born = ArrayList<Particle>()
   private var clock = 0.0
   private var last: Double? = null
-  /** Wall-clock start: a frame advances the show 0.05 s at most, so on a
-   * struggling phone it would crawl on for minutes; this ends it anyway. */
   private var startedAt: Double? = null
   private var stopAt: Double? = null
   var done = false
     private set
 
-  /** Scale with the screen so a piece reads the same on every phone. */
   val unit = min(1.6, max(0.85, min(width, height) / 420))
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -143,7 +134,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     if (particles.size + born.size < MAX_PARTICLES) born.add(p)
   }
 
-  /** A firework shell: a ring of streaks, slow embers, then glitter. */
   private fun burst(x: Double, y: Double, colors: IntArray, scale: Double) {
     val u = unit * scale
     val count = (34 * min(1.3, scale + 0.15)).roundToInt()
@@ -168,7 +158,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     }
   }
 
-  /** What moving pieces leave behind each frame. */
   private fun emit(p: Particle) {
     if (p.kind == Kind.ROCKET && Random.nextDouble() < 0.7)
       add(Particle(Kind.SPARK, p.x, p.y, rand(-20.0, 20.0), rand(10.0, 50.0), ttl = rand(0.25, 0.45),
@@ -213,8 +202,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     if (fadeOut <= 0 || (clock > SHOW + 1 && particles.isEmpty())) done = true
   }
 
-  // ── Drawing (the same shapes as the web's festival-scene/draw.ts) ──────
-
   private fun alpha(a: Double) = (a.coerceIn(0.0, 1.0) * 255).roundToInt()
 
   fun draw(canvas: Canvas) {
@@ -233,7 +220,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     drawBanner(canvas, out)
   }
 
-  /** Long-lived pieces (diyas, the moon) fade in and out at their ends. */
   private fun lifeFade(p: Particle) = min(1.0, p.age / 0.4) * min(1.0, (p.ttl - p.age) / 0.6)
 
   private fun draw(canvas: Canvas, p: Particle, out: Double) {
@@ -246,7 +232,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     val y = p.y.toFloat()
     when (p.kind) {
       Kind.STREAK, Kind.ROCKET -> {
-        // Dash length follows speed, so it shrinks as the shell slows.
         val k = if (p.kind == Kind.ROCKET) 0.05 else 0.07
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
@@ -264,7 +249,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(Math.toDegrees(p.rot).toFloat())
-        // Flip around its long side, like a paper strip tumbling.
         canvas.scale(1f, max(0.05, abs(cos(p.rot * 1.7))).toFloat())
         val s = p.size.toFloat()
         canvas.drawRect(-s / 2, -s / 4, s / 2, s / 4, paint)
@@ -281,7 +265,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
         canvas.drawCircle(x, y, r, paint)
       }
       Kind.STAR -> {
-        // Twinkle: grow in, shimmer, fade.
         val s = if (t < 0.2) t / 0.2 else 1.0
         paint.alpha = alpha(out * fade * (0.65 + 0.35 * sin(p.age * 12 + p.big)))
         canvas.save()
@@ -305,7 +288,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     }
   }
 
-  /** A clay lamp: a bowl with a glowing, flickering flame. */
   private fun drawDiya(canvas: Canvas, p: Particle, a: Double) {
     if (a <= 0) return
     val s = p.size.toFloat()
@@ -335,8 +317,6 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     canvas.drawOval(RectF(x - s * 0.16f, y - s * 0.92f, x + s * 0.16f, y - s * 0.28f), paint)
   }
 
-  /** A crescent moon with a soft halo: the full disc with a second, offset
-   * one cut out of it. */
   private fun drawMoon(canvas: Canvas, p: Particle, a: Double) {
     if (a <= 0) return
     val r = p.size.toFloat()
@@ -398,12 +378,10 @@ internal class FestivalShow(val width: Double, val height: Double, private val l
     canvas.restore()
   }
 
-  /** Exact weights need Android 9; bold before that. */
   private fun weight(base: Typeface, w: Int): Typeface =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(base, w, false)
     else Typeface.create(base, Typeface.BOLD)
 
-  /** Draws one line centred on (0, y), like canvas `textBaseline = middle`. */
   private fun centred(canvas: Canvas, s: String, y: Float) {
     val fm = text.fontMetrics
     canvas.drawText(s, 0f, y - (fm.ascent + fm.descent) / 2, text)

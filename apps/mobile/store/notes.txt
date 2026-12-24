@@ -20,6 +20,7 @@ SpentOwl is a personal expense tracker and bill splitter for individuals and fam
 - Apple Push Notification service (reminders, split updates).
 - Apple Vision / VisionKit and on-device Foundation Models for receipt scanning: runs on the iPhone; the photo is not uploaded unless the user attaches it to an entry.
 - Cloudflare R2 storage for attachments the user chooses to save.
+- Sign in with Apple (first on the sign-in screen) and Sign in with Google (Google's page in ASWebAuthenticationSession), both optional. Linking and unlinking: Settings → Connected accounts. Deleting the account revokes the Apple token.
 - Passkeys (Sign in with a passkey) via Apple's AuthenticationServices.
 No third-party analytics, ads, payment processors or tracking.
 

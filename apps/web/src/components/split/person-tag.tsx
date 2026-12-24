@@ -8,10 +8,6 @@ import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
 import { useTagPerson, useUntagPerson } from "@/hooks/use-splits";
 
-/**
- * Tag a person added before they joined (or untag them). Tagging shares every
- * split they're on so far, so nobody has to be deleted and re-added.
- */
 export function PersonTag({
   personId,
   name,
@@ -77,7 +73,7 @@ function TagForm({ personId, first }: { personId: number; first: string }) {
           username: toTagUsername(value.username),
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       formApi.reset();
     },

@@ -1,34 +1,27 @@
 import { db, type Executor, type TX } from "$/db";
-import { anyOf, p } from "$/db/prepared";
 import {
   categoriesTable as C,
   peopleTable,
   sharedCategoryRulesTable as RULES,
   sharedSplitPrefsTable as PREFS,
-  splitDisputesTable,
   splitSharesTable,
   splitsTable,
   transactionsTable as T,
-  userBlocksTable,
   usersTable,
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import type { SplitDecision } from "$/lib/validations/split-validations";
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  notInArray,
-  sql,
-} from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 
 import { accountService } from "./account-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
+import {
+  blockedByQuery,
+  sharedWithQuery,
+  taggedSplitQuery,
+} from "./split-tagging-queries";
 
 export const SHARED_CATEGORY = {
   name: "Shared expenses",
@@ -36,9 +29,6 @@ export const SHARED_CATEGORY = {
   color: "#0d9488",
 } as const;
 
-/** How a tagged user's copy found its category: `picked` by them for that
- * split, a `remembered` rule, the `same_name` as the owner's, or
- * `unmatched` (it falls back to "Shared expenses" and the web asks). */
 export type SharedCategoryMatch =
   "picked" | "remembered" | "same_name" | "unmatched";
 
@@ -50,96 +40,7 @@ type SplitRef = {
   categoryId: number | null;
 };
 
-const source = alias(C, "source_category");
-const mine = alias(C, "copy_category");
-
-/** Splits other users tagged this user on, with their copy, pick and dispute. */
-const sharedWithQuery = db
-  .select({
-    id: splitsTable.id,
-    description: splitsTable.description,
-    date: splitsTable.date,
-    total: splitsTable.total,
-    myShare: splitSharesTable.amount,
-    ownerId: usersTable.id,
-    ownerName: usersTable.name,
-    ownerUsername: usersTable.username,
-    dispute: splitDisputesTable.status,
-    choice: PREFS.decision,
-    copyId: T.id,
-    picked: PREFS.categoryId,
-    sourceCategory: {
-      id: source.id,
-      name: source.name,
-      icon: source.icon,
-      color: source.color,
-    },
-    category: {
-      id: mine.id,
-      name: mine.name,
-      icon: mine.icon,
-      color: mine.color,
-    },
-  })
-  .from(splitSharesTable)
-  .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-  .innerJoin(splitsTable, eq(splitsTable.id, splitSharesTable.splitId))
-  .innerJoin(usersTable, eq(usersTable.id, splitsTable.userId))
-  .leftJoin(source, eq(source.id, splitsTable.categoryId))
-  .leftJoin(
-    T,
-    and(eq(T.sharedSplitId, splitsTable.id), eq(T.userId, p("userId"))),
-  )
-  .leftJoin(mine, eq(mine.id, T.categoryId))
-  .leftJoin(
-    splitDisputesTable,
-    and(
-      eq(splitDisputesTable.splitId, splitsTable.id),
-      eq(splitDisputesTable.userId, p("userId")),
-    ),
-  )
-  .leftJoin(
-    PREFS,
-    and(eq(PREFS.splitId, splitsTable.id), eq(PREFS.userId, p("userId"))),
-  )
-  .where(eq(peopleTable.linkedUserId, p("userId")))
-  .orderBy(desc(splitsTable.date), desc(splitsTable.id))
-  .prepare("tagging_shared_with");
-
-/** Which of these users blocked the owner. */
-const blockedByQuery = db
-  .select({ id: userBlocksTable.userId })
-  .from(userBlocksTable)
-  .where(
-    and(
-      eq(userBlocksTable.blockedUserId, p("ownerId")),
-      anyOf(userBlocksTable.userId, "ids"),
-    ),
-  )
-  .prepare("tagging_blocked_by");
-
-/** A split this user is tagged on. */
-const taggedSplitQuery = db
-  .select({
-    id: splitsTable.id,
-    userId: splitsTable.userId,
-    description: splitsTable.description,
-    date: splitsTable.date,
-    categoryId: splitsTable.categoryId,
-    groupId: splitsTable.groupId,
-    myShare: splitSharesTable.amount,
-  })
-  .from(splitsTable)
-  .innerJoin(splitSharesTable, eq(splitSharesTable.splitId, splitsTable.id))
-  .innerJoin(peopleTable, eq(peopleTable.id, splitSharesTable.personId))
-  .where(
-    and(eq(splitsTable.id, p("id")), eq(peopleTable.linkedUserId, p("userId"))),
-  )
-  .limit(1)
-  .prepare("tagging_split");
-
 class SplitTaggingService {
-  /** The tagged user's "Shared expenses" debit category, created on first use. */
   async sharedCategoryId(tx: TX, userId: number) {
     const find = () =>
       tx
@@ -162,11 +63,6 @@ class SplitTaggingService {
     return (await find())[0]!.id;
   }
 
-  /**
-   * The tagged user's category for a split the owner filed under
-   * `sourceCategoryId`: a rule they saved for it, else their own expense
-   * category of the same name (any case), else none.
-   */
   async matchCategory(
     ex: Executor,
     userId: number,
@@ -200,7 +96,6 @@ class SplitTaggingService {
     return same ? { categoryId: same.id, match: "same_name" } : null;
   }
 
-  /** Saves "their category X is my category Y" for the next splits. */
   async rememberCategory(
     ex: Executor,
     userId: number,
@@ -216,11 +111,6 @@ class SplitTaggingService {
       });
   }
 
-  /**
-   * After a rule is saved, moves the user's other copies from that owner
-   * category still in "Shared expenses" (and not picked by hand) to the new
-   * category. Returns how many moved.
-   */
   async refileFallbackCopies(
     tx: TX,
     userId: number,
@@ -246,7 +136,6 @@ class SplitTaggingService {
         and(
           eq(T.userId, userId),
           eq(T.categoryId, fallback.id),
-          // Spelled out: columns inside sql`` lose their table in an update.
           sql`"transactions"."shared_split_id" in (select s."id" from "splits" s where s."category_id" = ${sourceCategoryId})`,
           sql`not exists (select 1 from "shared_split_prefs" p where p."split_id" = "transactions"."shared_split_id" and p."user_id" = ${userId} and p."category_id" is not null)`,
         ),
@@ -255,8 +144,6 @@ class SplitTaggingService {
     return rows.length;
   }
 
-  /** What each tagged user is being asked to accept: their share and who
-   * paid, by user id. */
   async termsOf(ex: Executor, splitId: number) {
     const rows = await ex
       .select({
@@ -278,13 +165,6 @@ class SplitTaggingService {
     );
   }
 
-  /**
-   * Applies each tagged user's own setting for this owner (`people.split_mode`
-   * in the tagged user's books) to a bill that is new to them. "Agree first"
-   * also asks again when an edit changes their share or who paid, so nobody
-   * is charged more than they agreed to. Run before `syncCopies`; `before` =
-   * `termsOf` before the change (empty for a new bill).
-   */
   async applyModes(
     tx: TX,
     split: { id: number; userId: number },
@@ -321,22 +201,12 @@ class SplitTaggingService {
     }
   }
 
-  /** Which of `linkedIds` have blocked `ownerId` from tagging them. */
   async blockedBy(ownerId: number, linkedIds: number[]) {
     if (!linkedIds.length) return [];
     const rows = await blockedByQuery.execute({ ownerId, ids: linkedIds });
     return rows.map((r) => r.id);
   }
 
-  /**
-   * Keeps each tagged user's own copy of the split in step: one debit
-   * transaction (`shared_split_id`) for their share when they want it (their
-   * per-split decision, else their `tagged_expenses` setting), none otherwise.
-   * A new copy goes to `matchCategory`'s pick, else "Shared expenses". An
-   * existing copy only has amount/date/note refreshed, so a category or
-   * account they changed sticks. `onlyUserId` refreshes one user;
-   * `categoryId` (theirs) moves that user's copy to a category they picked.
-   */
   async syncCopies(
     tx: TX,
     split: SplitRef,
@@ -360,7 +230,6 @@ class SplitTaggingService {
       )
       .where(eq(splitSharesTable.splitId, split.id));
 
-    // People removed from the split lose their copy.
     if (!onlyUserId) {
       const ids = tagged.map((t) => t.userId);
       await tx
@@ -412,10 +281,8 @@ class SplitTaggingService {
     }
   }
 
-  /** Splits other users tagged me on (read-only): whether my copy is booked, where, and its category. */
   async sharedWith(userId: number) {
     const rows = await sharedWithQuery.execute({ userId });
-    // One lookup per owner category, however many splits use it.
     const matches = new Map<
       number,
       Awaited<ReturnType<typeof this.matchCategory>>
@@ -434,20 +301,15 @@ class SplitTaggingService {
         ...r,
         total: amountOf(total),
         myShare: amountOf(myShare),
-        /** `awaiting` = I asked to agree first and haven't: it doesn't count yet. */
         agreement:
           choice === "awaiting" ? ("awaiting" as const) : ("counted" as const),
-        /** Whether my share is booked as an expense in my own books. */
         decision: copyId !== null ? ("added" as const) : ("skipped" as const),
-        /** My category for it: my pick, a remembered rule, the same name as theirs, or `unmatched` (ask me). */
         categoryMatch: match,
         suggestedCategoryId: picked ?? found?.categoryId ?? null,
       };
     });
   }
 
-  /** Add or skip my copy (either one also agrees to a bill that was waiting
-   * for me; `agreed` says it was); `remember: "always"` also files their future splits in that category here. */
   async decide(userId: number, splitId: number, body: SplitDecision) {
     const [split] = await taggedSplitQuery.execute({ id: splitId, userId });
     if (!split) throw new AppError(404, "Split not found");

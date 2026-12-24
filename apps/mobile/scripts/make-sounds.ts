@@ -1,13 +1,3 @@
-/**
- * Builds the "saved" sounds played by `FtSounds.playSound` (lib/sounds.ts),
- * into the native module: ios/Sounds/ and android/src/main/res/raw/.
- * They are synthesized here, so they're ours: no licence to track.
- *
- *   bun apps/mobile/scripts/make-sounds.ts
- *
- * saved_income.wav:  a bright rising bell arpeggio (G5 → C6 → E6), money in.
- * saved_expense.wav: a soft, warm two-note marimba tap (A5 → E5), done but calm.
- */
 import { join } from "node:path";
 
 const RATE = 44_100;
@@ -19,23 +9,18 @@ const OUT = [
 
 type Note = {
   freq: number;
-  /** Seconds from the start. */
   at: number;
-  /** Seconds for the sound to fall by ~63%. */
   decay: number;
   gain: number;
-  /** [frequency multiple, level, decay multiple] */
   partials: [number, number, number][];
 };
 
-/** Bell: a slightly inharmonic shimmer that fades faster than the tone. */
 const BELL: Note["partials"] = [
   [1, 1, 1],
   [2, 0.28, 0.55],
   [3.01, 0.1, 0.35],
   [4.17, 0.04, 0.2],
 ];
-/** Marimba: round fundamental, a woody 4th partial that dies at once. */
 const MARIMBA: Note["partials"] = [
   [1, 1, 1],
   [3.93, 0.16, 0.18],
@@ -49,7 +34,6 @@ function render(notes: Note[], seconds: number, peak: number) {
     const start = Math.round(note.at * RATE);
     for (let i = start; i < n; i++) {
       const t = (i - start) / RATE;
-      // 4 ms attack so the start doesn't click.
       const attack = Math.min(1, t / 0.004);
       let v = 0;
       for (const [mul, level, dmul] of note.partials)
@@ -60,7 +44,6 @@ function render(notes: Note[], seconds: number, peak: number) {
       out[i]! += note.gain * attack * v;
     }
   }
-  // 30 ms fade out at the very end, then normalise to `peak`.
   const tail = Math.round(0.03 * RATE);
   for (let i = 0; i < tail; i++) out[n - 1 - i]! *= i / tail;
   let max = 0;
@@ -77,8 +60,8 @@ function wav(samples: Float32Array) {
   buf.write("WAVE", 8);
   buf.write("fmt ", 12);
   buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20); // PCM
-  buf.writeUInt16LE(1, 22); // mono
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
   buf.writeUInt32LE(RATE, 24);
   buf.writeUInt32LE(RATE * 2, 28);
   buf.writeUInt16LE(2, 32);

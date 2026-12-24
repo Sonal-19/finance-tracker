@@ -26,7 +26,6 @@ import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-/** One transaction; also what a long press previews from the lists. */
 export default function TransactionScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +37,6 @@ export default function TransactionScreen() {
   const pendingFiles = usePendingAttachments(Number(id));
   const removeFile = useDeleteAttachment(Number(id));
   const tb_share = useToolbarIcon("square.and.arrow.up");
-  // A long-press preview has no nav bar to clear.
   const headerHeight = useHeaderHeight();
   const top = useIsPreview() ? 0 : headerHeight;
 
@@ -56,7 +54,6 @@ export default function TransactionScreen() {
     );
 
   const credit = t.type === "credit";
-  // Date and category are in the header, under the title.
   const rows: [string, string | null | undefined][] = [
     ["Payment method", t.account.name],
     ["Book", t.book?.name],
@@ -100,8 +97,6 @@ export default function TransactionScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
-      // Padded by the header from the first frame: the automatic inset
-      // only lands once the zoom has finished, and the page dropped.
       contentContainerStyle={[
         styles.body,
         IOS ? { paddingTop: top + 8 } : null,
@@ -111,14 +106,12 @@ export default function TransactionScreen() {
     >
       <Stack.Screen
         options={{
-          // The title is in the header below, where the row's title flies to.
           title: IOS ? "" : t.note || t.category.name,
           headerShown: true,
           headerLargeTitle: false,
           headerBackButtonDisplayMode: "minimal",
         }}
       />
-      {/* Nav bar: Share and Edit ("Open bill" for a split share). */}
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
           icon={tb_share}
@@ -129,16 +122,13 @@ export default function TransactionScreen() {
           {t.splitId ? "Open bill" : "Edit"}
         </Stack.Toolbar.Button>
       </Stack.Toolbar>
-      {/* Laid out like the row (icon, title, date · category; then the
-          amount), so on iPhone each piece flies a short way from the row
-          to here and back. */}
       <View style={styles.hero}>
         <View style={styles.heroTop}>
           <Morph id={txnMorph(t.id, "icon")}>
             <EntityIcon
               icon={t.category.icon}
               name={t.category.name}
-              color={t.category.color ?? c.border}
+              color={t.category.color ?? c.muted}
               size={56}
             />
           </Morph>
@@ -223,8 +213,6 @@ export default function TransactionScreen() {
         </Text>
       ) : null}
 
-      {/* Actions as grouped rows (like Contacts / Wallet), not a bottom
-          toolbar: a bottom Stack.Toolbar stops the zoom's swipe back. */}
       <RowCard>
         {actions.split ? (
           <ListRow
@@ -267,7 +255,6 @@ const styles = StyleSheet.create({
   hero: { gap: 14, paddingTop: 4 },
   heroTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   heroText: { flex: 1, gap: 3 },
-  /** As wide as the text: the flyer moves this box. */
   hug: { alignSelf: "flex-start", maxWidth: "100%" },
   amount: { fontSize: 40, fontWeight: "700", fontVariant: ["tabular-nums"] },
   title: { fontSize: 22, fontWeight: "700" },

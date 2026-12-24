@@ -31,7 +31,6 @@ export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
 });
 
-/** Settings: each section is its own card in components/settings/. */
 function SettingsPage() {
   const signOut = useSignOut();
   return (

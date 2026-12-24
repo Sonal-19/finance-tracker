@@ -16,7 +16,7 @@ import { CropBar } from "@/components/scan/crop-bar";
 import { CropEditor } from "@/components/scan/crop-editor";
 import { CropFx } from "@/components/scan/crop-fx";
 import { ErrorCard } from "@/components/scan/error-card";
-import { Flight } from "@/components/scan/fx";
+import { Flight } from "@/components/scan/flight";
 import {
   fieldGroups,
   fit,
@@ -40,22 +40,7 @@ import { playSaved } from "@/lib/sounds";
 import { useColors } from "@/lib/theme";
 import { useLatest } from "@/lib/use-latest";
 
-/**
- * Receipt scan, all on the iPhone: VisionKit's document camera (or a photo),
- * Vision reads the words, the shared parser picks the total / date / shop,
- * on-device AI double-checks where it's on, and the values fly into a review
- * card. Save adds the entry with the photo attached (with an account);
- * "Edit details" opens the full form.
- * No page of its own to pick from: the AI button's menu (`openScan`) takes
- * the photo first and hands it over (`?source=handed`). Deep links
- * (`financetracker://scan`, `?source=camera|photos`) open the camera (or
- * Photos) here and close the screen when that's cancelled.
- *
- * State lives in `useScanStore`; the pieces are in `components/scan/`.
- */
 export default function ScanScreen() {
-  // Scanning needs an account: a guest arriving by deep link, widget or
-  // quick action gets the sign-up sheet instead.
   if (useIsGuest()) return <AskForAccount />;
   return <Scanner />;
 }
@@ -85,7 +70,6 @@ function Scanner() {
   const type = scan?.fields.type ?? "debit";
   const tint = type === "credit" ? c.income : c.expense;
 
-  // ── layout: photo big while reading, above the card when reviewing ──
   const cardH = Math.min(win.height * 0.6, 520);
   const top = insets.top + HEADER;
   const readingArea: Rect = {
@@ -104,7 +88,6 @@ function Scanner() {
   const toRect = image ? fit(image, reviewArea) : reviewArea;
   const reviewing = phase === "review" || phase === "saved";
 
-  // ── cropping: always fitted into the area the photo is in now ────────
   const areaRef = useLatest(reviewing ? reviewArea : readingArea);
   const cropper = useCrop(() => areaRef.current, reduce);
   const { take, read } = useScanFlow(p.source, reduce, {
@@ -117,7 +100,6 @@ function Scanner() {
   const original = useScanStore((s) => s.original);
   const crop = useScanStore((s) => s.crop);
   const autoQuad = useScanStore((s) => s.autoQuad);
-  /** "Read again": the cropped photo is read from the start. */
   const readAgain = () => {
     const s = useScanStore.getState();
     if (!s.image || !s.original) return;
@@ -145,7 +127,6 @@ function Scanner() {
     transform: [{ translateY: (1 - t.value) * (cardH + insets.bottom + 40) }],
   }));
 
-  // ── the values flying from the photo into the card ──────────────────
   const groups = useMemo(
     () => fieldGroups(scan, ai, { amount: tint, merchant: c.primary }),
     [scan, ai, tint, c.primary],
@@ -157,7 +138,6 @@ function Scanner() {
   });
   const { flights, land } = useFlights(groups, targets, toRect, reduce);
 
-  // ── saving ───────────────────────────────────────────────────────────
   const close = () => {
     haptic("light");
     router.back();
@@ -202,8 +182,6 @@ function Scanner() {
       },
     });
   };
-  /** Another photo the same way (camera or Photos); cancelling keeps
-   * this one. */
   const again = () => {
     haptic("light");
     void take(useScanStore.getState().source ?? "camera");

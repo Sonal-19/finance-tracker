@@ -15,22 +15,17 @@ import {
   zOptionalDateInput,
 } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/recurring-validations.ts.
-
 export type RecurringFormValues = {
   type: TxnType;
   amount: string;
   categoryId: number | null;
-  /** null = the default payment method / book (left out of the body). */
   accountId: number | null;
   bookId: number | null;
   note: string;
   frequency: RecurringInput["frequency"];
   startDate: string;
-  /** "" = no end. */
   endDate: string;
   reminder: NonNullable<RecurringInput["reminder"]>;
-  /** Digits as typed, 0…MAX_DAYS_BEFORE. */
   reminderDaysBefore: string;
   reminderTime: string;
   reminderCadence: NonNullable<RecurringInput["reminderCadence"]>;
@@ -42,7 +37,6 @@ export const zRecurringEnd = zOptionalDateInput;
 export const zRecurringNote = zNoteInput(500);
 export const BAD_END = "The end date is before the start date.";
 
-/** Keeps "days before" to digits within the API's limit. */
 export const clampDays = (raw: string) => {
   const digits = raw.replace(/\D/g, "");
   return digits === "" ? "" : String(Math.min(MAX_DAYS_BEFORE, Number(digits)));
@@ -93,7 +87,6 @@ const reminderOf = (v: RecurringFormValues) => ({
   reminderCadence: v.reminderCadence,
 });
 
-/** Today's request body for my own rule (call once `isRecurringReady`). */
 export const toRecurringPayload = (v: RecurringFormValues): RecurringInput => ({
   type: v.type,
   amount: inputToAmount(v.amount),
@@ -107,16 +100,12 @@ export const toRecurringPayload = (v: RecurringFormValues): RecurringInput => ({
   ...reminderOf(v),
 });
 
-/** For a rule someone shared with me: only where it's filed and the
- * reminder are mine to change. */
 export const toSharedCopyPayload = (v: RecurringFormValues) => ({
   categoryId: v.categoryId as number,
   accountId: v.accountId ?? undefined,
   bookId: v.bookId ?? undefined,
   ...reminderOf(v),
 });
-
-/* ---------- sharing my rule ---------- */
 
 export type ShareRow = { personId: number; amount: string; reinvite?: boolean };
 export type ShareRuleFormValues = { rows: ShareRow[] };
@@ -136,16 +125,12 @@ export const toShareRulePayload = (v: ShareRuleFormValues) => ({
   })),
 });
 
-/* ---------- accepting one shared with me ---------- */
-
 export type AcceptShareFormValues = {
   categoryId: number | null;
   accountId: number | null;
   bookId: number | null;
 };
 
-/** Income needs a category; an expense without one goes to "Shared
- * expenses". */
 export const isAcceptReady = (v: AcceptShareFormValues, type: TxnType) =>
   type !== "credit" || v.categoryId !== null;
 

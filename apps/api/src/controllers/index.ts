@@ -35,8 +35,7 @@ import { systemConfigController } from "./system-config-controller";
 import { transactionsController } from "./transactions-controller";
 import { usersController } from "./users-controller";
 
-/** Logged-in routes. Grouped so protectedUser's scoped hooks stop here
- * and never leak onto the public auth routes. */
+// Grouped so protectedUser's scoped hooks never leak onto the public auth routes.
 const userControllers = new Elysia({ name: "user_controllers" })
   .use(profileController)
   .use(passkeysController)
@@ -65,7 +64,6 @@ const userControllers = new Elysia({ name: "user_controllers" })
   .use(sharesController)
   .use(personSharesController);
 
-/** Admin-only routes, grouped for the same reason as above. */
 const adminControllers = new Elysia({ name: "admin_controllers" })
   .use(adminController)
   .use(systemConfigController);

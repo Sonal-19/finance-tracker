@@ -1,39 +1,19 @@
-import { QR_COLORS } from "$/lib/utils/theme";
-import { upiLink } from "$/lib/utils/upi";
 import { router, Stack } from "expo-router";
-import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputProps,
-  View,
-} from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { NativeButton } from "@/components/native/button";
 import { OwlLoader } from "@/components/owl";
 import { PasswordInput } from "@/components/password-input";
 import { PullRefresh } from "@/components/pull-refresh";
-import { Qr } from "@/components/share/qr";
 import { SymbolView } from "@/components/symbol";
-import { copyText } from "@/lib/clipboard";
-import {
-  CURRENCY_SYMBOL,
-  formatAmount,
-  fromAmount,
-  toAmount,
-} from "@/lib/format";
+import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-// The parts both public link screens share (`app/s/[token].tsx`,
-// `app/p/[token].tsx`): the frame, the UPI pay card and "I've paid".
+import { Button, Panel } from "./controls";
+import { s } from "./link.styles";
 
-/** Loading, "not available" and the password step, else `children(data)`. */
 export function LinkFrame<T extends { locked: boolean; ownerName: string }>({
   title,
   query,
@@ -57,8 +37,6 @@ export function LinkFrame<T extends { locked: boolean; ownerName: string }>({
       <Stack.Screen
         options={{
           title,
-          // Opened cold from a link: nothing to go back to, so Done leaves
-          // for the app's start (Home, or the welcome pages).
           headerLeft: router.canGoBack()
             ? undefined
             : () => (
@@ -156,242 +134,6 @@ function Unlock({
   );
 }
 
-/** A rounded card with padding (the web's `rounded-3xl border bg-card p-5`). */
-export function Panel({ children }: { children: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={[s.panel, { backgroundColor: c.card, borderColor: c.border }]}>
-      {children}
-    </View>
-  );
-}
-
-export function Button({
-  title,
-  onPress,
-  disabled,
-  outline,
-  symbol,
-}: {
-  title: string;
-  onPress: () => void;
-  disabled?: boolean;
-  outline?: boolean;
-  symbol?: SFSymbol;
-}) {
-  const c = useColors();
-  return (
-    <NativeButton
-      wide
-      label={title}
-      symbol={symbol}
-      variant={outline ? "glass" : "prominent"}
-      color={outline ? c.foreground : undefined}
-      disabled={disabled}
-      onPress={onPress}
-    />
-  );
-}
-
-/** A labelled input on a surface tile. */
-export function Input(
-  props: TextInputProps & { label: string; hint?: string },
-) {
-  const c = useColors();
-  const { label, hint, style, ...rest } = props;
-  return (
-    <View style={{ gap: 4 }}>
-      <Text style={[s.label, { color: c.muted }]}>{label}</Text>
-      <TextInput
-        placeholderTextColor={c.muted}
-        {...rest}
-        style={[
-          s.input,
-          { backgroundColor: c.surface, color: c.foreground },
-          style,
-        ]}
-      />
-      {hint ? (
-        <Text style={{ color: c.muted, fontSize: 12 }}>{hint}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-/** Rupees as typed: digits and up to two decimals. */
-const cleanAmount = (v: string, prev: string) => {
-  const t = v.replace(/[^\d.]/g, "");
-  return /^\d{0,8}(\.\d{0,2})?$/.test(t) ? t : prev;
-};
-
-/** A UPI QR and a copyable UPI ID. Never a `upi://` button (NPCI blocks
- * payments started from links); the amount only fills the QR. */
-export function PayCard({
-  upi,
-  due,
-  note,
-}: {
-  upi: { id: string; payeeName: string };
-  due: number | null;
-  note: string;
-}) {
-  const c = useColors();
-  const ripple = useRipple();
-  const [text, setText] = useState(due ? fromAmount(due) : "");
-  const [copied, setCopied] = useState(false);
-  const link = upiLink({ ...upi, amount: toAmount(text), note });
-  return (
-    <Panel>
-      <Text style={[s.h3, { color: c.foreground }]}>Pay {upi.payeeName}</Text>
-      <Text style={[s.muted, { color: c.muted }]}>
-        Scan this QR code from another phone's UPI app, or copy the UPI ID.
-      </Text>
-      <View style={s.qrWrap}>
-        <View style={[s.qr, { backgroundColor: QR_COLORS.bg }]}>
-          <Qr value={link} size={204} />
-        </View>
-      </View>
-      <Input
-        label={`Amount (${CURRENCY_SYMBOL})`}
-        hint="Leave empty to type it in your UPI app."
-        keyboardType="decimal-pad"
-        placeholder="0"
-        value={text}
-        onChangeText={(v) => setText((p) => cleanAmount(v, p))}
-      />
-      <Pressable
-        android_ripple={ripple}
-        onPress={() => {
-          copyText(upi.id);
-          haptic("success");
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1600);
-        }}
-        style={[s.copy, rippleClip]}
-      >
-        <Text style={{ color: c.foreground, fontSize: 15 }} numberOfLines={1}>
-          {upi.id}
-        </Text>
-        <SymbolView
-          name={copied ? "checkmark.circle.fill" : "doc.on.doc"}
-          size={15}
-          tintColor={copied ? c.income : c.muted}
-        />
-      </Pressable>
-    </Panel>
-  );
-}
-
-type ClaimField = {
-  key: string;
-  label: string;
-  max: number;
-  hint?: string;
-  placeholder?: string;
-};
-
-/** Reports still waiting for the owner, then "I've paid" and its form.
- * Sending only tells the owner; nothing changes until they confirm. */
-export function ClaimCard({
-  owner,
-  due,
-  pending,
-  blurb,
-  fields,
-  busy,
-  onSend,
-}: {
-  owner: string;
-  due: number | null;
-  pending: { id: number; amount: number }[];
-  blurb: string;
-  fields: ClaimField[];
-  busy: boolean;
-  /** Resolves once sent; the form then closes. */
-  onSend: (
-    amount: number,
-    extra: Record<string, string | null>,
-  ) => Promise<unknown>;
-}) {
-  const c = useColors();
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(due ? fromAmount(due) : "");
-  const [extra, setExtra] = useState<Record<string, string>>({});
-  const paise = toAmount(amount);
-  const send = async () => {
-    const out: Record<string, string | null> = {};
-    for (const f of fields) out[f.key] = extra[f.key]?.trim() || null;
-    try {
-      await onSend(paise, out);
-    } catch {
-      return; // the mutation already said why
-    }
-    setExtra({});
-    setOpen(false);
-  };
-  return (
-    <Panel>
-      {pending.map((p) => (
-        <View key={p.id} style={[s.pending, { backgroundColor: c.surface }]}>
-          <SymbolView name="clock.fill" size={15} tintColor={c.muted} />
-          <Text style={{ color: c.foreground, flex: 1, fontSize: 14 }}>
-            <Text style={{ fontWeight: "700" }}>{formatAmount(p.amount)}</Text>{" "}
-            reported as paid · waiting for {owner} to confirm
-          </Text>
-        </View>
-      ))}
-      {open ? (
-        <View style={{ gap: 12 }}>
-          <Text style={[s.h3, { color: c.foreground }]}>
-            Tell {owner} you paid
-          </Text>
-          <Input
-            label={`Amount paid (${CURRENCY_SYMBOL})`}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            value={amount}
-            onChangeText={(v) => setAmount((p) => cleanAmount(v, p))}
-          />
-          {fields.map((f) => (
-            <Input
-              key={f.key}
-              label={f.label}
-              hint={f.hint}
-              placeholder={f.placeholder}
-              maxLength={f.max}
-              value={extra[f.key] ?? ""}
-              onChangeText={(v) => setExtra((e) => ({ ...e, [f.key]: v }))}
-            />
-          ))}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Button title="Cancel" outline onPress={() => setOpen(false)} />
-            </View>
-            <View style={{ flex: 2 }}>
-              <Button
-                title={busy ? "Sending…" : "Send"}
-                onPress={send}
-                disabled={paise <= 0 || busy}
-              />
-            </View>
-          </View>
-        </View>
-      ) : (
-        <>
-          <Text style={[s.muted, { color: c.muted }]}>{blurb}</Text>
-          <Button
-            title="I've paid"
-            symbol="checkmark.circle"
-            outline
-            onPress={() => setOpen(true)}
-          />
-        </>
-      )}
-    </Panel>
-  );
-}
-
-/** A small label + amount tile. */
 export function Tile({
   label,
   value,
@@ -418,7 +160,6 @@ export function Tile({
   );
 }
 
-/** "2026-12" → "December 2026". */
 export function monthLabel(month: string) {
   const [y, m] = month.split("-").map(Number);
   const names =
@@ -427,63 +168,3 @@ export function monthLabel(month: string) {
     );
   return `${names[(m ?? 1) - 1]} ${y}`;
 }
-
-export const s = StyleSheet.create({
-  screen: { padding: 16, gap: 14, paddingBottom: 60 },
-  center: {
-    alignItems: "center",
-    gap: 8,
-    marginTop: 80,
-    paddingHorizontal: 24,
-  },
-  panel: {
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    gap: 12,
-  },
-  badge: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  h1: { fontSize: 22, fontWeight: "700" },
-  h2: { fontSize: 18, fontWeight: "700" },
-  h3: { fontSize: 16, fontWeight: "600" },
-  muted: { fontSize: 14, lineHeight: 19 },
-  label: { fontSize: 12, fontWeight: "600" },
-  input: {
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 17,
-  },
-  qrWrap: { alignItems: "center" },
-  // QR codes need dark on light to scan, whatever the theme (Qr draws it).
-  qr: { padding: 8, borderRadius: 14, overflow: "hidden" },
-  copy: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 6,
-  },
-  pending: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  tile: {
-    flex: 1,
-    borderRadius: 12,
-    padding: 10,
-    gap: 2,
-    alignItems: "center",
-  },
-  tabular: { fontVariant: ["tabular-nums"] },
-});

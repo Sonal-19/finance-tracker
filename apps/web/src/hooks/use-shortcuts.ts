@@ -12,14 +12,12 @@ export const isMac =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 
-/** The keys in effect: code defaults → admin defaults → the user's own. */
 export function useShortcutMap(): ShortcutMap {
   const admin = usePublicConfig().data?.shortcuts;
   const own = useUserConfig().data?.SHORTCUTS;
   return useMemo(() => resolveShortcuts(admin, own), [admin, own]);
 }
 
-/** The admin's map alone (what "Reset" goes back to in Settings). */
 export function useAdminShortcuts(): ShortcutMap {
   const admin = usePublicConfig().data?.shortcuts;
   return useMemo(() => resolveShortcuts(admin, null), [admin]);
@@ -38,20 +36,15 @@ const NAMED: Record<string, string> = {
   ArrowRight: "arrowright",
 };
 
-/** One key press in binding syntax ("shift+n", "mod+enter", "?"), or null
- * for a lone modifier or a combo bindings can't express. */
 export function stepOf(e: KeyboardEvent): string | null {
   if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Dead"].includes(e.key))
     return null;
-  // The non-"mod" one of Ctrl/⌘ (Ctrl on a Mac) is never ours.
   if (isMac ? e.ctrlKey : e.metaKey) return null;
   const named = NAMED[e.key];
   let key: string;
   if (named) key = named;
   else if (e.key.length === 1) key = e.key.toLowerCase();
   else return null;
-  // Shift is part of the key for symbols ("?" is Shift+/), so only letters,
-  // digits and named keys spell it out.
   const shiftCounts = !!named || /^[a-z0-9]$/.test(key);
   const mods = [
     (isMac ? e.metaKey : e.ctrlKey) && "mod",
@@ -77,7 +70,6 @@ const LABEL: Record<string, string> = {
   arrowright: "→",
 };
 
-/** "g d" → [["G"], ["D"]], "mod+enter" → [["⌘", "Enter"]]. */
 export function bindingKeys(binding: string): string[][] {
   if (!binding) return [];
   return binding
@@ -89,7 +81,6 @@ export function bindingKeys(binding: string): string[][] {
     );
 }
 
-/** A binding as plain text for tooltips: "g d" → "G then D". */
 export function bindingText(binding: string) {
   return bindingKeys(binding)
     .map((keys) => keys.join(isMac ? "" : "+"))
@@ -111,12 +102,6 @@ const dialogOpen = () =>
     '[role="dialog"][data-state="open"], [data-vaul-drawer][data-state="open"]',
   );
 
-/**
- * Listens on the window and runs the handler for a matching binding. Plain
- * keys are ignored while typing or with a dialog open, so they never eat
- * text; ⌘/Ctrl combos work everywhere. Sequences ("g d") wait 1s for the
- * second key.
- */
 export function useGlobalShortcuts(
   map: ShortcutMap,
   handlers: Partial<Record<ShortcutAction, () => void>>,

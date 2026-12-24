@@ -4,15 +4,6 @@ import { create } from "zustand";
 
 import { useLatest } from "./use-latest";
 
-/**
- * "Create it from here": a picker (category, payment method, book, person)
- * offers "New …", opens that thing's form sheet with `?pick=<token>`, and
- * when the form saves a new row it hands the id back here. The picker that
- * asked selects it, so nobody has to leave a half-filled form, create the
- * thing elsewhere and start over.
- *
- * Tokens are per picker instance; a result nobody claims is ignored.
- */
 type Created = { token: string; id: number };
 
 const usePicked = create<{ last: Created | null }>(() => ({ last: null }));
@@ -29,22 +20,16 @@ const ROUTES = {
 let seq = 0;
 const newToken = (kind: PickKind) => `${kind}:${Date.now()}:${++seq}`;
 
-/** Called by a form after it created a row (no-op without a token). */
 export function handBack(token: string | undefined, id: unknown) {
   if (!token || typeof id !== "number" || !id) return;
   usePicked.setState({ last: { token, id } });
 }
 
-/** The id of what `mutate` returned, from the API's row or `localWrite`. */
 export const idOf = (row: unknown) =>
   row && typeof row === "object" && "id" in row
     ? (row as { id: unknown }).id
     : undefined;
 
-/**
- * For a picker: `create(params)` opens the form for a new one; `onCreated`
- * runs with its id once it's saved.
- */
 export function useCreateAndPick(
   kind: PickKind,
   onCreated: (id: number) => void,

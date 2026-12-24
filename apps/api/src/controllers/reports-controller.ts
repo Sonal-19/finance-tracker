@@ -27,7 +27,13 @@ export const reportsController = new Elysia({
       query: CalendarQuerySchema,
     },
   )
-  /** Sum of all active accounts' balances. */
+  .get(
+    "/biggest",
+    async ({ user, query }) => ok(await reportService.biggest(user.id, query)),
+    {
+      query: CalendarQuerySchema,
+    },
+  )
   .get("/balance", async ({ user }) =>
     ok({ balance: await accountService.totalBalance(user.id) }),
   );

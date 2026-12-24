@@ -91,7 +91,6 @@ export type AdminAction = NonNullable<
   ReturnType<typeof useAdminActivity>["data"]
 >["items"][number];
 
-/** Every admin write: toast its message and refresh the admin screens. */
 function useAdminMutation<V>(fn: (v: V) => Promise<{ message: string }>) {
   const qc = useQueryClient();
   return useMutation({
@@ -130,7 +129,6 @@ export const useSetUserPassword = () =>
     callMsg(api.admin.users({ id }).password.post({ password })),
   );
 
-/** The signed-in admin's own access: master or not, and their permissions. */
 export const useAdminMe = () =>
   useQuery({
     queryKey: qk.admin.me,
@@ -141,7 +139,6 @@ export type AdminPermission = NonNullable<
   ReturnType<typeof useAdminMe>["data"]
 >["permissions"][number];
 
-/** `can("users.edit")`; false until the answer arrives. */
 export function useAdminCan() {
   const { data } = useAdminMe();
   return {

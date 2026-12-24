@@ -63,7 +63,6 @@ object ChristmasSceneKit {
     SceneTune.play(activity, "christmas")
   }
 
-  /** Fades it out early: Home left or the app went to the background. */
   fun stop() {
     val v = view ?: return
     SceneTune.stop()
@@ -84,8 +83,6 @@ object ChristmasSceneKit {
 
 // MARK: - Geometry
 
-/** A mesh: positions, smooth normals, base colour and shininess per
- * vertex, triangles, and a face normal per triangle for culling. */
 private class Mesh(
   val pos: FloatArray,
   val nrm: FloatArray,
@@ -98,18 +95,15 @@ private class Mesh(
   val triangles get() = tri.size / 3
 }
 
-/** A sphere drawn as a shaded sprite: ornaments, beads, lights. */
 private class Sprite(
   val x: Float, val y: Float, val z: Float,
   val r: Float,
   val bitmap: Int,
-  /** ≥ 0: a fairy light, twinkling with this phase. */
   val twinkle: Float = -1f,
 )
 
 private class Model(val mesh: Mesh, val sprites: Array<Sprite>, val tree: Boolean, val baseScale: Float)
 
-/** 3×4 affine transform, row-major. */
 private class Xf(val m: FloatArray = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f)) {
   fun then(o: Xf): Xf { // o ∘ this
     val r = FloatArray(12)
@@ -174,7 +168,6 @@ private class Builder {
     val p = pos.toFloatArray()
     val n = nrm.toFloatArray()
     val t = ShortArray(tri.size) { tri[it].toShort() }
-    // Face normals from the geometry, turned to agree with the smooth ones.
     val f = FloatArray(tri.size)
     for (i in 0 until tri.size / 3) {
       val a = tri[i * 3] * 3; val b = tri[i * 3 + 1] * 3; val c = tri[i * 3 + 2] * 3
@@ -194,11 +187,6 @@ private class Builder {
 
 private fun hex(s: Long) = (0xff000000 or s).toInt()
 
-/**
- * A lathe round the y axis. `profile` is (radius, y) from the bottom up;
- * repeat a point to make a hard edge there. Normals follow the profile's
- * slope. `ruffle` waves the radius, like a tree's needles.
- */
 private fun Builder.lathe(profile: List<Pair<Float, Float>>, color: (Int) -> Int, s: Float, segs: Int, ruffle: Boolean = false) {
   val rows = ArrayList<Int>()
   for ((j, p) in profile.withIndex()) {
@@ -206,7 +194,6 @@ private fun Builder.lathe(profile: List<Pair<Float, Float>>, color: (Int) -> Int
     val next = profile[min(j + 1, profile.size - 1)]
     var dr = next.first - prev.first
     var dy = next.second - prev.second
-    // A repeated point: take the slope on its own side.
     if (dr == 0f && dy == 0f) { dr = 1f }
     val c = color(j)
     rows += vertexRing(p.first, p.second, dr, dy, c, s, segs, ruffle)
@@ -241,7 +228,6 @@ private fun Builder.box(w: Float, h: Float, d: Float, c: Int, s: Float) {
     floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 0f, -1f),
   )
   for (n in faces) {
-    // Two axes across the face.
     val u = if (n[0] != 0f) floatArrayOf(0f, 1f, 0f) else floatArrayOf(1f, 0f, 0f)
     val v = floatArrayOf(n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
     val idx = IntArray(4)
@@ -273,7 +259,6 @@ private fun Builder.torus(big: Float, small: Float, segU: Int, segV: Int, c: Int
   }
 }
 
-/** A five-pointed star, extruded, flat-shaded. */
 private fun Builder.star(outer: Float, inner: Float, depth: Float, c: Int, s: Float) {
   val pts = Array(10) { i ->
     val r = if (i % 2 == 0) outer else inner
@@ -282,7 +267,6 @@ private fun Builder.star(outer: Float, inner: Float, depth: Float, c: Int, s: Fl
   }
   val hz = depth / 2
   for (side in listOf(1f, -1f)) {
-    // A slight dome so the faces catch the light.
     val centre = vertex(0f, 0f, hz * side * 1.8f, 0f, 0f, side, c, s)
     val ring = IntArray(10) { vertex(pts[it][0], pts[it][1], hz * side, pts[it][0] * 0.4f, pts[it][1] * 0.4f, side, c, s) }
     for (i in 0 until 10) tri(centre, ring[i], ring[(i + 1) % 10])
@@ -306,7 +290,6 @@ private fun Builder.star(outer: Float, inner: Float, depth: Float, c: Int, s: Fl
 private const val GOLD = 0xf6c344L
 private val ORNAMENTS = longArrayOf(0xd62839, 0xf6c344, 0x2b59c3, 0xe5e5e5, 0xb5179e)
 private val LIGHTS = longArrayOf(0xfff1a8, 0xff8a65, 0x8fd3ff)
-// Sprite bitmaps: ornaments 0–4, lights 5–7, gold bead 8, snow 9.
 private const val BMP_BEAD = 8
 private const val BMP_SNOW = 9
 
@@ -321,7 +304,6 @@ private fun makeTree(snowy: Boolean): Model {
   b.xf = Xf.move(0f, -1.6f, 0f) // centred on its middle
   val needles = hex(0x1f7a3a)
   val needlesDark = hex(0x165c2c)
-  // Trunk and pot (with a gold rim).
   b.lathe(listOf(0f to -0.35f, 0.25f to -0.35f, 0.25f to -0.35f, 0.25f to 0.25f, 0.25f to 0.25f, 0f to 0.25f), { hex(0x6b4226) }, 0.05f, 10)
   b.lathe(
     listOf(0f to -0.72f, 0.42f to -0.72f, 0.42f to -0.72f, 0.53f to -0.26f, 0.53f to -0.26f, 0.6f to -0.2f, 0.6f to -0.12f, 0.5f to -0.12f, 0f to -0.12f),
@@ -361,7 +343,6 @@ private fun makeTree(snowy: Boolean): Model {
       }
     }
   }
-  // A bead garland spiralling down.
   for (i in 0 until 46) {
     val t = i / 45f
     val y = 3.55f - t * 3.3f
@@ -395,13 +376,11 @@ private fun makeGift(boxColor: Long, ribbonColor: Long, tall: Boolean): Model {
   b.box(w + 0.14f, h + 0.32f, 0.24f, ribbon, rs)
   val topY = h / 2 + 0.2f
   for (side in listOf(-1f, 1f)) {
-    // A bow's loop: a ring stood up and leant out.
     b.xf = Xf.scale(1f, 1f, 1.15f).then(Xf.rx(PI.toFloat() / 2)).then(Xf.rz(side * 0.55f)).then(Xf.move(side * 0.22f, topY + 0.16f, 0f))
     b.torus(0.26f, 0.075f, 12, 6, ribbon, rs)
     b.xf = Xf.rz(side * 0.6f).then(Xf.rx(-1.2f)).then(Xf.move(side * 0.16f, topY + 0.02f, 0.18f))
     b.box(0.16f, 0.5f, 0.03f, ribbon, rs)
   }
-  // The knot where the loops meet.
   b.xf = Xf.ry(PI.toFloat() / 4).then(Xf.move(0f, topY + 0.08f, 0f))
   b.box(0.26f, 0.22f, 0.26f, ribbon, rs)
   return Model(b.build(), arrayOf(), false, 0.85f)
@@ -411,11 +390,9 @@ private fun makeGift(boxColor: Long, ribbonColor: Long, tall: Boolean): Model {
 
 private class Actor(
   val model: Model,
-  /** -1 left, 1 right (trees). */
   val side: Float,
   val index: Int,
   val x: Float, val z: Float,
-  /** Resting height, and how far below the screen it starts and ends. */
   val restY: Float, val hideY: Float,
   val inAt: Float, val inFor: Float,
   val outAt: Float, val outFor: Float,
@@ -451,7 +428,6 @@ private class TreeView(ctx: Context) : View(ctx) {
   private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
   private val rect = RectF()
 
-  // Per-frame scratch, sized for the biggest model.
   private val maxV = models.maxOf { it.mesh.vertices }
   private val maxT = models.maxOf { it.mesh.triangles }
   private val maxS = models.maxOf { it.sprites.size }
@@ -479,9 +455,6 @@ private class TreeView(ctx: Context) : View(ctx) {
     isClickable = false
     isFocusable = false
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    // No standing hardware layer: the view redraws every frame, so a layer
-    // only added a full-screen offscreen pass per frame and made the list
-    // under it stutter while scrolling. The fades use one (withLayer).
     elevation = 9_000f
     postInvalidateOnAnimation()
   }
@@ -503,14 +476,12 @@ private class TreeView(ctx: Context) : View(ctx) {
       snow[i * 6 + 1] = rnd(-halfH, halfH * 1.3f) * k
       snow[i * 6 + 2] = z
       snow[i * 6 + 3] = rnd(1.4f, 3f)
-      // Mostly small flakes, a few big ones near the camera.
       snow[i * 6 + 4] = if (z > 6f) rnd(0.22f, 0.32f) else rnd(0.1f, 0.2f)
       snow[i * 6 + 5] = rnd(0f, 360f)
     }
     layOut()
   }
 
-  /** Two trees in the bottom corners and a row of gifts in front. */
   private fun layOut() {
     actors.clear()
     fun at(z: Float) = (camZ - z) / camZ
@@ -540,7 +511,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       actors += Actor(
         model, 0f, i, -span + 2f * span * i / (n - 1) + rnd(-0.25f, 0.25f), gz,
         restY, restY - 2.5f * gs - 2f,
-        // From the middle outwards, so it reads as one burst.
         GIFT_IN + abs(i - (n - 1) / 2f) * GIFT_STEP * 1.6f, GIFT_IN_FOR,
         OUT + i * 0.06f, 0.55f,
         gs * model.baseScale, rnd(-0.7f, 0.7f),
@@ -566,15 +536,12 @@ private class TreeView(ctx: Context) : View(ctx) {
       a.y = a.hideY + (a.restY - a.hideY) * up
       val di = a.index.toFloat()
       if (a.model.tree) {
-        // Spins in from the side, then keeps turning and rocking gently;
-        // spins away again on the way down.
         val spinIn = (1f - outBack(inP, 1.2f)) * -a.side * 2.2f
         val spinOut = inBack(outP) * a.side * 1.6f
         a.rx = sin(t * 0.9f + di) * 0.04f
         a.ry = a.yaw + spinIn + spinOut + sin(t * 0.7f + di * 2f) * 0.32f
         a.rz = sin(t * 1.1f + di) * 0.035f * (1f - outP)
       } else {
-        // Pops up tumbling and lands square; bobs a little while it waits.
         val loose = 1f - outBack(inP, 1.2f) + inBack(outP)
         a.rx = a.tx * loose + sin(t * 2.2f + di) * 0.05f
         a.ry = a.yaw + a.ty * loose + sin(t * 0.9f + di) * 0.12f
@@ -583,7 +550,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       }
     }
 
-    // Snow comes in with the trees and goes with them.
     val snowOn = min(clamp01(t / 1f), 1f - clamp01((t - OUT) / 1.4f))
     for (i in 0 until snowN) {
       val k = (camZ - snow[i * 6 + 2]) / camZ
@@ -596,11 +562,9 @@ private class TreeView(ctx: Context) : View(ctx) {
     }
 
     drawSnow(canvas, snowOn, t, far = true)
-    // Santa flies across behind the trees, slows over the middle and waves.
     val sk = (camZ - SANTA_Z) / camZ
     val sw = halfW * sk; val sh = halfH * sk
     santa.draw(canvas, t, sw, sh, SantaTeam.scale(sw, sh), SANTA_Z, camZ, focal)
-    // Trees (z 0) behind the gifts (z 3).
     for (a in actors) if (a.visible && a.model.tree) drawPiece(canvas, a, t)
     for (a in actors) if (a.visible && !a.model.tree) drawPiece(canvas, a, t)
     drawSnow(canvas, snowOn, t, far = false)
@@ -626,7 +590,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       val py = cy - snow[i * 6 + 1] * focal / d
       val r = snow[i * 6 + 4] * focal / d
       rect.set(px - r, py - r, px + r, py + r)
-      // Each crystal turns slowly as it falls.
       canvas.save()
       canvas.rotate(snow[i * 6 + 5] + t * (if (i % 2 == 0) 30f else -24f), px, py)
       canvas.drawBitmap(bmp, null, rect, spritePaint)
@@ -637,15 +600,12 @@ private class TreeView(ctx: Context) : View(ctx) {
 
   private fun drawPiece(canvas: Canvas, p: Actor, time: Float) {
     val mesh = p.model.mesh
-    // Rotation R = Ry · Rx · Rz, then scale, then the piece's place.
     val cx = cos(p.rx); val sxr = sin(p.rx)
     val cyr = cos(p.ry); val syr = sin(p.ry)
     val cz = cos(p.rz); val sz = sin(p.rz)
-    // Rx·Rz
     val a00 = cz; val a01 = -sz; val a02 = 0f
     val a10 = cx * sz; val a11 = cx * cz; val a12 = -sxr
     val a20 = sxr * sz; val a21 = sxr * cz; val a22 = cx
-    // Ry·(Rx·Rz)
     val r00 = cyr * a00 + syr * a20; val r01 = cyr * a01 + syr * a21; val r02 = cyr * a02 + syr * a22
     val r10 = a10; val r11 = a11; val r12 = a12
     val r20 = -syr * a00 + cyr * a20; val r21 = -syr * a01 + cyr * a21; val r22 = -syr * a02 + cyr * a22
@@ -672,12 +632,10 @@ private class TreeView(ctx: Context) : View(ctx) {
     val tri = mesh.tri; val face = mesh.face
     for (f in 0 until mesh.triangles) {
       val i0 = tri[f * 3].toInt(); val i1 = tri[f * 3 + 1].toInt(); val i2 = tri[f * 3 + 2].toInt()
-      // Cull faces turned away from the camera.
       val fx = face[f * 3]; val fy = face[f * 3 + 1]; val fz = face[f * 3 + 2]
       val nx = r00 * fx + r01 * fy + r02 * fz
       val ny = r10 * fx + r11 * fy + r12 * fz
       val nz = r20 * fx + r21 * fy + r22 * fz
-      // Vector from the face to the camera (in world space).
       val mx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) * s / 3f
       val my = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) * s / 3f
       val mz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) * s / 3f
@@ -698,8 +656,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       sx[k] = w2 + wx * focal / d
       sy[k] = h2 - wy * focal / d
       sr[k] = sp.r * s * focal / d
-      // Sprites sit just outside the surface: nudge them nearer so the
-      // tier they rest on doesn't cover them.
       order[n++] = ((d - 0.05f).toRawBits().toLong() shl 32) or (SPRITE or k.toLong())
     }
     java.util.Arrays.sort(order, 0, n)
@@ -736,8 +692,6 @@ private class TreeView(ctx: Context) : View(ctx) {
     flush()
   }
 
-  /** Lambert from a warm key and a cool rim light, a little sky from
-   * above, and a white highlight on the shiny parts. */
   private fun shade(c: Int, spec: Float, nx: Float, ny: Float, nz: Float): Int {
     val key = max(0f, nx * L1X + ny * L1Y + nz * L1Z)
     val rim = max(0f, nx * L2X + ny * L2Y + nz * L2Z)
@@ -752,32 +706,23 @@ private class TreeView(ctx: Context) : View(ctx) {
   }
 
   companion object {
-    // The timeline, in seconds (same on every platform).
-    /** Left tree starts rising; the right one follows. */
     val TREE_IN = floatArrayOf(0.15f, 0.4f)
     const val TREE_IN_FOR = 1.2f
-    /** First gift pops up; the rest follow, from the middle outwards. */
     const val GIFT_IN = 1.05f
     const val GIFT_STEP = 0.16f
     const val GIFT_IN_FOR = 0.75f
-    /** Everything goes back down from here (gone about 1.5 s later). */
     const val OUT = 7.4f
-    /** Santa's sleigh flies at this depth. */
     const val SANTA_Z = -2f
 
-    // The tree as makeTree() builds it: pot bottom at -2.33, star tip at
-    // +2.54, about 1.6 out from the trunk.
     const val TREE_BOTTOM = 2.33f
     const val TREE_H = 4.87f
     const val TREE_HALF_W = 1.6f
 
     fun clamp01(x: Float) = min(1f, max(0f, x))
-    /** Overshoots a little and settles, like a spring. */
     fun outBack(x: Float, k: Float = 1.5f): Float {
       val t = clamp01(x) - 1f
       return 1f + (k + 1f) * t * t * t + k * t * t
     }
-    /** Pulls back a touch before it goes. */
     fun inBack(x: Float, k: Float = 1.4f): Float {
       val t = clamp01(x)
       return (k + 1f) * t * t * t - k * t * t
@@ -796,7 +741,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       return floatArrayOf(x / l, y / l, z / l)
     }
 
-    /** A lit, glossy ball: base colour, darker rim, a bright highlight. */
     fun sphereBitmap(color: Long, glossy: Boolean): Bitmap {
       val size = 64
       val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -813,7 +757,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       return bmp
     }
 
-    /** A fairy light: a hot centre fading into its glow. */
     fun glowBitmap(color: Long): Bitmap {
       val size = 64
       val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -829,8 +772,6 @@ private class TreeView(ctx: Context) : View(ctx) {
       return bmp
     }
 
-    /** A six-armed snow crystal with a soft glow, edged in a faint blue so
-     * it still shows over a white screen. */
     fun flakeBitmap(): Bitmap {
       val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
       val c = Canvas(bmp)
@@ -852,7 +793,6 @@ private class TreeView(ctx: Context) : View(ctx) {
           c.save()
           c.rotate(i * 60f)
           c.drawLine(0f, 0f, 0f, -25f, p)
-          // Two pairs of branches on each arm.
           for ((at, len) in listOf(10f to 7f, 17f to 5f)) {
             c.drawLine(0f, -at, -len, -at - len, p)
             c.drawLine(0f, -at, len, -at - len, p)

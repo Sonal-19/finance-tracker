@@ -5,7 +5,6 @@ import { api, call, callMsg } from "@/lib/api";
 import { onError } from "@/lib/mutation-feedback";
 import { invalidate, qk } from "@/lib/query-keys";
 
-/** Every public link the user has made, newest first. */
 export const useShares = () =>
   useQuery({
     queryKey: qk.shares.all,
@@ -17,13 +16,11 @@ export const shareUrl = (token: string) =>
   `${window.location.origin}/s/${token}`;
 
 export type ShareInput = {
-  /** Shown instead of the book's name; null = the book's name. */
   title?: string | null;
   message?: string | null;
   fromDate?: string | null;
   toDate?: string | null;
   expiresOn?: string | null;
-  /** A string sets it, null removes it, omitted keeps it. */
   password?: string | null;
   upiId?: string | null;
   payeeName?: string | null;
@@ -61,8 +58,6 @@ export function useDeleteShare() {
   });
 }
 
-/* ---------- "I've paid" reports, for the owner ---------- */
-
 export const usePaymentClaims = (bookId: number) =>
   useQuery({
     queryKey: qk.shares.claims(bookId),
@@ -72,7 +67,6 @@ export type PaymentClaim = NonNullable<
   ReturnType<typeof usePaymentClaims>["data"]
 >[number];
 
-/** Confirming books the money, so every money view refreshes. */
 export function useDecideClaim() {
   const qc = useQueryClient();
   return useMutation({
@@ -97,8 +91,6 @@ export function useDecideClaim() {
     onError,
   });
 }
-
-/* ---------- the public page (no login) ---------- */
 
 export const usePublicShare = (token: string) =>
   useQuery({

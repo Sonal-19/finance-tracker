@@ -1,36 +1,14 @@
-/**
- * Christmas scene (System Config → Christmas Scene): two real 3D Christmas
- * trees rise from the bottom corners of the dashboard, one on each side,
- * wrapped gifts pop up between them, everything idles for a few seconds
- * (the trees turn and rock, the fairy lights twinkle), then it all sinks
- * back down out of sight. Snow falls the whole time (crystal flakes in three
- * depths, snow.ts), and Santa flies across in his sleigh, pulled by two
- * reindeer, stopping over the middle to wave (santa.ts). A transparent
- * WebGL canvas over the page that never takes a click; it removes itself
- * when the scene is over. Its tune plays with it (../scene-tune.ts).
- *
- * These are its trees and gifts; `scene.ts` plays the timeline.
- * The apps (ft-native `Christmas/ChristmasSceneKit.swift`, `christmas/
- * ChristmasSceneKit.kt`) play the same timeline. Loaded with `import()` only on the days it's on,
- * so three.js never weighs on an ordinary dashboard visit.
- */
-
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-// The timeline, in seconds (same on every platform).
-/** Left tree starts rising; the right one follows. */
 export const TREE_IN = [0.15, 0.4];
 export const TREE_IN_FOR = 1.2;
-/** First gift pops up; the rest follow, from the middle outwards. */
 export const GIFT_IN = 1.05;
 export const GIFT_STEP = 0.16;
 export const GIFT_IN_FOR = 0.75;
-/** Everything goes back down from here (gone about 1.5 s later). */
 export const OUT = 7.4;
 
 export const GIFT_COLORS: [number, number][] = [
-  // box, ribbon
   [0xc62828, 0xf6c344],
   [0x1b7f3b, 0xf3f3f3],
   [0x1f4fbf, 0xf6c344],
@@ -52,11 +30,9 @@ export type Kit = {
   materials: THREE.Material[];
   trees: THREE.Group[];
   gifts: THREE.Group[];
-  /** Fairy lights, twinkled every frame. */
   bulbs: THREE.MeshStandardMaterial[];
 };
 
-/** A five-pointed star, extruded and bevelled. */
 export function starGeometry(outer: number, inner: number, depth: number) {
   const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -79,20 +55,17 @@ export function starGeometry(outer: number, inner: number, depth: number) {
   return g;
 }
 
-/** One tier of the tree: a lathe whose skirt curls out at the bottom. */
 export function tierGeometry(radius: number, height: number) {
   const pts: THREE.Vector2[] = [];
   const steps = 14;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    // Concave sides that flare into a soft lip.
     const r = radius * (1 - t) ** 1.25;
     pts.push(new THREE.Vector2(Math.max(r, 0.001), t * height));
   }
   pts.unshift(new THREE.Vector2(0.001, -height * 0.04));
   pts.splice(1, 0, new THREE.Vector2(radius * 0.92, -height * 0.05));
   const g = new THREE.LatheGeometry(pts, 28);
-  // Ruffle the needles a little so the light catches each tier.
   const pos = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -185,7 +158,6 @@ export function buildKit(): Kit {
   const bulb = keep(new THREE.SphereGeometry(0.055, 10, 8));
   const star = keep(starGeometry(0.42, 0.18, 0.1));
 
-  /** A gold garland spiralling down the tree. */
   const garland = keep(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3(
@@ -223,7 +195,6 @@ export function buildKit(): Kit {
       tree.add(m);
     });
 
-    // Ornaments and fairy lights on the tier surfaces.
     const place = (
       mesh: THREE.Mesh,
       tier: number,
@@ -278,7 +249,6 @@ export function buildKit(): Kit {
     const top = new THREE.Mesh(star, gold);
     top.position.y = 3.72;
     tree.add(top);
-    // Centre the tree on its middle so it tumbles about its own heart.
     tree.children.forEach((c) => {
       c.position.y -= 1.6;
     });

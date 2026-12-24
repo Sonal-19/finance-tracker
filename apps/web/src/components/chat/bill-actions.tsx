@@ -11,7 +11,6 @@ import {
 import { Button } from "@/components/ui/button";
 import type { SplitCard } from "@/lib/chat/chat-api";
 
-/** What a bill or payment card can ask the room to do. */
 export type CardActions = {
   dispute: (split: SplitCard) => void;
   withdraw: (split: SplitCard) => void;
@@ -19,23 +18,15 @@ export type CardActions = {
   agree: (split: SplitCard) => void;
   edit: (split: SplitCard) => void;
   pay: (amount: number, note: string) => void;
-  /** The one who was paid answers "I've paid you". */
   answerPayment: (id: number, answer: "confirm" | "reject") => void;
-  /** An agree / confirm is on its way. */
   busy: boolean;
 };
 
-/** Dispute state with this device's unsent steps applied on top. */
 export type CardOverlay = {
   myDispute: "open" | "withdrawn" | null;
   resolving: Set<number>;
 };
 
-/**
- * Where a bill stands and what the viewer can do about it, right on its card:
- * agree or dispute (whoever it was added for, always), withdraw, fix or
- * resolve (its owner), pay.
- */
 export function BillActions({
   s,
   actions,

@@ -9,16 +9,12 @@ import { Field } from "@/components/common/field";
 import { Input } from "@/components/ui/input";
 import { fromAmount, toAmount } from "@/lib/format";
 
-// Not a form: the amount only fills the QR, nothing is sent.
-/** A UPI QR and copyable UPI ID for paying the link's owner. No `upi://`
- * intent button: NPCI blocks payments started from links. */
 export function PayCard({
   upi,
   due,
   note,
 }: {
   upi: { id: string; payeeName: string; button: "hidden" | "shown" };
-  /** What is still owed, when the book tracks that. */
   due: number | null;
   note: string;
 }) {
@@ -33,7 +29,6 @@ export function PayCard({
         Scan this QR code with any UPI app, or copy the UPI ID.
       </p>
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-        {/* QR codes need dark-on-light to scan, whatever the theme. */}
         <div className="rounded-2xl bg-white p-3">
           <QRCodeSVG value={link} size={176} marginSize={0} />
         </div>

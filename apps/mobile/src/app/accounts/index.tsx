@@ -13,7 +13,6 @@ import { type Account, useAccountAction } from "@/lib/manage";
 import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 
-/** Payment methods (accounts): balances, default, archive. */
 export default function AccountsScreen() {
   const page = usePageScroll();
   const c = useColors();

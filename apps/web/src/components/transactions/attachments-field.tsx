@@ -16,10 +16,8 @@ import {
   useUploadAttachments,
 } from "@/hooks/use-attachments";
 
-// The receipt scanner's crop editor, loaded the first time someone crops.
 const CropEditor = lazy(() => import("@/components/scan/crop-editor"));
 
-/** Which image is being cropped, and its photo once loaded. */
 type Cropping =
   | { kind: "saved"; id: number; file: File }
   | { kind: "pending"; index: number; file: File };
@@ -46,7 +44,6 @@ function Tile({
   src?: string;
   busy?: boolean;
   onRemove: () => void;
-  /** images only */
   onCrop?: () => void;
 }) {
   const body = isPdf ? (
@@ -100,11 +97,6 @@ function Tile({
   );
 }
 
-/**
- * Bills and receipts for a transaction. With a `transactionId` files upload
- * and delete straight away; without one (a new entry) they wait in `pending`
- * and the form uploads them once the transaction exists.
- */
 export function AttachmentsField({
   transactionId,
   pending,
@@ -120,7 +112,6 @@ export function AttachmentsField({
   const del = useDeleteAttachment(transactionId);
   const replace = useReplaceAttachment(transactionId);
   const [cropping, setCropping] = useState<Cropping | null>(null);
-  /** the saved image being opened or saved after a crop */
   const [working, setWorking] = useState<number | null>(null);
 
   const cropSaved = async (a: { id: number; fileName: string }) => {
@@ -159,8 +150,6 @@ export function AttachmentsField({
     }
   };
 
-  // Made and revoked in the same effect: with useMemo, StrictMode's extra
-  // cleanup revoked the URLs the memo still handed out (broken previews).
   const [previews, setPreviews] = useState<(string | undefined)[]>([]);
   useEffect(() => {
     const urls = pending.map((f) =>
@@ -243,9 +232,6 @@ export function AttachmentsField({
         onChange={onPick}
       />
       {cropping &&
-        // On <body>: the sheet's transformed content would pin a `fixed`
-        // overlay to itself. React still counts it as inside the sheet, so
-        // taps on it don't dismiss the sheet.
         createPortal(
           <Suspense
             fallback={<div className="fixed inset-0 z-70 bg-neutral-950" />}

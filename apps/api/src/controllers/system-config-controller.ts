@@ -10,7 +10,6 @@ export const systemConfigController = new Elysia({
   prefix: "/admin/system-config",
 })
   .use(protectedAdmin)
-  // Reading the config needs the same grant as changing it.
   .onBeforeHandle(async ({ user, status }) => {
     const missing = await lacks(user, "system_config.edit");
     if (missing) return status(403, fail(missing));

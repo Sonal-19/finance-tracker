@@ -12,27 +12,21 @@ const splitBody = t.Object({
   total: tAmount,
   date: tDate,
   groupId: nullableId,
-  /** null / omitted = the user paid */
   paidByPersonId: nullableId,
   method: tEnum(splitMethods),
   participants: t.Array(
     t.Object({
-      /** null = the user */
       personId: t.Nullable(t.Integer({ minimum: 1 })),
       value: t.Optional(t.Number({ minimum: 0 })),
     }),
     { minItems: 1, maxItems: 100 },
   ),
   categoryId: nullableId,
-  /** `skipped` = don't book the user's own share as an expense. */
   ownShare: t.Optional(tEnum(ownShareModes)),
-  /** Account the user's share is recorded against (null = default account). */
   accountId: nullableId,
   eventId: nullableId,
-  /** Book the user's share is recorded in (null = default book). */
   bookId: nullableId,
   note: tNote(500),
-  /** Turn an existing plain transaction into this split (it's replaced by the user's share). */
   fromTransactionId: t.Optional(t.Integer({ minimum: 1 })),
 });
 
@@ -50,9 +44,7 @@ export const UpdateSplitSchema = t.Composite([
 ]);
 export const SplitDecisionSchema = t.Object({
   decision: tEnum(["added", "skipped"] as const),
-  /** My expense category for the copy; omitted = keep / match. */
   categoryId: t.Optional(t.Integer({ minimum: 1 })),
-  /** `always` also files their future splits in that category here. */
   remember: t.Optional(tEnum(["split", "always"] as const)),
 });
 

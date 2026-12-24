@@ -1,17 +1,10 @@
-// Guesses from a receipt's words that need the user's own categories and
-// payment methods. Pure, shared by the API (`receipt-service.ts`, which adds
-// "same as your last bill from X" from the database) and the iPhone app's
-// on-device scan.
-
-import type { ReceiptFields } from "./receipt";
+import type { ReceiptFields } from "./receipt-types";
 
 type Category = { id: number; name: string; type: "credit" | "debit" };
 type Account = { id: number; name: string; type: string; status: string };
 
 export type Guess = { id: number; reason: string };
 
-/** What kind of spend the receipt's words point to, and how to recognise
- * the user's category for it by name (they may have renamed the defaults). */
 export const INTENTS: { name: RegExp; words: RegExp }[] = [
   {
     name: /food|dining|restaurant|eat|meal|cafe/i,
@@ -70,8 +63,6 @@ export const INTENTS: { name: RegExp; words: RegExp }[] = [
   },
 ];
 
-/** The category the receipt's words point to most (a refund category for
- * money received). */
 export function guessCategoryByWords<C extends Category>(
   type: ReceiptFields["type"],
   text: string,
@@ -93,8 +84,6 @@ export function guessCategoryByWords<C extends Category>(
   return best ? { id: best.cat.id, reason: `Spotted “${best.word}”` } : null;
 }
 
-/** The payment method, only when the receipt names it plainly: the last
- * four card digits in an account's name, or cash / UPI / a wallet. */
 export function guessAccount<A extends Account>(
   text: string,
   accounts: A[],

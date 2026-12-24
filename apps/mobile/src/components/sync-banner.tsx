@@ -1,4 +1,4 @@
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -9,11 +9,6 @@ import { discardOp, retryOp, useOutbox } from "@/lib/outbox";
 import { useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/**
- * What's waiting to sync: hidden when nothing is. Offline / waiting is
- * informational; a refused change (failed) gets Retry ("Use mine" for an
- * edit someone else changed) or Discard, like the web's sync panel.
- */
 export function SyncBanner() {
   const c = useColors();
   const ripple = useRipple();

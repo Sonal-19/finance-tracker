@@ -14,8 +14,6 @@ import { cn } from "@/lib/utils";
 import { FieldShell, type ShellProps } from "./field-shell";
 import { useFieldChange, useFieldContext, useFieldError } from "./form-context";
 
-/** A `yyyy-MM-dd` date field (dd/MM/yyyy input with a calendar), with
- * optional one-tap presets (Today, Yesterday) before it. */
 export function DateField({
   label,
   hint,
@@ -79,8 +77,6 @@ export function DateField({
   );
 }
 
-/** Pill toggle for a two-to-four-way choice (an enum field). Option values
- * must be typed (`as const` or an explicit union) to keep the field typed. */
 export function SegmentedField<T extends string>({
   legend,
   options,
@@ -88,8 +84,6 @@ export function SegmentedField<T extends string>({
   className,
   showLegend,
 }: {
-  /** Read by screen readers only (unless `showLegend`); the options say
-   * what they are. */
   legend: string;
   options: readonly { value: T; label: ReactNode }[];
   size?: "sm" | "md";
@@ -117,8 +111,6 @@ export function SegmentedField<T extends string>({
   );
 }
 
-/** Payment method chips. `fallback` is shown selected while the field is
- * still empty (the default account, applied on submit). */
 export function AccountField({
   label,
   exclude,
@@ -139,7 +131,6 @@ export function AccountField({
   );
 }
 
-/** Book chips (hidden while the user has one book). */
 export function BookField({ fallback }: { fallback?: number | null }) {
   const field = useFieldContext<number | null>();
   return (
@@ -150,7 +141,6 @@ export function BookField({ fallback }: { fallback?: number | null }) {
   );
 }
 
-/** Event chips for the entry's `date` (hidden with no events). */
 export function EventField({ date }: { date?: string }) {
   const field = useFieldContext<number | null>();
   return (
@@ -162,7 +152,6 @@ export function EventField({ date }: { date?: string }) {
   );
 }
 
-/** A 24-hour `HH:mm` time field with the app's time picker. */
 export function TimeField({ label, hint, required, className }: ShellProps) {
   const field = useFieldContext<string>();
   const error = useFieldError();
@@ -185,7 +174,6 @@ export function TimeField({ label, hint, required, className }: ShellProps) {
   );
 }
 
-/** A native select for a short fixed list (an enum field). */
 export function SelectField<T extends string>({
   label,
   hint,

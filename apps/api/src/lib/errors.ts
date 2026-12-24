@@ -1,7 +1,6 @@
 import { fail } from "$/lib/utils";
 import Elysia, { type ValidationError } from "elysia";
 
-/** Expected failure: becomes `status(code, fail(message, data))`. */
 export class AppError extends Error {
   constructor(
     readonly status:
@@ -25,7 +24,6 @@ export class AppError extends Error {
   }
 }
 
-/** Postgres unique-violation (23505), however the driver wraps it. */
 export function isUniqueViolation(e: unknown) {
   const err = e as {
     code?: string;
@@ -37,7 +35,6 @@ export function isUniqueViolation(e: unknown) {
   );
 }
 
-/** A row still referenced elsewhere: foreign-key (23503) or RESTRICT (23001) violation. */
 export function isFkViolation(e: unknown) {
   const err = e as {
     code?: string;
@@ -49,7 +46,6 @@ export function isFkViolation(e: unknown) {
   );
 }
 
-/** Runs `fn`, turning a unique violation into a 409 with `message`. */
 export async function unique<T>(fn: () => Promise<T>, message: string) {
   try {
     return await fn();
@@ -59,14 +55,11 @@ export async function unique<T>(fn: () => Promise<T>, message: string) {
   }
 }
 
-/** The one line a person can act on: the schema's own `error`, else the
- * first problem Elysia found. `field` is its JSON pointer (`/email`). */
 function validationFailure(error: ValidationError) {
   const first = error.all[0];
   const field = first && "path" in first ? first.path : null;
   const custom =
     typeof error.customError === "string" ? error.customError : null;
-  // "/paidBy/0/amount" → "Amount"
   const name = field?.split("/").filter(Boolean).at(-1);
   const label = name
     ? name
@@ -85,9 +78,6 @@ function validationFailure(error: ValidationError) {
   };
 }
 
-/** One error path for every route: services throw, controllers stay thin.
- * Validation failures become `fail()` like every other error; Elysia's own
- * not-found / parse responses pass through untouched. */
 export const errorHandler = new Elysia({ name: "error_handler" }).onError(
   { as: "global" },
   ({ error, code, path, request, status }) => {

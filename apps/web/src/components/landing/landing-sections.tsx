@@ -7,8 +7,6 @@ import { FeatureBento } from "@/components/landing/feature-bento";
 import { PaymentSlipSimulator } from "./slip-simulator/payment-slip";
 import { WealthCalculator } from "./wealth-calculator";
 
-// The landing page's middle sections, top to bottom.
-
 export function SimulatorSection({ ref }: { ref: Ref<HTMLElement> }) {
   return (
     <section
@@ -139,7 +137,6 @@ export function ComparisonSection() {
         </motion.div>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
-          {/* Bad Option 1 */}
           <div className="rounded-3xl border border-destructive/25 bg-destructive/5 p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <span className="rounded-full bg-destructive/15 px-3 py-1 text-xs font-bold text-destructive">
@@ -159,7 +156,6 @@ export function ComparisonSection() {
             </p>
           </div>
 
-          {/* Bad Option 2 */}
           <div className="rounded-3xl border border-warning/25 bg-warning/5 p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <span className="rounded-full bg-warning/15 px-3 py-1 text-xs font-bold text-warning">
@@ -179,7 +175,6 @@ export function ComparisonSection() {
             </p>
           </div>
 
-          {/* The Solution */}
           <div className="rounded-3xl border-2 border-[#22c55e]/50 bg-emerald-500/5 p-6 sm:p-8 flex flex-col justify-between shadow-xl shadow-emerald-500/10">
             <div>
               <span className="rounded-full bg-[#22c55e] text-[#052e16] px-3 py-1 text-xs font-extrabold shadow-sm">

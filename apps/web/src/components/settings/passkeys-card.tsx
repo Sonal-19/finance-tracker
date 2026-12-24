@@ -21,7 +21,6 @@ import { useSheetSession } from "@/hooks/use-sheet-session";
 const ago = (d: string | Date) =>
   formatDistanceToNow(new Date(d), { addSuffix: true });
 
-/** Settings section: list, add and remove the user's own passkeys. */
 export function PasskeysCard() {
   const { data, isLoading } = usePasskeys();
   const remove = useRemovePasskey();
@@ -138,7 +137,7 @@ function AddPasskeyForm({ onDone }: { onDone: () => void }) {
       try {
         await add.mutateAsync(value.title);
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onDone();
     },

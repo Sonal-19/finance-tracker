@@ -1,63 +1,48 @@
 export const DATABASE_URL =
   process.env.DATABASE_URL || "postgres://localhost/finance_tracker";
 
-/** Postgres connections kept by the API process. */
 export const DB_POOL_MAX = Number(process.env.DB_POOL_MAX ?? 10);
 
 export const IS_PROD = process.env.NODE_ENV === "production";
 
 export const PORT = Number(process.env.PORT ?? 4300);
 
-/** Rolling session length for opaque auth tokens (auths table + in-memory cache). */
 export const SESSION_DAYS = Number(process.env.SESSION_DAYS ?? 30);
 
 export const ALLOWED_ORIGIN_HOSTS = (
   process.env.ALLOWED_ORIGINS || "http://localhost:3300"
 ).split(",");
 
-/** Email and receipt scanning go through U4 Services; the key comes from `u4 project-key` on hishivam. */
 export const U4_SERVICES = {
   url: process.env.U4SERVICE_URL || "https://apis.u4.lol",
   key: process.env.U4SERVICE_API_KEY || "",
 };
 
-/** OTP accepted for every flow outside production. */
 export const DEV_OTP = "123456";
 
-/** All dates are bucketed in this timezone. */
 export const APP_TZ = "Asia/Kolkata";
 
-/** Web Push (VAPID) for reminders. Without the keys push is off and
- * reminders only reach the in-app notification inbox. */
 export const VAPID = {
   publicKey: process.env.VAPID_PUBLIC_KEY || "",
   privateKey: process.env.VAPID_PRIVATE_KEY || "",
   subject: process.env.VAPID_SUBJECT || "https://spentowl.com",
 };
 
-/** USD→INR used only if every exchange-rate source is unreachable. */
 export const FX_FALLBACK_USD_INR = Number(
   process.env.FX_FALLBACK_USD_INR ?? 95,
 );
 
-/** WebAuthn relying party. `RP_ID` must equal the browser's hostname exactly
- * (no scheme/port); a passkey registered for one RP_ID is useless on another. */
+// `RP_ID` must equal the browser's hostname exactly; a passkey made for one RP_ID is useless on another.
 export const RP_ID =
   process.env.RP_ID || (IS_PROD ? "spentowl.com" : "localhost");
 
-/** Exact origins a passkey ceremony may come from. `null` (dev only) means
- * any `http://localhost:*` origin. */
 export const RP_ALLOWED_ORIGINS: string[] | null = process.env.RP_ORIGINS
   ? process.env.RP_ORIGINS.split(",")
   : IS_PROD
     ? ["https://spentowl.com"]
     : null;
 
-/** SHA-256 signing-certificate fingerprints of the Android app (Play App
- * Signing: new, post-quantum and first key; upload key, the repo's debug key). Android's Credential Manager
- * sends `android:apk-key-hash:<base64url cert hash>` as the passkey origin,
- * so each is accepted next to the web origins. Must match
- * `apps/web/public/.well-known/assetlinks.json`. */
+// Keep in step with apps/web/public/.well-known/assetlinks.json.
 const ANDROID_CERT_SHA256 = (
   process.env.ANDROID_CERT_SHA256 ||
   [
@@ -74,8 +59,6 @@ export const ANDROID_ORIGINS = ANDROID_CERT_SHA256.map(
     `android:apk-key-hash:${Buffer.from(hex.replaceAll(":", ""), "hex").toString("base64url")}`,
 );
 
-/** Object storage for attachments (Cloudflare R2 or any S3). With any of
- * these missing, files go to `LOCAL_STORAGE_DIR` on disk instead. */
 export const S3_ACCESS_KEY_ID = process.env.S3_ACCESS_KEY_ID || "";
 export const S3_SECRET_ACCESS_KEY = process.env.S3_SECRET_ACCESS_KEY || "";
 export const S3_ENDPOINT = process.env.S3_ENDPOINT || "";
@@ -89,32 +72,22 @@ export const S3_CONFIGURED = !!(
 );
 export const LOCAL_STORAGE_DIR = process.env.LOCAL_STORAGE_DIR || "./storage";
 
-/** APNs (iOS app pushes, sent straight to Apple, no Firebase). A token-based
- * .p8 key from developer.apple.com → Keys, base64-encoded. Without it iOS
- * devices still register but get nothing. */
 export const APNS = {
   keyId: process.env.APNS_KEY_ID || "",
   teamId: process.env.APNS_TEAM_ID || "",
   keyP8B64: process.env.APNS_KEY_P8_B64 || "",
-  /** The app's bundle id. */
   topic: process.env.APNS_TOPIC || "lol.u4.ft",
 };
 
-/** FCM HTTP v1 (Android app pushes): the Firebase project's service account. */
 export const FCM = {
   projectId: process.env.FIREBASE_PROJECT_ID || "",
   serviceAccountB64: process.env.FIREBASE_SERVICE_ACCOUNT_KEY_B64 || "",
 };
 
-/** Where the website lives: Apple and Google send people back to
- * `<SITE_URL>/api/auth/social/callback`, which must be registered with both. */
 export const SITE_URL =
   process.env.SITE_URL ||
   (IS_PROD ? "https://spentowl.com" : "http://localhost:3300");
 
-/** Sign in with Google: OAuth client ids of the Google Cloud project
- * `finance-tracker-423c5`. They are public (every sign-in shows them) and
- * nothing here needs a client secret. Android signs in with the web one. */
 export const GOOGLE_CLIENTS = {
   web:
     process.env.GOOGLE_WEB_CLIENT_ID ||
@@ -124,10 +97,6 @@ export const GOOGLE_CLIENTS = {
     "103590730078-o769tcfope6d7ld3pd57489ro3f4ort9.apps.googleusercontent.com",
 };
 
-/** Sign in with Apple. The app's tokens are made for its bundle id, the
- * website's (and Android's) for the Services ID. The key is only used to
- * revoke access when someone unlinks or deletes their account; it is the
- * APNs key, which has Sign in with Apple turned on too. */
 export const APPLE_SIGN_IN = {
   appId: APNS.topic,
   serviceId: process.env.APPLE_SERVICE_ID || "lol.u4.ft.web",

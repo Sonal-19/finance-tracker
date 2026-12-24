@@ -12,7 +12,6 @@ import {
   deleteForMe,
 } from "./message-actions";
 
-/** Delete for me (anything), and for everyone when every one is my own text. */
 export function DeleteSheet({
   chatKey,
   msgs,

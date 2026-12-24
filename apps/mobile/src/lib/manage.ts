@@ -14,18 +14,11 @@ import type { useAccounts, useCategories } from "./queries";
 import { isGuest } from "./session";
 import type { SocialProof } from "./social";
 
-/** On the device in account-free mode, else the API (see `queries.ts`). */
 async function either<T>(remote: () => Promise<T>, local: () => unknown) {
   if (!isGuest()) return remote();
   await localReady();
   return local() as T;
 }
-
-/**
- * Payment methods, categories, books and budgets: the settings-like lists.
- * These need a connection (same as the web; only daily entries are queued
- * offline), so mutations just refetch on success.
- */
 
 export type Account = NonNullable<
   ReturnType<typeof useAccounts>["data"]
@@ -42,7 +35,6 @@ export const useBooks = () =>
   });
 export type Book = NonNullable<ReturnType<typeof useBooks>["data"]>[number];
 
-/** Everything that shows a total or a name of these. */
 const refetchAll = (qc: QueryClient) =>
   Promise.all(
     [
@@ -56,7 +48,6 @@ const refetchAll = (qc: QueryClient) =>
     ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
   );
 
-/** A mutation that buzzes, refetches, and explains a refusal in an alert. */
 function useAction<V>(fn: (v: V) => Promise<unknown>, title = "Couldn't save") {
   const qc = useQueryClient();
   return useMutation({
@@ -71,8 +62,6 @@ function useAction<V>(fn: (v: V) => Promise<unknown>, title = "Couldn't save") {
     },
   });
 }
-
-// ── Payment methods ─────────────────────────────────────────────────────
 
 export type AccountInput = {
   name: string;
@@ -118,8 +107,6 @@ export const useAccountAction = () =>
     "Couldn't change it",
   );
 
-// ── Categories ──────────────────────────────────────────────────────────
-
 export type CategoryInput = {
   name: string;
   type: "credit" | "debit";
@@ -152,8 +139,6 @@ export const useDeleteCategory = () =>
       ),
     "Couldn't delete",
   );
-
-// ── Books ───────────────────────────────────────────────────────────────
 
 export type BookInput = {
   name: string;
@@ -197,8 +182,6 @@ export const useBookAction = () =>
     "Couldn't change it",
   );
 
-// ── Budgets ─────────────────────────────────────────────────────────────
-
 export const useSaveBudget = () =>
   useAction(({ categoryId, amount }: { categoryId: number; amount: number }) =>
     either(
@@ -217,7 +200,6 @@ export const useDeleteBudget = () =>
     "Couldn't remove",
   );
 
-/** The monthly budget for everything (null removes it). */
 export const useSaveOverallBudget = () =>
   useAction((monthlyBudget: number | null) =>
     either(
@@ -226,9 +208,6 @@ export const useSaveOverallBudget = () =>
     ),
   );
 
-// ── Account ─────────────────────────────────────────────────────────────
-
-/** Deletes the user and everything they own (App Store rule 5.1.1(v)). */
 export const useDeleteMyAccount = () =>
   useMutation({
     mutationFn: (proof: { password: string } | { social: SocialProof }) =>

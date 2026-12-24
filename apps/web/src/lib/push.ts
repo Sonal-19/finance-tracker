@@ -2,26 +2,11 @@ import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
 import { api, call } from "@/lib/api";
 import { qk } from "@/lib/query-keys";
 
-/**
- * Web Push for this browser (VAPID, no Firebase), as in task-uncle. Once
- * subscribed, the API's scheduler sends reminders even when the app is
- * closed; the service worker (`public/push-sw.js`) draws them. Subscribe
- * from a click, re-register on every logged-in load (a new login is a new
- * session), forget on logout.
- */
-
 export const PUSH_KEY = qk.push.config;
 export type PushConfig = { publicKey: string | null; devices: number };
 
 export type PushState =
-  /** This browser can't do push (old browser, iPhone outside the installed
-   * app, plain http, or no service worker, e.g. the dev server). */
-  | "unsupported"
-  /** The server has no VAPID keys. */
-  | "unconfigured"
-  | "blocked"
-  | "off"
-  | "on";
+  "unsupported" | "unconfigured" | "blocked" | "off" | "on";
 
 export const pushSupported = () =>
   typeof window !== "undefined" &&
@@ -37,7 +22,6 @@ const config = () =>
     staleTime: 60_000,
   });
 
-/** The service worker, if one is (or gets) registered within a few seconds. */
 async function registration() {
   if (!("serviceWorker" in navigator)) return null;
   return Promise.race([
@@ -71,8 +55,6 @@ export async function pushState(): Promise<PushState> {
   return Notification.permission === "granted" && sub ? "on" : "off";
 }
 
-/** Subscribes this browser and registers it with the API. Permission must
- * already be granted (ask from a click first). */
 async function subscribe(): Promise<PushState> {
   const reg = await registration();
   if (!reg) return "unsupported";
@@ -80,7 +62,6 @@ async function subscribe(): Promise<PushState> {
   if (!publicKey) return "unconfigured";
   const key = b64ToBytes(publicKey);
   let sub = await reg.pushManager.getSubscription();
-  // Keys changed on the server: the old subscription can't be used.
   const current = sub?.options.applicationServerKey;
   if (sub && current && !sameKey(new Uint8Array(current), key)) {
     await sub.unsubscribe();
@@ -101,7 +82,6 @@ async function subscribe(): Promise<PushState> {
   return "on";
 }
 
-/** From a click: asks for permission, then subscribes. */
 export async function enablePush(): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
   const perm =
@@ -113,7 +93,6 @@ export async function enablePush(): Promise<PushState> {
   return subscribe();
 }
 
-/** Turns push off for this browser (the inbox still fills). */
 export async function disablePush() {
   const sub = await (await registration())?.pushManager.getSubscription();
   if (!sub) return;
@@ -126,8 +105,6 @@ export async function disablePush() {
 
 let syncedFor: number | null = null;
 
-/** On every logged-in load. Never prompts: a browser that already allows
- * notifications is (re)registered to this session. */
 export async function syncPush(userId: number) {
   if (syncedFor === userId || !pushSupported()) return;
   if (Notification.permission !== "granted") return;
@@ -140,8 +117,6 @@ export async function syncPush(userId: number) {
   }
 }
 
-/** Logout: this browser stops receiving the account's reminders (the API
- * also drops it with the session). */
 export async function resetPush() {
   syncedFor = null;
   try {

@@ -4,7 +4,6 @@ import android.graphics.Color
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
-/** The app palette (`useColors()`), mapped to Material roles in ListHostView. */
 data class ListPalette(
   @Field val dark: Boolean = false,
   @Field val card: Color? = null,
@@ -38,7 +37,6 @@ data class RowSpec(
   @Field val swipeEnd: ActionSpec? = null
 ) : Record
 
-/** The circle at the start: a symbol, initials / an emoji, or a photo. */
 data class LeadSpec(
   @Field val glyph: String? = null,
   @Field val filled: Boolean = true,
@@ -49,13 +47,10 @@ data class LeadSpec(
   @Field val background: Color? = null,
   @Field val tint: Color? = null,
   @Field val size: Float = 40f,
-  /** A small symbol on the circle's corner (shared, paused). */
   @Field val mark: String? = null,
-  /** A dot on the corner (online). */
   @Field val dot: Color? = null
 ) : Record
 
-/** Text at the end, with small symbols, a caption or a count under it. */
 data class ValueSpec(
   @Field val text: String? = null,
   @Field val color: Color? = null,
@@ -74,7 +69,6 @@ data class MeterSpec(
   @Field val color: Color? = null
 ) : Record
 
-/** A menu item or a swipe. `key` comes back in `onRowAction`. */
 data class ActionSpec(
   @Field val key: String = "",
   @Field val label: String = "",

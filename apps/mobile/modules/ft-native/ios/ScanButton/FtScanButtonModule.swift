@@ -20,13 +20,11 @@ public class FtScanButtonModule: Module {
     Name("FtScanButton")
 
     View(FtScanButtonView.self) {
-      /// `{ source: "camera" | "photos", held: boolean }`
       Events("onPick")
 
       Prop("color") { (view: FtScanButtonView, color: UIColor) in
         view.color = color
       }
-      /// False where there's no camera (the Simulator): Photos only.
       Prop("camera") { (view: FtScanButtonView, on: Bool) in
         view.camera = on
       }

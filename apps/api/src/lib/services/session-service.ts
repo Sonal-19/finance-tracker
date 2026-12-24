@@ -6,7 +6,6 @@ import type { Cookie } from "elysia";
 
 import { coreAuthService } from "./core-auth-service";
 
-/** Issues a session token and stores it in the httpOnly `token` cookie. */
 export async function startSession(
   cookie: Record<string, Cookie<unknown>>,
   userId: number,
@@ -29,7 +28,6 @@ export async function startSession(
   return token;
 }
 
-/** Starts a session for `user` and returns the login/register answer. */
 export async function signIn(
   cookie: Record<string, Cookie<unknown>>,
   user: SelectUser,
@@ -39,9 +37,7 @@ export async function signIn(
   return sessionUser(user, token, meta.headers);
 }
 
-/** The login/register answer: the public user, plus the session token for
- * the native app only (it keeps it in the Keychain, as it can't read the
- * httpOnly cookie). Browsers never get the token. */
+// Only the native app gets the token; browsers can't be given what the httpOnly cookie hides.
 export function sessionUser(
   user: SelectUser,
   token: string,
@@ -57,7 +53,6 @@ export function publicUser(user: SelectUser) {
   const { passwordHash, monthlyBudget, ...rest } = user;
   return {
     ...rest,
-    /** False = signed up with Apple or Google and never set one. */
     hasPassword: passwordHash !== null,
     monthlyBudget: monthlyBudget === null ? null : amountOf(monthlyBudget),
   };

@@ -1,16 +1,18 @@
+import { contrast } from "$/lib/utils/color-math";
 import {
-  contrast,
-  MODE_LABEL,
   resolvePalette,
+  type ThemeProblem,
+  themeProblems,
+} from "$/lib/utils/theme-checks";
+import {
+  MODE_LABEL,
   THEME_MODES,
   THEME_PRESETS,
   THEME_TOKENS,
   type ThemeColors,
   type ThemeMode,
-  type ThemeProblem,
-  themeProblems,
   type ThemeToken,
-} from "$/lib/utils/theme";
+} from "$/lib/utils/theme-tokens";
 import { AlertTriangle, Check, CircleX } from "lucide-react";
 import { useState } from "react";
 
@@ -29,8 +31,6 @@ export const EMPTY_THEME: ThemeColors = {
   AMOLED: {},
 };
 
-/** Every problem per mode for colours at one level (`below` = the admin's
- * colours when editing a user's, null when editing the admin's). */
 export function themeReport(
   value: ThemeColors,
   below: Partial<ThemeColors> | null,
@@ -48,11 +48,6 @@ export function themeReport(
 export const hasErrors = (report: Record<ThemeMode, ThemeProblem[]>) =>
   THEME_MODES.some((m) => report[m].some((p) => p.level === "error"));
 
-/**
- * Picks a preset and changes single colours per mode, with the contrast of
- * each one worked out as you go and a live preview. Used for the admin's
- * defaults (`below` null) and for a user's own colours on top of them.
- */
 export function ThemeEditor({
   value,
   onChange,
@@ -68,7 +63,6 @@ export function ThemeEditor({
   const resolve = (m: ThemeMode, v: Partial<ThemeColors>) =>
     below ? resolvePalette(m, below, v) : resolvePalette(m, v);
   const palette = resolve(mode, value);
-  // What "reset" goes back to: the preset alone, without single changes.
   const base = resolve(mode, { PRESET: value.PRESET });
   const report = themeReport(value, below);
   const problems = report[mode];

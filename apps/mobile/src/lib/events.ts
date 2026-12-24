@@ -5,13 +5,6 @@ import { api, call } from "./api";
 import { haptic } from "./haptics";
 import { useIsGuest } from "./session";
 
-/**
- * Events (a trip, a wedding, a festival): an occasion that groups spending.
- * They need an account (the server keeps them). Nothing about events shows
- * on Home or in the add sheet unless one is running right now: no empty
- * card, no "No event" choice. They're managed from Settings → Events.
- */
-
 export const useEvents = () => {
   const guest = useIsGuest();
   return useQuery({
@@ -25,7 +18,6 @@ export type EventItem = NonNullable<
   ReturnType<typeof useEvents>["data"]
 >[number];
 
-/** The event new entries are tagged to, while one is active and ongoing. */
 export function useActiveEvent(): EventItem | null {
   const { data } = useEvents();
   return data?.find((e) => e.activeSince && e.status === "ongoing") ?? null;
@@ -44,7 +36,6 @@ export type EventInput = {
   color: string;
   startDate: string | null;
   endDate: string | null;
-  /** Minor units (paise); null = no budget. */
   budget: number | null;
   note: string | null;
   activation: "active" | "inactive";

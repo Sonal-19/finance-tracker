@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { shareUrl } from "@/hooks/use-shares";
 import { shortDate } from "@/lib/format";
 
-/** "1 Sep 2026 – 30 Sep 2026", "from 1 Sep 2026", "until 30 Sep 2026". */
 export function periodLabel(from: string | null, to: string | null) {
   if (from && to) return `${shortDate(from)} – ${shortDate(to)}`;
   if (from) return `from ${shortDate(from)}`;

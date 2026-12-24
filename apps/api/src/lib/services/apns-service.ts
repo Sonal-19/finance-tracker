@@ -4,24 +4,13 @@ import http2 from "node:http2";
 import type { ApnsEnvironment } from "$/db/schema";
 import { APNS } from "$/env";
 
-/**
- * Apple Push Notification service, straight to Apple (no Firebase): HTTP/2
- * with a token key (.p8). The provider JWT is reused for 50 minutes (Apple
- * refuses one older than an hour, and one refreshed more than every 20).
- * One HTTP/2 connection per server, kept open and reopened when it drops.
- */
 export type SendResult = "ok" | "dead" | "failed";
 
 export type ApnsMessage = {
   title: string;
   body: string;
-  /** Same id = replaces the earlier notification on the device (≤64 bytes). */
   collapseId: string;
-  /** Seconds after which Apple drops it rather than deliver it late. */
   ttl: number;
-  /** Custom keys (the in-app route to open on tap). Sent under `body`,
-   * where expo-notifications reads a remote push's `data`, and next to
-   * `aps` as before. */
   data: Record<string, string>;
 };
 
@@ -30,8 +19,7 @@ const HOSTS: Record<ApnsEnvironment, string> = {
   sandbox: "https://api.sandbox.push.apple.com",
 };
 
-/** Reasons Apple gives for a token that will never work again
- * (BadDeviceToken is only dead once both servers refused it, see sendAny). */
+// BadDeviceToken is only dead once both APNs servers refused it (see sendAny).
 const DEAD_REASONS = new Set([
   "Unregistered",
   "DeviceTokenNotForTopic",
@@ -70,7 +58,6 @@ class ApnsService {
     })}`;
     const sig = createSign("SHA256")
       .update(unsigned)
-      // JWS wants the raw r||s signature, not DER.
       .sign({ key: this.#key as KeyObject, dsaEncoding: "ieee-p1363" })
       .toString("base64url");
     this.#jwt = { value: `${unsigned}.${sig}`, at: Date.now() };
@@ -90,18 +77,11 @@ class ApnsService {
     });
     session.on("close", forget);
     session.on("goaway", forget);
-    // Don't keep the process alive just for an idle push connection.
     session.unref();
     this.#sessions.set(env, session);
     return session;
   }
 
-  /**
-   * Sends to the server the token was registered with, and when Apple says
-   * the token is from the other one (BadDeviceToken: an Xcode build's
-   * sandbox token sent to production or the reverse), to that one. The same
-   * team key works on both. `env` is where it was delivered.
-   */
   async sendAny(
     deviceToken: string,
     env: ApnsEnvironment,
@@ -118,8 +98,6 @@ class ApnsService {
     };
   }
 
-  /** Sends one alert; "dead" means the token should be deleted,
-   * "wrong-env" that this server doesn't know the token. */
   send(
     deviceToken: string,
     env: ApnsEnvironment,
@@ -178,7 +156,6 @@ class ApnsService {
         } catch {
           // Not JSON: no reason to act on.
         }
-        // A stale provider token: make a new one for the next send.
         if (status === 403 && reason === "ExpiredProviderToken")
           this.#jwt = null;
         if (status === 400 && reason === "BadDeviceToken")

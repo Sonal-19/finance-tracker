@@ -1,13 +1,4 @@
-/**
- * Android notification channels: one per kind of push, so people can turn
- * each off in the system's app settings. The app creates them
- * (apps/mobile/src/lib/push.ts) and FCM sends each push to its channel
- * (fcm-service.ts). iOS has no equivalent.
- *
- * Ids are permanent on a device once created: rename `name` freely, never
- * reuse or change an `id`. "default" is the channel older app versions made,
- * kept for tests and anything without a better home.
- */
+// Ids are permanent on a device once created: rename `name` freely, never change an `id`.
 export const PUSH_CHANNELS = [
   {
     id: "chat",
@@ -44,7 +35,6 @@ export const PUSH_CHANNELS = [
 
 export type PushChannel = (typeof PUSH_CHANNELS)[number]["id"];
 
-/** The channel for an inbox notification's kind. */
 export function channelForKind(kind: string): PushChannel {
   return PUSH_CHANNELS.some((c) => c.id === kind && kind !== "default")
     ? (kind as PushChannel)

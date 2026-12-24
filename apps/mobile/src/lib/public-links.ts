@@ -4,16 +4,6 @@ import { Alert } from "react-native";
 import { api, call } from "./api";
 import { haptic } from "./haptics";
 
-/**
- * Someone's public link opened in the app: a book (`/s/<token>`) or what
- * they split with one person (`/p/<token>`). Same endpoints as the web's
- * public pages; no account needed. `https://spentowl.com/s/…` and `/p/…`
- * open here when the app is installed (universal links / Android app
- * links: `applinks` in app.json + `.well-known` on the web).
- *
- * A password-protected link is unlocked with an httpOnly cookie, which
- * React Native's networking keeps like a browser does.
- */
 const keys = {
   book: (token: string) => ["public-link", "book", token] as const,
   person: (token: string) => ["public-link", "person", token] as const,
@@ -30,8 +20,6 @@ const failed = (title: string) => (e: Error) => {
   haptic("error");
   Alert.alert(title, e.message);
 };
-
-/* ---------- book links (/s/<token>) ---------- */
 
 export const usePublicBook = (token: string) =>
   useQuery({
@@ -54,7 +42,6 @@ export function useUnlockBook(token: string) {
   });
 }
 
-/** "I've paid": the owner confirms before anything is booked. */
 export function useReportPayment(token: string, owner: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -70,8 +57,6 @@ export function useReportPayment(token: string, owner: string) {
     onError: failed("Couldn't send"),
   });
 }
-
-/* ---------- person links (/p/<token>) ---------- */
 
 export const usePublicPerson = (token: string) =>
   useQuery({
@@ -94,7 +79,6 @@ export function useUnlockPerson(token: string) {
   });
 }
 
-/** "I've paid you back" on a person link. */
 export function useReportSettlement(token: string, owner: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -111,6 +95,5 @@ export function useReportSettlement(token: string, owner: string) {
   });
 }
 
-/** Where a link's files are served (they check the token and unlock cookie). */
 export const bookFileUrl = (base: string, token: string, id: number) =>
   `${base}/api/public/shares/${token}/attachments/${id}/file`;

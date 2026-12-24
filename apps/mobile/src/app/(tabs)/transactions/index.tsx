@@ -20,16 +20,6 @@ import { dayLabel } from "@/lib/periods";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
-/**
- * Transactions: one period at a time (day / week / month / year / all, like
- * the web's page), picked with the segmented control and moved through on
- * the tick dial. On top, the Health-style headline (what was spent, against
- * the period before) over a bar chart you can scrub; then figures, where
- * the money went (tap to filter), a calendar tinted by each day's spending,
- * and the list grouped by day. Search and Show (expenses / income) are in
- * the header. Works offline and without an account. State:
- * `components/txns/use-txn-period.ts`; header: `txns-header.tsx`.
- */
 export default function TransactionsScreen() {
   const c = useColors();
   const v = useTxnPeriod();
@@ -40,13 +30,9 @@ export default function TransactionsScreen() {
     <>
       <MeToolbar />
       <TxnsToolbar v={v} />
-      {/* First view of the screen, so the nav bar tracks its scrolling. */}
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        // iPhone, one item: every day in one native list (`TxnList`), so only
-        // one row is ever swiped open, like Notes. Android, one per day: a
-        // swiped row springs back, and far-off days aren't drawn.
         data={
           ANDROID ? sections.map((s) => [s]) : sections.length ? [sections] : []
         }
@@ -120,7 +106,6 @@ export default function TransactionsScreen() {
   );
 }
 
-/** A day's heading over its rows: the day and its net. */
 function DayHeader(p: {
   label: string;
   totals?: { income: number; expense: number };

@@ -1,4 +1,14 @@
 import {
+  accountBalances,
+  categoryTotals,
+  counted,
+  filterTxns,
+  type LocalTxnFilters,
+  newestFirst,
+  sums,
+  txnView,
+} from "./filters";
+import {
   addDays,
   byDefault,
   daysBetween,
@@ -7,157 +17,6 @@ import {
   monthRange,
   todayYmd,
 } from "./store";
-
-/* Reads for account-free mode, in the API's exact shapes (`local.ts`). */
-
-/** Transactions in one book, else in the books that count in the user's
- * totals (the API's `bookService.countedCond`). */
-const counted = (bookId?: number) => {
-  if (bookId) return get().txns.filter((t) => t.bookId === bookId);
-  const included = new Set(
-    get()
-      .books.filter((b) => b.totals === "included")
-      .map((b) => b.id),
-  );
-  return get().txns.filter((t) => included.has(t.bookId));
-};
-
-/** Transactions matching the Transactions tab's filters (every book unless
- * `bookId`). */
-export type LocalTxnFilters = {
-  type?: "credit" | "debit";
-  bookId?: number;
-  categoryIds?: string;
-  from?: string;
-  to?: string;
-  q?: string;
-};
-function filterTxns(f: LocalTxnFilters) {
-  const s = get();
-  const cats = f.categoryIds
-    ? new Set(f.categoryIds.split(",").map(Number))
-    : null;
-  const q = f.q?.trim().toLowerCase();
-  return s.txns.filter((t) => {
-    if (f.type && t.type !== f.type) return false;
-    if (f.bookId && t.bookId !== f.bookId) return false;
-    if (cats && !cats.has(t.categoryId)) return false;
-    if (f.from && t.date < f.from) return false;
-    if (f.to && t.date > f.to) return false;
-    if (q) {
-      const cat = s.categories.find((c) => c.id === t.categoryId)?.name ?? "";
-      if (!`${t.note ?? ""} ${cat}`.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
-}
-
-const newestFirst = (a: LocalTxn, b: LocalTxn) =>
-  a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1;
-
-function txnView(t: LocalTxn) {
-  const s = get();
-  const c = s.categories.find((x) => x.id === t.categoryId);
-  const a = s.accounts.find((x) => x.id === t.accountId);
-  const b = s.books.find((x) => x.id === t.bookId);
-  return {
-    id: t.id,
-    type: t.type,
-    amount: t.amount,
-    date: t.date,
-    note: t.note,
-    originalAmount: null,
-    originalCurrency: null,
-    fxRate: null,
-    recurringId: null,
-    splitId: null,
-    sharedSplitId: null,
-    createdAt: t.createdAt,
-    updatedAt: t.updatedAt,
-    clientId: t.clientId,
-    attachmentCount: 0,
-    category: {
-      id: t.categoryId,
-      name: c?.name ?? "Other",
-      icon: c?.icon ?? "circle-ellipsis",
-      color: c?.color ?? "#64748b",
-    },
-    account: {
-      id: t.accountId,
-      name: a?.name ?? "",
-      icon: a?.icon ?? "landmark",
-      color: a?.color ?? "#2563eb",
-    },
-    book: {
-      id: t.bookId,
-      name: b?.name ?? "",
-      icon: b?.icon ?? "book-open",
-      color: b?.color ?? "#2563eb",
-      totals: b?.totals ?? "included",
-    },
-    event: null,
-  };
-}
-
-const sums = (rows: LocalTxn[]) => {
-  let income = 0;
-  let expense = 0;
-  for (const t of rows)
-    if (t.type === "credit") income += t.amount;
-    else expense += t.amount;
-  return { income, expense };
-};
-
-function categoryTotals(rows: LocalTxn[]) {
-  const s = get();
-  const map = new Map<
-    string,
-    {
-      id: number;
-      name: string;
-      icon: string;
-      color: string;
-      type: "credit" | "debit";
-      total: number;
-      count: number;
-    }
-  >();
-  for (const t of rows) {
-    const key = `${t.categoryId}:${t.type}`;
-    const c = s.categories.find((x) => x.id === t.categoryId);
-    const row = map.get(key) ?? {
-      id: t.categoryId,
-      name: c?.name ?? "Other",
-      icon: c?.icon ?? "circle-ellipsis",
-      color: c?.color ?? "#64748b",
-      type: t.type,
-      total: 0,
-      count: 0,
-    };
-    row.total += t.amount;
-    row.count += 1;
-    map.set(key, row);
-  }
-  return [...map.values()].sort((a, b) => b.total - a.total);
-}
-
-function accountBalances() {
-  const s = get();
-  return [...s.accounts].sort(byDefault).map((a) => {
-    const rows = s.txns.filter((t) => t.accountId === a.id);
-    const { income, expense } = sums(rows);
-    return {
-      ...a,
-      userId: 0,
-      balance: a.openingBalance + income - expense,
-      income,
-      expense,
-      transfersOut: 0,
-      transfersIn: 0,
-      usage: rows.length,
-    };
-  });
-}
 
 export const localApi = {
   me: () => ({
@@ -189,7 +48,6 @@ export const localApi = {
     };
   },
 
-  /** The list with the Transactions tab's filters (like the API). */
   txnList: (f: LocalTxnFilters, offset: number, limit: number) => {
     const all = filterTxns(f).sort(newestFirst);
     const items = all.slice(offset, offset + limit);
@@ -206,7 +64,6 @@ export const localApi = {
     };
   },
 
-  /** `GET /transactions/summary` on the phone. */
   txnSummary: (f: LocalTxnFilters, previous?: { from: string; to: string }) => {
     const rows = filterTxns(f);
     const { income, expense } = sums(rows);
@@ -226,10 +83,17 @@ export const localApi = {
     return t ? txnView(t) : null;
   },
 
-  summary: (period: "month" | "day", bookId?: number) => {
+  biggest: (month: string, bookId?: number) =>
+    counted(bookId)
+      .filter((t) => t.type === "debit" && t.date.startsWith(month))
+      .sort((a, b) => b.amount - a.amount || b.id - a.id)
+      .slice(0, 5)
+      .map(txnView),
+
+  summary: (period: "month" | "day", bookId?: number, date?: string) => {
     const today = todayYmd();
     const range =
-      period === "day" ? { from: today, to: today } : monthRange(today);
+      period === "day" ? { from: today, to: today } : monthRange(date ?? today);
     const previousRange =
       period === "day"
         ? { from: addDays(today, -1), to: addDays(today, -1) }

@@ -6,12 +6,8 @@ import { currentToken } from "../session";
 import { realId } from "./store";
 import type { Op } from "./types";
 
-/* Sending one queued op to the API (`flush` in outbox.ts runs these). */
-
-/** An edit of a row whose create hasn't gone out yet. */
 export class Waiting extends Error {}
 
-/** The chat module hooks in here to put a sent message in its room. */
 let chatSent: ((key: string, msg: { id: number }) => void) | undefined;
 export const onChatSent = (fn: typeof chatSent) => {
   chatSent = fn;
@@ -29,9 +25,7 @@ const MONEY = [
   "split-groups",
   "splits",
   "settlements",
-  // Chat balance strips and bill/payment cards.
   "chat",
-  // A transaction's files, once a queued photo is up.
   "attachments",
 ];
 export const refetchMoney = () =>
@@ -39,7 +33,6 @@ export const refetchMoney = () =>
     MONEY.map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
   );
 
-/** Sends one op; returns the server id a create got. */
 export async function send(op: Op): Promise<number | null> {
   switch (op.kind) {
     case "txn.create": {
@@ -64,7 +57,6 @@ export async function send(op: Op): Promise<number | null> {
       const id = realId(op.id);
       if (!id) throw new Waiting();
       await call(api.transactions({ id }).delete()).catch((e) => {
-        // Already gone is what we wanted.
         if (!(e instanceof ApiError && e.status === 404)) throw e;
       });
       return null;
@@ -128,10 +120,6 @@ export async function send(op: Op): Promise<number | null> {
   }
 }
 
-/** Multipart upload, done natively from the file on disk (React Native's
- * fetch can't send `{ uri }` file parts). The file part is named `op.name`,
- * which the server keeps (a PDF stored as `<uuid>--<name>.pdf` goes up
- * under its real name). */
 async function upload(
   targetId: number,
   op: {
@@ -152,13 +140,11 @@ async function upload(
   try {
     await uploadTo("/api/attachments", { [field]: String(targetId) }, op);
   } catch (e) {
-    // The transaction (payment, bill or rule) is gone: nothing to attach to, drop the photo.
     if (!(e instanceof ApiError && e.status === 404)) throw e;
     FtReceipts?.removeReceiptImage(op.uri);
   }
 }
 
-/** Posts the file with these form fields; the response body on success. */
 async function uploadTo(
   path: string,
   fields: Record<string, string>,

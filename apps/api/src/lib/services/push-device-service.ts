@@ -15,7 +15,7 @@ import { and, count, eq } from "drizzle-orm";
 import { apnsService } from "./apns-service";
 import { fcmService } from "./fcm-service";
 import { pushService } from "./push-service";
-import { deliver } from "./reminder-service";
+import { deliver } from "./reminder-delivery";
 
 const PUSH_OFF = "Notifications aren't set up on this server";
 
@@ -30,10 +30,7 @@ const nativeCountQuery = db
   .where(eq(D.userId, p("userId")))
   .prepare("push_native_count");
 
-/** Where the user's pushes go: browsers (Web Push) and app installs (APNs /
- * FCM tokens). Each belongs to the session that registered it. */
 class PushDeviceService {
-  /** Browsers plus app installs that get the user's pushes. */
   async count(userId: number) {
     const [[web], [native]] = await Promise.all([
       webCountQuery.execute({ userId }),
@@ -42,7 +39,6 @@ class PushDeviceService {
     return (web?.n ?? 0) + (native?.n ?? 0);
   }
 
-  /** The VAPID public key (null = push is off on this server). */
   async config(userId: number) {
     return {
       publicKey: pushService.publicKey,
@@ -50,9 +46,6 @@ class PushDeviceService {
     };
   }
 
-  /** Registers (or moves to this account and session) a browser. Called on
-   * every app start once permission is granted: subscriptions rotate and a
-   * new login is a new session. */
   async addBrowser(
     userId: number,
     sessionToken: string,
@@ -82,7 +75,6 @@ class PushDeviceService {
     return this.count(userId);
   }
 
-  /** Same as `addBrowser`, for an app install's APNs / FCM token. */
   async addNative(
     userId: number,
     sessionToken: string,
@@ -116,8 +108,6 @@ class PushDeviceService {
     return this.count(userId);
   }
 
-  /** A test notification to the inbox and every device with push on;
-   * returns how many devices it went to. */
   async test(userId: number) {
     await deliver({
       userId,

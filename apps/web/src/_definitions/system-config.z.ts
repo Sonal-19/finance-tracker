@@ -2,11 +2,6 @@ import { z } from "zod";
 
 import type { SystemConfigData } from "@/hooks/use-passkeys";
 
-// Mirrors apps/api/src/lib/validations/system-config-validations.ts.
-
-/** The saved config, with its number inputs held as typed (so a field can
- * be cleared while typing). Every other key, known here or not, rides along
- * in `config` and goes back as it came. */
 export type SystemConfigFormValues = {
   config: SystemConfigData;
   maxPasskeys: string;
@@ -45,7 +40,6 @@ export const systemConfigValuesOf = (
   scanLimit: String(config.SCAN.DAILY_LIMIT_PER_USER),
 });
 
-/** Today's PATCH body: the whole config with the numbers put back. */
 export const toSystemConfigPayload = (
   v: SystemConfigFormValues,
 ): SystemConfigData => ({

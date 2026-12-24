@@ -8,8 +8,6 @@ import {
   zNoteInput,
 } from "./form-fields.z";
 
-// Mirrors apps/api/src/lib/validations/settlement-validations.ts.
-
 export type SettleFormValues = {
   direction: SettlementInput["direction"];
   amount: string;
@@ -25,7 +23,6 @@ export const isSettleReady = (v: SettleFormValues) =>
   zSettleAmount.safeParse(v.amount).success &&
   zSettleDate.safeParse(v.date).success;
 
-/** Today's request body. */
 export const toSettlementPayload = (
   v: SettleFormValues,
   target: { personId: number; groupId?: number | null },

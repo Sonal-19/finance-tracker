@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Footnote } from "@/components/form-rows";
 import { PersonAvatar } from "@/components/person-avatar";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
-import { Card, Empty, SectionLabel, SheetHeader, ui } from "@/components/ui";
+import { Card, Empty, SectionLabel, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
   formatAmount,
@@ -25,11 +26,6 @@ const STATUS: Record<string, string> = {
   declined: "Declined",
 };
 
-/**
- * Who a recurring entry is shared with, and each one's part. Only people
- * tagged by @username can get it: each is asked, and once they accept
- * their copy follows yours.
- */
 export default function RecurringShareSheet() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });
@@ -38,7 +34,6 @@ export default function RecurringShareSheet() {
   const rule = useRecurring().data?.find((r) => r.id === id);
   const people = (usePeople().data ?? []).filter((p) => p.linkedUserId);
   const save = useSetRuleShares();
-  // personId → rupees typed
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [reinvite, setReinvite] = useState<Record<number, boolean>>({});
   const filled = useRef(false);
@@ -58,10 +53,8 @@ export default function RecurringShareSheet() {
   const left = (rule?.amount ?? 0) - total;
   const unpriced = ids.some((p) => toAmount(picked[p] ?? "") <= 0);
   const valid = !!rule && !unpriced && left >= 0;
-  // Save stays tappable; a save that can't go says why.
   const [tried, setTried] = useState(false);
 
-  /** Everyone picked (and you) pay the same. */
   const evenly = (list: number[]) => {
     if (!rule || !list.length) return {};
     const each = Math.floor(rule.amount / (list.length + 1));
@@ -73,7 +66,6 @@ export default function RecurringShareSheet() {
     setPicked((cur) => {
       const on = personId in cur;
       const list = on ? ids.filter((p) => p !== personId) : [...ids, personId];
-      // Re-split evenly unless amounts were typed by hand.
       const even = evenly(ids);
       const untouched = ids.every((p) => cur[p] === even[p]);
       if (untouched) return evenly(list);

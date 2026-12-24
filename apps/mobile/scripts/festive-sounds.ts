@@ -1,31 +1,4 @@
 #!/usr/bin/env bun
-/**
- * The festival scenes' tunes, synthesized here from scratch (no samples,
- * so nothing to license): every instrument and effect is a few lines of
- * maths below. Music and effects only, no voice.
- *
- *   christmas  "We Wish You a Merry Christmas" (traditional) on celesta,
- *              sleigh bells, a shimmer as the trees rise, pops for the
- *              gifts; timed to the 3D Christmas scene (christmas-scene/)
- *   new_year   "Auld Lang Syne" (traditional) on bells and strings, a
- *              whistle and bang for the rockets, pops for the confetti
- *   diwali     temple bell, tanpura drone, a sitar phrase in raag Yaman,
- *              chimes as the diyas appear, anar sizzles, distant booms
- *   holi       dhol and a bansuri tune, a poof for every cloud of gulal,
- *              whooshes for the handfuls of powder
- *   eid        oud phrase in maqam Hijaz over a daf, a harp sweep as the
- *              crescent appears, twinkling stars, soft far-off fireworks
- *
- * New Year, Diwali, Holi and Eid follow the festival shows' clock
- * (festival-scene/programmes.ts and FestivalKit), so change them together.
- *
- * Writes `festive_<id>.m4a` for the apps (ft-native `ios/Sounds`, Android
- * `res/raw`) and `festive-<id>.mp3` for the website (`public/sounds`).
- * Needs ffmpeg and lame (Homebrew). Run from apps/mobile:
- *
- *   bun scripts/festive-sounds.ts              # every track
- *   bun scripts/festive-sounds.ts diwali holi  # just these
- */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,8 +15,6 @@ const IOS = join(ROOT, "modules/ft-native/ios/Sounds");
 const ANDROID = join(ROOT, "modules/ft-native/android/src/main/res/raw");
 const WEB = join(ROOT, "../web/public/sounds");
 
-// ── Plumbing ────────────────────────────────────────────────────────────
-
 let seed = 1;
 function rnd() {
   seed = (seed * 16807) % 2147483647;
@@ -54,7 +25,6 @@ const noise = () => rnd() * 2 - 1;
 const mtof = (m: number) => 440 * 2 ** ((m - 69) / 12);
 const sec = (s: number) => Math.max(1, Math.floor(s * SR));
 
-/** A stereo mix plus a send into the reverb. */
 type Mix = {
   l: Float32Array;
   r: Float32Array;
@@ -68,7 +38,6 @@ const mix = (): Mix => ({
   vr: new Float32Array(N),
 });
 
-/** Adds a mono sound at `t` s; pan −1 (left) … 1 (right), `verb` = reverb send. */
 function put(
   m: Mix,
   t: number,
@@ -93,7 +62,6 @@ function put(
   }
 }
 
-/** Short fade in and out, so nothing clicks. */
 function edges(x: Float32Array, attack = 0.004, release = 0.02) {
   const a = sec(attack);
   const r = sec(release);
@@ -102,7 +70,6 @@ function edges(x: Float32Array, attack = 0.004, release = 0.02) {
   return x;
 }
 
-/** RBJ biquad, in place. */
 function biquad(
   x: Float32Array,
   kind: "lp" | "hp" | "bp",
@@ -147,7 +114,6 @@ function biquad(
   return x;
 }
 
-/** Noise shaped by `env(t)`. */
 function hiss(dur: number, env: (t: number) => number) {
   const n = sec(dur);
   const x = new Float32Array(n);
@@ -155,10 +121,6 @@ function hiss(dur: number, env: (t: number) => number) {
   return x;
 }
 
-/**
- * Partials of `f`: [ratio, amp, decay s]. `bend(t)` in semitones,
- * `vib` = vibrato depth (fraction) at 5.5 Hz.
- */
 function partials(
   f: number,
   dur: number,
@@ -189,9 +151,6 @@ function partials(
   return edges(x, opts.attack ?? 0.003, 0.03);
 }
 
-// ── Instruments ─────────────────────────────────────────────────────────
-
-/** Celesta / music box. */
 const celesta = (m: number, dur = 1.6) =>
   partials(mtof(m), dur, [
     [1, 1, 0.9],
@@ -200,7 +159,6 @@ const celesta = (m: number, dur = 1.6) =>
     [4.02, 0.06, 0.1],
   ]);
 
-/** Glockenspiel: short and bright, for sparkles and stars. */
 const glock = (m: number, dur = 1.2) =>
   partials(mtof(m), dur, [
     [1, 1, 0.55],
@@ -208,7 +166,6 @@ const glock = (m: number, dur = 1.2) =>
     [5.4, 0.15, 0.05],
   ]);
 
-/** Plucked string: harmonics fading faster the higher they are. */
 function pluck(
   m: number,
   dur: number,
@@ -232,7 +189,6 @@ function pluck(
   return partials(mtof(m), dur, parts, { bend: o.bend, attack: 0.002 });
 }
 
-/** Sitar: many slow harmonics (the jawari's buzz) and a meend into the note. */
 function sitar(m: number, dur: number, meend = 0) {
   const parts: [number, number, number][] = [];
   for (let k = 1; k <= 22; k++) {
@@ -250,7 +206,6 @@ function sitar(m: number, dur: number, meend = 0) {
   return x;
 }
 
-/** Bansuri: breathy sine with vibrato. */
 function flute(m: number, dur: number, bend = 0) {
   const f = mtof(m);
   const x = partials(
@@ -282,7 +237,6 @@ function flute(m: number, dur: number, bend = 0) {
   return x;
 }
 
-/** Soft string pad (detuned saws, filtered). */
 function pad(notes: number[], dur: number) {
   const n = sec(dur);
   const x = new Float32Array(n);
@@ -304,7 +258,6 @@ function pad(notes: number[], dur: number) {
   return x;
 }
 
-/** A big bell: hum, prime, tierce, quint, nominal (with beating pairs). */
 const bigBell = (m: number) =>
   partials(mtof(m), 5, [
     [0.5, 0.5, 3.5],
@@ -319,7 +272,6 @@ const bigBell = (m: number) =>
     [4.07, 0.08, 0.3],
   ]);
 
-/** A drum: a tone falling from f0 to f1, plus a filtered click. */
 function drum(
   f0: number,
   f1: number,
@@ -346,13 +298,11 @@ function drum(
   return edges(x, 0.001, 0.01);
 }
 
-/** Dhol: the bass side (dagga) and the bright side (tilli). */
 const dagga = () => drum(120, 58, 0.16, 0.6, 900);
 const tilli = () => {
   const x = drum(520, 430, 0.045, 1.2, 3200);
   return x;
 };
-/** Daf: dum (centre) and tek (rim) with its jingles. */
 const dum = () => drum(90, 62, 0.22, 0.3, 300);
 function tek() {
   const x = drum(380, 340, 0.03, 0.8, 4000);
@@ -362,7 +312,6 @@ function tek() {
   return x;
 }
 
-/** Little metal jingles (sleigh bells, daf rings): `count` strikes over 60 ms. */
 function jingle(count: number, len = 0.2) {
   const x = new Float32Array(sec(len + 0.1));
   for (let c = 0; c < count; c++) {
@@ -385,7 +334,6 @@ function jingle(count: number, len = 0.2) {
   return x;
 }
 
-// Fireworks.
 function whistle(dur: number) {
   const n = sec(dur);
   const x = new Float32Array(n);
@@ -428,7 +376,6 @@ function bang(size = 1) {
   return body;
 }
 
-/** The sparkly crackle after a burst (or an anar's fizz): many tiny clicks. */
 function crackle(dur: number, count: number) {
   const x = new Float32Array(sec(dur + 0.05));
   for (let c = 0; c < count; c++) {
@@ -446,12 +393,9 @@ function crackle(dur: number, count: number) {
   return x;
 }
 
-// Holi.
-/** A soft whoosh (a thrown balloon, a cloud of gulal). */
 function whoosh(dur: number, from: number, to: number) {
   const n = sec(dur);
   const x = hiss(dur, (t) => Math.sin((Math.PI * t) / dur) ** 2);
-  // A swept one-pole low-pass.
   let y = 0;
   for (let i = 0; i < n; i++) {
     const p = i / n;
@@ -462,8 +406,6 @@ function whoosh(dur: number, from: number, to: number) {
   }
   return x;
 }
-
-// ── Reverb and master ───────────────────────────────────────────────────
 
 function reverb(x: Float32Array, offset: number) {
   const out = new Float32Array(N);
@@ -498,8 +440,6 @@ function reverb(x: Float32Array, offset: number) {
   return out;
 }
 
-/** Linear up to 0.5, then bending smoothly towards 0.72 (−2.9 dBFS),
- * leaving room for the encoders' overshoot on the bangs and splashes. */
 const soft = (x: number) => {
   const a = Math.abs(x);
   return a < 0.5
@@ -507,7 +447,6 @@ const soft = (x: number) => {
     : Math.sign(x) * (0.5 + 0.22 * Math.tanh((a - 0.5) / 0.22));
 };
 
-/** Dry + reverb, a gentle compressor, one loudness for all, faded out by 9 s. */
 function master(m: Mix) {
   const wl = reverb(m.vl, 0);
   const wr = reverb(m.vr, 23);
@@ -524,8 +463,6 @@ function master(m: Mix) {
     l[i] = a * g;
     r[i] = b * g;
   }
-  // Same loudness for every track (RMS of the first 7 s at −12 dBFS, about −10 LUFS:
-  // clear on a phone speaker), the peaks kept under 0.72 by `soft`.
   let sum = 0;
   const upTo = sec(7);
   for (let i = 0; i < upTo; i++)
@@ -572,7 +509,6 @@ function wav(l: Float32Array, r: Float32Array) {
   return Buffer.concat([h, data]);
 }
 
-/** Plays `[midi, beats]` pairs (0 = rest) from `t0`, `beat` s each. */
 function tune(
   notes: readonly (readonly [number, number])[],
   t0: number,
@@ -587,15 +523,11 @@ function tune(
   return t;
 }
 
-// ── The tracks ──────────────────────────────────────────────────────────
-
 function christmas() {
   const m = mix();
-  // The trees rise: a sparkly sweep up.
   [67, 71, 74, 79, 83, 86, 91].forEach((n, i) => {
     put(m, 0.05 + i * 0.05, glock(n, 1), 0.12, -0.6 + i * 0.2, 0.5);
   });
-  // We Wish You a Merry Christmas, in G.
   const beat = 0.26;
   const t0 = 0.3;
   const melody = [
@@ -641,7 +573,6 @@ function christmas() {
       0.2,
     );
   });
-  // Oom-pah-pah under it, one chord a bar.
   const chords = [
     [43, [59, 62, 67]],
     [48, [60, 64, 67]],
@@ -672,12 +603,10 @@ function christmas() {
       put(m, t, pad([43, 55, 59, 62, 67], 2.5), 0.5, 0, 0.3);
     }
   });
-  // Sleigh bells: a shake on every beat, a lighter one between.
   for (let t = t0; t < t0 + 25 * beat; t += beat) {
     put(m, t, jingle(9), 0.16, 0.45, 0.15);
     put(m, t + beat / 2, jingle(5), 0.08, 0.5, 0.15);
   }
-  // The gifts pop up (GIFT_IN 1.05, every 0.16 s): a soft pop and a twinkle.
   for (let i = 0; i < 5; i++) {
     const t = 1.05 + i * 0.16 + 0.12;
     const pan = [0, -0.35, 0.35, -0.6, 0.6][i] as number;
@@ -694,26 +623,15 @@ function christmas() {
   return m;
 }
 
-// Our festival shows (apps/web/src/components/festival-scene/programmes.ts,
-// FestivalKit.swift / .kt) share one clock: the sky dims in by 0.6 s, the
-// banner pops at BANNER_IN 1.1 and leaves at BANNER_OUT 5.6, the sky clears
-// from SHOW 6.6 and the show is gone by ~7.6 s. A rocket's shell bursts
-// 0.6–1.1 s after launch (random per show), so bangs land on the typical
-// burst (+0.85 s) rather than on any one of them. Music ends by ~7.3 s.
-
-/** When the banner pops up: a bright shimmer under it. */
 const BANNER_IN = 1.1;
-/** A rocket launched at `at` usually bursts this much later. */
 const CLIMB = 0.85;
 
-/** The banner landing: a quick sparkle up. */
 function bannerShimmer(m: Mix, notes: readonly number[]) {
   notes.forEach((n, i) => {
     put(m, BANNER_IN + i * 0.035, glock(n, 1.1), 0.09, -0.5 + i * 0.18, 0.55);
   });
 }
 
-/** A paper-confetti cannon (or a handful of powder) going off. */
 function cannonPop(m: Mix, at: number, pan: number, powder = false) {
   put(m, at, drum(180, 70, 0.07, 0.8, 2200), powder ? 0.22 : 0.3, pan, 0.15);
   put(
@@ -728,7 +646,6 @@ function cannonPop(m: Mix, at: number, pan: number, powder = false) {
 
 function newYear() {
   const m = mix();
-  // Auld Lang Syne, in F, softly on bells over strings.
   const beat = 0.34;
   const t0 = 0.35;
   const melody = [
@@ -761,8 +678,6 @@ function newYear() {
     put(m, bar(i), pad(notes, i === 3 ? 2.3 : 4 * beat + 0.3), 0.55, 0, 0.35);
   });
   bannerShimmer(m, [77, 81, 84, 89, 93, 96]);
-  // 16 rockets launched every 0.32 s from 0.25 (every 4th big), then four
-  // big ones at 4.9 for the finale.
   for (let i = 0; i < 16; i++) {
     const at = 0.25 + i * 0.32 + 0.06;
     const big = i % 4 === 3;
@@ -792,7 +707,6 @@ function newYear() {
     put(m, at, bang(rr(1.1, 1.3)), 0.45, pan, 0.5);
   }
   put(m, 6.0, crackle(1.4, 140), 0.32, 0, 0.35);
-  // Confetti cannons from both corners at 0.9 and 3.6.
   cannonPop(m, 0.9, -0.8);
   cannonPop(m, 0.95, 0.8);
   cannonPop(m, 3.6, -0.8);
@@ -802,15 +716,12 @@ function newYear() {
 
 function diwali() {
   const m = mix();
-  // Temple bell as the sky dims, again softly as it clears.
   put(m, 0.08, bigBell(62), 0.5, -0.2, 0.5);
   put(m, 6.4, bigBell(74), 0.16, 0.3, 0.5);
-  // Tanpura: Pa Sa Sa Sa, round and round.
   for (let t = 0.3, i = 0; t < 6.7; t += 0.55, i++) {
     const n = [57, 62, 62, 50][i % 4] as number;
     put(m, t, sitar(n, 2.6), 0.08, i % 2 ? 0.35 : -0.35, 0.3);
   }
-  // A sitar phrase in Yaman (D: D E F# G# A B C#), coming home to Sa.
   const phrase = [
     [69, 1, 0],
     [71, 1, 0],
@@ -831,12 +742,10 @@ function diwali() {
     put(m, t, sitar(n, len + 1.2, meend), 0.42, 0.1, 0.25);
     t += len;
   }
-  // The row of diyas appears left to right (0.1 + i × 0.07): a run of chimes.
   [86, 88, 90, 93, 95, 98, 100, 102].forEach((n, i) => {
     put(m, 0.12 + i * 0.07, glock(n, 1), 0.08, -0.7 + i * 0.2, 0.45);
   });
   bannerShimmer(m, [74, 78, 81, 86, 90, 93]);
-  // Anars: fountains at 0.6 (middle), 1.2 (both sides) and 3.8, 2 s each.
   for (const [at, pan, g] of [
     [0.6, 0, 0.1],
     [1.2, -0.55, 0.08],
@@ -846,8 +755,6 @@ function diwali() {
   ] as const) {
     put(m, at, biquad(crackle(2, 240), "hp", 2500), g, pan, 0.2);
   }
-  // 12 rockets every 0.4 s from 0.4 (every 4th big), three at 4.9: distant
-  // booms for the big ones, a soft crack for the rest.
   for (let i = 0; i < 12; i++) {
     const at = 0.4 + i * 0.4 + 0.06 + CLIMB;
     const pan = ((i * 0.618) % 1) * 1.4 - 0.7;
@@ -869,7 +776,6 @@ function diwali() {
 
 function holi() {
   const m = mix();
-  // Dhol, bhangra style (160 bpm).
   const e = 0.1875;
   for (let i = 0; i < 35; i++) {
     const t = 0.25 + i * e;
@@ -880,7 +786,6 @@ function holi() {
     }
   }
   put(m, 0.25 + 35 * e, dagga(), 0.6, 0, 0.3);
-  // Bansuri, a playful tune in C pentatonic.
   const tuneNotes = [
     [79, 1],
     [81, 1],
@@ -909,20 +814,16 @@ function holi() {
     put(m, t, flute(n, len, i % 5 === 0 ? -1 : 0), 0.22, -0.05, 0.3);
   });
   bannerShimmer(m, [84, 88, 91, 96, 100]);
-  // 18 clouds of gulal burst every 0.3 s from 0.15, all over the screen:
-  // a soft "poof" each.
   for (let i = 0; i < 18; i++) {
     const at = 0.15 + i * 0.3 + 0.05;
     const pan = ((i * 0.618) % 1) * 1.6 - 0.8;
     put(m, at, whoosh(0.45, 500, 1800), 0.14, pan, 0.2);
     put(m, at, drum(140, 60, 0.06, 0.5, 900), 0.16, pan, 0.15);
   }
-  // Handfuls of powder thrown up from both corners at 0.7 and 3.3.
   cannonPop(m, 0.7, -0.8, true);
   cannonPop(m, 0.75, 0.8, true);
   cannonPop(m, 3.3, -0.8, true);
   cannonPop(m, 3.35, 0.8, true);
-  // Abir glitter as the banner leaves.
   for (let i = 0; i < 10; i++)
     put(m, rr(5.0, 6.6), glock(rr(88, 100) | 0, 0.7), 0.05, rr(-0.8, 0.8), 0.5);
   return m;
@@ -930,9 +831,7 @@ function holi() {
 
 function eid() {
   const m = mix();
-  // Maqam Hijaz on D: D Eb F# G A Bb C D.
   const H = [62, 63, 66, 67, 69, 70, 72, 74, 75, 78, 79, 81];
-  // A harp sweep as the crescent appears (0.2).
   H.forEach((n, i) => {
     put(
       m,
@@ -943,7 +842,6 @@ function eid() {
       0.5,
     );
   });
-  // Oud: warm plucks; long notes tremolo (risha).
   const phrase = [
     [62, 1],
     [63, 1],
@@ -978,9 +876,7 @@ function eid() {
       );
     }
   });
-  // Under it, a drone on D and A.
   put(m, 0.9, pad([50, 57, 62], 6.1), 0.35, 0, 0.3);
-  // Daf: maqsum, dum tek . tek dum . tek .
   for (let bar = 0; bar < 3; bar++) {
     const t = 0.95 + bar * 8 * beat;
     for (const [s, kind] of [
@@ -1002,7 +898,6 @@ function eid() {
   }
   put(m, 0.95 + 3 * 8 * beat, dum(), 0.55, 0, 0.3);
   bannerShimmer(m, [74, 78, 81, 86, 90]);
-  // Stars twinkling in and out across the sky.
   for (let i = 0; i < 18; i++) {
     put(
       m,
@@ -1013,7 +908,6 @@ function eid() {
       0.6,
     );
   }
-  // 9 rockets every 0.55 s from 0.5 (every 3rd big): soft, far-off.
   for (let i = 0; i < 9; i++) {
     const at = 0.5 + i * 0.55 + 0.06 + CLIMB;
     const pan = ((i * 0.618) % 1) * 1.4 - 0.7;
@@ -1030,11 +924,8 @@ function eid() {
   return m;
 }
 
-// ── Out ─────────────────────────────────────────────────────────────────
-
 const TRACKS = { christmas, new_year: newYear, diwali, holi, eid } as const;
 
-/** A file's true peak (between samples too), in dBFS. */
 async function peak(file: string) {
   const out =
     await $`ffmpeg -hide_banner -nostats -i ${file} -af ebur128=peak=true -f null -`
@@ -1059,8 +950,6 @@ for (const [id, make] of Object.entries(TRACKS)) {
   writeFileSync(w, wav(l, r));
   const app = join(IOS, `festive_${id}.m4a`);
   const web = join(WEB, `festive-${id.replace("_", "-")}.mp3`);
-  // Encoders ring past the WAV's peaks on sharp hits (Holi's dhol, the New
-  // Year bangs): trim any file whose true peak goes over −1 dBTP.
   for (let trim = 0; ;) {
     await $`ffmpeg -y -loglevel error -i ${w} -af volume=${trim}dB,lowpass=f=15000 -c:a aac -b:a 112k -movflags +faststart ${app}`;
     const over = (await peak(app)) + 1;

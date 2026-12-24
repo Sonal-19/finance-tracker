@@ -8,13 +8,6 @@ import {
 import { normalizeEmail } from "$/lib/utils";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 
-// Usage: bun run --cwd apps/api db:create-admin <email> <username> [name] [--master]
-// Creates an admin account (or promotes an existing one with that email).
-// The password comes from ADMIN_PASSWORD (which also resets an existing
-// account's), else a new account gets a random one, printed once; change it
-// in Settings after signing in. `--master` makes them the master admin (the
-// one who changes roles and grants other admins permissions), replacing any
-// current master.
 const args = process.argv.slice(2);
 const master = args.includes("--master");
 const [emailArg, usernameArg, ...nameParts] = args.filter(
@@ -32,7 +25,6 @@ if (invalid) {
   process.exit(1);
 }
 
-/** Hands the master role to `id`; the unique index allows only one. */
 async function makeMaster(id: number) {
   await db.transaction(async (tx) => {
     await tx
@@ -52,7 +44,6 @@ const [existing] = await db
   .from(usersTable)
   .where(eq(usersTable.email, email));
 if (existing) {
-  // ADMIN_PASSWORD also replaces the existing password.
   const newPassword = process.env.ADMIN_PASSWORD;
   await db
     .update(usersTable)

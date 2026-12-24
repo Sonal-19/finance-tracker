@@ -1,14 +1,9 @@
-// Alternate app icons (Settings → App icon). For each id it writes an `AppIcon-<id>.appiconset`
-// (one 1024 PNG, iOS scales it) into the app's asset catalog and lists them in the app target's
-// ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES, so `setAlternateIconName("AppIcon-<id>")` works.
-// The PNGs come from `bun brand/build.ts` (assets/icons/<id>.png).
 const fs = require("node:fs");
 const path = require("node:path");
 const { withDangerousMod, withXcodeProject } = require("expo/config-plugins");
 
 const setName = (id) => `AppIcon-${id}`;
 
-/** @type {import("expo/config-plugins").ConfigPlugin<{ icons: string[]; dir: string }>} */
 module.exports = function withAlternateIcons(input, { icons, dir }) {
   const config = withDangerousMod(input, [
     "ios",

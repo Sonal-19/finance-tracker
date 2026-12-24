@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import type { Crop } from "./crop-editor";
+import type { Crop } from "./use-crop-editor";
 
 export function Picker({
   dragging,
@@ -66,7 +66,6 @@ export function Picker({
   );
 }
 
-/** On the photo after a scan: what was cropped, and the crop tools. */
 export function CropBar({
   crop,
   failed,

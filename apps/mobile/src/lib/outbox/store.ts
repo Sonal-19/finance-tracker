@@ -4,7 +4,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { kv } from "../kv";
 import type { Op, State } from "./types";
 
-/** `outbox.ts` starts a flush once the queue is read back from the kv store. */
 let afterHydrate = () => {};
 export const onHydrated = (fn: () => void) => {
   afterHydrate = fn;
@@ -36,7 +35,6 @@ export const get = () => useOutbox.getState();
 export const setOps = (fn: (ops: Op[]) => Op[]) =>
   useOutbox.setState((s) => ({ ops: fn(s.ops) }));
 
-/** Negative ids mark rows that only exist on this device so far. */
 export const newTempId = () => -(Math.floor(Math.random() * 2 ** 30) + 1);
 
 export const realId = (id: number) => (id > 0 ? id : (get().idMap[id] ?? null));

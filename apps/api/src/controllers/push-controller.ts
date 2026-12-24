@@ -13,8 +13,6 @@ import Elysia from "elysia";
 const ON = "Notifications are on for this device";
 const OFF = "Notifications are off for this device";
 
-/** Push devices of the logged-in user: browsers (Web Push) and the native
- * app (APNs / FCM tokens). */
 export const pushController = new Elysia({
   name: "push_controller",
   prefix: "/push",
@@ -78,7 +76,6 @@ export const pushController = new Elysia({
       ),
     { body: RemoveNativeSchema },
   )
-  /** A test notification to the inbox and every device with push on. */
   .post("/test", async ({ user }) => {
     const devices = await pushDeviceService.test(user.id);
     return ok(

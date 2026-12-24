@@ -16,12 +16,6 @@ import { and, eq, or, type Placeholder, sql } from "drizzle-orm";
 import { chatHub } from "./chat-hub";
 import { userConfigService } from "./user-config-service";
 
-// Online / last seen, delivered and read receipts for the chat module.
-// "Online" lives in memory (chat-hub.ts); last seen is saved to
-// `chat_presence` at most once a minute per user and when they leave. Both
-// privacy switches work both ways, like WhatsApp: whoever hides theirs
-// doesn't see anyone else's either.
-
 const saveLastSeenQuery = db
   .insert(chatPresenceTable)
   .values({ userId: param<number>("userId"), lastSeenAt: param<Date>("at") })
@@ -78,26 +72,21 @@ const showsPresence = async (userId: number) =>
 const showsReceipts = async (userId: number) =>
   (await userConfigService.get(userId)).CHAT.READ_RECEIPTS === "shown";
 
-/** An open tab checked in (the unread check, or a chat socket). */
 export function touchPresence(userId: number) {
   chatHub.beat(userId);
   void saveLastSeen(userId).catch(() => {});
 }
 
-/** A chat socket closed: they were here just now. */
 export function socketClosed(userId: number) {
   chatHub.beat(userId);
   void saveLastSeen(userId, true).catch(() => {});
 }
 
-/** Everyone with a direct chat with this user. */
 async function directPartners(userId: number) {
   const rows = await directRoomsQuery.execute({ userId });
   return rows.map((r) => (r.lo === userId ? r.hi! : r.lo!));
 }
 
-/** Tells partners with a chat screen open that this user just came online
- * (call before adding their socket / beat, so `wasHere` is the old state). */
 export async function announceOnline(userId: number, wasHere: boolean) {
   if (wasHere || !(await showsPresence(userId))) return;
   for (const p of await directPartners(userId))
@@ -107,8 +96,6 @@ export async function announceOnline(userId: number, wasHere: boolean) {
 
 export type Presence = { id: number; online: boolean; lastSeenAt: Date | null };
 
-/** Online / last seen of `ids` as `viewerId` may see them (hidden ones,
- * and everyone when the viewer hides their own, are left out). */
 export async function presenceOf(
   viewerId: number,
   ids: number[],
@@ -132,7 +119,6 @@ export async function presenceOf(
   });
 }
 
-/** Whether each of `ids` shows as online to the viewer (for the room list). */
 export async function onlineSet(viewerId: number, ids: number[]) {
   const out = new Set<number>();
   if (!ids.length || !(await showsPresence(viewerId))) return out;
@@ -141,13 +127,6 @@ export async function onlineSet(viewerId: number, ids: number[]) {
   return out;
 }
 
-/* ============================ receipts ============================ */
-
-/**
- * Up to which message every other member has (a) got it on a device and
- * (b) read it, as the viewer may see: read receipts count only between
- * people who both show them. 0 = none.
- */
 export async function receipts(
   roomId: number,
   viewerId: number,
@@ -173,8 +152,6 @@ export async function receipts(
   return { delivered, seen };
 }
 
-/** Marks rooms delivered to `userId` up to the given ids; returns the rooms
- * where that moved, so their senders can be told. */
 export async function markDelivered(
   userId: number,
   upTo: { roomId: number; id: number }[],
@@ -201,16 +178,9 @@ export async function markDelivered(
   return moved.map((m) => m.roomId);
 }
 
-/* ============================ unread ============================ */
-
-/** Messages `viewerId` hasn't deleted for themselves ("delete for me").
- * Spelled with the table name: drizzle drops the prefix inside sql`` in a
- * single-table select, which would bind the subquery's own column. */
 export const notHiddenFor = (viewerId: number | Placeholder) =>
   sql`not exists (select 1 from ${chatMessageHidesTable} h where h.message_id = "chat_messages"."id" and h.user_id = ${viewerId})`;
 
-/** Rooms with messages this user hasn't read, newest first: the floating
- * "new messages" button. Cheap enough to run every minute per open tab. */
 export async function unreadSummary(userId: number) {
   const rows = await unreadQuery.execute({ userId });
   return rows.map((r) => ({

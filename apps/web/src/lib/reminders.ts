@@ -14,7 +14,6 @@ export type RecurringReminderSettings = {
 
 const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
 
-/** "3, 2 and 1 days before, 9:00 AM" / "On the day, 8:30 AM" / "Off". */
 export function describeReminder(r: RecurringReminderSettings) {
   if (r.reminder === "off") return "No reminder";
   const s =

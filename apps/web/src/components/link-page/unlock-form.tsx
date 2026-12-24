@@ -5,13 +5,11 @@ import { useState } from "react";
 import { zUnlockPassword } from "@/_definitions/public-share.z";
 import { useAppForm } from "@/components/forms/app-form";
 
-/** The password step of a protected share link. Lazy: see `PublicPage`. */
 export function UnlockForm({
   ownerName,
   onUnlock,
 }: {
   ownerName: string;
-  /** Rejects with the API's message on a wrong password. */
   onUnlock: (password: string) => Promise<unknown>;
 }) {
   const [error, setError] = useState<string | null>(null);

@@ -24,24 +24,11 @@ import type {
   TxnBody,
 } from "./outbox/types";
 
-/**
- * The outbox, same model as the web's `lib/offline`: daily entries
- * (transactions, bills, payments, chat messages) are queued here first,
- * shown at once (screens overlay the pending ops on the cached answers, see
- * `overlay*` below), and sent in order when there's a connection. It lives
- * in the kv store, so nothing typed offline is lost if the app is closed.
- *
- * Creates send `clientId` = the op id, so a retry after a lost answer never
- * saves twice (the API dedupes on it). Edits send `baseUpdatedAt` +
- * `editedAt`; a newer change from another device comes back as 409 and the
- * op is parked as failed for the user to resend ("Use mine") or drop.
- */
 export { overlayPeople, overlayTxns, pendingTxn } from "./outbox/overlay";
 export { onChatSent } from "./outbox/send";
 export { realId, useOutbox } from "./outbox/store";
 export type * from "./outbox/types";
 
-/** The op being sent right now (its create can't be folded into an edit). */
 let inFlight: string | null = null;
 
 function push(data: OpData, label: string, opId: string = uuid.v4()) {
@@ -57,7 +44,6 @@ function push(data: OpData, label: string, opId: string = uuid.v4()) {
   return op;
 }
 
-/** The queued create of a row that hasn't started sending. */
 function unsentCreate(id: number) {
   if (id > 0) return undefined;
   return get().ops.find(
@@ -76,8 +62,6 @@ const txnLabel = (b: TxnBody) =>
     categoryName(b.categoryId) ? ` · ${categoryName(b.categoryId)}` : ""
   }`;
 
-/* ── enqueue ─────────────────────────────────────────────────────────── */
-
 export function queueSaveTxn(
   body: TxnBody,
   edit?: { id: number; base?: string },
@@ -89,7 +73,6 @@ export function queueSaveTxn(
     );
   const local = unsentCreate(edit.id);
   if (local?.kind === "txn.create") {
-    // Not on the server yet: the edit just becomes the create.
     setOps((ops) =>
       ops.map((o) =>
         o.opId === local.opId
@@ -100,7 +83,6 @@ export function queueSaveTxn(
     scheduleFlush(0);
     return local;
   }
-  // A second edit before the first went out replaces it (same base).
   const queued = get().ops.find(
     (o) => o.kind === "txn.update" && o.id === edit.id && o.opId !== inFlight,
   );
@@ -127,12 +109,6 @@ export function queueSaveTxn(
   );
 }
 
-/**
- * A transaction Siri / Shortcuts logged (the App Group inbox, `useIntentInbox`
- * in `lib/shared.ts`), queued under the intent's own `clientId`: shown at
- * once, and when the intent already saved it the API answers with that row
- * instead of adding it twice. Already queued (or sent) ids are skipped.
- */
 export function queueIntentTxn(body: TxnBody, clientId: string) {
   if (get().ops.some((o) => o.opId === clientId)) return;
   push(
@@ -144,7 +120,6 @@ export function queueIntentTxn(body: TxnBody, clientId: string) {
 
 export function queueDeleteTxn(id: number) {
   if (unsentCreate(id)) {
-    // Never reached the server: forget everything about it.
     setOps((ops) =>
       ops.filter(
         (o) =>
@@ -167,7 +142,6 @@ export function queueDeleteTxn(id: number) {
   push({ kind: "txn.delete", id }, "Delete an entry");
 }
 
-/** Returns the bill's temp id (files queued for it wait for its create). */
 export function queueSplit(body: SplitBody) {
   const tempId = newTempId();
   push(
@@ -177,7 +151,6 @@ export function queueSplit(body: SplitBody) {
   return tempId;
 }
 
-/** `screenshot`: a local photo of the payment, uploaded once it's saved. */
 export function queueSettlement(
   body: SettlementBody,
   name: string,
@@ -203,13 +176,10 @@ export function queueSettlement(
     );
 }
 
-/** A file for a transaction (a local JPEG, or a shared PDF, under
- * Documents/receipts), uploaded after the transaction is saved. */
 export const queueAttachment = (
   txnId: number,
   uri: string,
   label = "Receipt photo",
-  /** A bill's file (`txnId` is the split) or a recurring rule's. */
   owner?: "split" | "recurring",
 ) =>
   push(
@@ -239,7 +209,6 @@ export const queueChat = (key: string, body: string, replyToId?: number) =>
     `Message: ${body.slice(0, 40)}`,
   );
 
-/** A photo or PDF for a chat (a local file under Documents/receipts). */
 export const queueChatFile = (key: string, uri: string, replyToId?: number) =>
   push(
     isLocalPdf(uri)
@@ -264,7 +233,6 @@ export const queueChatFile = (key: string, uri: string, replyToId?: number) =>
     isLocalPdf(uri) ? "Chat file" : "Chat photo",
   );
 
-/** Failed ops: send again (edits skip the conflict check) or drop. */
 export function retryOp(opId: string) {
   setOps((ops) =>
     ops.map((o) =>
@@ -280,12 +248,9 @@ export function discardOp(opId: string) {
   void refetchMoney();
 }
 
-/** Sign-out / another user: nothing of theirs stays queued here. */
 export function clearOutbox() {
   useOutbox.setState({ ops: [], idMap: {} });
 }
-
-/* ── flush ───────────────────────────────────────────────────────────── */
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let backoff = 2_000;
@@ -320,7 +285,6 @@ export async function flush() {
         backoff = 2_000;
       } catch (e) {
         if (e instanceof Waiting) {
-          // Its create failed: this waits for that one to be fixed.
           setOps((ops) =>
             ops.map((o) =>
               o.opId === op.opId
@@ -335,7 +299,6 @@ export async function flush() {
           continue;
         }
         if (e instanceof ApiError && !e.isNetwork && e.status !== 429) {
-          // A refusal: park it (and say why) so the rest can go.
           setOps((ops) =>
             ops.map((o) =>
               o.opId === op.opId
@@ -352,8 +315,6 @@ export async function flush() {
           );
           continue;
         }
-        // Offline / server trouble: try again later, in order (the
-        // reason stays on the op for the sync panel).
         const why = e instanceof Error ? e.message : String(e);
         setOps((ops) =>
           ops.map((o) => (o.opId === op.opId ? { ...o, error: why } : o)),
@@ -369,8 +330,6 @@ export async function flush() {
     if (sentMoney) void refetchMoney();
   }
 }
-
-/* ── wiring ──────────────────────────────────────────────────────────── */
 
 function setOnline(online: boolean) {
   onlineManager.setOnline(online);

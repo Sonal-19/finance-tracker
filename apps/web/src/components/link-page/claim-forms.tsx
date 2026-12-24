@@ -18,13 +18,6 @@ import { Button } from "@/components/ui/button";
 import { useReportSettlement } from "@/hooks/use-person-shares";
 import { useReportPayment } from "@/hooks/use-shares";
 
-/*
- * The "I've paid" forms of the public pages. Lazy (see claim-card.tsx), so
- * a read-only visit never loads form code. Each gets the values it was
- * last closed with and hands them back on close, so Cancel keeps what was
- * typed; sending clears the reference (and note), as before.
- */
-
 type FormProps<V> = {
   token: string;
   owner: string;
@@ -34,7 +27,6 @@ type FormProps<V> = {
 
 const REFERENCE_HINT = "The UTR / transaction ID from your app.";
 
-/** "I've paid" on a book link. */
 export function PaymentClaimForm({
   token,
   owner,
@@ -48,7 +40,7 @@ export function PaymentClaimForm({
       try {
         await report.mutateAsync(toPaymentClaimPayload(value));
       } catch {
-        return; // onError already told them
+        return;
       }
       onClose({ ...value, reference: "" });
     },
@@ -101,7 +93,6 @@ export function PaymentClaimForm({
   );
 }
 
-/** "I've paid you back" on a person link. */
 export function SettlementClaimForm({
   token,
   owner,
@@ -115,7 +106,7 @@ export function SettlementClaimForm({
       try {
         await report.mutateAsync(toSettlementClaimPayload(value));
       } catch {
-        return; // onError already told them
+        return;
       }
       onClose({ ...value, reference: "", note: "" });
     },
@@ -174,7 +165,6 @@ export function SettlementClaimForm({
   );
 }
 
-/** Cancel + Send; inside the form's `AppForm`. */
 function Actions({
   ready,
   onCancel,

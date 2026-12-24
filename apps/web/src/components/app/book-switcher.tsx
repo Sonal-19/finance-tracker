@@ -12,10 +12,6 @@ import {
 import { useActiveBooks, useBookScope } from "@/hooks/use-books";
 import { useBookStore } from "@/stores/book-store";
 
-/**
- * Header control that narrows the dashboard, transactions, reports and
- * budgets to one book. Hidden while the user only has one book.
- */
 export function BookSwitcher() {
   const { list } = useActiveBooks();
   const { book } = useBookScope();

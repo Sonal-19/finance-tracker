@@ -15,7 +15,6 @@ export const RemoveBrowserSchema = t.Object({
 export const NativeTokenSchema = t.Object({
   provider: tEnum(pushProviders),
   token: t.String({ minLength: 32, maxLength: 4096 }),
-  /** APNs only: which Apple server issued the token. */
   environment: t.Optional(tEnum(apnsEnvironments)),
 });
 export const RemoveNativeSchema = t.Object({

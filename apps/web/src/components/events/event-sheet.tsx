@@ -21,7 +21,6 @@ import { fromAmount, todayStr } from "@/lib/format";
 
 export type EditableEvent = EventInput & { id?: number };
 
-/** Create / edit an occasion (festival, wedding, trip…). */
 export function EventSheet({
   value,
   onClose,
@@ -66,7 +65,7 @@ function EventForm({
       try {
         await save.mutateAsync({ id: value.id, ...toEventPayload(v) });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -149,7 +148,6 @@ function EventForm({
             label="Happening now"
             hint={`New transactions are tagged to this event until you turn it off${hasEnd ? " or it ends" : ""}.`}
             onToggle={(on) => {
-              // Turning it on with no dates starts it today.
               if (on && !form.getFieldValue("startDate"))
                 form.setFieldValue("startDate", todayStr());
             }}

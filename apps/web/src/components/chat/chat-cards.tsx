@@ -13,9 +13,6 @@ import {
 } from "./bill-actions";
 import { BillUpdateCard } from "./bill-update-card";
 
-/** A shared bill, drawn like a photo someone posted in the chat: a coloured
- * header with the amount, then who paid, everyone's share and what it means
- * for the viewer, plus agree / dispute / resolve / pay right on the card. */
 export function SplitMediaCard({
   msg,
   actions,
@@ -32,7 +29,6 @@ export function SplitMediaCard({
   const s = msg.split;
   const action = msg.meta.action ?? "created";
 
-  // Deleted, or the split is gone: a muted stub from what the card saved.
   if (!s || action === "deleted") {
     return (
       <div className="flex w-[min(19rem,78vw)] items-center gap-3 rounded-2xl border border-dashed bg-muted/40 p-3 text-muted-foreground">
@@ -52,7 +48,6 @@ export function SplitMediaCard({
     );
   }
 
-  // A later edit: what it changed, old → new.
   if (action === "updated")
     return (
       <BillUpdateCard
@@ -72,7 +67,6 @@ export function SplitMediaCard({
 
   return (
     <article className="chat-pop w-[min(20rem,80vw)] overflow-hidden rounded-3xl border bg-card shadow-sm">
-      {/* The "photo": category colour, darkened so white text stays readable. */}
       <header
         className="relative flex items-end gap-3 px-4 pt-4 pb-3 text-white"
         style={{
@@ -171,7 +165,6 @@ export function SplitMediaCard({
   );
 }
 
-/** A dispute step, centred like a system notice. */
 export function DisputeNotice({ msg }: { msg: ChatMessage }) {
   const who = msg.mine ? "You" : (msg.sender?.name ?? "Someone");
   const { step, description, reason } = msg.meta;

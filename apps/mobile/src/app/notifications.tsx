@@ -13,11 +13,6 @@ import { appPathFor } from "@/lib/push";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-/**
- * The inbox: every reminder, payment report and shared change that was
- * sent. Tap opens it (and marks it read); touch and hold for Mark as
- * read / unread and Remove.
- */
 export default function NotificationsScreen() {
   const c = useColors();
   const tb_ellipsis = useToolbarIcon("ellipsis");
@@ -26,7 +21,6 @@ export default function NotificationsScreen() {
   const items = q.data?.items ?? [];
   const unread = q.data?.unread ?? 0;
 
-  // Read on tap; the screen it points to opens with the zoom from the row.
   const markRead = (n: Notice) => {
     haptic("tap");
     if (!n.readAt) change.mutate({ kind: "read", ids: [n.id] });
@@ -101,13 +95,10 @@ export default function NotificationsScreen() {
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         style={{ backgroundColor: c.background }}
-        // Android draws them all as one native list.
         data={ANDROID ? (items.length ? [items] : []) : items.map((n) => [n])}
         keyExtractor={(n) => (ANDROID ? "all" : String(n[0]!.id))}
         refreshControl={<PullRefresh onRefresh={() => void q.refetch()} />}
         ListHeaderComponent={
-          // Always there (an empty line when all is read): adding or
-          // removing it makes the large title jump.
           <Text style={[styles.count, { color: c.muted }]}>
             {unread ? `${unread} unread` : items.length ? "All read" : " "}
           </Text>

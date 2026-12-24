@@ -12,7 +12,6 @@ const AVATAR_COLORS = [
   "#b45309",
 ];
 
-/** Someone's avatar as the API sends it (people, chat rooms, members). */
 export type Face = {
   kind: "initials" | "emoji" | "photo";
   emoji: string | null;
@@ -20,11 +19,6 @@ export type Face = {
   photo: string | null;
 };
 
-/**
- * A person's avatar: their own photo or emoji (`face`) when they're on
- * SpentOwl and set one (the photo needs their `userId`), else initials on a
- * colour picked by `id`.
- */
 export function PersonAvatar({
   name,
   id,
@@ -79,7 +73,6 @@ export function PersonAvatar({
   );
 }
 
-/** A bill's state next to its name: disputed, or waiting for an answer. */
 export function BillPill({
   tone = "warn",
   title,
@@ -102,7 +95,6 @@ export function BillPill({
   );
 }
 
-/** "owes you ₹500" / "you owe ₹200" / "settled up" for a person's net balance. */
 export function BalanceLabel({
   net,
   className,

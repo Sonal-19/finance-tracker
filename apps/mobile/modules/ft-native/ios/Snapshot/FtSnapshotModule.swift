@@ -1,7 +1,6 @@
 import ExpoModulesCore
 import UIKit
 
-/// A view drawn into a JPEG (share cards). JS: `FtSnapshot` (src/snapshot.ts).
 public class FtSnapshotModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtSnapshot")

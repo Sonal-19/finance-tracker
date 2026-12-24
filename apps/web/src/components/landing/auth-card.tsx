@@ -16,10 +16,8 @@ export function AuthCard({
 }) {
   return (
     <div className="relative w-full rounded-3xl border border-border/80 bg-card/90 p-5 shadow-2xl backdrop-blur-xl transition-all sm:p-7 dark:border-border/60 dark:bg-card/80">
-      {/* Decorative ambient subtle glow */}
       <div className="pointer-events-none absolute -inset-0.5 -z-10 rounded-3xl bg-linear-to-b from-primary/25 via-primary/5 to-transparent opacity-50 blur-xl" />
 
-      {/* Header security badge */}
       <div className="mb-4 flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary dark:bg-primary/20">
           <ShieldCheck className="size-3.5" /> Bank-grade encryption
@@ -40,7 +38,6 @@ export function AuthCard({
         </p>
       </div>
 
-      {/* Modern animated Tab Switcher */}
       <div className="relative mb-6 grid grid-cols-2 rounded-xl border border-border bg-muted/70 p-1">
         <button
           type="button"
@@ -87,7 +84,6 @@ export function AuthCard({
 
       <SocialButtons />
 
-      {/* Animated Form container */}
       <AnimatePresence mode="wait">
         <motion.div
           key={mode}
@@ -100,7 +96,6 @@ export function AuthCard({
         </motion.div>
       </AnimatePresence>
 
-      {/* Trust pill footer */}
       <div className="mt-6 hidden sm:flex items-center justify-around border-t border-border/70 pt-4 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Lock className="size-3 text-primary" /> 100% Private

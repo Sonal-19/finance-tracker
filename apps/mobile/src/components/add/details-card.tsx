@@ -10,18 +10,12 @@ import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 import { fromYmd, toYmd } from "@/lib/ymd";
 
-/**
- * The add sheet's details card: payment method, book, the running event's
- * tag and the date. "New payment method" / "New book" in the menus open
- * that form and pick what was made (`lib/pick-return.ts`).
- */
 export function DetailsCard(props: {
   type: "debit" | "credit";
   accountId: number | null;
   onAccount: (id: number) => void;
   bookId: number | null;
   onBook: (id: number) => void;
-  /** The event shown (running, or the one an edited entry is tagged to). */
   event: { id: number; name: string } | null;
   eventOn: boolean;
   onEvent: (id: number | null) => void;
@@ -37,7 +31,6 @@ export function DetailsCard(props: {
   const active = (accounts.data?.accounts ?? []).filter(
     (a) => a.status === "active",
   );
-  // Default first (the API orders books that way).
   const activeBooks = (books.data ?? []).filter((b) => b.status === "active");
   const defaultAccount = active.find((a) => a.defaultSince) ?? active[0];
   const defaultBook = activeBooks.find((b) => b.defaultSince) ?? activeBooks[0];

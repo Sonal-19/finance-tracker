@@ -4,11 +4,6 @@ import { usePeople } from "@/hooks/use-splits";
 
 import { PersonAvatar } from "./split-common";
 
-/**
- * One of the user's people by id, with their own avatar when they're on
- * SpentOwl (from the people list, already cached); `personId` null (or
- * `me`) draws the user's own.
- */
 export function PersonFace({
   personId,
   name,

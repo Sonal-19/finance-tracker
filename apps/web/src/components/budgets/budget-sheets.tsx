@@ -19,7 +19,6 @@ import { fromAmount } from "@/lib/format";
 
 export type BudgetTarget = { categoryId?: number; amount?: number };
 
-/** Add or change one category's monthly limit. */
 export function CategoryBudgetSheet({
   value,
   onClose,
@@ -27,7 +26,6 @@ export function CategoryBudgetSheet({
 }: {
   value: BudgetTarget | null;
   onClose: () => void;
-  /** Categories that already have a budget (not offered for a new one). */
   taken: number[];
 }) {
   const { open, shown, session } = useSheetSession(value);
@@ -76,7 +74,7 @@ function CategoryBudgetForm({
       try {
         await save.mutateAsync(toBudgetPayload(v));
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -120,7 +118,6 @@ function CategoryBudgetForm({
   );
 }
 
-/** The one limit across all categories (empty removes it). */
 export function OverallBudgetSheet({
   open,
   onOpenChange,
@@ -161,7 +158,7 @@ function OverallBudgetForm({
       try {
         await update.mutateAsync(toOverallBudgetPayload(value.amount));
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onDone();
     },

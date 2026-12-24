@@ -8,23 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import lol.u4.ft.ftnative.R
 
-/**
- * A festival scene's tune (`res/raw/festive_<scene>.m4a`, the same tracks as
- * the iPhone's and the website's, made by `scripts/festive-sounds.ts`),
- * timed to its scene: music and effects only, no voice. Quiet when the phone
- * is on silent or vibrate, like the "saved" chimes. ChristmasSceneKit and
- * FestivalKit start it only when a scene really plays (not with Remove
- * animations on) and stop it with the scene. Main thread only. Twin of
- * SceneTune.swift.
- */
 object SceneTune {
-  /** Full: the track is mastered with its own headroom (about −10 LUFS,
-   * peaks under −1 dBTP), and the media volume does the rest. */
   private const val VOLUME = 1f
   private val main = Handler(Looper.getMainLooper())
   private var player: MediaPlayer? = null
 
-  /** `scene`: christmas, new_year, diwali, holi or eid. */
   fun play(ctx: Context, scene: String) {
     stop()
     val res = when (scene) {
@@ -62,7 +50,6 @@ object SceneTune {
     }
   }
 
-  /** Fades the tune out. */
   fun stop() {
     val p = player ?: return
     player = null

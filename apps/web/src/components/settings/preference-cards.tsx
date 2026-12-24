@@ -5,9 +5,6 @@ import { useSaveUserConfig, useUserConfig } from "@/hooks/use-user-config";
 import { haptic, setHapticsEnabled } from "@/lib/haptics";
 import { canOfferInstall, isStandalone, usePwa } from "@/lib/pwa";
 
-// Preferences that save as soon as they're picked (no form to submit).
-
-/** What the dashboard leads with, and where the balances strip goes. */
 export function DashboardCard() {
   const config = useUserConfig().data;
   const save = useSaveUserConfig();
@@ -56,8 +53,6 @@ export function DashboardCard() {
   );
 }
 
-/** Online / last seen and read receipts in chats. Both on by default and,
- * like WhatsApp, both ways: hide yours and you don't see anyone else's. */
 export function ChatPrivacyCard() {
   const config = useUserConfig().data;
   const save = useSaveUserConfig();
@@ -107,7 +102,6 @@ export function ChatPrivacyCard() {
   );
 }
 
-/** Haptics and swipe actions on phones and tablets. Both on by default. */
 export function GesturesCard() {
   const config = useUserConfig().data;
   const save = useSaveUserConfig({ quiet: true });
@@ -159,7 +153,6 @@ export function GesturesCard() {
   );
 }
 
-/** Install as an app (or confirm it already is). */
 export function AppCard() {
   const available = usePwa(canOfferInstall);
   return (

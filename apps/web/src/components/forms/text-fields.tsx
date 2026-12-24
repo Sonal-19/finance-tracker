@@ -15,16 +15,12 @@ type InputProps = Omit<
 
 export type TextFieldProps = ShellProps &
   InputProps & {
-    /** Normalise input before it is stored (lowercase, digits only…). */
     transform?: (value: string) => string;
-    /** Icon inside the input on the left. */
     icon?: ReactNode;
-    /** Inside the input on the right (a status icon, a toggle). */
     end?: ReactNode;
     inputClassName?: string;
   };
 
-/** A text input bound to a string field. */
 export function TextField({
   label,
   hint,
@@ -81,8 +77,6 @@ export function TextField({
   );
 }
 
-/** A password input with its own show/hide toggle. `status` sits left of
- * the toggle (e.g. a "matches" tick). */
 export function PasswordField({
   status,
   ...props
@@ -118,7 +112,6 @@ export function PasswordField({
   );
 }
 
-/** A multi-line text field. */
 export function TextareaField({
   label,
   hint,

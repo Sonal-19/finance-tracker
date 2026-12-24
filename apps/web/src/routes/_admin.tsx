@@ -5,8 +5,6 @@ import { Logo } from "@/components/common/logo";
 import { Spinner } from "@/components/common/states";
 import { useAuth } from "@/hooks/use-auth";
 
-/** The admin area: its own shell, apart from the finance app. The API
- * enforces `role = admin`; this only keeps others from seeing the frame. */
 export const Route = createFileRoute("/_admin")({
   component: AdminLayout,
 });
@@ -25,7 +23,6 @@ function AdminLayout() {
     );
   }
   if (!user) return <Navigate to="/" replace />;
-  // Wait for the server's answer: the cached profile can predate a promotion.
   if (isConfirmed && user.role !== "admin")
     return <Navigate to="/dashboard" replace />;
 

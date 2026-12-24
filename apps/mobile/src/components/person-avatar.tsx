@@ -2,11 +2,6 @@ import { MeAvatar } from "@/components/avatar";
 import { Avatar } from "@/components/ui";
 import { usePeople } from "@/lib/split";
 
-/**
- * A person's avatar by id: their own photo or emoji when they're on
- * SpentOwl and set one (from the people list, already cached), else
- * initials. `me` draws the user's own.
- */
 export function PersonAvatar(props: {
   personId?: number | null;
   name: string;

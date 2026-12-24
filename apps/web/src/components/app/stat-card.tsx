@@ -4,7 +4,6 @@ import type * as React from "react";
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** KPI tile with change vs the previous period. `goodWhenUp` flips the tone for expenses. */
 export function StatCard({
   label,
   value,

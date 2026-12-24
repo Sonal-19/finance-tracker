@@ -1,5 +1,5 @@
 import { dayTotalsByDate } from "$/lib/utils/day-totals";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Archive,
   ArchiveRestore,
@@ -10,13 +10,10 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 
-import {
-  AccountSheet,
-  type EditableAccount,
-} from "@/components/accounts/account-sheet";
+import { AccountSheet } from "@/components/accounts/account-sheet";
 import { TransferSheet } from "@/components/accounts/transfer-sheet";
+import { useAccountPage } from "@/components/accounts/use-account-page";
 import { ActionRow } from "@/components/common/action-row";
 import { CategoryIcon } from "@/components/common/category-icon";
 import { confirm } from "@/components/common/confirm-dialog";
@@ -28,63 +25,36 @@ import {
 } from "@/components/common/states";
 import { GroupedTransactions } from "@/components/transactions/transaction-list";
 import { Button } from "@/components/ui/button";
-import {
-  useAccount,
-  useDeleteAccount,
-  useDeleteTransfer,
-  useMakeDefaultAccount,
-  useSaveAccount,
-  useTransfers,
-} from "@/hooks/use-accounts";
-import { useSummary } from "@/hooks/use-reports";
-import { useTransactions } from "@/hooks/use-transactions";
 import { accountTypeLabel } from "@/lib/accounts";
-import { formatAmount, shortDate, todayStr } from "@/lib/format";
+import { formatAmount, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useTxnSheet } from "@/stores/txn-sheet-store";
 
 export const Route = createFileRoute("/_app/accounts/$accountId")({
   component: AccountPage,
 });
 
 function AccountPage() {
-  const id = Number(Route.useParams().accountId);
-  const { data: a, isLoading, error } = useAccount(id);
-  const month = useSummary({
-    period: "month",
-    date: todayStr(),
-    accountId: id,
-  });
-  const transfers = useTransfers(id);
-  const txns = useTransactions({ accountId: id });
-  const save = useSaveAccount();
-  const makeDefault = useMakeDefaultAccount();
-  const del = useDeleteAccount();
-  const delTransfer = useDeleteTransfer();
-  const openNew = useTxnSheet((s) => s.openNew);
-  const navigate = useNavigate();
-  const [editing, setEditing] = useState<EditableAccount | null>(null);
-  const [transferOpen, setTransferOpen] = useState(false);
-  const [tab, setTab] = useState<"transactions" | "transfers">("transactions");
-
-  const sentinel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0]?.isIntersecting &&
-          txns.hasNextPage &&
-          !txns.isFetchingNextPage
-        )
-          txns.fetchNextPage();
-      },
-      { rootMargin: "400px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [txns]);
+  const {
+    a,
+    isLoading,
+    error,
+    month,
+    transfers,
+    txns,
+    save,
+    makeDefault,
+    del,
+    delTransfer,
+    openNew,
+    navigate,
+    editing,
+    setEditing,
+    transferOpen,
+    setTransferOpen,
+    tab,
+    setTab,
+    sentinel,
+  } = useAccountPage();
 
   if (isLoading) return <PageLoader />;
   if (!a) return <ErrorState error={error ?? new Error("Not found")} />;
@@ -137,7 +107,6 @@ function AccountPage() {
                 type: a.type,
                 icon: a.icon,
                 color: a.color,
-                // The form shows card dues as a positive "outstanding" amount.
                 openingBalance: isCard
                   ? Math.abs(a.openingBalance)
                   : a.openingBalance,

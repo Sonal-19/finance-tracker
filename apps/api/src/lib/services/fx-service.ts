@@ -8,7 +8,6 @@ export type ForeignCurrency = (typeof foreignCurrencies)[number];
 export type FxQuote = {
   currency: ForeignCurrency;
   rate: number;
-  /** Date the rate applies to (may be the latest business day before it). */
   date: string;
   source: "live" | "historical" | "fallback";
 };
@@ -21,7 +20,6 @@ async function getJson(url: string) {
   return res.json() as Promise<Record<string, unknown>>;
 }
 
-/** Foreign currency → INR rates. Latest rate cached for 6h, historical rates cached forever. */
 class FxService {
   #latest = new Map<ForeignCurrency, { quote: FxQuote; at: number }>();
   #historical = new Map<string, FxQuote>();
@@ -59,7 +57,6 @@ class FxService {
     }
   }
 
-  /** Rate for a transaction date: today → latest, past dates → that day's reference rate. */
   async forDate(currency: ForeignCurrency, date: string): Promise<FxQuote> {
     if (date >= today()) return this.latest(currency);
     const key = `${currency}:${date}`;

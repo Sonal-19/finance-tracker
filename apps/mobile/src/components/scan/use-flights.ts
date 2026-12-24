@@ -4,14 +4,13 @@ import { formatAmount, toAmount } from "@/lib/format";
 import { type FieldKey, useScanStore } from "@/lib/scan-store";
 import { useLatest } from "@/lib/use-latest";
 
-import { HOP_STAGGER } from "./fx";
+import { HOP_STAGGER } from "./flight";
 import { type FieldGroup, prettyDate, type Rect, unionBox } from "./geometry";
 import type { FieldTargets } from "./review-card";
 
 export type FlightJob = {
   key: FieldKey;
   text: string;
-  /** the photo as drawn, and the words' box on it (fractions) */
   uri: string;
   photo: Rect;
   box: readonly number[];
@@ -23,10 +22,6 @@ export type FlightJob = {
 const ALL: FieldKey[] = ["amount", "merchant", "date"];
 const all = () => ({ amount: true, merchant: true, date: true });
 
-/**
- * Once the card has slid up, each value flies from its words on the photo
- * into its field. `photo` is where the photo sits in review.
- */
 export function useFlights(
   groups: FieldGroup[],
   targets: FieldTargets,
@@ -38,7 +33,6 @@ export function useFlights(
   const flown = useRef(false);
   const args = useLatest({ groups, photo });
 
-  // A new scan flies again.
   const scan = useScanStore((s) => s.scan);
   const [scanWas, setScanWas] = useState(scan);
   if (scanWas !== scan) {
@@ -82,9 +76,7 @@ export function useFlights(
                   photo,
                   box,
                   to: { x, y, w, h },
-                  // The amount sits in the middle of the card, the rest left.
                   align: g.key === "amount" ? "center" : "left",
-                  // Right after its words hopped (HOP_STAGGER apart).
                   delay: i * HOP_STAGGER,
                 }),
               );
@@ -92,7 +84,6 @@ export function useFlights(
         );
         void Promise.all(jobs).then((list) => {
           const real = list.filter((f) => !!f);
-          // Fields with nothing to fly show at once.
           s.set({
             landed: Object.fromEntries(
               ALL.filter((k) => !real.some((f) => f.key === k)).map((k) => [
@@ -102,7 +93,6 @@ export function useFlights(
             ),
           });
           setFlights(real);
-          // Whatever happens to an animation, every field shows once due.
           const last = Math.max(0, ...real.map((f) => f.delay)) + 1300;
           setTimeout(
             () => useScanStore.getState().set({ landed: all() }),

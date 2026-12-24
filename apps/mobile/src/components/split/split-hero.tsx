@@ -4,12 +4,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { Morph } from "@/components/morph";
 import { useColors } from "@/lib/theme";
 
-/**
- * The top of a person's and a group's screen, one layout for both (and like
- * the transaction screen): icon, name and a line about them in a row, then
- * the big amount, then the action tiles (`children`: stacked `ActionButton`s).
- * The morph ids fly the parts from the row that was tapped.
- */
 export function SplitHero(props: {
   lead: ReactNode;
   leadMorph: string;
@@ -19,9 +13,7 @@ export function SplitHero(props: {
   amountLabel: string;
   amount: string;
   amountMorph?: string;
-  /** Defaults to the text colour. */
   amountColor?: string;
-  /** A line under the amount. */
   foot?: string;
   children: ReactNode;
 }) {
@@ -77,7 +69,6 @@ const styles = StyleSheet.create({
   hero: { gap: 14, paddingTop: 4 },
   top: { flexDirection: "row", alignItems: "center", gap: 14 },
   text: { flex: 1, gap: 2 },
-  /** As wide as the text: the flyer moves this box. */
   hug: { alignSelf: "flex-start", maxWidth: "100%" },
   name: { fontSize: 26, fontWeight: "700" },
   meta: { fontSize: 15 },

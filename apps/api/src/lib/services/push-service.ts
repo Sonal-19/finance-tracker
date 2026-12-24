@@ -17,32 +17,17 @@ import { fcmService } from "./fcm-service";
 const P = pushSubscriptionsTable;
 const D = devicePushTokensTable;
 
-/** What the service worker (`public/push-sw.js`) draws. */
 export type PushPayload = {
   title: string;
   body: string;
-  /** Same tag = replaces the earlier notification on the device. */
   tag: string;
-  /** Opened on tap. */
   url: string;
-  /** Android notification channel; "default" when omitted. */
   channel?: PushChannel;
 };
 
-/** A reminder older than this is dropped by the push service rather than
- * delivered late to a device that was offline (it's still in the inbox). */
 const TTL_SECONDS = 24 * 60 * 60;
-/** Parallel sends per batch. */
 const CONCURRENCY = 50;
 
-/**
- * Browsers: Web Push with VAPID (no Firebase), as in task-uncle: the
- * browser's own push service holds the message while the device is offline
- * and hands it to our service worker, which draws it.
- * Native app: APNs for iOS (apns-service.ts), FCM for Android
- * (fcm-service.ts), tokens in `device_push_tokens`. The app opens `url`
- * (same path as the web) on tap.
- */
 const deviceTokensQuery = db
   .select()
   .from(D)
@@ -90,8 +75,6 @@ class PushService {
     return this.enabled ? VAPID.publicKey : null;
   }
 
-  /** Sends to every browser and app install of a user; dead subscriptions
-   * and tokens are deleted. */
   async sendToUser(userId: number, payloads: PushPayload[]) {
     if (!payloads.length) return { sent: 0, devices: 0 };
     const [web, native] = await Promise.all([
@@ -110,7 +93,6 @@ class PushService {
     const tokens = await deviceTokensQuery.execute({ userId });
     const dead = new Set<number>();
     const sent = new Set<number>();
-    /** APNs tokens that turned out to belong to the other Apple server. */
     const moved = new Map<number, ApnsEnvironment>();
     const jobs = tokens.flatMap((t) => payloads.map((p) => ({ t, p })));
     for (let i = 0; i < jobs.length; i += CONCURRENCY) {
@@ -198,8 +180,6 @@ async function sendNativeOne(
   });
 }
 
-/** Push "topic": a newer reminder with the same tag replaces one still
- * waiting at the push service (max 32 URL-safe chars). */
 const topicOf = (tag: string) =>
   tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "reminder";
 

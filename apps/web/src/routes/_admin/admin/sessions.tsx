@@ -1,15 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { UserLink } from "@/components/admin/admin-actions";
 import {
   count,
   Pager,
-  RequirePermission,
   RoleBadge,
   SearchBox,
-  UserLink,
   useSearchText,
 } from "@/components/admin/admin-common";
+import { RequirePermission } from "@/components/admin/permissions";
 import { SessionItem } from "@/components/admin/session-item";
 import { SectionCard } from "@/components/app/section-card";
 import { PageHeader } from "@/components/common/page-header";
@@ -83,7 +83,6 @@ function SessionList() {
                 <SessionItem
                   key={s.id}
                   session={s}
-                  // Other admins' devices are the master's to sign out.
                   canRevoke={
                     can("sessions.revoke") &&
                     (master || s.user.role !== "admin" || s.user.id === me?.id)

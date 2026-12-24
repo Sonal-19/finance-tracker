@@ -16,9 +16,6 @@ import { cn } from "@/lib/utils";
 import { AcceptShareSheet } from "./accept-share-sheet";
 import { FREQ_LABEL, ownerOf, STATUS_LABEL } from "./recurring-labels";
 
-/* ---------------- invitations to me ---------------- */
-
-/** Recurring entries other people shared with me, to accept or decline. */
 export function SharedInvites() {
   const { data } = useSharedRecurring();
   const answer = useAnswerRecurringShare();
@@ -82,9 +79,6 @@ export function SharedInvites() {
   );
 }
 
-/* ---------------- sharing my rule ---------------- */
-
-/** One line under a rule: who it's shared with, or who shared it. */
 export function ShareLine({ rule }: { rule: RecurringRule }) {
   if (rule.sharedFrom)
     return (

@@ -18,10 +18,6 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 const DUPLICATE = "You already have an account with this name";
 const NOT_FOUND = "Account not found";
 
-// Each sum is a correlated subquery on an index that leads with the account
-// id and carries the amount, so one round trip answers every total from
-// indexes alone. drizzle drops the table prefix in a single-table select,
-// which would turn `account_id = accounts.id` into `account_id = id`.
 const ofAccount = (column: string) => sql.raw(`${column} = "accounts"."id"`);
 const txnSum = (type: "credit" | "debit") =>
   sql<string>`(select coalesce(sum(t.amount), 0) from ${T} t where ${ofAccount("t.account_id")} and t.type = ${sql.raw(`'${type}'`)})`;
@@ -66,7 +62,6 @@ const totalBalanceQuery = db
   .where(and(eq(A.userId, p("userId")), eq(A.status, "active")))
   .prepare("account_total_balance");
 
-/** The default one, else the oldest active one. */
 const defaultQuery = db
   .select({ id: A.id })
   .from(A)
@@ -80,7 +75,6 @@ const ownedQuery = db.query.accountsTable
   .prepare("account_owned");
 
 type BalanceRow = Awaited<ReturnType<typeof balancesQuery.execute>>[number];
-/** Balance = opening + credits − debits − transfers out + transfers in. */
 const toBalance = ({ account: a, ...r }: BalanceRow) => ({
   ...a,
   balance:
@@ -93,12 +87,10 @@ const toBalance = ({ account: a, ...r }: BalanceRow) => ({
   expense: amountOf(r.expense),
   transfersOut: amountOf(r.transfersOut),
   transfersIn: amountOf(r.transfersIn),
-  /** Transactions, transfers and recurring rules referencing this account. */
   usage: r.usage,
 });
 
 class AccountService {
-  /** Every new user starts with a bank account (default) and a cash wallet. */
   seedDefaults(ex: Executor, userId: number) {
     const now = new Date();
     return ex
@@ -113,7 +105,6 @@ class AccountService {
       .returning();
   }
 
-  /** The user's default account, else their oldest active one (defaults created if none). */
   async defaultId(userId: number, ex: Executor = db) {
     const [row] =
       ex === db
@@ -131,7 +122,6 @@ class AccountService {
     return ownedQuery.execute({ id, userId });
   }
 
-  /** A requested account (the user's, not archived) or the default one. */
   async resolve(userId: number, requested?: number | null) {
     if (!requested)
       return { ok: true as const, id: await this.defaultId(userId) };
@@ -152,13 +142,11 @@ class AccountService {
     return toBalance(row);
   }
 
-  /** Sum of active accounts' balances. */
   async totalBalance(userId: number) {
     const [row] = await totalBalanceQuery.execute({ userId });
     return amountOf(row?.total);
   }
 
-  /** Accounts plus the net worth split: what you have vs what you owe (card dues). */
   async overview(userId: number) {
     const accounts = await this.balances(userId);
     let assets = 0;
@@ -183,7 +171,6 @@ class AccountService {
     return row!;
   }
 
-  /** Returns the message for what changed (archived / restored / updated). */
   async update(userId: number, id: number, body: UpdateAccount) {
     const account = await this.owned(userId, id);
     if (!account) throw new AppError(404, NOT_FOUND);
@@ -231,7 +218,6 @@ class AccountService {
     return account;
   }
 
-  /** Only an unused, non-default account can go; others are archived instead. */
   async remove(userId: number, id: number) {
     const account = await this.balance(userId, id);
     if (account.defaultSince)

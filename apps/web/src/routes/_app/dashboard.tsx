@@ -128,7 +128,6 @@ function Dashboard() {
 
       {accountsAt === "top" && accountsStrip}
 
-      {/* Live event: new transactions are auto-tagged */}
       {activeEvent && (
         <Link
           to="/events/$eventId"
@@ -158,7 +157,6 @@ function Dashboard() {
         </Link>
       )}
 
-      {/* Budget alerts (most urgent first, capped so they don't bury the page) */}
       {alerts.length > 0 && (
         <div className="space-y-2">
           {alerts.slice(0, 2).map((a) => (

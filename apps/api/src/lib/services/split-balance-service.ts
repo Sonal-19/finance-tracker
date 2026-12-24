@@ -15,7 +15,6 @@ export type Balance = {
   iOwe: number;
   received: number;
   paid: number;
-  /** > 0: they owe the user. < 0: the user owes them. */
   net: number;
 };
 
@@ -40,17 +39,13 @@ function tally() {
   return { map, get };
 }
 
-/** A bill the person's account hasn't agreed to yet (`awaiting`) counts on
- * neither side, so both people always see the same balance. */
 const agreedBy = (person: typeof SS.personId | typeof S.paidByPersonId) =>
   sql`not exists (select 1 from ${PREFS} pr join ${P} ap on ap.linked_user_id = pr.user_id where pr.split_id = ${S.id} and ap.id = ${person} and pr.decision = 'awaiting')`;
 
-/** Payments count once the one who was paid has confirmed them. */
 const settledUp = eq(ST.status, "confirmed");
 
 const sum = sql<string>`sum(${SS.amount})`;
 
-// The counterpart's books: what linked users recorded about the person standing for this user.
 const theyPaidQuery = db
   .select({ other: S.userId, total: sum })
   .from(SS)
@@ -105,7 +100,6 @@ const inGroup = (
   col: typeof S.groupId | typeof ST.groupId,
 ) => (shape === "group" ? eq(col, p("groupId")) : undefined);
 
-/** The user paid: each person's share is owed to the user. */
 const owedToUserQuery = variants((shape: GroupShape) =>
   db
     .select({ personId: SS.personId, total: sum })
@@ -124,7 +118,6 @@ const owedToUserQuery = variants((shape: GroupShape) =>
     .prepare(`balance_owed_to_user_${shape}`),
 );
 
-/** A person paid: the user's own share is owed to them. */
 const owedByUserQuery = variants((shape: GroupShape) =>
   db
     .select({ personId: S.paidByPersonId, total: sum })
@@ -159,7 +152,6 @@ const settledQuery = variants((shape: GroupShape) =>
 );
 
 class SplitBalanceService {
-  /** Per-person balances between the user and each person, optionally within one group. */
   async ofPeople(userId: number, groupId?: number) {
     const shape = groupId ? "group" : "all";
     const args = { userId, groupId };
@@ -183,7 +175,6 @@ class SplitBalanceService {
     return map;
   }
 
-  /** What linked users recorded about this user, keyed by their id, from their side (net > 0 = this user owes them). */
   private async counterpart(userId: number) {
     const [owed, owe, settled] = await Promise.all([
       theyPaidQuery.execute({ userId }),
@@ -201,12 +192,6 @@ class SplitBalanceService {
     return map;
   }
 
-  /**
-   * The one balance between the user and each of their people. For a person
-   * linked to a platform user it counts both sides' books (mirrored: their
-   * "paid" is the user's "received" and so on), so every screen (people,
-   * person page, group page, chats) shows the same number.
-   */
   async combined(userId: number) {
     const [own, theirs, linked] = await Promise.all([
       this.ofPeople(userId),

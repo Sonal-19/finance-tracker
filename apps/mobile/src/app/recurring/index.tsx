@@ -1,174 +1,27 @@
 import { router, Stack } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
 import { AccountNeeded } from "@/components/account-needed";
 import { pageMorph } from "@/components/morph";
 import { NativeButton } from "@/components/native/button";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
+import { InviteCard, RuleRow } from "@/components/recurring/rule-rows";
+import { styles } from "@/components/recurring/rule-rows.styles";
 import { SymbolView } from "@/components/symbol";
+import { Empty, RowCard, SectionLabel, ui } from "@/components/ui";
+import { formatAmount } from "@/lib/format";
 import {
-  Empty,
-  EntityIcon,
-  ListRow,
-  RowCard,
-  SectionLabel,
-  ui,
-} from "@/components/ui";
-import { formatAmount, formatDay, formatSignedAmount } from "@/lib/format";
-import {
-  frequencyLabel,
-  type Invite,
   nextLabel,
   perMonth,
   type Rule,
-  useAnswerInvite,
-  useDeleteRule,
   useRecurring,
   useRecurringInvites,
-  useRuleStatus,
 } from "@/lib/recurring";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-function RuleRow({ rule, first }: { rule: Rule; first: boolean }) {
-  const c = useColors();
-  const status = useRuleStatus();
-  const remove = useDeleteRule();
-  const credit = rule.type === "credit";
-  const ended = rule.status === "completed";
-  const paused = rule.status === "paused";
-  const accepted = rule.shares.filter((s) => s.status === "accepted").length;
-  const invited = rule.shares.filter((s) => s.status === "pending").length;
-  const sub = [
-    frequencyLabel(rule.frequency),
-    ended ? "Ended" : paused ? "Paused" : `next ${nextLabel(rule.nextRunDate)}`,
-    rule.endDate && !ended ? `until ${formatDay(rule.endDate)}` : null,
-    rule.sharedFrom ? `from ${rule.sharedFrom.ownerName}` : null,
-    accepted ? `shared with ${accepted}` : null,
-    invited ? `${invited} invited` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <ListRow
-      first={first}
-      lead={{
-        icon: rule.category.icon,
-        color: rule.category.color,
-        size: 40,
-        mark:
-          rule.sharedFrom || rule.shares.length
-            ? "person.2.fill"
-            : paused
-              ? "pause.fill"
-              : undefined,
-      }}
-      title={rule.note || rule.category.name}
-      subtitle={sub}
-      value={{
-        text: formatSignedAmount(rule.amount, rule.type),
-        color: credit ? c.income : c.expense,
-      }}
-      dim={paused || ended}
-      pushHref={`/recurring/edit?id=${rule.id}`}
-      menu={[
-        {
-          title: "Edit",
-          icon: "pencil",
-          onPress: () => router.push(`/recurring/edit?id=${rule.id}`),
-        },
-        !ended && {
-          title: paused ? "Resume" : "Pause",
-          icon: paused ? "play" : "pause",
-          onPress: () =>
-            status.mutate({
-              id: rule.id,
-              status: paused ? "active" : "paused",
-            }),
-        },
-        !rule.sharedFrom &&
-          !ended && {
-            title: rule.shares.length ? "Sharing" : "Share with people",
-            icon: "person.2.badge.plus",
-            onPress: () => router.push(`/recurring/share?id=${rule.id}`),
-          },
-        {
-          title: "Delete",
-          icon: "trash",
-          destructive: true,
-          onPress: () => remove(rule),
-        },
-      ]}
-    />
-  );
-}
-
-function InviteCard({ invite }: { invite: Invite }) {
-  const c = useColors();
-  const answer = useAnswerInvite();
-  return (
-    <View style={[styles.invite, { backgroundColor: c.card }]}>
-      <View style={styles.inviteTop}>
-        <EntityIcon
-          icon={invite.category.icon}
-          color={invite.category.color}
-          size={40}
-        />
-        <View style={styles.text}>
-          <Text
-            style={{ color: c.foreground, fontSize: 16, fontWeight: "600" }}
-          >
-            {invite.rule.note || invite.category.name}
-          </Text>
-          <Text style={{ color: c.muted, fontSize: 13 }}>
-            {invite.ownerName}
-            {invite.ownerUsername ? ` (@${invite.ownerUsername})` : ""} shares
-            it with you · {frequencyLabel(invite.rule.frequency)} · next{" "}
-            {nextLabel(invite.rule.nextRunDate)}
-          </Text>
-        </View>
-      </View>
-      <Text style={{ color: c.foreground, fontSize: 15 }}>
-        Your part:{" "}
-        <Text style={{ fontWeight: "700" }}>{formatAmount(invite.amount)}</Text>
-        <Text style={{ color: c.muted }}>
-          {" "}
-          of {formatAmount(invite.rule.amount)}
-        </Text>
-      </Text>
-      <View style={styles.inviteButtons}>
-        <NativeButton
-          variant="glass"
-          size="regular"
-          color={c.foreground}
-          label="Decline"
-          disabled={answer.isPending}
-          onPress={() => answer.mutate({ id: invite.id, answer: "decline" })}
-        />
-        <NativeButton
-          size="regular"
-          label="Add to mine"
-          disabled={answer.isPending}
-          onPress={() =>
-            answer.mutate({
-              id: invite.id,
-              answer: "accept",
-              categoryId: invite.suggestedCategoryId ?? undefined,
-            })
-          }
-        />
-      </View>
-    </View>
-  );
-}
-
-/**
- * Recurring: rent, subscriptions, salary… posted on their date, with
- * reminders before. Touch and hold a rule for Pause / Share / Delete.
- */
 function RecurringSigned() {
   const page = usePageScroll();
   const c = useColors();
@@ -187,7 +40,6 @@ function RecurringSigned() {
     );
   const out = monthly("debit");
   const inc = monthly("credit");
-  // Due in the next 7 days.
   const soon = active.filter((r) => {
     const l = nextLabel(r.nextRunDate);
     return l === "Today" || l === "Tomorrow" || l.startsWith("in ");
@@ -305,7 +157,6 @@ export default function RecurringScreen() {
   if (useIsGuest())
     return (
       <>
-        {/* The card has its own title. */}
         <Stack.Screen options={{ title: "" }} />
         <AccountNeeded
           symbol="arrow.triangle.2.circlepath"
@@ -321,24 +172,3 @@ export default function RecurringScreen() {
     );
   return <RecurringSigned />;
 }
-
-const styles = StyleSheet.create({
-  text: { flex: 1, gap: 2 },
-  summary: { flexDirection: "row", gap: 10 },
-  tile: { flex: 1, borderRadius: 16, padding: 14, gap: 4 },
-  tileLabel: { fontSize: 13, fontWeight: "500" },
-  tileValue: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  invite: { borderRadius: 16, padding: 14, gap: 10 },
-  inviteTop: { flexDirection: "row", gap: 12, alignItems: "center" },
-  inviteButtons: { flexDirection: "row", gap: 8, justifyContent: "flex-end" },
-  empty: {
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-  },
-  emptyTitle: { fontSize: 20, fontWeight: "700" },
-  emptyBody: { fontSize: 15, textAlign: "center", lineHeight: 21 },
-  cta: { alignSelf: "center", marginTop: 8 },
-  foot: { fontSize: 13, marginHorizontal: 4, marginTop: 4 },
-});

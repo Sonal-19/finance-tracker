@@ -9,11 +9,7 @@ import { Segmented } from "@/components/native/segmented";
 import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
-import {
-  CategoriesModule,
-  FlowCard,
-  Highlights,
-} from "@/components/txns/cards";
+import { FlowCard, Highlights } from "@/components/txns/cards";
 import { highlightsOf, ReportCard } from "@/components/txns/report-card";
 import { haptic } from "@/lib/haptics";
 import { easeLayout } from "@/lib/motion";
@@ -22,19 +18,13 @@ import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
+import { CategoriesModule } from "./categories-module";
 import { MODES, type TxnPeriod } from "./use-txn-period";
 
-/**
- * The nav bar: book, Show (everything / expenses / income, plus Clear
- * filters while any is on; the icon fills then) and the AI scan. Search:
- * iPhone, the system search bar under the large title; Android, a search button that opens the field in `TxnsHeader`.
- */
 export function TxnsToolbar({ v }: { v: TxnPeriod }) {
   const c = useColors();
   const { type, setType, setCats, searching, setSearching, typed, setTyped } =
     v;
-  // Clearing from elsewhere (the search chip, Clear filters) empties the
-  // native field too.
   const search = useRef<SearchBarCommands>(null);
   useEffect(() => {
     if (!typed) search.current?.clearText();
@@ -121,12 +111,6 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
   );
 }
 
-/**
- * Everything above the Transactions list (the nav bar holds the title,
- * search and Show: `TxnsToolbar`): the search field, the
- * period control, the report card (`report-card.tsx`), filter chips, money in
- * and out, what stands out, and the categories.
- */
 export function TxnsHeader({ v }: { v: TxnPeriod }) {
   const c = useColors();
   const {
@@ -192,7 +176,6 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
 
       {s ? (
         <Animated.View layout={easeLayout} style={styles.modules}>
-          {/* With only one side there is nothing to weigh it against. */}
           {s.totals.income > 0 && s.totals.expense > 0 ? (
             <FlowCard income={s.totals.income} expense={s.totals.expense} />
           ) : null}

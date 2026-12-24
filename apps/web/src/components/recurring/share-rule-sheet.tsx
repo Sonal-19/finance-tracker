@@ -25,7 +25,6 @@ import { cn } from "@/lib/utils";
 
 import { STATUS_LABEL } from "./recurring-labels";
 
-/** Pick tagged people (or a group's) and each one's share of a rule. */
 export function ShareRuleSheet({
   rule,
   onClose,
@@ -68,7 +67,7 @@ function ShareRuleForm({
       try {
         await save.mutateAsync({ id: rule.id, ...toShareRulePayload(value) });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },
@@ -81,7 +80,6 @@ function ShareRuleForm({
   const statusOf = (personId: number) =>
     rule.shares.find((s) => s.personId === personId)?.status;
   const has = (id: number) => rows.some((r) => r.personId === id);
-  /** Each one's part when the rule is split equally with me. */
   const equal = (n: number) =>
     String(fromAmount(Math.round(rule.amount / (n + 1))));
   const setRows = (next: ShareRow[]) => form.setFieldValue("rows", next);

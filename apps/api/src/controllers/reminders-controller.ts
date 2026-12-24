@@ -11,7 +11,6 @@ import {
 import { protectedUser } from "$/pre-processor";
 import Elysia from "elysia";
 
-/** The user's own reminders (Reminders tab). */
 export const remindersController = new Elysia({
   name: "reminders_controller",
   prefix: "/reminders",
@@ -50,7 +49,6 @@ export const remindersController = new Elysia({
     ok(await reminderService.upcoming(user.id)),
   );
 
-/** The in-app inbox: every reminder that went out. */
 export const notificationsController = new Elysia({
   name: "notifications_controller",
   prefix: "/notifications",

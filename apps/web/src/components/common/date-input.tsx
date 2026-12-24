@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 
 const DISPLAY = "dd/MM/yyyy";
 
-/** "27092026" → "27/09/2026" while typing. */
 function mask(raw: string) {
   const d = raw.replace(/\D/g, "").slice(0, 8);
   if (d.length <= 2) return d;
@@ -32,7 +31,6 @@ function mask(raw: string) {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 }
 
-/** "dd/MM/yyyy" → "yyyy-MM-dd", or null when it isn't a real date. */
 function toIso(text: string) {
   if (text.length !== DISPLAY.length) return null;
   const d = parse(text, DISPLAY, new Date());
@@ -41,10 +39,6 @@ function toIso(text: string) {
 
 const WEEK = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-/**
- * Date field in the Indian dd/MM/yyyy format. `value` and `onChange` use the API's
- * "yyyy-MM-dd" string ("" when empty), so it drops in wherever `<input type="date">` was.
- */
 export function DateInput({
   value,
   onChange,
@@ -76,7 +70,6 @@ export function DateInput({
     startOfMonth(parseDay(value || todayStr())),
   );
 
-  // Follow outside changes (edit sheets loading a record, presets, resets).
   useEffect(() => {
     setText((t) => (toIso(t) === value ? t : value ? formatDate(value) : ""));
   }, [value]);

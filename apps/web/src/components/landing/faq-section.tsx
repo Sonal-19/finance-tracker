@@ -47,7 +47,6 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
-/** "How it works" steps beside the FAQ accordion. */
 export function FaqSection() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   return (
@@ -57,9 +56,6 @@ export function FaqSection() {
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 sm:gap-12 lg:gap-10 xl:gap-16 items-start">
-          {/* ---------------------------------------------------------------- */}
-          {/*                 LEFT COLUMN: THE PROCESS / HOW IT WORKS          */}
-          {/* ---------------------------------------------------------------- */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -77,9 +73,7 @@ export function FaqSection() {
               passwords, zero bank SMS reading.
             </p>
 
-            {/* Vertical Step Timeline */}
             <div className="relative mt-8 sm:mt-10 space-y-6 sm:space-y-8">
-              {/* Continuous Connecting Line */}
               <div className="pointer-events-none absolute left-4 sm:left-5 top-4 bottom-5 w-0.5 bg-linear-to-b from-primary/40 via-primary/20 to-border/50" />
 
               {HOW_IT_WORKS_STEPS.map((item, idx) => (
@@ -87,12 +81,10 @@ export function FaqSection() {
                   key={idx}
                   className="relative flex items-start gap-4 sm:gap-5"
                 >
-                  {/* Step number badge */}
                   <div className="relative z-10 flex size-8 sm:size-10 shrink-0 items-center justify-center rounded-xl border border-border/90 bg-card font-black text-xs sm:text-sm text-foreground shadow-sm shadow-black/5 dark:border-border/60">
                     {item.step}
                   </div>
 
-                  {/* Step text content */}
                   <div className="pt-0.5 sm:pt-1">
                     <h3 className="text-sm sm:text-base lg:text-lg font-bold text-foreground">
                       {item.title}
@@ -106,9 +98,6 @@ export function FaqSection() {
             </div>
           </motion.div>
 
-          {/* ---------------------------------------------------------------- */}
-          {/*               RIGHT COLUMN: FREQUENTLY ASKED QUESTIONS           */}
-          {/* ---------------------------------------------------------------- */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -126,7 +115,6 @@ export function FaqSection() {
               security.
             </p>
 
-            {/* Accordion List */}
             <div className="mt-8 sm:mt-10 space-y-3 sm:space-y-3.5">
               {FAQS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;

@@ -4,14 +4,11 @@ import { pushBackHandler } from "@/lib/back-stack";
 
 import { pickImage } from "./scan-image";
 
-/** While the scanner is open: back button / Esc close it, and a pasted
- * screenshot starts a scan. */
 export function useOverlayListeners(
   open: boolean,
   close: () => void,
   start: (f: File) => Promise<void>,
 ) {
-  // Back button / Esc close the overlay.
   useEffect(() => {
     if (!open) return;
     const release = pushBackHandler(close);
@@ -29,7 +26,6 @@ export function useOverlayListeners(
     };
   }, [open, close]);
 
-  // Paste a screenshot anywhere while the overlay is open.
   useEffect(() => {
     if (!open) return;
     const onPaste = (e: ClipboardEvent) => {

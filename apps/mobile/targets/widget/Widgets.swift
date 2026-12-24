@@ -20,12 +20,6 @@ struct SnapshotEntry: TimelineEntry {
   let snapshot: Snapshot?
 }
 
-/**
- The app writes the snapshot and reloads the timelines whenever its numbers
- change, so this only re-reads it. Extra entries redraw the changing line
- when a reminder comes due and at midnight ("today" resets, "tomorrow"
- becomes "today").
- */
 struct SnapshotProvider: TimelineProvider {
   func placeholder(in context: Context) -> SnapshotEntry {
     SnapshotEntry(date: Date(), snapshot: .preview)
@@ -53,12 +47,6 @@ struct SnapshotProvider: TimelineProvider {
 
 // MARK: - The changing line
 
-/**
- What matters most right now, worded for the moment the widget draws:
- a bill or reminder due within a day, then a budget that's over or nearly
- used, then the next thing coming up this week, then how the month is
- going. The same priorities as Home's "Coming up" card.
- */
 struct Focus {
   enum Tone { case alert, normal }
 
@@ -80,7 +68,6 @@ struct Focus {
     let today = cal.startOfDay(for: now)
     let items = (s.upcoming ?? []).compactMap { item -> (SnapshotUpcoming, Int, Date?)? in
       if let at = item.at.flatMap(iso) {
-        // A reminder stays up to 15 minutes after its time.
         guard at.timeIntervalSince(now) > -15 * 60 else { return nil }
         let days = cal.dateComponents([.day], from: today, to: cal.startOfDay(for: at)).day ?? 0
         return (item, days, at)
@@ -157,13 +144,6 @@ struct Focus {
 
 // MARK: - Colours
 
-/**
- What the home screen widget draws with: the app's own theme (Settings →
- Appearance, sent in the snapshot) for the appearance iOS is in. In the
- tinted / clear Home Screen styles iOS repaints everything in its tint and
- drops the background, so there only the primary ink and its opacities are
- used: a colour there is just its alpha.
- */
 struct Ink {
   let full: Bool
   let background: Color
@@ -199,8 +179,6 @@ struct Ink {
     background = hex(c.card, std.card)
     card = hex(c.background, std.background)
     text = hex(c.foreground, std.foreground)
-    // A wash of the text colour, not the theme's own surface: on AMOLED's
-    // near-black card that one is too close to see.
     surface = text.opacity(dark ? 0.12 : 0.07)
     muted = hex(c.muted, std.muted)
     accent = hex(c.primary, std.primary)
@@ -253,8 +231,6 @@ struct BudgetBar: View {
   }
 }
 
-/** Expense / Income / Scan; `filled` is the one we want tapped most
- (Scan), in the theme's accent. */
 struct WidgetButton: View {
   @Environment(\.ink) var ink
   let title: String?
@@ -268,7 +244,6 @@ struct WidgetButton: View {
         Image(systemName: symbol).font(.caption.weight(.bold))
         if let title { Text(title).font(.caption.weight(.semibold)).lineLimit(1) }
       }
-      // Icon-only stays a small circle so the titled buttons get the width.
       .frame(maxWidth: title == nil ? 30 : .infinity)
       .padding(.vertical, 8)
       .foregroundStyle(filled ? ink.onAccent : ink.text)
@@ -310,8 +285,6 @@ struct FocusRow: View {
   }
 }
 
-/** One line per entry so the large widget fits: the category is the
- coloured letter. */
 struct TxnLine: View {
   @Environment(\.ink) var ink
   let txn: SnapshotTxn
@@ -335,8 +308,6 @@ struct TxnLine: View {
 
 // MARK: - SpentOwl (home + lock screen)
 
-/** The one widget: the month, what matters now, and Expense / Income /
- Scan. Kind stays "SpendingWidget" so widgets already placed keep working. */
 struct SpendingWidget: Widget {
   let kind = "SpendingWidget"
 
@@ -385,7 +356,6 @@ struct SpendingView: View {
       }
     }
     .environment(\.ink, ink)
-    // Widgets don't scroll: past this size the layout runs off the edges.
     .dynamicTypeSize(...DynamicTypeSize.large)
     .widgetURL(FT.url(""))
     .containerBackground(for: .widget) {
@@ -396,8 +366,6 @@ struct SpendingView: View {
       }
     }
   }
-
-  // Lock screen
 
   @ViewBuilder func circular(_ s: Snapshot) -> some View {
     if let p = s.budgetProgress {
@@ -425,8 +393,6 @@ struct SpendingView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
-
-  // Home screen
 
   func header(_ s: Snapshot, size: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 0) {

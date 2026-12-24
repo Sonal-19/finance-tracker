@@ -10,8 +10,6 @@ import {
   type CardOverlay,
 } from "./bill-actions";
 
-/** An edit to a bill: who made it and everything it changed, old → new, with
- * the same actions as the bill itself. */
 export function BillUpdateCard({
   msg,
   s,

@@ -6,13 +6,13 @@ import {
   ago,
   count,
   Pager,
-  RequirePermission,
   RoleBadge,
   SearchBox,
   StatusBadge,
   useSearchText,
 } from "@/components/admin/admin-common";
 import { CreateUserSheet } from "@/components/admin/create-user-sheet";
+import { RequirePermission } from "@/components/admin/permissions";
 import { SectionCard } from "@/components/app/section-card";
 import { Avatar } from "@/components/app/user-menu";
 import { PageHeader } from "@/components/common/page-header";
@@ -107,7 +107,6 @@ function UserList() {
             <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
               {count(data.total)} {data.total === 1 ? "user" : "users"}
             </p>
-            {/* Phones & tablets: one card per user */}
             <ul className="divide-y border-t lg:hidden">
               {data.items.map((u) => (
                 <li key={u.id}>
@@ -137,8 +136,6 @@ function UserList() {
                 </li>
               ))}
             </ul>
-            {/* Desktop: table; Email and Joined get their own columns
-                only where they fit (email sits under the name until then). */}
             <div className="hidden overflow-x-auto border-t lg:block">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">

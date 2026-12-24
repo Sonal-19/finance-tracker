@@ -6,21 +6,12 @@ import { Platform } from "react-native";
 import { API_URL } from "./config";
 import { currentToken, useSession } from "./session";
 
-/**
- * Which build this is, read from the installed app itself (iOS
- * CFBundleShortVersionString + CFBundleVersion, Android versionName +
- * versionCode), so it can't drift from what shipped. The API records it on
- * the session (`readAppInfo`), and its presence makes login/register return
- * the token in the body.
- */
 export const APP_HEADERS = {
   "x-app-platform": Platform.OS,
   "x-app-version": Application.nativeApplicationVersion ?? "",
   "x-app-build": Application.nativeBuildVersion ?? "",
 };
 
-/** Same Eden client as the web, but with a Bearer token from the Keychain
- * instead of the httpOnly cookie. */
 export const client = treaty<Server>(API_URL, {
   headers: () => {
     const token = currentToken();
@@ -29,7 +20,6 @@ export const client = treaty<Server>(API_URL, {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     };
   },
-  // Keep "2026-09-27" date-only values as strings (no UTC Date shifting).
   parseDate: false,
 });
 
@@ -39,12 +29,10 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    /** The envelope's `data` on an error (e.g. the saved row on a 409). */
     readonly data: unknown = null,
   ) {
     super(message);
   }
-  /** No usable answer: worth trying again later, not a refusal. */
   get isNetwork() {
     return this.status === 0 || this.status >= 500;
   }
@@ -54,11 +42,6 @@ const OFFLINE_MESSAGE = "You're offline. This needs a connection.";
 
 type Envelope<T> = T extends { data: infer D } ? D : never;
 
-/**
- * Unwraps an Eden call: throws ApiError on non-2xx (with the server's
- * message) and returns the `data` of the `{ success, message, data }`
- * envelope. A 401 means the token was revoked or expired: sign out.
- */
 export async function call<R extends { data: unknown; error: unknown }>(
   p: Promise<R>,
 ): Promise<Envelope<NonNullable<R["data"]>>> {

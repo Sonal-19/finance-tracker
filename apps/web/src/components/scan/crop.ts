@@ -1,14 +1,3 @@
-// Receipt cropping, all on the device (no extra Google call): finds where the
-// bill is in the photo and flattens it. Loaded only when a scan comes back
-// or the crop editor opens.
-//
-// Google's OCR doesn't report the paper's edges, so two guesses are combined:
-//  - the paper: the biggest bright patch of a downscaled copy (receipts are
-//    white on a darker table), its four extreme points as corners;
-//  - the text: the smallest (possibly tilted) rectangle around every word the
-//    scan found, padded. Always available after a scan, and used when the
-//    paper can't be told from the background.
-
 import {
   contains,
   type CropWord,
@@ -36,7 +25,6 @@ export {
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-/** Shoelace area of a quad (0–1 units). */
 function area(q: Pt[]) {
   let s = 0;
   for (let i = 0; i < q.length; i++) {
@@ -47,11 +35,8 @@ function area(q: Pt[]) {
   return Math.abs(s) / 2;
 }
 
-// ── From the pixels ────────────────────────────────────────────────────────
-
 const SMALL = 256;
 
-/** Otsu's threshold of a 0–255 histogram. */
 function otsu(hist: Uint32Array, total: number) {
   let sum = 0;
   for (let i = 0; i < 256; i++) sum += i * hist[i]!;
@@ -76,11 +61,6 @@ function otsu(hist: Uint32Array, total: number) {
   return at;
 }
 
-/**
- * The paper: the largest bright, unsaturated patch on a small copy, its
- * corners being the points furthest towards each corner of the image. Null
- * when no patch looks like a sheet (too small, the whole photo, or ragged).
- */
 export function paperQuad(
   img: CanvasImageSource,
   width: number,
@@ -97,7 +77,6 @@ export function paperQuad(
   ctx.drawImage(img, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
 
-  // "Paper-ness": bright and grey. Coloured backgrounds score low even when bright.
   const score = new Uint8Array(w * h);
   const hist = new Uint32Array(256);
   for (let i = 0; i < w * h; i++) {
@@ -114,7 +93,6 @@ export function paperQuad(
   const mask = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) mask[i] = score[i]! > thr ? 1 : 0;
 
-  // Largest 4-connected bright patch.
   const label = new Int32Array(w * h);
   const stack = new Int32Array(w * h);
   let bestId = 0;
@@ -148,7 +126,6 @@ export function paperQuad(
   }
   if (!bestId || bestSize < w * h * 0.08) return null;
 
-  // Extreme points along the diagonals are the sheet's corners.
   let tl: Pt = [w, h];
   let tr: Pt = [0, h];
   let br: Pt = [0, 0];
@@ -169,18 +146,12 @@ export function paperQuad(
     clamp01((y + 0.5) / h),
   ]) as Quad;
   const cover = area(q);
-  // The patch must fill its quad (a sheet, not a blob) and not be the whole
-  // frame or run along the photo's border (that's a bright background).
   if (!isConvex(q) || cover < 0.1 || cover > 0.97) return null;
   if (bestSize / (cover * w * h) < 0.82) return null;
   if (touches > (w + h) * 0.6) return null;
   return q;
 }
 
-/**
- * The best guess at where the bill is: the paper when it was found and holds
- * all the text, else the box around the text, else nothing.
- */
 export function autoQuad(
   img: CanvasImageSource,
   width: number,
@@ -200,8 +171,6 @@ export function autoQuad(
   return null;
 }
 
-// ── Images ─────────────────────────────────────────────────────────────────
-
 export async function loadImage(src: Blob) {
   const url = URL.createObjectURL(src);
   try {
@@ -214,7 +183,6 @@ export async function loadImage(src: Blob) {
   }
 }
 
-/** The image turned a quarter clockwise `turns` times, on a canvas. */
 export function rotated(
   img: HTMLImageElement | HTMLCanvasElement,
   turns: number,
@@ -232,10 +200,6 @@ export function rotated(
   return canvas;
 }
 
-/**
- * Flattens the quad of `src` into an upright rectangle (perspective
- * corrected, bilinear), sized by the quad's longer sides, at most `maxSide`.
- */
 export function warp(src: HTMLCanvasElement, quad: Quad, maxSide = 2000) {
   const sw = src.width;
   const sh = src.height;
@@ -292,7 +256,6 @@ export function warp(src: HTMLCanvasElement, quad: Quad, maxSide = 2000) {
   return out;
 }
 
-/** The crop applied to `original`: turned, flattened, as a JPEG file. */
 export async function cropFile(
   original: File,
   quad: Quad,

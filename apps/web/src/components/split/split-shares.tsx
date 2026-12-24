@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 
 import { splitFormOptions, useNameOf } from "./split-people";
 
-/** How it's split, each person's input and resulting share. */
 export const SplitShareRows = withForm({
   ...splitFormOptions,
   render: function Render({ form }) {
@@ -24,7 +23,6 @@ export const SplitShareRows = withForm({
       form.store,
       (s) => [s.values.method, s.values.selected] as const,
     );
-    // Shares follow every keystroke in the total and the rows.
     const preview = useSelector(form.store, (s) => splitPreview(s.values), {
       compare: (a, b) => JSON.stringify(a) === JSON.stringify(b),
     });
@@ -101,7 +99,6 @@ export const SplitShareRows = withForm({
   },
 });
 
-/** "Add my share to my expenses" and the category it goes in. */
 export const SplitOwnShare = withForm({
   ...splitFormOptions,
   render: function Render({ form }) {
@@ -180,7 +177,6 @@ export const SplitOwnShare = withForm({
   },
 });
 
-/** One line on who paid and who owes what. */
 export const SplitSummary = withForm({
   ...splitFormOptions,
   render: function Render({ form }) {

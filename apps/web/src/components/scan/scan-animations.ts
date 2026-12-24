@@ -3,17 +3,10 @@ import { flushSync } from "react-dom";
 
 import type { ReceiptScan } from "@/hooks/use-receipt-scan";
 
-import type { Crop, CropView } from "./crop-editor";
 import type { CropFx } from "./crop-fx";
 import { prefersReducedMotion, type ScanFx } from "./scan-fx";
 import { photoOpacity } from "./scan-image";
-
-/*
- * The scanner's canvas choreography: an auto/manual crop flattening into
- * its frame, undoing it, and swinging a sideways photo upright. Plain
- * functions over the scanner's refs and setters (see useScanner), loaded
- * with the scanner; the crop code itself still loads on demand.
- */
+import type { Crop, CropView } from "./use-crop-editor";
 
 export const loadCrop = () => import("./crop");
 export const loadCropFx = () => import("./crop-fx");
@@ -25,8 +18,6 @@ export type Original = {
 };
 export type AppliedCrop = Crop & { auto: boolean };
 
-/** What the animations need from the scanner. Refs and setters only, so it
- * is stable across renders. */
 export type ScanCtx = {
   runRef: RefObject<number>;
   imgRef: RefObject<HTMLImageElement | null>;
@@ -44,11 +35,6 @@ export type ScanCtx = {
   setTurned: (v: boolean) => void;
 };
 
-/**
- * Applies a crop to the original, animated: an auto-crop traces the bill's
- * outline on the photo first; a crop from the editor starts from the
- * editor's own view. Either way the bill then flattens into its new frame.
- */
 export async function applyCrop(
   c: ScanCtx,
   original: Original,
@@ -125,7 +111,6 @@ export async function applyCrop(
   }
 }
 
-/** Back to the photo as taken: the crop sinks back into its place on it. */
 export async function undoCrop(
   c: ScanCtx,
   original: Original,
@@ -169,12 +154,6 @@ export async function undoCrop(
   }
 }
 
-/**
- * Turns the photo upright when the OCR found it sideways or upside down
- * (its boxes are already upright). The frame swings round, growing or
- * shrinking to its new shape as it goes, then the upright photo takes its
- * place in the same frame, so the hand-over can't be seen.
- */
 export async function turnUpright(
   c: ScanCtx,
   src: File,
@@ -206,7 +185,6 @@ export async function turnUpright(
     c.setTurning(true);
     const w1 = Math.min(box.clientWidth, box.clientHeight * nextRatio);
     const h1 = w1 / nextRatio;
-    // After a quarter turn the old frame's height is its width on screen.
     const s =
       turns % 2 ? Math.min(w1 / frame.offsetHeight, h1 / frame.offsetWidth) : 1;
     const deg = turns === 3 ? -90 : turns * 90;

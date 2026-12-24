@@ -1,17 +1,6 @@
 import SwiftUI
 import UIKit
 
-/**
- The festival shows (web System config → New Year / Diwali / Holi / Eid
- scene), drawn natively over the whole app: a SwiftUI `Canvas` in a
- `TimelineView(.animation)`, laid on top of the app's own window (under
- menus, sheets and alerts that open later); touches go straight through.
-
- About 8 seconds each: the festival's programme (FestivalPrograms.swift)
- under an optional night sky, with its banner in the middle. The same shows
- as the web's `components/festival-scene/` and Android's FestivalKit.kt;
- drawing is in FestivalDraw.swift.
- */
 enum FestivalKit {
   private static var host: UIViewController?
   private static var show: FestivalShow?
@@ -24,7 +13,6 @@ enum FestivalKit {
   static func play(theme: String, year: Int, force: Bool) {
     if !force && UIAccessibility.isReduceMotionEnabled { return }
     guard let scene, let w = appWindow(scene) else { return }
-    // A show still fading out (the scene just changed) makes way at once.
     remove()
     let s = FestivalShow(size: scene.screen.bounds.size, look: lookFor(theme, year: year))
     let h = UIHostingController(rootView: FestivalCanvas(show: s) {
@@ -45,7 +33,6 @@ enum FestivalKit {
     SceneTune.play(theme)
   }
 
-  /** Fades it out early (leaving Home). */
   static func stop() {
     show?.stop()
     SceneTune.stop()
@@ -92,14 +79,12 @@ struct FestivalParticle {
   var y: Double
   var vx = 0.0
   var vy = 0.0
-  /** Seconds lived; negative while waiting to start. */
   var age = 0.0
   var ttl = 1.0
   var size = 2.0
   var color: Color = .white
   var rot = 0.0
   var vr = 0.0
-  /** Velocity kept per second (0...1); 1 = no drag. */
   var drag = 1.0
   var gravity = 0.0
   /** Rockets: the shell's colours (burst where they end, `big` its size);
@@ -112,14 +97,12 @@ struct FestivalBanner {
   var small: String
   var big: String
   var smallColor: Color
-  /** The big line's gradient: top to bottom, or left to right if `across`. */
   var fill: [Color]
   var across = false
   var glow: Color
 }
 
 struct FestivalLook {
-  /** A night sky dimmed over the app (top, bottom), or none. */
   var sky: [Color]?
   var banner: FestivalBanner
   var programme: (FestivalShow) -> Void
@@ -138,7 +121,6 @@ func fxRand(_ a: Double, _ b: Double) -> Double { Double.random(in: a..<b) }
 func fxPick<T>(_ list: [T]) -> T { list[Int.random(in: 0..<list.count)] }
 func fxRamp(_ t: Double, _ a: Double, _ b: Double) -> Double { min(1, max(0, (t - a) / (b - a))) }
 
-/** When the sky starts to clear; the last pieces fade by FX_SHOW + 1. */
 let FX_SHOW = 6.6
 let FX_BANNER_IN = 1.1
 let FX_BANNER_OUT = 5.6
@@ -156,13 +138,10 @@ final class FestivalShow {
   private var born: [FestivalParticle] = []
   private(set) var clock = 0.0
   private var last: Date?
-  /** Wall-clock start: a frame advances the show 0.05 s at most, so on a
-   struggling phone it would crawl on for minutes; this ends it anyway. */
   private var startedAt: Date?
   private var stopAt: Double?
   private(set) var done = false
 
-  /** Scale with the screen so a piece reads the same on every phone. */
   let unit: Double
 
   init(size: CGSize, look: FestivalLook) {
@@ -181,7 +160,6 @@ final class FestivalShow {
     if particles.count + born.count < MAX_PARTICLES { born.append(p) }
   }
 
-  /** A firework shell: a ring of streaks, slow embers, then glitter. */
   private func burst(_ x: Double, _ y: Double, _ colors: [Color], scale: Double) {
     let u = unit * scale
     let count = Int((34 * min(1.3, scale + 0.15)).rounded())
@@ -206,7 +184,6 @@ final class FestivalShow {
     }
   }
 
-  /** What moving pieces leave behind each frame. */
   private func emit(_ p: FestivalParticle) {
     if p.kind == .rocket && Double.random(in: 0..<1) < 0.7 {
       add(FestivalParticle(kind: .spark, x: p.x, y: p.y, vx: fxRand(-20, 20), vy: fxRand(10, 50),

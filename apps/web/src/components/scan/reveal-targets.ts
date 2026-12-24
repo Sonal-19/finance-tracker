@@ -4,7 +4,6 @@ import type { ReceiptScan } from "@/hooks/use-receipt-scan";
 
 import type { FxTarget } from "./scan-fx";
 
-/** The form fields the scanner fills, as reveal targets. */
 export type FieldRefs = {
   amount: RefObject<HTMLInputElement | null>;
   note: RefObject<HTMLInputElement | null>;
@@ -13,7 +12,6 @@ export type FieldRefs = {
   account: RefObject<HTMLDivElement | null>;
 };
 
-/** Which words fly into which field when a scan comes back. */
 export function revealTargets(scan: ReceiptScan, refs: FieldRefs): FxTarget[] {
   const words = scan.words;
   const find = (re: RegExp) =>

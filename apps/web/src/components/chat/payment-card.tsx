@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 
 import type { CardActions } from "./bill-actions";
 
-/** A payment between two people, as a receipt-like card. "I've paid" waits on
- * it for the other person, who confirms it right here. */
 export function SettlementCard({
   msg,
   meId,

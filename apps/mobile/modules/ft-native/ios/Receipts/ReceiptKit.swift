@@ -11,29 +11,6 @@ import VisionKit
   import FoundationModels
 #endif
 
-/**
- On-device receipt reading for the scan screen (`src/app/scan.tsx`):
-
- - `DocumentCamera`: VisionKit's document camera (finds the paper's edges,
-   flattens it, fixes the light). A long receipt shot as several pages is
-   stitched top to bottom into one image.
- - `PhotoPicker`: the system photo picker (out of process, no permission).
- - `ReceiptImage.prepare`: any photo → upright JPEG, longest side ≤ 2560,
-   saved under Documents/receipts so it survives until it is uploaded.
- - `ReceiptOCR.read`: Vision text recognition → words with normalised boxes
-   [left, top, right, bottom] (top-left origin), the shape Document AI gives
-   the server, so the shared parser `lib/utils/receipt.ts` reads both.
-   iOS 26+: `RecognizeDocumentsRequest` (document layout aware), else
-   `RecognizeTextRequest`.
- - `ReceiptCrop`: where the paper is (Vision's document segmentation, else
-   its rectangle finder) and the flattening of any four corners into an
-   upright photo (Core Image perspective correction), for the crop editor
-   and the auto-crop after a scan.
- - `ReceiptAI`: Apple Intelligence's on-device model (iOS 26+) reads the
-   receipt's text once more for the shop, total, date and category. The app
-   checks its answer against the words before using any of it.
- */
-
 // MARK: - Images
 
 enum ReceiptImage {
@@ -46,7 +23,6 @@ enum ReceiptImage {
     return dir
   }
 
-  /** Redraws upright (EXIF orientation applied), scaled down, as JPEG. */
   static func save(_ image: UIImage) throws -> [String: Any] {
     let size = image.size
     let scale = min(1, maxSide / max(size.width, size.height, 1))
@@ -71,8 +47,6 @@ enum ReceiptImage {
     ]
   }
 
-  /** A saved photo's file now. The app's container folder can move (an
-   update, a reinstall), so a stored path is found again by its name. */
   static func resolve(_ uri: String) -> URL? {
     guard let url = URL(string: uri) else { return nil }
     if FileManager.default.fileExists(atPath: url.path) { return url }
@@ -87,7 +61,6 @@ enum ReceiptImage {
     return try save(image)
   }
 
-  /** Pages of one long receipt, one under the other at the same width. */
   static func stitch(_ pages: [UIImage]) -> UIImage? {
     guard let first = pages.first else { return nil }
     if pages.count == 1 { return first }
@@ -107,7 +80,6 @@ enum ReceiptImage {
     }
   }
 
-  /** Deletes every saved receipt photo except `keep` (still queued). */
   static func sweep(keep: [String]) {
     let kept = Set(keep.compactMap { URL(string: $0)?.lastPathComponent })
     let files =
@@ -146,7 +118,6 @@ final class DocumentCamera: NSObject, VNDocumentCameraViewControllerDelegate {
 
   static var isSupported: Bool { VNDocumentCameraViewController.isSupported }
 
-  /** Calls back with the stitched pages, or nil when cancelled. */
   static func present(
     from host: UIViewController, _ done: @escaping (Result<UIImage?, Error>) -> Void
   ) {
@@ -216,7 +187,6 @@ final class PhotoPicker: NSObject, PHPickerViewControllerDelegate {
       }
     }
     guard let provider = results.first?.itemProvider else { return finish(.success(nil)) }
-    // Data, not UIImage: HEIC and every other format UIImage can decode.
     provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
       if let data, let image = UIImage(data: data) {
         finish(.success(image))
@@ -229,9 +199,6 @@ final class PhotoPicker: NSObject, PHPickerViewControllerDelegate {
 
 // MARK: - Files picker
 
-/// UIDocumentPicker for a bill kept in Files: PDFs are copied as they are
-/// (named `<uuid>--<their name>.pdf`, like a PDF shared in), images are
-/// redrawn upright like a picked photo.
 final class FilePicker: NSObject, UIDocumentPickerDelegate {
   static let maxPdfBytes = 10 * 1024 * 1024
   private var done: ((Result<[String: Any]?, Error>) -> Void)?
@@ -299,7 +266,6 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
 // MARK: - OCR
 
 enum ReceiptOCR {
-  /** Every word with its box; `line` groups the words Vision read as one line. */
   static func read(_ uri: String) async throws -> [String: Any] {
     guard let url = URL(string: uri), let image = UIImage(contentsOfFile: url.path),
       let cg = image.cgImage
@@ -351,7 +317,6 @@ enum ReceiptOCR {
     ]
   }
 
-  /** Vision's lower-left origin → [left, top, right, bottom], top-left origin. */
   private static func box(_ pts: NormalizedPoint...) -> [Double] {
     let xs = pts.map { Double($0.x) }
     let ys = pts.map { Double($0.y) }
@@ -368,8 +333,6 @@ enum ReceiptOCR {
 enum ReceiptCrop {
   private static let context = CIContext(options: [.useSoftwareRenderer: false])
 
-  /** The paper's corners [tlx, tly, trx, try, brx, bry, blx, bly] (0–1,
-   top-left origin, clockwise from top-left), or nil when none is found. */
   static func detect(_ uri: String) -> [Double]? {
     guard let url = ReceiptImage.resolve(uri), let image = UIImage(contentsOfFile: url.path),
       let cg = image.cgImage
@@ -394,9 +357,6 @@ enum ReceiptCrop {
     return nil
   }
 
-  /** Quarter turns clockwise that make the photo upright (0 when it
-   already is): text is read quickly at each turn and the turn where the
-   most text is read with confidence wins, only when clearly ahead. */
   static func uprightTurns(_ uri: String) -> Int {
     guard let url = ReceiptImage.resolve(uri), let image = UIImage(contentsOfFile: url.path),
       let full = image.cgImage
@@ -442,9 +402,6 @@ enum ReceiptCrop {
     }
   }
 
-  /** The photo turned `turns` quarter turns clockwise, then the four corners
-   (0–1 on the turned photo, clockwise from top-left) flattened into an
-   upright rectangle and saved like any receipt photo. */
   static func crop(_ uri: String, quad: [Double], turns: Int) throws -> [String: Any] {
     guard quad.count == 8, let url = ReceiptImage.resolve(uri),
       let image = UIImage(contentsOfFile: url.path), let cg = image.cgImage
@@ -455,7 +412,6 @@ enum ReceiptCrop {
       by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
     let w = ci.extent.width
     let h = ci.extent.height
-    // Core Image's origin is the bottom-left.
     let pt = { (i: Int) in CGPoint(x: quad[i * 2] * w, y: (1 - quad[i * 2 + 1]) * h) }
     let filter = CIFilter.perspectiveCorrection()
     filter.inputImage = ci
@@ -512,7 +468,6 @@ enum ReceiptCrop {
 #endif
 
 enum ReceiptAI {
-  /** available, deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady or unsupported. */
   static var status: String {
     #if canImport(FoundationModels)
       if #available(iOS 26.0, *) {
@@ -538,7 +493,6 @@ enum ReceiptAI {
   /** A prewarmed `LanguageModelSession` (typed Any: stored properties can't be iOS 26-only). */
   private static var warm: Any?
 
-  /** Loads the model while the user is still pointing the camera. */
   static func prewarm() {
     #if canImport(FoundationModels)
       if #available(iOS 26.0, *), status == "available" {
@@ -549,7 +503,6 @@ enum ReceiptAI {
     #endif
   }
 
-  /** `input` is JSON: { text, categories: [String], today }. Returns JSON. */
   static func read(_ input: String) async throws -> String? {
     #if canImport(FoundationModels)
       if #available(iOS 26.0, *), status == "available" {
@@ -562,8 +515,6 @@ enum ReceiptAI {
         let session =
           (warm as? LanguageModelSession) ?? LanguageModelSession(instructions: instructions)
         warm = nil
-        // The model's context is small: long receipts keep the top and the
-        // bottom, where the shop, the date and the totals are.
         var text = req.text
         if text.count > 3000 {
           text = String(text.prefix(1200)) + "\n…\n" + String(text.suffix(1800))

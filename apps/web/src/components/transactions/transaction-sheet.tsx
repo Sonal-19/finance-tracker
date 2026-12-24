@@ -13,18 +13,14 @@ import { useDraft } from "@/stores/draft-store";
 import { useSplitSheet } from "@/stores/split-sheet-store";
 import { useTxnSheet } from "@/stores/txn-sheet-store";
 
-// The form (and react-form + zod with it) loads on its own, fetched when
-// the browser is idle so the first tap on "+" doesn't wait for it.
 const loadForm = () => import("./transaction-form");
 const TransactionForm = lazy(() =>
   loadForm().then((m) => ({ default: m.TransactionForm })),
 );
 
-/** The one add / edit transaction sheet (FAB, dashboard, lists). */
 export function TransactionSheet() {
   const { open, editing, defaultType, prefill, close } = useTxnSheet();
-  // A fresh form per opening: animated closes keep the old one mounted
-  // for a moment, so unmounting alone can't be relied on to reset it.
+  // Animated closes keep the old form mounted for a moment, so unmounting alone doesn't reset it.
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -34,7 +30,6 @@ export function TransactionSheet() {
 
   useEffect(() => preloadWhenIdle(loadForm), []);
 
-  // A split's "your share" row is managed by the split, so edit it there.
   if (editing?.splitId)
     return (
       <SplitShareSheet
@@ -65,7 +60,6 @@ export function TransactionSheet() {
   );
 }
 
-/** Your share of a split: only its files can change here. */
 function SplitShareSheet({
   open,
   editing,

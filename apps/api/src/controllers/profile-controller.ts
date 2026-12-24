@@ -23,7 +23,6 @@ export const profileController = new Elysia({
       ok(await profileService.update(user, body), "Profile updated"),
     { body: UpdateProfileSchema },
   )
-  /** The user's preferences (shortcuts, theme, dashboard), defaults filled in. */
   .get("/config", async ({ user }) => ok(await profileService.config(user.id)))
   .patch(
     "/config",
@@ -31,7 +30,6 @@ export const profileController = new Elysia({
       ok(await profileService.updateConfig(user.id, body), "Saved"),
     { body: UpdateUserConfigSchema },
   )
-  /** Their own photo (`USER_CONFIG.AVATAR`): upload replaces, delete drops it. */
   .get("/avatar", ({ user }) => avatarService.bytes(user.id))
   .post(
     "/avatar",

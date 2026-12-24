@@ -24,7 +24,6 @@ export const transactionsController = new Elysia({
       query: ListTxnQuerySchema,
     },
   )
-  /** Totals, daily bars and categories for everything the filters match. */
   .get(
     "/summary",
     async ({ user, query }) =>

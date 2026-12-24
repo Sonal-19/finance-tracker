@@ -13,8 +13,6 @@ import { cn } from "@/lib/utils";
 
 type Overall = NonNullable<ReturnType<typeof useBudgets>["data"]>["overall"];
 
-/** The dashboard's side column: split balance, this month's budget, the
- * next recurring entries and savings goals. */
 export function DashboardSide({
   splitSummary,
   overall,

@@ -3,6 +3,7 @@ import { p, variants } from "$/db/prepared";
 import { categoriesTable, transactionsTable } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { bookService } from "$/lib/services/book-service";
+import { selectTxns, serialize } from "$/lib/services/transaction-queries";
 import { amountOf } from "$/lib/utils/money";
 import {
   addDays,
@@ -26,15 +27,8 @@ const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 
 const dayKey = sql<string>`to_char(${T.date}, 'YYYY-MM-DD')`;
 const monthKey = sql<string>`to_char(${T.date}, 'YYYY-MM')`;
 
-/**
- * Optional narrowing to one account, event and/or book. With no scope only
- * books that count in the user's totals are read; an account or event report
- * shows everything in it.
- */
 type ReportScope = { accountId?: number; eventId?: number; bookId?: number };
 
-/** Which filters a scope uses: each combination is its own prepared statement. */
-/** "A" account, "E" event, "B" book; "all" has none of those capitals. */
 const shapeOf = (s: ReportScope) =>
   `${s.accountId ? "A" : ""}${s.eventId ? "E" : ""}${s.bookId ? "B" : ""}` ||
   "all";
@@ -51,7 +45,6 @@ const inRange = (s: ReportScope) =>
       : undefined,
   );
 
-/** Each scope shape (`shapeOf`) is its own prepared statement. */
 const perShape = <Q>(
   name: string,
   build: (s: ReportScope, name: string) => Q,
@@ -62,7 +55,6 @@ const perShape = <Q>(
   return (s: ReportScope) => byShape(shapeOf(s));
 };
 
-/** A scope with every filter of `shape` set, for building its statement. */
 const shapeScope = (shape: string): ReportScope => ({
   accountId: shape.includes("A") ? 1 : undefined,
   eventId: shape.includes("E") ? 1 : undefined,
@@ -119,6 +111,16 @@ const calendarQuery = perShape("report_calendar", (s, name) =>
     .prepare(name),
 );
 
+const BIGGEST = 5;
+
+const biggestQuery = perShape("report_biggest", (s, name) =>
+  selectTxns()
+    .where(and(inRange(s), eq(T.type, "debit")))
+    .orderBy(desc(T.amount), desc(T.id))
+    .limit(BIGGEST)
+    .prepare(name),
+);
+
 const params = (userId: number, r: Range, s: ReportScope) => ({
   userId,
   from: r.from,
@@ -135,7 +137,6 @@ async function totals(userId: number, r: Range, scope: ReportScope) {
   return { income: inc, expense: exp, net: inc - exp, count: row?.count ?? 0 };
 }
 
-/** Month buckets for ranges longer than ~2 months, day buckets otherwise. */
 function bucketUnit(r: Range): "day" | "month" {
   return daysBetween(r.from, r.to) > 62 ? "month" : "day";
 }
@@ -177,7 +178,6 @@ async function summary(
     const inc = amountOf(b?.income);
     const exp = amountOf(b?.expense);
     cumulative += exp;
-    // The running total stops at today so the trend line doesn't run flat into the future.
     const future = key > nowKey && !b;
     return {
       key,
@@ -187,7 +187,6 @@ async function summary(
     };
   });
 
-  // Days elapsed so far in the range (a running month counts only up to today).
   const end = r.to < today() ? r.to : today();
   const days = Math.max(
     1,
@@ -214,8 +213,7 @@ async function summary(
 }
 
 async function calendar(userId: number, month: string, scope: ReportScope) {
-  const from = `${month}-01`;
-  const to = addDays(addMonths(from, 1, 1), -1);
+  const { from, to } = rangeFor("month", `${month}-01`);
   const rows = await calendarQuery(scope).execute(
     params(userId, { from, to }, scope),
   );
@@ -242,12 +240,22 @@ class ReportService {
     return summary(userId, period, { from, to }, scope);
   }
 
-  /** Per-day totals for a calendar month ("yyyy-MM"). */
   calendar(
     userId: number,
     { month = today().slice(0, 7), ...scope }: CalendarQuery,
   ) {
     return calendar(userId, month, scope);
+  }
+
+  async biggest(
+    userId: number,
+    { month = today().slice(0, 7), ...scope }: CalendarQuery,
+  ) {
+    const range = rangeFor("month", `${month}-01`);
+    const rows = await biggestQuery(scope).execute(
+      params(userId, range, scope),
+    );
+    return rows.map(serialize);
   }
 }
 

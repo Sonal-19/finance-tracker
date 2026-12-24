@@ -7,11 +7,6 @@ import { useAppUpdate } from "@/lib/app-update";
 import { ANDROID } from "@/lib/platform";
 import { useColors } from "@/lib/theme";
 
-/**
- * Blocks the app while the store has a newer version (`useAppUpdate`). On
- * Android Play's own update screen comes first; this shows when it was
- * dismissed or couldn't run. Back does nothing: the only way on is Update.
- */
 export function ForceUpdate() {
   const { required, update } = useAppUpdate();
   const c = useColors();

@@ -1,8 +1,9 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { ClaimList, LinkList } from "@/components/link-list";
+import { ClaimList } from "@/components/claim-list";
+import { LinkList } from "@/components/link-list";
 import { bookMorph, Morph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
@@ -22,7 +23,6 @@ import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-/** One book: its totals, public links and the payments people report. */
 export default function BookScreen() {
   const page = usePageScroll();
   const c = useColors();

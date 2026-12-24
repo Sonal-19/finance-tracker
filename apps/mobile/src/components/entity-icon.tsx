@@ -4,10 +4,6 @@ import { SymbolView } from "@/components/symbol";
 import { hasSymbol, symbolFor } from "@/lib/icons";
 import { useColors } from "@/lib/theme";
 
-/**
- * A category / account / book icon on its colour, like the web's. With no
- * known icon and a `name`, its first letter instead of a plain dot.
- */
 export function EntityIcon(props: {
   icon?: string | null;
   color?: string | null;
@@ -24,7 +20,7 @@ export function EntityIcon(props: {
         borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: props.color ?? c.border,
+        backgroundColor: props.color ?? c.muted,
       }}
     >
       {!hasSymbol(props.icon) && props.name?.trim() ? (

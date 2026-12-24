@@ -17,9 +17,9 @@ import {
   postSettlementCard,
   postSettlementDecision,
   sharesGroup,
-} from "./chat-service";
+} from "./chat/cards";
 import { peopleService } from "./people-service";
-import { deliver } from "./reminder-service";
+import { deliver } from "./reminder-delivery";
 import { splitGroupService } from "./split-group-service";
 
 const byClientIdQuery = db.query.settlementsTable
@@ -32,7 +32,6 @@ const byClientIdQuery = db.query.settlementsTable
 const payer = alias(usersTable, "payer");
 const mine = alias(P, "my_person");
 
-/** Payments between app users still waiting for the payee, from either side. */
 const pendingQuery = db
   .select({
     id: ST.id,
@@ -44,7 +43,6 @@ const pendingQuery = db
     toName: P.name,
     toPersonId: P.id,
     toUserId: P.linkedUserId,
-    /** The payer among this user's own people, if they have them there. */
     payerPersonId: mine.id,
   })
   .from(ST)
@@ -67,14 +65,6 @@ const chatUrl = (groupId: number | null, otherId: number) =>
   groupId ? `/chat/g${groupId}` : `/chat/u${otherId}`;
 
 class SettlementService {
-  /**
-   * A payment between the user and one person. "I paid them" to someone on the
-   * app stays pending until they confirm it; "they paid me" is the payee's own
-   * word, so it counts at once. `groupId` is the group it was
-   * recorded from (the owner's, or one both are in when a member pays the
-   * owner back from the group chat) so its card lands in that chat. A retried
-   * offline create (same `clientId`) is a no-op.
-   */
   async create(user: { id: number; name: string }, body: CreateSettlement) {
     const userId = user.id;
     const [person] = await peopleService.owned(userId, [body.personId]);
@@ -105,7 +95,6 @@ class SettlementService {
       row ??
       (await byClientIdQuery.execute({ userId, clientId: body.clientId! }));
     const amount = formatAmount(body.amount);
-    // A retry (no new row) already has its card.
     if (row) {
       void postSettlementCard(row.id).catch((e) =>
         console.error("[Chat] payment card", e),
@@ -133,7 +122,6 @@ class SettlementService {
     };
   }
 
-  /** What waits for my yes, and what I'm waiting on from others. */
   async pending(userId: number) {
     const rows = await pendingQuery.execute({ userId });
     const shown = (r: (typeof rows)[number]) => ({
@@ -162,7 +150,6 @@ class SettlementService {
     };
   }
 
-  /** Only the one who was paid answers, once. */
   async decide(
     user: { id: number; name: string },
     id: number,
@@ -208,7 +195,6 @@ class SettlementService {
       : "Marked as not received";
   }
 
-  /** Its chat cards say it was removed (they lose the link on delete). */
   async remove(userId: number, id: number) {
     const own = await db.query.settlementsTable.findFirst({
       where: { id, userId },

@@ -9,8 +9,9 @@ import {
 import { AppError } from "$/lib/errors";
 import { and, eq } from "drizzle-orm";
 
-import { disputeRooms, postMessage, splitForParticipant } from "./chat-service";
-import { deliver } from "./reminder-service";
+import { disputeRooms, splitForParticipant } from "./chat/cards";
+import { postMessage } from "./chat/messages";
+import { deliver } from "./reminder-delivery";
 
 const SPLIT_NOT_FOUND = "Split not found";
 const NO_OPEN = "No open dispute";
@@ -34,8 +35,6 @@ const openQuery = db
   .where(and(eq(splitsTable.userId, p("userId")), eq(D.status, "open")))
   .prepare("dispute_open");
 
-/** Posts a dispute step in every room where the owner and the disputer
- * both see the split, so the conversation about it happens right there. */
 async function post(
   split: SelectSplit,
   disputerId: number,
@@ -52,7 +51,6 @@ async function post(
     });
 }
 
-/** The other side's inbox (the chat message itself does the push). */
 const tell = (
   userId: number,
   split: SelectSplit,
@@ -76,7 +74,6 @@ const nameQuery = db.query.usersTable
 const nameOf = async (id: number) =>
   (await nameQuery.execute({ id }))?.name ?? "Someone";
 
-/** A tagged participant disputes a split; its owner resolves it. */
 class SplitDisputeService {
   async #participantSplit(userId: number, splitId: number) {
     const split = await splitForParticipant(userId, splitId);
@@ -84,7 +81,6 @@ class SplitDisputeService {
     return split;
   }
 
-  /** Closes the user's open dispute on the split; 404 when there is none. */
   async #close(
     splitId: number,
     userId: number,
@@ -133,7 +129,6 @@ class SplitDisputeService {
     await post(split, userId, userId, "withdrawn", row.reason);
   }
 
-  /** The split's owner settles a dispute (usually after editing the split). */
   async resolve(ownerId: number, splitId: number, disputerId: number) {
     const split = await ownedSplitQuery.execute({
       id: splitId,
@@ -152,7 +147,6 @@ class SplitDisputeService {
     );
   }
 
-  /** Agreeing to a bill ends the user's own dispute, without a step of its own. */
   async closeQuietly(userId: number, splitId: number) {
     await db
       .update(D)
@@ -162,7 +156,6 @@ class SplitDisputeService {
       );
   }
 
-  /** Open disputes on the user's splits (for the Split & share page). */
   listOpen(userId: number) {
     return openQuery.execute({ userId });
   }

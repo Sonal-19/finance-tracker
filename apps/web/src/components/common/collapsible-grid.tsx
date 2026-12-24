@@ -3,15 +3,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * A grid of picker options (icons, categories) that shows only `rows` rows
- * until "More" is tapped. The column count is read from the rendered grid,
- * so it follows whatever responsive `grid-cols-*` the caller sets. The
- * selected option is always kept in view while collapsed.
- *
- * `variant="tile"` matches the icon + label category tiles; `"icon"` matches
- * the bare round icon buttons.
- */
 export function CollapsibleGrid({
   children,
   className,
@@ -48,7 +39,6 @@ export function CollapsibleGrid({
 
   let visible = items;
   if (overflowing && !expanded) {
-    // Last slot of the last row is the "More" button.
     visible = items.slice(0, limit - 1);
     if (selectedIndex >= limit - 1)
       visible[visible.length - 1] = items[selectedIndex]!;

@@ -15,21 +15,16 @@ import { haptic } from "@/lib/haptics";
 import { useRipple, useTapGuard } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 
-/** What stands at the start of a row. */
 export type Lead = {
   size?: number;
-  /** A small symbol on its corner (shared, paused). */
   mark?: SFSymbol;
 } & (
   | {
-      /** A category / account / book icon on its colour. */
       icon: string | null | undefined;
       color: string | null | undefined;
-      /** Its first letter stands in for an unknown icon. */
       name?: string;
     }
   | {
-      /** Someone's avatar. */
       person: string;
       linked?: boolean;
       face?: Face | null;
@@ -38,7 +33,6 @@ export type Lead = {
     }
 );
 
-/** A touch-and-hold menu item; falsy ones are skipped. */
 export type RowAction = {
   title: string;
   icon: SFSymbol;
@@ -49,40 +43,27 @@ export type RowAction = {
 export type ListRowProps = {
   symbol?: SFSymbol;
   lead?: Lead;
-  /** Anything else at the start; not in a `RowCard`, which draws natively. */
   left?: ReactNode;
   title: string;
   subtitle?: string | null;
-  /** Long texts wrap instead of being cut (settings). */
   wrap?: boolean;
-  /** Text at the end. */
   value?: { text: string; color?: string; quiet?: boolean } | null;
-  /** Small symbols under `value` (Android only). */
   marks?: SFSymbol[];
-  /** A progress bar under the title (Android only). */
   meter?: { value: number; max: number };
-  /** A switch at the end; on Android the whole row flips it. */
   toggle?: {
     value: boolean;
     onChange: (on: boolean) => void;
     disabled?: boolean;
   };
-  /** Anything else at the end; not in a `RowCard`. */
   right?: ReactNode;
-  /** Shows a chevron (iPhone; Material rows have none). */
   href?: boolean;
   onPress?: () => void;
-  /** Opens this screen: a plain push. */
   pushHref?: Href;
-  /** Opens this screen with the iOS zoom from the row; `onPress` still runs first. */
   zoomHref?: Href;
   onLongPress?: () => void;
-  /** Touch and hold: a native menu (needs `pushHref` or `zoomHref`). */
   menu?: (RowAction | null | false | undefined)[];
   menuTitle?: string;
-  /** With `menu`: a peek at the screen above it (iPhone). */
   preview?: boolean;
-  /** Fly into the opened screen's twin with this id (`Morph`, iPhone). */
   leadMorph?: string;
   titleMorph?: string;
   valueMorph?: string;
@@ -102,7 +83,7 @@ export function LeadView({ lead }: { lead: Lead }) {
         <FaceView
           look={faceLook(lead.face, lead.userId, lead.person)}
           size={size}
-          initialsBg={lead.linked ? c.primary : c.border}
+          initialsBg={lead.linked ? c.primary : c.surface}
           initialsColor={lead.linked ? c.onPrimary : c.foreground}
         />
       )}
@@ -115,8 +96,6 @@ export function LeadView({ lead }: { lead: Lead }) {
   );
 }
 
-/** A grouped card of `ListRow`s and nothing else: Android draws the whole
- * card natively (`rows.android.tsx`), so any other child would vanish. */
 export function RowCard({ children }: { children: ReactNode }) {
   const c = useColors();
   return (
@@ -124,12 +103,10 @@ export function RowCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** A row drawn by React Native: iPhone's, and Android's outside a `RowCard`. */
 export function ListRow(props: ListRowProps) {
   const c = useColors();
   const inset = useTextInset();
   const ripple = useRipple();
-  // A drag that began on the row (closing the screen, scrolling) isn't a tap.
   const tap = useTapGuard();
   const lead = props.lead ? <LeadView lead={props.lead} /> : null;
   const value = props.value ? (
@@ -151,8 +128,7 @@ export function ListRow(props: ListRowProps) {
       style={[
         styles.row,
         !props.wrap && styles.tall,
-        // iPhone tints the pressed row; Android ripples instead.
-        pressed && !ripple && { backgroundColor: c.border },
+        pressed && !ripple && { backgroundColor: c.surface },
         props.dim && { opacity: 0.55 },
       ]}
     >

@@ -1,117 +1,19 @@
-// The crop animations, in the scanner's glow. Part of the lazy crop chunk.
-//
-// Auto-crop: the bill's outline is traced around the photo in the glow
-// colours (a bright head shedding sparks, the outside dimming, each corner
-// popping in as the head reaches it). Then the bill is lifted off the photo
-// and flattened into its new frame: one GPU layer whose four corners are
-// moved from where the bill sits on the photo to the new frame's corners,
-// each a beat after the last, with a soft overshoot, its perspective
-// recomputed every frame (a CSS matrix3d homography) so it really unbends
-// rather than just scaling. A sheen runs across once it lands.
-//
-// Everything sits in one fixed, click-through layer above the scanner; the
-// real photo underneath is swapped and hidden while the layer plays, so the
-// hand-over at the end is pixel-identical.
+import type { Pt } from "./crop";
+import {
+  clamp,
+  type Corners,
+  el,
+  glow,
+  inOut,
+  lerp,
+  loaded,
+  matrix3d,
+  outBack,
+  outCubic,
+  type Spark,
+} from "./crop-fx-math";
 
-import { type Pt, type Quad, squareToQuad } from "./crop";
-
-/** Four points on screen (px), clockwise from top-left. */
-export type Corners = [Pt, Pt, Pt, Pt];
-
-/** Same five as scan-fx's glow; decorative only. */
-const GLOW = ["#ff4fd8", "#a35cff", "#4d8dff", "#2de2e6", "#ffb547"].map(
-  (h) => [
-    Number.parseInt(h.slice(1, 3), 16),
-    Number.parseInt(h.slice(3, 5), 16),
-    Number.parseInt(h.slice(5, 7), 16),
-  ],
-);
-
-function glow(phase: number, alpha = 1) {
-  const p = ((phase % 1) + 1) % 1;
-  const f = p * GLOW.length;
-  const a = GLOW[Math.floor(f) % GLOW.length]!;
-  const b = GLOW[(Math.floor(f) + 1) % GLOW.length]!;
-  const k = f - Math.floor(f);
-  const c = (i: number) => Math.round(a[i]! + (b[i]! - a[i]!) * k);
-  return `rgba(${c(0)},${c(1)},${c(2)},${alpha})`;
-}
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const inOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-const outCubic = (t: number) => 1 - (1 - t) ** 3;
-/** Ease-out with a soft overshoot (`c` = how much). */
-const outBack = (t: number, c = 1.70158) =>
-  1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
-
-export const reducedMotion = () =>
-  typeof matchMedia === "function" &&
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export const rectCorners = (r: DOMRect): Corners => [
-  [r.left, r.top],
-  [r.right, r.top],
-  [r.right, r.bottom],
-  [r.left, r.bottom],
-];
-
-/** A normalised quad placed on an on-screen rect. */
-export const quadOnRect = (q: Quad, r: DOMRect): Corners =>
-  q.map(([x, y]) => [r.left + x * r.width, r.top + y * r.height]) as Corners;
-
-/** CSS transform drawing a w×h box (origin top-left) onto four points. */
-function matrix3d(w: number, h: number, c: Corners) {
-  const { a, b, c: tx, d, e, f: ty, g, h: hh } = squareToQuad(c);
-  const m = [
-    a / w,
-    d / w,
-    0,
-    g / w,
-    b / h,
-    e / h,
-    0,
-    hh / h,
-    0,
-    0,
-    1,
-    0,
-    tx,
-    ty,
-    0,
-    1,
-  ];
-  return `matrix3d(${m.map((v) => (Math.abs(v) < 1e-12 ? 0 : v)).join(",")})`;
-}
-
-type Spark = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  max: number;
-  size: number;
-  hue: number;
-};
-
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  style: Partial<CSSStyleDeclaration>,
-) => {
-  const n = document.createElement(tag);
-  Object.assign(n.style, style);
-  return n;
-};
-
-const loaded = (img: HTMLImageElement) =>
-  img.decode().catch(
-    () =>
-      new Promise<void>((r) => {
-        img.onload = () => r();
-        img.onerror = () => r();
-      }),
-  );
+export { quadOnRect, rectCorners, reducedMotion } from "./crop-fx-math";
 
 export class CropFx {
   private root: HTMLDivElement;
@@ -133,35 +35,24 @@ export class CropFx {
   private gone = false;
   private base = 1;
 
-  /** Where the layer (and the outline) currently are. */
   corners: Corners;
-  /** Area dimmed outside the outline (the photo being cropped). */
   dimRect: DOMRect | null = null;
   dim = 0;
-  /** Outline: how much of it is drawn (0–1, from top-left clockwise), alpha. */
   traced = 0;
   outline = 0;
-  /** Corner dots' scale. */
   dots = [0, 0, 0, 0];
 
   constructor(opts: {
-    /** the image the layer shows (the cropped photo) */
     src: string;
-    /** its width / height */
     ratio: number;
     from: Corners;
-    /** the photo being cropped, kept on screen while the real one swaps */
     ghost?: { src: string; rect: DOMRect; radius?: number };
-    /** a full-screen dark backdrop to fade out (leaving the editor) */
     backdrop?: boolean;
-    /** above the crop editor (z-70) or just above the scanner */
     z?: number;
-    /** how see-through the real photo is drawn, to match it */
     opacity?: number;
   }) {
     this.base = opts.opacity ?? 1;
     this.corners = opts.from.map((p) => [...p]) as Corners;
-    // The layer's own size: enough pixels to stay sharp when it lands.
     this.w = 1000;
     this.h = Math.round(1000 / opts.ratio);
 
@@ -242,7 +133,6 @@ export class CropFx {
     this.place();
   }
 
-  /** Resolves once both images can be painted (no blank frame). */
   async ready() {
     await Promise.all([
       loaded(this.layerImg),
@@ -259,7 +149,6 @@ export class CropFx {
     this.layer.style.transform = matrix3d(this.w, this.h, this.corners);
   }
 
-  /** Runs `fn(t)` for `ms`, t going 0 → 1. */
   private tween(ms: number, fn: (t: number) => void, delay = 0) {
     return new Promise<void>((done) => {
       const start = performance.now() + delay;
@@ -308,7 +197,6 @@ export class CropFx {
     }
   }
 
-  /** The perimeter as a list of points, and its length. */
   private perimeter() {
     const c = this.corners;
     const lens = c.map((p, i) => {
@@ -318,7 +206,6 @@ export class CropFx {
     return { lens, total: lens.reduce((a, b) => a + b, 0) };
   }
 
-  /** The point `d` px along the perimeter from the top-left corner. */
   private along(d: number): Pt {
     const { lens } = this.perimeter();
     let rest = d;
@@ -342,7 +229,6 @@ export class CropFx {
     const c = this.corners;
     const time = (now - this.t0) / 1000;
 
-    // Dim everything on the photo outside the outline.
     if (this.dimRect && this.dim > 0.001) {
       const r = this.dimRect;
       ctx.save();
@@ -359,7 +245,6 @@ export class CropFx {
       ctx.restore();
     }
 
-    // The outline, drawn piece by piece so its colour flows around it.
     if (this.outline > 0.001 && this.traced > 0) {
       const { total } = this.perimeter();
       const upto = total * this.traced;
@@ -368,7 +253,6 @@ export class CropFx {
       ctx.lineJoin = "round";
       const pieces = 48;
       for (let pass = 0; pass < 2; pass++) {
-        // pass 0: wide soft glow; pass 1: the crisp line
         ctx.lineWidth = pass ? 2.25 : 7;
         ctx.globalAlpha = this.outline * (pass ? 1 : 0.35);
         ctx.shadowBlur = pass ? 10 : 0;
@@ -385,7 +269,6 @@ export class CropFx {
           prev = p;
         }
       }
-      // The bright head while tracing.
       if (this.traced < 1) {
         const [hx, hy] = this.along(upto);
         const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 16);
@@ -406,7 +289,6 @@ export class CropFx {
       ctx.restore();
     }
 
-    // Corner dots.
     ctx.save();
     for (let i = 0; i < 4; i++) {
       const s = this.dots[i]!;
@@ -426,7 +308,6 @@ export class CropFx {
     }
     ctx.restore();
 
-    // Sparks.
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     this.sparks = this.sparks.filter((p) => {
@@ -446,11 +327,9 @@ export class CropFx {
     ctx.restore();
   }
 
-  /** Draws the outline round the bill: dim, trace, corner pops. */
   async trace(ms = 760) {
     this.outline = 1;
     const { lens, total } = this.perimeter();
-    // When the head reaches each corner (0 at the start).
     const at = [
       0,
       lens[0]!,
@@ -474,14 +353,12 @@ export class CropFx {
         }
     });
     this.traced = 1;
-    // A breath: the finished outline pulses once.
     await this.tween(180, (t) => {
       this.outline = 1 + 0.35 * Math.sin(t * Math.PI);
     });
     this.outline = 1;
   }
 
-  /** The finished outline, already drawn (when a crop starts in the editor). */
   showOutline() {
     this.outline = 1;
     this.traced = 1;
@@ -491,20 +368,12 @@ export class CropFx {
     this.loop();
   }
 
-  /** The layer on screen, nothing else (the start of an undo). */
   showLayer() {
     this.layer.style.opacity = String(this.base);
     this.place();
   }
 
-  /**
-   * Flattens the bill into `to`: each corner travels on its own beat with a
-   * soft overshoot while the photo around it, the outline and any backdrop
-   * fade away.
-   */
   async flatten(to: Corners, ms = 760) {
-    // The layer shows exactly what the photo shows inside the outline, so
-    // making it visible now is seamless.
     this.layer.style.opacity = String(this.base);
     const from = this.corners.map((p) => [...p]) as Corners;
     const stagger = 45;
@@ -528,7 +397,6 @@ export class CropFx {
     this.corners = to.map((p) => [...p]) as Corners;
   }
 
-  /** The reverse: the crop sinks back into its place on the photo. */
   async unflatten(to: Corners, dimRect: DOMRect, ms = 680) {
     this.layer.style.opacity = String(this.base);
     this.dimRect = dimRect;
@@ -551,7 +419,6 @@ export class CropFx {
       this.dots = this.dots.map(() => up);
     });
     this.corners = to.map((p) => [...p]) as Corners;
-    // Then the outline lets go of the photo.
     await this.tween(380, (t) => {
       const f = 1 - outCubic(t);
       this.dim = 0.8 * f;
@@ -561,7 +428,6 @@ export class CropFx {
     });
   }
 
-  /** A sheen across the landed photo, then the layer melts into the real one. */
   async finish(sheen = true) {
     if (sheen) {
       await this.tween(560, (t) => {

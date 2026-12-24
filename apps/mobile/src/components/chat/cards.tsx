@@ -1,5 +1,5 @@
 import { changeLines } from "$/lib/utils/bill-changes";
-import { withAlpha } from "$/lib/utils/theme";
+import { withAlpha } from "$/lib/utils/color-math";
 import type { SFSymbol } from "expo-symbols";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -12,8 +12,6 @@ import { formatAmount, formatDay } from "@/lib/format";
 import { useAnswerSettlement } from "@/lib/split-answers";
 import { useColors } from "@/lib/theme";
 
-/** A bill card: what it was, who paid, everyone's share, what it means for
- * you, and what you can do about it. An edit's card lists what changed. */
 export function SplitCard({ m, meId }: { m: ShownMessage; meId?: number }) {
   const c = useColors();
   const s = m.split;
@@ -137,8 +135,6 @@ function CardHead(props: {
   );
 }
 
-/** A payment. "I've paid" waits on it for the other person, who confirms it
- * right here. */
 export function PaymentCard({ m, meId }: { m: ShownMessage; meId?: number }) {
   const c = useColors();
   const answer = useAnswerSettlement();
@@ -192,7 +188,6 @@ export function PaymentCard({ m, meId }: { m: ShownMessage; meId?: number }) {
   );
 }
 
-/** A dispute step on a bill, centred like a system notice (web's DisputeNotice). */
 export function DisputeNotice({ m }: { m: ShownMessage }) {
   const c = useColors();
   const who = m.mine ? "You" : (m.sender?.name ?? "Someone");

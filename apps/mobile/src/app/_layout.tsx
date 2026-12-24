@@ -28,6 +28,7 @@ import { forgetCache, persistOptions, queryClient } from "@/lib/cache";
 import { useChatSocket } from "@/lib/chat";
 import { clearDrafts } from "@/lib/drafts";
 import { formatAmount } from "@/lib/format";
+import { useIntentInbox, usePendingOpen } from "@/lib/intent-inbox";
 import { clearOutbox } from "@/lib/outbox";
 import { ANDROID, IOS } from "@/lib/platform";
 import { usePush } from "@/lib/push";
@@ -35,30 +36,19 @@ import { useTransactions } from "@/lib/queries";
 import { forgetReceiptImage } from "@/lib/receipt";
 import { useSession } from "@/lib/session";
 import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
-import {
-  shareSession,
-  useIntentInbox,
-  usePendingOpen,
-  useWidgetSync,
-} from "@/lib/shared";
+import { shareSession, useWidgetSync } from "@/lib/shared";
 import { useColors } from "@/lib/theme";
 import { useThemeSync } from "@/lib/theme-sync";
 
 SplashScreen.preventAutoHideAsync();
 
-/** A link that opens the app (widget, Control Center, Shortcuts:
- * `financetracker://add`) still gets the tabs underneath, so the add form is
- * a sheet over Home rather than a bare full-screen page under the status bar. */
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
-/** Live chat: only with an account. */
 function ChatSocket() {
   useChatSocket(true);
   return null;
 }
 
-/** Work for anyone using the app, with or without an account (widgets and
- * quick actions read the same hooks, which answer from the device then). */
 function InApp() {
   useWidgetSync();
   usePendingOpen();
@@ -66,12 +56,8 @@ function InApp() {
   const recent = useTransactions();
   const last = recent.data?.pages[0]?.items.find((t) => t.type === "debit");
 
-  // Home-screen quick actions: the three in app.json (Info.plist) plus a
-  // dynamic "repeat the last one" (iOS shows at most four).
   useEffect(() => {
     const items: RouterAction[] = [];
-    // Android has no static list (app.json's are iOS-only): the same ones
-    // here, plus Scan receipt (the launcher shows four).
     if (ANDROID)
       items.push(
         {
@@ -103,31 +89,21 @@ function InApp() {
   return null;
 }
 
-/** Form sheets for the add / edit forms. iOS: full-height card. Android: a
- * Material bottom sheet as tall as the form (one-handed: everything sits
- * near the thumb), drag handle drawn by `SheetHeader`. */
 const sheet: NativeStackNavigationOptions = ANDROID
   ? {
       presentation: "formSheet",
       sheetAllowedDetents: "fitToContents",
       sheetElevation: 24,
-      // react-native-screens' animated resize (4.30) never grows a sheet
-      // back after it shrank: Share → Text → Both left the picture and
-      // the Share button below the screen. Resizing without the animation
-      // follows the content both ways. Every sheet whose content changes
-      // height (share format, bill split, toggles) relies on this.
+      // With react-native-screens' animated resize a sheet never grows back after it shrank.
       sheetResizeAnimationEnabled: false,
     }
   : {
       presentation: "formSheet",
-      // Full height: these forms type, and a shorter sheet is pushed up by
-      // the keyboard until its header slides under the status bar.
       sheetAllowedDetents: [1],
       sheetGrabberVisible: true,
       sheetCornerRadius: 28,
     };
 
-/** A pushed list screen with an iOS large title. */
 const list = (title: string): NativeStackNavigationOptions => ({
   title,
   headerShown: true,
@@ -137,11 +113,6 @@ const list = (title: string): NativeStackNavigationOptions => ({
   headerBackButtonDisplayMode: "minimal",
 });
 
-/** A screen opened with the zoom from a row. On iPhone the bar has no
- * title: the zoom doesn't slide the bar, so its title and the large title of
- * the screen below cross-faded on top of each other on the way back. The
- * page draws its own (`PageTitle`, components/page-title.tsx), where the
- * row's title flies to. Android keeps the header title. */
 const zoomed = (title: string): NativeStackNavigationOptions =>
   IOS
     ? {
@@ -153,7 +124,6 @@ const zoomed = (title: string): NativeStackNavigationOptions =>
       }
     : list(title);
 
-/** A public link's page: pushed with a plain title. */
 const link: NativeStackNavigationOptions = {
   headerShown: true,
   title: "",
@@ -170,7 +140,6 @@ export default function RootLayout() {
   useQuickActionRouting();
   useThemeSync(!!token);
   const c = useColors();
-  // Headers, tab bar and sheets in the theme's own colours (AMOLED black).
   const navTheme = useMemo<Theme>(() => {
     const base = c.dark ? DarkTheme : DefaultTheme;
     return {
@@ -191,21 +160,16 @@ export default function RootLayout() {
     void hydrate();
   }, [hydrate]);
 
-  // Signed out with no account-free data: start on the welcome pages (the
-  // router's own fallback for a protected "/" would be the sign-in screen).
   const path = usePathname();
   useEffect(() => {
     if (token === null && !guest && path === "/login" && !router.canGoBack())
       router.replace("/welcome");
   }, [token, guest, path]);
 
-  // Keep the splash up until we know whether someone is signed in.
   useEffect(() => {
     if (token !== undefined) void SplashScreen.hideAsync();
   }, [token]);
 
-  // The widget extension and Siri use the same session; signing out clears
-  // every cached answer of the previous user, here and in the widgets.
   const hadToken = useRef(false);
   useEffect(() => {
     if (token === undefined) return;
@@ -213,10 +177,7 @@ export default function RootLayout() {
     if (token === null) {
       void forgetCache();
       clearOutbox();
-      // Half-typed forms (and the photos they kept) are that user's. Not on
-      // every guest launch (no token there either).
       if (hadToken.current) clearBookScope();
-      // Their face too: the next one without an account starts on the owl.
       if (hadToken.current) forgetGuestAvatar();
       if (hadToken.current)
         clearDrafts((v) => {
@@ -224,17 +185,12 @@ export default function RootLayout() {
             forgetReceiptImage(u);
         });
       void QuickActions.setItems([]).catch(() => {});
-      // A photo shared while signed in goes with that user; one shared
-      // before signing in waits for the sign-in.
       if (hadToken.current) forgetSharedReceipt();
     }
     hadToken.current = !!token;
   }, [token]);
-  // Receipts shared from Photos & co. (signed in or not: it asks first).
   useSharedReceipt();
 
-  // The native splash is plain colour; the owl splash takes over from it and
-  // plays once the session is known.
   if (token === undefined) return <OwlSplash ready={false} />;
 
   return (
@@ -246,32 +202,25 @@ export default function RootLayout() {
         <ThemeProvider value={navTheme}>
           {inApp ? <InApp /> : null}
           {token ? <ChatSocket /> : null}
-          {/* Every screen sets its bar style: one screen's "light" (welcome,
-              scan) otherwise stays after it on Android. */}
+          {/* Every screen sets its bar style: one screen's "light" otherwise stays after it on Android. */}
           <Stack
             screenOptions={{
               headerShown: false,
               statusBarStyle: c.dark ? "light" : "dark",
             }}
           >
-            {/* Someone's public link (https://spentowl.com/s/… and /p/…,
-                universal / app links): opens with or without an account. */}
             <Stack.Screen name="s/[token]" options={link} />
             <Stack.Screen name="p/[token]" options={link} />
             <Stack.Protected guard={inApp}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="add"
-                // A widget/shortcut link with other params opens a fresh form.
                 getId={({ params }) => JSON.stringify(params ?? {})}
                 options={({ route }) =>
                   ANDROID
                     ? sheet
                     : {
                         ...sheet,
-                        // iPhone: a native glass nav bar (✕ · title · scan ·
-                        // ✓, buttons from `add.tsx`); the form scrolls under
-                        // it and pads its top by the bar's height.
                         headerShown: true,
                         headerTransparent: true,
                         title: (route.params as { id?: string } | undefined)?.id
@@ -306,8 +255,7 @@ export default function RootLayout() {
               />
               <Stack.Screen name="categories/edit" options={sheet} />
               <Stack.Screen name="settings" options={zoomed("Settings")} />
-              {/* The avatar (and the square crop for its photo) works
-                  without an account too: then it's kept on the phone. */}
+              <Stack.Screen name="month" options={zoomed("Spending")} />
               <Stack.Screen name="avatar" options={sheet} />
               <Stack.Screen
                 name="crop"
@@ -322,7 +270,6 @@ export default function RootLayout() {
               <Stack.Screen name="books/[id]" options={zoomed("")} />
               <Stack.Screen name="budgets/index" options={zoomed("Budgets")} />
               <Stack.Screen name="budgets/edit" options={sheet} />
-              {/* Guests see what they'd get with an account. */}
               <Stack.Screen
                 name="recurring/index"
                 options={zoomed("Recurring")}
@@ -332,7 +279,6 @@ export default function RootLayout() {
                 options={zoomed("Reminders")}
               />
             </Stack.Protected>
-            {/* Other people and the server: only with an account. */}
             <Stack.Protected guard={!!token}>
               <Stack.Screen name="events/index" options={zoomed("Events")} />
               <Stack.Screen name="events/edit" options={sheet} />
@@ -366,7 +312,6 @@ export default function RootLayout() {
                   headerShown: true,
                   title: "",
                   headerBackButtonDisplayMode: "minimal",
-                  // The balance strip sits right under the header.
                   headerTransparent: false,
                   headerShadowVisible: false,
                 }}
@@ -379,7 +324,6 @@ export default function RootLayout() {
               />
             </Stack.Protected>
             <Stack.Protected guard={!token}>
-              {/* From the app (no account yet) it's a sheet over it. */}
               <Stack.Screen
                 name="login"
                 options={guest ? { presentation: "modal" } : undefined}
@@ -388,7 +332,6 @@ export default function RootLayout() {
           </Stack>
           <ActionSheetHost />
           <PromptHost />
-          {/* Over everything, signed in or not: a store version is out. */}
           <ForceUpdate />
           <OwlSplash ready />
         </ThemeProvider>

@@ -32,7 +32,6 @@ const listQuery = db
   )
   .prepare("event_list");
 
-// Driven from the user's events so each one is a short index range.
 const listTotalsQuery = db
   .select({ eventId: E.id, spent, received, count })
   .from(E)
@@ -105,7 +104,6 @@ const datesInOrder = (start?: string | null, end?: string | null) => {
 };
 
 class EventService {
-  /** The user's event, or no event for null / undefined. */
   async resolve(userId: number, eventId?: number | null) {
     if (!eventId) return { ok: true as const, id: null };
     const e = await idQuery.execute({ id: eventId, userId });
@@ -121,7 +119,6 @@ class EventService {
       .where(and(eq(E.userId, userId), isNotNull(E.activeSince)));
   }
 
-  /** One active event per user: new transactions default to it. */
   private async activate(userId: number, id: number) {
     const now = new Date();
     await db.transaction(async (tx) => {
@@ -148,7 +145,6 @@ class EventService {
       listQuery.execute({ userId }),
       listTotalsQuery.execute({ userId }),
     ]);
-    // An active event past its end date stops auto-tagging; the only write a list read makes.
     const now = today();
     const expired = events.find(
       (e) => e.activeSince && e.endDate && e.endDate < now,
@@ -198,7 +194,6 @@ class EventService {
     };
   }
 
-  /** Returns the message for what changed. */
   async update(
     userId: number,
     id: number,

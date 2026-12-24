@@ -55,8 +55,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** One row: Material's segmented list item, with the app's swipes and its
- * touch-and-hold menu around it. */
 @Composable
 internal fun RowItem(row: RowView, index: Int, count: Int) {
   val spec = row.spec.value ?: return
@@ -232,7 +230,6 @@ private fun Value(v: ValueSpec, modifier: Modifier) {
 private fun RowMenu(row: RowView, spec: RowSpec, open: Boolean, close: () -> Unit) {
   if (spec.menu.isEmpty()) return
   val scheme = MaterialTheme.colorScheme
-  // Destructive actions sit in a group of their own, as in Material's menus.
   val groups = spec.menu.partition { !it.destructive }.toList().filter { it.isNotEmpty() }
   DropdownMenuPopup(expanded = open, onDismissRequest = close) {
     groups.forEachIndexed { g, items ->
@@ -259,12 +256,6 @@ private fun RowMenu(row: RowView, spec: RowSpec, open: Boolean, close: () -> Uni
 /** How far a row must slide before letting go acts. */
 private val SWIPE_AT = 88.dp
 
-/**
- * Android's list swipe (Gmail, Messages): slide the row past a point, feel
- * the tick, let go and it acts; let go sooner and nothing happens. The row
- * always springs back, since Delete still asks first
- * (`SwipeToDismissBox` leaves it gone until the list changes).
- */
 @Composable
 private fun SwipeRow(row: RowView, spec: RowSpec, content: @Composable () -> Unit) {
   if (spec.swipeStart == null && spec.swipeEnd == null) return content()

@@ -7,7 +7,6 @@ import { useRoomPreview, when } from "@/lib/chat-preview";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
-/** Rooms in Chats as one native list; the iPhone's are `room-rows.tsx`. */
 export function RoomRows({ rooms }: { rooms: ChatRoomItem[] }) {
   return (
     <View style={{ marginHorizontal: 16 }}>

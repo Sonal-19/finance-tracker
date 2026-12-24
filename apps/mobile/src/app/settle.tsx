@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
 import { Segmented } from "@/components/native/segmented";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { SymbolView } from "@/components/symbol";
-import { Card, Field, SheetHeader, ui } from "@/components/ui";
+import { Card, Field, ui } from "@/components/ui";
 import {
   CURRENCY_SYMBOL,
   formatAmount,
@@ -23,11 +24,6 @@ import { useColors } from "@/lib/theme";
 
 import { FtReceipts } from "../../modules/ft-native";
 
-/**
- * Record a payment with one person: they paid you, or you paid them.
- * Queued in the outbox, so it works offline and the balance moves at once.
- * Never opens a UPI app (NPCI blocks link-started payments); it only records.
- */
 export default function SettleScreen() {
   const c = useColors();
   const iconRipple = useRipple({ borderless: true });
@@ -41,18 +37,14 @@ export default function SettleScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [filled, setFilled] = useState(false);
-  // Files need an account (they are uploaded to it).
   const guest = useIsGuest();
-  /** A picked screenshot of the payment (a local JPEG), optional. */
   const [shot, setShotState] = useState<string | null>(null);
-  /** The same file for the unmount cleanup (state there is stale). */
   const shotRef = useRef<string | null>(null);
   const setShot = (uri: string | null) => {
     shotRef.current = uri;
     setShotState(uri);
   };
   const saved = useRef(false);
-  // Dismissed without saving: the picked copy isn't needed any more.
   useEffect(
     () => () => {
       if (!saved.current && shotRef.current)
@@ -77,7 +69,6 @@ export default function SettleScreen() {
     setShot(null);
   };
 
-  // Start from what's owed, whichever way (once, during render).
   if (person && !filled) {
     setFilled(true);
     setDirection(person.balance.net < 0 ? "paid" : "received");
@@ -86,7 +77,6 @@ export default function SettleScreen() {
   }
 
   const paise = toAmount(amount);
-  /** Someone on the app who was paid confirms it before it counts. */
   const asks = direction === "paid" && !!person?.linkedUserId;
   const guard = useSaveGuard();
   const missing = paise <= 0 ? guard.need("amount", "Add an amount") : null;
@@ -178,7 +168,7 @@ export default function SettleScreen() {
                 paddingVertical: 12,
                 minHeight: 52,
               },
-              pressed && !ripple && { backgroundColor: c.border },
+              pressed && !ripple && { backgroundColor: c.surface },
             ]}
           >
             {shot ? (

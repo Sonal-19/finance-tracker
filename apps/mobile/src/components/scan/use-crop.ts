@@ -8,7 +8,6 @@ import { useLatest } from "@/lib/use-latest";
 
 import { fit, type Rect } from "./geometry";
 
-/** Where the crop editor had it when Done was tapped (screen points). */
 export type CropView = { rect: Rect; corners: Corners };
 
 const corners = (r: Rect): Corners => [
@@ -22,17 +21,9 @@ const onRect = (q: Quad, r: Rect): Corners =>
 
 let jobs = 0;
 
-/**
- * Cropping on the scan screen. Crops always start from the photo as read
- * (`original`); the cropped photo is a new file under Documents/receipts
- * and replaces `image`, the scan's word boxes are moved onto it, and the
- * change plays as a `CropJob` (`crop-fx.tsx`). `area` is where the photo
- * sits on screen right now (it is fitted into it).
- */
 export function useCrop(area: () => Rect, reduce: boolean) {
   const areaRef = useLatest(area);
 
-  /** Plays a job; resolves when it is over (or skipped). */
   const play = (job: Omit<CropJob, "id" | "done">) =>
     new Promise<void>((resolve) => {
       useScanStore.getState().set({
@@ -68,7 +59,6 @@ export function useCrop(area: () => Rect, reduce: boolean) {
         }
         return;
       }
-      // A new scan started meanwhile: this crop is stale.
       if (useScanStore.getState().original !== original) {
         forgetReceiptImage(out.uri);
         return;
@@ -108,7 +98,6 @@ export function useCrop(area: () => Rect, reduce: boolean) {
     [reduce, areaRef],
   );
 
-  /** Back to the photo as read: the crop sinks back into its place. */
   const undo = useCallback(async () => {
     const s = useScanStore.getState();
     const { original, crop, image } = s;

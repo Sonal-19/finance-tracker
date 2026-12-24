@@ -7,8 +7,6 @@ import { dayLabel, formatAmount } from "@/lib/format";
 import { SPLIT_METHODS } from "@/lib/split";
 import { cn } from "@/lib/utils";
 
-// The parts of a person link's page (`/p/$token`).
-
 export type Activity = PublicPersonShare["activity"][number];
 
 export function Tile({
@@ -71,7 +69,6 @@ export function byMonth(items: Activity[]) {
   return months;
 }
 
-/** "you owe ₹X" / "owes you ₹X" / "settled" for a running balance. */
 function balanceText(n: number, owner: string) {
   if (Math.abs(n) < 1) return "settled";
   return n > 0

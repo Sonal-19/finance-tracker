@@ -8,8 +8,6 @@ import { qk } from "@/lib/query-keys";
 import { useInvalidate } from "./use-invalidate";
 import type { TxnType } from "./use-transactions";
 
-/* ---------- queries ---------- */
-
 export const useCategories = () =>
   useQuery({
     queryKey: qk.categories.all,

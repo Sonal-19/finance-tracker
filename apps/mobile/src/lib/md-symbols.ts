@@ -1,11 +1,5 @@
 import type { AndroidSymbol } from "expo-symbols";
 
-/**
- * SF Symbol → Material Symbol, so an icon written once (`name="trash"`) draws
- * on Android too (`SymbolView` draws nothing there without one). Used by
- * `components/symbol.tsx`, the tab bar and the Android header toolbar.
- * Every value must exist in `expo-symbols/build/android/symbols.json`.
- */
 export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "doc.text.fill": "description",
   "arrow.counterclockwise": "undo",
@@ -184,6 +178,5 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "minus.circle.fill": "do_not_disturb_on",
 };
 
-/** The Material Symbol for an SF Symbol name (a generic dot if unmapped). */
 export const mdFor = (sf: string): AndroidSymbol =>
   MD_SYMBOLS[sf] ?? MD_SYMBOLS[sf.replace(/\.fill$/, "")] ?? "circle";

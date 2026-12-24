@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AreaRow, Footnote, TextRow } from "@/components/form-rows";
 import { DateField } from "@/components/native/date-field";
+import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import {
   Card,
@@ -11,7 +12,6 @@ import {
   MenuRow,
   RowCard,
   SectionLabel,
-  SheetHeader,
   ui,
 } from "@/components/ui";
 import { PHONE } from "@/lib/platform";
@@ -37,8 +37,6 @@ const at = (date: string, time: string) => {
   return d;
 };
 
-/** New / edit one of your own reminders (a notification at a date and
- * time, once or repeating). */
 export default function ReminderEditSheet() {
   const c = useColors();
   const id = Number(useLocalSearchParams<{ id?: string }>().id) || 0;
@@ -48,8 +46,6 @@ export default function ReminderEditSheet() {
   const status = useReminderStatus();
   const remove = useDeleteReminder();
 
-  // The time the sheet opened (read once: render stays pure). A new one
-  // starts in an hour from then, on the hour.
   const [now] = useState(() => Date.now());
   const start = new Date(now + 3600_000);
   start.setMinutes(0, 0, 0);
@@ -60,7 +56,6 @@ export default function ReminderEditSheet() {
   const [repeat, setRepeat] = useState<Repeat>("once");
   const [filled, setFilled] = useState(false);
 
-  // Filled once, during render (not in an effect), when it's loaded.
   if (existing && !filled) {
     setFilled(true);
     setTitle(existing.title);
@@ -89,7 +84,6 @@ export default function ReminderEditSheet() {
         date,
         time,
         repeat,
-        // Editing a finished one brings it back.
         ...(existing?.status === "done" ? { status: "active" as const } : {}),
       },
       { onSuccess: () => router.back() },
@@ -162,7 +156,6 @@ export default function ReminderEditSheet() {
           : `Goes off ${whenLabel(when)} as a notification on this ${PHONE} and in your inbox.`}
       </Footnote>
 
-      {/* Actions as grouped rows, like the transaction screen. */}
       {existing && existing.status !== "done" ? (
         <RowCard>
           <ListRow

@@ -3,7 +3,6 @@ import { OtpInput } from "@/components/common/otp-input";
 import { FieldShell, type ShellProps } from "./field-shell";
 import { useFieldContext, useFieldError } from "./form-context";
 
-/** The 6-box emailed-code input bound to a string field. */
 export function OtpField({
   label,
   hint,

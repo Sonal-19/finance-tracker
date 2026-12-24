@@ -11,7 +11,6 @@ import { useColors } from "@/lib/theme";
 
 import type { SegmentedProps } from "./segmented";
 
-/** Material 3 single-choice segmented buttons, in the app's colours. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -34,9 +33,9 @@ export function Segmented<T extends string>({
               onChange(o.value);
             }}
             colors={{
-              activeContainerColor: c.primary,
-              activeContentColor: c.onPrimary,
-              activeBorderColor: c.primary,
+              activeContainerColor: c.accent,
+              activeContentColor: c.accentText,
+              activeBorderColor: c.border,
               inactiveContainerColor: c.card,
               inactiveContentColor: c.foreground,
               inactiveBorderColor: c.border,

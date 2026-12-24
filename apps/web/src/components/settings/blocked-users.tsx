@@ -9,7 +9,6 @@ import {
   useUnblockUser,
 } from "@/hooks/use-profile";
 
-/** People who may not tag you on splits: block by @username, unblock. */
 export function BlockedUsers() {
   const { data: blocked = [] } = useBlockedUsers();
   const block = useBlockUser();
@@ -20,7 +19,7 @@ export function BlockedUsers() {
       try {
         await block.mutateAsync(toTagUsername(value.username));
       } catch {
-        return; // onError already told the user
+        return;
       }
       formApi.reset();
     },

@@ -1,19 +1,14 @@
 import { db } from "$/db";
-import { clientColumns, p } from "$/db/prepared";
+import { clientColumns } from "$/db/prepared";
 import {
-  accountsTable,
-  categoriesTable,
-  type NotificationKind,
   notificationsTable,
   recurringRulesTable,
   remindersTable,
   type SelectReminder,
-  usersTable,
 } from "$/db/schema";
 import { APP_TZ } from "$/env";
 import { AppError } from "$/lib/errors";
 import { amountOf, formatAmount } from "$/lib/utils/money";
-import { channelForKind } from "$/lib/utils/push-channels";
 import {
   addDaysTo,
   daysLeftText,
@@ -27,101 +22,25 @@ import type {
   CreateReminder,
   UpdateReminder,
 } from "$/lib/validations/reminder-validations";
-import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 
-import { pushService } from "./push-service";
+import { dayLabel, deliver } from "./reminder-delivery";
+import {
+  dueCustomQuery,
+  dueRecurringQuery,
+  listQuery,
+  M,
+  ownedQuery,
+  remindingRulesQuery,
+} from "./reminder-queries";
 
 const CHECK_EVERY_MS = 60_000;
-const M = remindersTable;
-const R = recurringRulesTable;
 
-const listQuery = db
-  .select()
-  .from(M)
-  .where(eq(M.userId, p("userId")))
-  // Active first, then by when they next go off.
-  .orderBy(asc(ne(M.status, "active")), asc(M.nextAt))
-  .prepare("reminder_list");
-
-const ownedQuery = db.query.remindersTable
-  .findFirst({ where: { id: p("id"), userId: p("userId") } })
-  .prepare("reminder_owned");
-
-const remindingRulesQuery = db
-  .select({ rule: R, category: categoriesTable.name })
-  .from(R)
-  .innerJoin(categoriesTable, eq(categoriesTable.id, R.categoryId))
-  .where(
-    and(
-      eq(R.userId, p("userId")),
-      eq(R.status, "active"),
-      ne(R.reminder, "off"),
-    ),
-  )
-  .orderBy(asc(R.nextRunDate))
-  .prepare("reminder_rules");
-/** Inbox entries older than this are cleared. */
 const KEEP_DAYS = 90;
 
 const localDate = (d: Date) =>
   d.toLocaleDateString("en-CA", { timeZone: APP_TZ });
 
-const dayLabel = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-
-type Delivery = {
-  userId: number;
-  kind: NotificationKind;
-  title: string;
-  body: string;
-  url: string;
-  dedupeKey: string;
-  recurringId?: number | null;
-  reminderId?: number | null;
-  /** Inbox only: a chat message about the same thing already pushes. */
-  silent?: true;
-};
-
-/** Records a notification once (by `dedupeKey`) and pushes it. Returns
- * false when that slot already went out. */
-export async function deliver(d: Delivery) {
-  const [row] = await db
-    .insert(notificationsTable)
-    .values({
-      userId: d.userId,
-      kind: d.kind,
-      title: d.title,
-      body: d.body,
-      url: d.url,
-      dedupeKey: d.dedupeKey,
-      recurringId: d.recurringId ?? null,
-      reminderId: d.reminderId ?? null,
-    })
-    .onConflictDoNothing()
-    .returning({ id: notificationsTable.id });
-  if (!row) return false;
-  if (d.silent) return true;
-  await pushService
-    .sendToUser(d.userId, [
-      {
-        title: d.title,
-        body: d.body,
-        tag: d.dedupeKey,
-        url: d.url,
-        channel: channelForKind(d.kind),
-      },
-    ])
-    .catch((err) => console.error("[Reminders] push failed", err));
-  return true;
-}
-
-/** The next time a custom reminder goes off after it fired at `at`, or
- * null when it doesn't repeat. Skips occurrences already in the past. */
 export function followingAt(r: SelectReminder, at: Date, now: Date) {
   if (r.repeat === "once") return null;
   const anchor = Number(r.date.slice(8, 10));
@@ -135,58 +54,12 @@ export function followingAt(r: SelectReminder, at: Date, now: Date) {
   return next;
 }
 
-/** First time a reminder goes off at or after now: its own date/time, or
- * for a repeating one already in the past, the next occurrence. */
 function firstAt(r: Pick<SelectReminder, "date" | "time" | "repeat">) {
   const now = new Date();
   const at = zonedInstant(r.date, r.time, APP_TZ);
   if (at > now || r.repeat === "once") return at;
   return followingAt(r as SelectReminder, at, now) ?? at;
 }
-
-/**
- * Sends reminders every minute, for everyone, whether or not their app is
- * open: recurring rules before they post (`recurringSlots`), and the
- * user's own reminders when they're due. Every send lands in the inbox;
- * browsers with push turned on also get a notification.
- */
-/** Active recurring rules with a reminder whose next run is within `horizon`. */
-const dueRecurringQuery = db
-  .select({
-    rule: recurringRulesTable,
-    category: categoriesTable.name,
-    account: accountsTable.name,
-  })
-  .from(recurringRulesTable)
-  .innerJoin(usersTable, eq(usersTable.id, recurringRulesTable.userId))
-  .innerJoin(
-    categoriesTable,
-    eq(categoriesTable.id, recurringRulesTable.categoryId),
-  )
-  .innerJoin(accountsTable, eq(accountsTable.id, recurringRulesTable.accountId))
-  .where(
-    and(
-      eq(recurringRulesTable.status, "active"),
-      ne(recurringRulesTable.reminder, "off"),
-      lte(recurringRulesTable.nextRunDate, p("horizon")),
-      eq(usersTable.status, "active"),
-      sql`(${recurringRulesTable.endDate} is null or ${recurringRulesTable.nextRunDate} <= ${recurringRulesTable.endDate})`,
-    ),
-  )
-  .prepare("reminder_due_recurring");
-
-const dueCustomQuery = db
-  .select({ r: remindersTable })
-  .from(remindersTable)
-  .innerJoin(usersTable, eq(usersTable.id, remindersTable.userId))
-  .where(
-    and(
-      eq(remindersTable.status, "active"),
-      lte(remindersTable.nextAt, p("now")),
-      eq(usersTable.status, "active"),
-    ),
-  )
-  .prepare("reminder_due_custom");
 
 class ReminderService {
   #running = false;
@@ -213,7 +86,6 @@ class ReminderService {
     return row!;
   }
 
-  /** A new time, or turning it back on, reschedules from now. */
   async update(userId: number, id: number, body: UpdateReminder) {
     const r = await ownedQuery.execute({ id, userId });
     if (!r) throw new AppError(404, "Reminder not found");
@@ -266,7 +138,6 @@ class ReminderService {
     if (!row) throw new AppError(404, "Reminder not found");
   }
 
-  /** Reminders coming up from recurring rules (next MAX_DAYS_BEFORE days). */
   async upcoming(userId: number) {
     const now = new Date();
     const horizon = addDaysTo(localDate(now), MAX_DAYS_BEFORE + 1);
@@ -324,7 +195,6 @@ class ReminderService {
 
   async #recurring(now: Date) {
     const _R = recurringRulesTable;
-    // Nothing reminds further ahead than MAX_DAYS_BEFORE.
     const horizon = addDaysTo(localDate(now), MAX_DAYS_BEFORE + 1);
     const rules = await dueRecurringQuery.execute({ horizon });
     for (const { rule, category, account } of rules) {

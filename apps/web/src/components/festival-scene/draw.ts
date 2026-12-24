@@ -1,7 +1,3 @@
-/** Drawing for the festival shows (engine.ts): the sky, the banner and each
- * kind of particle. The iPhone (FestivalKit.swift) and Android
- * (FestivalKit.kt) draw the same shapes. */
-
 export type Kind =
   | "streak"
   | "spark"
@@ -20,18 +16,14 @@ export type Particle = {
   y: number;
   vx: number;
   vy: number;
-  /** Seconds lived; negative while waiting to start. */
   age: number;
   ttl: number;
   size: number;
   color: string;
   rot: number;
   vr: number;
-  /** Velocity kept per second (0..1); 1 = no drag. */
   drag: number;
   gravity: number;
-  /** Rockets: the shell's colours (burst where they end, `big` its size);
-   * fountains: the colours of the sparks they throw. */
   colors?: string[];
   big?: number;
 };
@@ -40,13 +32,11 @@ export type Banner = {
   small: string;
   big: string;
   smallColor: string;
-  /** The big line's gradient: top to bottom, or left to right if `across`. */
   fill: string[];
   across?: boolean;
   glow: string;
 };
 
-/** When the banner pops in and starts to fade, in seconds from the start. */
 export const BANNER_IN = 1.1;
 export const BANNER_OUT = 5.6;
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
@@ -118,7 +108,6 @@ export function drawBanner(
   g.restore();
 }
 
-/** Long-lived pieces (diyas, the moon) fade in and out at their ends. */
 const lifeFade = (p: Particle) =>
   Math.min(1, p.age / 0.4) * Math.min(1, (p.ttl - p.age) / 0.6);
 
@@ -132,7 +121,6 @@ function starPath(g: CanvasRenderingContext2D, r: number) {
   g.closePath();
 }
 
-/** A clay lamp: a bowl with a glowing, flickering flame. */
 function drawDiya(g: CanvasRenderingContext2D, p: Particle) {
   const s = p.size;
   g.globalAlpha *= lifeFade(p);
@@ -163,8 +151,6 @@ function drawDiya(g: CanvasRenderingContext2D, p: Particle) {
   g.fill();
 }
 
-/** A crescent moon with a soft halo: the full disc clipped by a second,
- * offset one. */
 function drawMoon(g: CanvasRenderingContext2D, p: Particle) {
   const r = p.size;
   g.globalAlpha *= lifeFade(p);
@@ -196,7 +182,6 @@ export function drawParticle(g: CanvasRenderingContext2D, p: Particle) {
   switch (p.kind) {
     case "streak":
     case "rocket": {
-      // Dash length follows speed, so it shrinks as the shell slows.
       const k = p.kind === "rocket" ? 0.05 : 0.07;
       g.globalAlpha *= p.kind === "rocket" ? 1 : fade;
       g.strokeStyle = p.color;
@@ -225,14 +210,12 @@ export function drawParticle(g: CanvasRenderingContext2D, p: Particle) {
       g.save();
       g.translate(p.x, p.y);
       g.rotate(p.rot);
-      // Flip around its long side, like a paper strip tumbling.
       g.scale(1, Math.max(0.05, Math.abs(Math.cos(p.rot * 1.7))));
       g.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
       g.restore();
       return;
     }
     case "puff": {
-      // A cloud of colour powder: grows fast, then thins out.
       const e = 1 - (1 - t) ** 3;
       const r = p.size * (0.35 + 0.9 * e);
       const cloud = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
@@ -247,7 +230,6 @@ export function drawParticle(g: CanvasRenderingContext2D, p: Particle) {
       return;
     }
     case "star": {
-      // Twinkle: grow in, shimmer, fade.
       const s = t < 0.2 ? t / 0.2 : 1;
       g.globalAlpha *=
         fade * (0.65 + 0.35 * Math.sin(p.age * 12 + (p.big ?? 0)));

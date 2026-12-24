@@ -1,4 +1,4 @@
-import { onColor } from "$/lib/utils/theme";
+import { onColor } from "$/lib/utils/color-math";
 import { router } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { View } from "react-native";
@@ -21,12 +21,6 @@ import { useColors } from "@/lib/theme";
 export type { TxnGroup } from "@/components/txns/txn-list";
 export const TXN_HEADER_H = 56;
 
-/**
- * Android: each group is one native Material 3 list (`RowCard`), its rows
- * swiped like Gmail's: slide right to edit, left to delete, let go to act.
- * Touch and hold for the rest. The iPhone uses the system list
- * (`txn-list.tsx`).
- */
 export function TxnList({
   groups,
   inset = 16,
@@ -37,7 +31,6 @@ export function TxnList({
   const swipe = usePrefs((s) => s.swipe);
   const hint = useHint("txn-swipe", swipe && groups.length > 0);
   const { show, done } = hint;
-  // First time on this phone: say what a swipe does, for a few seconds.
   useEffect(() => {
     if (!show) return;
     const t = setTimeout(done, 6000);
@@ -70,7 +63,6 @@ function Group(p: { header?: ReactNode; inset: number; children: ReactNode }) {
   );
 }
 
-/** `dated`: show the day, where no heading says it. */
 function TxnRow({ txn, dated }: { txn: Txn; dated: boolean }) {
   const c = useColors();
   const swipe = usePrefs((s) => s.swipe);

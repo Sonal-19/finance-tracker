@@ -1,8 +1,6 @@
 import ExpoModulesCore
 import Foundation
 
-/// File uploads straight from disk. JS: `FtUpload` (src/upload.ts); twin of
-/// android/…/upload/FtUploadModule.kt.
 public class FtUploadModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FtUpload")
@@ -26,7 +24,6 @@ enum Upload {
     fileUri: String, fileName: String, mimeType: String
   ) async throws -> [String: Any] {
     guard let target = URL(string: url) else { throw ReceiptError.image }
-    // Gone (e.g. deleted by iOS): a refusal, not "offline", so it isn't retried forever.
     guard let file = ReceiptImage.resolve(fileUri) else {
       return ["status": 410, "body": "{\"message\":\"The receipt photo is no longer on this iPhone\"}"]
     }

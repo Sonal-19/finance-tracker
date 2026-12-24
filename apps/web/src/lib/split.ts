@@ -21,11 +21,9 @@ export const SPLIT_METHODS: { value: SplitMethod; label: string }[] = [
   { value: "shares", label: "Shares" },
 ];
 
-// The share maths lives in the API's pure utils so the iOS app uses the
-// same code (and it must match the server's `computeShares`).
+// Must match the server's `computeShares`.
 export { previewShares } from "$/lib/utils/split-shares";
 
-/** "98765 43210" → "919876543210" for wa.me links (India by default). */
 export function waPhone(raw: string) {
   const d = raw.replace(/\D/g, "");
   if (d.length === 10) return `91${d}`;
@@ -33,8 +31,6 @@ export function waPhone(raw: string) {
   return d;
 }
 
-/** Sends a payment reminder: WhatsApp when there's a phone number, else
- * the share sheet, else the clipboard. Call it straight from a tap. */
 export async function sendReminder(
   text: string,
   phone: string | null | undefined,
@@ -63,7 +59,6 @@ export function reminderText(
   name: string,
   amount: number,
   myName: string,
-  /** Their share link, when there is one: every bill and a UPI QR. */
   link?: string,
 ) {
   const details = link ? ` All the bills and a UPI QR are here: ${link}` : "";

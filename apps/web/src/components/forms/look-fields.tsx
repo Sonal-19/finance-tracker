@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 import { useFieldContext } from "./form-context";
 
-/** A visible (or screen-reader-only) group caption, styled like a Label. */
 function Legend({ text, hidden }: { text: string; hidden?: boolean }) {
   return (
     <legend
@@ -16,8 +15,6 @@ function Legend({ text, hidden }: { text: string; hidden?: boolean }) {
   );
 }
 
-/** Round icon buttons (collapsed to two rows) for an icon-name field,
- * drawn in the form's current `color`. */
 export function IconField({
   icons,
   color,
@@ -59,7 +56,6 @@ export function IconField({
   );
 }
 
-/** Colour swatches for a `#rrggbb` field. */
 export function ColorField({
   colors,
   legend = "Colour",
@@ -97,8 +93,6 @@ export function ColorField({
   );
 }
 
-/** Category tiles (icon + name, collapsed to two rows) for a category-id
- * field; `null` = none picked yet. */
 export function CategoryField({
   categories,
   legend = "Category",

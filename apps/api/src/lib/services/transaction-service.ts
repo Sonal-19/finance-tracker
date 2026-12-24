@@ -1,11 +1,6 @@
 import { db } from "$/db";
-import { p } from "$/db/prepared";
 import {
-  accountsTable,
-  attachmentsTable,
-  booksTable,
   categoriesTable,
-  eventsTable,
   sharedSplitPrefsTable,
   transactionsTable as T,
 } from "$/db/schema";
@@ -22,18 +17,7 @@ import type {
   TxnSummaryQuery,
   UpdateTxn,
 } from "$/lib/validations/transaction-validations";
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNull,
-  lte,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { accountService } from "./account-service";
 import { attachmentService } from "./attachment-service";
@@ -41,134 +25,31 @@ import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
 import { eventService } from "./event-service";
 import { fxService } from "./fx-service";
+import {
+  aggregate,
+  byClientIdQuery,
+  filtersOf,
+  getQuery,
+  selectTxns,
+  serialize,
+  txnWhere,
+} from "./transaction-queries";
 
 const NOT_FOUND = "Transaction not found";
 
-export type TxnFilters = Omit<TxnFilterQuery, "categoryIds"> & {
-  categoryIds?: number[];
-};
-
-const filtersOf = ({ categoryIds, ...q }: TxnFilterQuery): TxnFilters => ({
-  ...q,
-  categoryIds: categoryIds
-    ?.split(",")
-    .map(Number)
-    .filter((n) => Number.isInteger(n) && n > 0),
-});
-
-/** Filters vary per request, so these queries are built per call (Bun still prepares each SQL text per connection). */
-function txnWhere(userId: number, f: TxnFilters) {
-  const conds: SQL[] = [eq(T.userId, userId)];
-  if (f.type) conds.push(eq(T.type, f.type));
-  if (f.categoryIds?.length) conds.push(inArray(T.categoryId, f.categoryIds));
-  if (f.accountId) conds.push(eq(T.accountId, f.accountId));
-  if (f.bookId) conds.push(eq(T.bookId, f.bookId));
-  if (f.eventId !== undefined)
-    conds.push(f.eventId === 0 ? isNull(T.eventId) : eq(T.eventId, f.eventId));
-  if (f.from) conds.push(gte(T.date, f.from));
-  if (f.to) conds.push(lte(T.date, f.to));
-  if (f.minAmount !== undefined) conds.push(gte(T.amount, f.minAmount));
-  if (f.maxAmount !== undefined) conds.push(lte(T.amount, f.maxAmount));
-  if (f.q?.trim()) {
-    const like = `%${f.q.trim().replace(/[%_]/g, "\\$&")}%`;
-    conds.push(
-      sql`(${ilike(T.note, like)} or ${ilike(categoriesTable.name, like)})`,
-    );
-  }
-  return and(...conds)!;
-}
-
-const txnColumns = {
-  id: T.id,
-  type: T.type,
-  amount: T.amount,
-  date: T.date,
-  note: T.note,
-  originalAmount: T.originalAmount,
-  originalCurrency: T.originalCurrency,
-  fxRate: T.fxRate,
-  recurringId: T.recurringId,
-  splitId: T.splitId,
-  sharedSplitId: T.sharedSplitId,
-  createdAt: T.createdAt,
-  updatedAt: T.updatedAt,
-  clientId: T.clientId,
-  /** Bills/receipts kept with it (answered from `attachments_transaction_idx`). */
-  attachmentCount: sql<number>`(select count(*) from ${attachmentsTable} where ${attachmentsTable.transactionId} = ${T.id})::int`,
-  category: {
-    id: categoriesTable.id,
-    name: categoriesTable.name,
-    icon: categoriesTable.icon,
-    color: categoriesTable.color,
-  },
-  account: {
-    id: accountsTable.id,
-    name: accountsTable.name,
-    icon: accountsTable.icon,
-    color: accountsTable.color,
-  },
-  book: {
-    id: booksTable.id,
-    name: booksTable.name,
-    icon: booksTable.icon,
-    color: booksTable.color,
-    totals: booksTable.totals,
-  },
-  event: {
-    id: eventsTable.id,
-    name: eventsTable.name,
-    icon: eventsTable.icon,
-    color: eventsTable.color,
-  },
-};
-
-/** Transactions with their category, account, book and (optional) event. */
-const selectTxns = () =>
-  db
-    .select(txnColumns)
-    .from(T)
-    .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
-    .innerJoin(accountsTable, eq(accountsTable.id, T.accountId))
-    .innerJoin(booksTable, eq(booksTable.id, T.bookId))
-    .leftJoin(eventsTable, eq(eventsTable.id, T.eventId));
-
-const getQuery = selectTxns()
-  .where(and(eq(T.userId, p("userId")), eq(T.id, p("id"))))
-  .limit(1)
-  .prepare("txn_get");
-
-const byClientIdQuery = db.query.transactionsTable
-  .findFirst({
-    where: { userId: p("userId"), clientId: p("clientId") },
-    columns: { id: true },
-  })
-  .prepare("txn_by_client_id");
-
 const income = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`;
+
 const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;
+
 const count = sql<number>`count(*)::int`;
+
 const dayKey = sql<string>`to_char(${T.date}, 'YYYY-MM-DD')`;
 
-/** Aggregate over the filtered rows; only text search needs the category join. */
-function aggregate<C extends Record<string, SQL>>(f: TxnFilters, columns: C) {
-  const q = db.select(columns).from(T).$dynamic();
-  return f.q?.trim()
-    ? q.innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
-    : q;
-}
-
-type TxnRow = Awaited<ReturnType<typeof getQuery.execute>>[number];
-const serialize = (r: TxnRow) => ({
-  ...r,
-  amount: amountOf(r.amount),
-  originalAmount: r.originalAmount === null ? null : amountOf(r.originalAmount),
-});
 type Txn = ReturnType<typeof serialize>;
 
 const ymdOf = (d: string | Date) =>
   d instanceof Date ? d.toISOString().slice(0, 10) : d.slice(0, 10);
 
-/** The INR amount to store plus the original-currency columns. */
 async function convert(
   amount: number,
   currency: Currency,
@@ -208,7 +89,6 @@ class TransactionService {
     return txn;
   }
 
-  /** The saved row for a create the client already sent once, if any. */
   private async byClientId(userId: number, clientId?: string) {
     if (!clientId) return null;
     const row = await byClientIdQuery.execute({ userId, clientId });
@@ -245,7 +125,6 @@ class TransactionService {
         income: amountOf(totals?.income),
         expense: amountOf(totals?.expense),
       },
-      /** Whole-day totals for the days on this page, newest first. */
       dayTotals: dayRows
         .map((d) => ({
           date: d.date,
@@ -256,10 +135,6 @@ class TransactionService {
     };
   }
 
-  /**
-   * Totals, per-day and per-category totals for everything the filters match,
-   * plus the totals over `prevFrom`–`prevTo` (same filters) to compare against.
-   */
   async summary(
     userId: number,
     { prevFrom, prevTo, ...query }: TxnSummaryQuery,
@@ -356,7 +231,6 @@ class TransactionService {
     return [header.join(","), ...lines].join("\n");
   }
 
-  /** Offline-safe: a create carrying a `clientId` already saved returns that row. */
   async create(userId: number, body: CreateTxn): Promise<Txn> {
     const again = await this.byClientId(userId, body.clientId);
     if (again) return again;
@@ -393,10 +267,6 @@ class TransactionService {
     }
   }
 
-  /**
-   * Latest edit wins (`editVerdict`). An entry may stay on an account or book
-   * archived since; only moving it onto one is refused.
-   */
   async update(userId: number, id: number, body: UpdateTxn) {
     const existing = await this.mustGet(userId, id);
     const verdict = editVerdict(existing.updatedAt, body);
@@ -420,8 +290,6 @@ class TransactionService {
         ? check(await eventService.resolve(userId, body.eventId)).id
         : undefined;
 
-    // Re-convert only when the amount, currency or rate changed; keep the
-    // original rate unless a new one is given or the currency changed.
     const prevCurrency = (existing.originalCurrency ?? "INR") as Currency;
     const currency = body.currency ?? prevCurrency;
     const sameCurrency = currency === prevCurrency;
@@ -457,7 +325,6 @@ class TransactionService {
     return {
       txn: {
         ...(await this.get(userId, id))!,
-        /** What this edit replaced when it won over a change made elsewhere. */
         replaced: overwrite ? existing : null,
       },
       message: overwrite
@@ -466,7 +333,6 @@ class TransactionService {
     };
   }
 
-  /** Deleting your copy of a tagged split means "don't add it", so the owner's later edits don't bring it back. */
   async remove(userId: number, id: number) {
     const row = await db.transaction(async (tx) => {
       const [deleted] = await tx
@@ -491,7 +357,6 @@ class TransactionService {
           });
       return deleted;
     });
-    // Its files lost their transaction: remove them from storage, off the request.
     attachmentService.sweepOrphans().catch(console.error);
     return {
       ...row,

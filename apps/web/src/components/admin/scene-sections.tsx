@@ -42,7 +42,6 @@ const SCENES: Record<
   },
 };
 
-/** The order the cards appear in. */
 export const SCENE_CARDS: SceneName[] = [
   "christmas",
   "new_year",
@@ -51,8 +50,6 @@ export const SCENE_CARDS: SceneName[] = [
   "eid",
 ];
 
-/** A dashboard scene's card (SYSTEM_CONFIG.CHRISTMAS_SCENE / NEW_YEAR_SCENE):
- * the switch, its optional days and a Preview. */
 export const SceneSection = withForm({
   ...systemConfigOptions,
   props: { scene: "christmas" as SceneName },

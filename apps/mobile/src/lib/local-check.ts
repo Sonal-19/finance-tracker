@@ -1,9 +1,4 @@
-/**
- * Compile-time only: the on-device answers (`lib/local.ts`) must have the
- * same shape as the API's, so screens can't tell them apart. Dates are
- * strings on the wire (Eden `parseDate: false`), hence `Wire`.
- * `me` is left out on purpose: a guest has no email, username, etc.
- */
+// Compile-time only: the on-device answers must have the same shape as the API's.
 /* eslint-disable @typescript-eslint/no-unused-vars -- the fetchers below
    are never called: they exist only for their return types. */
 import { api, call } from "./api";
@@ -22,6 +17,7 @@ type Answer<F extends () => Promise<unknown>> = Wire<
 
 const summary = () =>
   call(api.reports.summary.get({ query: { period: "month" } }));
+const biggest = () => call(api.reports.biggest.get({ query: {} }));
 const txns = () => call(api.transactions.get({ query: {} }));
 const txnSummary = () => call(api.transactions.summary.get({ query: {} }));
 const txn = () => call(api.transactions({ id: 1 }).get());
@@ -33,6 +29,9 @@ const books = () => call(api.books.get());
 
 export type LocalShapesMatch = [
   ReturnType<typeof localApi.summary> extends Answer<typeof summary>
+    ? true
+    : never,
+  ReturnType<typeof localApi.biggest> extends Answer<typeof biggest>
     ? true
     : never,
   ReturnType<typeof localApi.transactions> extends Answer<typeof txns>
@@ -65,6 +64,7 @@ export type LocalShapesMatch = [
 ];
 
 const ok: LocalShapesMatch = [
+  true,
   true,
   true,
   true,

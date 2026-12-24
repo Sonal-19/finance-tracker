@@ -6,8 +6,6 @@ import { Logo } from "@/components/common/logo";
 
 export const SUPPORT_EMAIL = "support@spentowl.com";
 
-/** Plain reading layout for /privacy and /support (linked from the iOS app
- * and the App Store listing, so it must work logged out). */
 export function LegalPage(props: {
   title: string;
   updated?: string;

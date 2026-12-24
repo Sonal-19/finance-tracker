@@ -17,7 +17,6 @@ import { useThemeMode } from "@/lib/theme";
 
 import { FtSocial } from "../../modules/ft-native";
 
-/** Apple's own button (modules/ft-native/ios/Social), iPhone only. */
 const AppleButton =
   IOS && FtSocial
     ? requireNativeView<ViewProps & { dark: boolean; onTap: () => void }>(
@@ -25,11 +24,9 @@ const AppleButton =
       )
     : null;
 
-/** The providers' marks. Google's keeps its four brand colours. */
 export function ProviderLogo(props: {
   provider: SocialProvider;
   size?: number;
-  /** Apple's mark; Google's ignores it. */
   color: string;
 }) {
   const size = props.size ?? 20;
@@ -62,8 +59,6 @@ export function ProviderLogo(props: {
   );
 }
 
-/** Fill, edge and text from Google's and Apple's button rules, not the
- * theme: the one place a button isn't `NativeButton`. */
 const LOOK = {
   google: {
     light: { fill: "#ffffff", edge: "#747775", ink: "#1f1f1f" },
@@ -77,7 +72,6 @@ const LOOK = {
 
 const HEIGHT = ANDROID ? 48 : 50;
 
-/** "Continue with Apple" / "Continue with Google", full width. */
 export function SocialButton(props: {
   provider: SocialProvider;
   onPress: () => void;

@@ -32,7 +32,6 @@ export default function CategoriesScreen() {
       ]);
       return;
     }
-    // Used: its entries move to another category of the same type first.
     const targets = all.filter((x) => x.type === cat.type && x.id !== cat.id);
     const options = [...targets.map((t) => t.name), "Cancel"];
     showActionSheet(

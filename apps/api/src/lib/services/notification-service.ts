@@ -22,8 +22,7 @@ const unreadQuery = db
   )
   .prepare("notification_unread");
 
-/** The in-app inbox. Rows are only ever hidden (`dismissed_at`), never
- * deleted: `dedupe_key` is what stops the scheduler sending a slot again. */
+// Rows are hidden (`dismissed_at`), never deleted: `dedupe_key` stops the scheduler sending a slot again.
 class NotificationService {
   async inbox(userId: number) {
     const [items, [unread]] = await Promise.all([
@@ -33,7 +32,6 @@ class NotificationService {
     return { items, unread: unread!.n };
   }
 
-  /** Some (`ids`) or all. */
   async markRead(userId: number, ids?: number[]) {
     await db
       .update(N)

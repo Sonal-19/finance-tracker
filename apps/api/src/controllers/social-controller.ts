@@ -7,8 +7,6 @@ import {
 import { protectedUser } from "$/pre-processor";
 import Elysia from "elysia";
 
-/** The signed-in user's linked Apple / Google accounts. Signing in with
- * them is public and lives in auth-controller. */
 export const socialController = new Elysia({
   name: "social_controller",
   prefix: "/social",

@@ -1,6 +1,5 @@
 import { useSelector } from "@tanstack/react-form";
 
-import { PERMISSION_INFO } from "@/components/admin/admin-common";
 import { SectionCard } from "@/components/app/section-card";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
@@ -11,10 +10,10 @@ import {
   useSetPermissions,
 } from "@/hooks/use-admin";
 
+import { PERMISSION_INFO } from "./permissions";
+
 const ALL = PERMISSION_INFO.map((p) => p.key);
 
-/** The admin's permissions: switches for the master, a read-out for others.
- * Key it by the saved permissions so a save starts it fresh. */
 export function PermissionsCard({
   u,
   editable,

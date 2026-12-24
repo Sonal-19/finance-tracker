@@ -13,8 +13,6 @@ import {
 import { invalidate, qk } from "@/lib/query-keys";
 import type { Relation, SplitMethod } from "@/lib/split";
 
-/* ---------- queries ---------- */
-
 export const usePeople = () =>
   useQuery({ queryKey: qk.people.all, queryFn: () => call(api.people.get()) });
 export type Person = NonNullable<ReturnType<typeof usePeople>["data"]>[number];
@@ -53,7 +51,6 @@ export function useSplit(id: number | null) {
   return useQuery({
     queryKey: qk.splits.detail(id),
     queryFn: () => call(api.splits({ id: id! }).get()),
-    // A split made offline (negative id) exists only in the cached list.
     enabled: !!id && id > 0,
     initialData: () =>
       qc.getQueryData<Split[]>(qk.splits.list)?.find((s) => s.id === id),
@@ -67,10 +64,6 @@ export const useSplitSummary = () =>
     queryFn: () => call(api.splits.summary.get()),
   });
 
-/* ---------- mutations ---------- */
-
-/** Splits touch balances, the user's share transaction (and so account and
- * event totals), reports and budgets. */
 function useInvalidateSplits() {
   const qc = useQueryClient();
   return () =>
@@ -92,7 +85,6 @@ export type PersonInput = {
   phone?: string | null;
   email?: string | null;
   relation: Relation;
-  /** Editing someone on the app only. */
   splitMode?: SplitMode;
 };
 
@@ -174,7 +166,6 @@ export type SplitInput = {
   fromTransactionId?: number;
 };
 
-/** Saved on this device first, synced in the background (works offline). */
 export function useSaveSplit() {
   return useMutation({
     mutationFn: async (input: SplitInput & { id?: number }) => ({
@@ -215,7 +206,6 @@ export function useAddSettlement() {
         ?.find((p) => p.id === body.personId);
       const name = person?.name;
       queueAddSettlement(body, name, files);
-      // The one who was paid is on the app: it counts once they confirm it.
       if (body.direction === "paid" && person?.linkedUserId)
         return `Sent to ${name} to confirm`;
       return name ? `Payment with ${name} recorded` : "Payment recorded";
@@ -233,7 +223,6 @@ export function useDeleteSettlement() {
   });
 }
 
-/** Tag a platform user by exact @username (creates the linked person). */
 export function useLinkPerson() {
   const invalidate = useInvalidateSplits();
   return useMutation({
@@ -247,8 +236,6 @@ export function useLinkPerson() {
   });
 }
 
-/** Tag someone already in your people by @username; their past splits are
- * shared with them too. */
 export function useTagPerson() {
   const invalidate = useInvalidateSplits();
   return useMutation({
@@ -292,9 +279,7 @@ export function useSetSharedAdded() {
     }: {
       id: number;
       decision: SharedSplit["decision"];
-      /** My expense category for the copy; omitted = keep / match. */
       categoryId?: number;
-      /** `always` also files their future splits from that category there. */
       remember?: "split" | "always";
     }) => callMsg(api.splits.shared({ id }).decision.put(body)),
     onSuccess: ({ message }) => {

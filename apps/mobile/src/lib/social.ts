@@ -15,29 +15,22 @@ export const PROVIDER_NAMES: Record<SocialProvider, string> = {
   google: "Google",
 };
 
-/** What the API takes as proof of who someone is at Apple or Google. */
 export type SocialProof = Parameters<
   (typeof api.auth.social)["sign-in"]["post"]
 >[0];
 
-/** Where Apple's page sends Android back to (swallowed by
- * `+native-intent.tsx`; the browser session reads it). */
 const RETURN_URL = "financetracker://social-auth";
 
-/** The providers this phone and the server both offer; the phone's own
- * maker first (App Review wants Apple no lower than the others on iPhone). */
 export function useSocialProviders(): SocialProvider[] {
   const social = useAuthConfig().data?.social;
   if (!social || !FtSocial) return [];
   const google = social.google.enabled ? (["google"] as const) : [];
-  // Android goes through Apple's web page, which needs the https site.
   const apple = (IOS ? social.apple.app : social.apple.web)
     ? (["apple"] as const)
     : [];
   return IOS ? [...apple, ...google] : [...google, ...apple];
 }
 
-/** Opens the provider's sheet. Null = the person closed it. */
 export async function proveWith(
   provider: SocialProvider,
 ): Promise<SocialProof | null> {
@@ -53,7 +46,6 @@ export async function proveWith(
   return token && { provider, nonce, ...token };
 }
 
-/** Apple has no Android sheet: its page in a browser tab over the app. */
 async function appleOnTheWeb(): Promise<SocialProof | null> {
   const { url, key } = await call(
     api.auth.social.start.post({ provider: "apple", client: "app" }),
@@ -67,7 +59,6 @@ async function appleOnTheWeb(): Promise<SocialProof | null> {
   throw new ApiError("Apple couldn't sign you in. Try again", 0);
 }
 
-/** Signed in or up (`token`), or the email has an account to link first. */
 export async function socialSignIn(provider: SocialProvider) {
   const proof = await proveWith(provider);
   if (!proof) return null;
@@ -87,7 +78,6 @@ export async function socialSignIn(provider: SocialProvider) {
   };
 }
 
-/** Links right after a password sign-in, before the app has its token. */
 export const linkWith = (token: string, proof: SocialProof) =>
   call(
     api.social.post(proof, { headers: { authorization: `Bearer ${token}` } }),
@@ -96,7 +86,6 @@ export const linkWith = (token: string, proof: SocialProof) =>
 const SOCIAL_KEY = ["social"];
 const fetchLinks = () => call(api.social.get());
 
-/** Settings: the linked accounts, with link / unlink. */
 export function useSocialAccounts() {
   const guest = useIsGuest();
   const qc = useQueryClient();
@@ -135,8 +124,6 @@ export function useSocialAccounts() {
   return { links, link, unlink };
 }
 
-/** Confirms it's them with a linked account (no password to ask for). Null
- * = they closed the sheet. */
 export async function confirmWithSocial() {
   const linked = (await fetchLinks()).map((l) => l.provider);
   const own = IOS ? "apple" : "google";

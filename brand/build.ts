@@ -1,10 +1,3 @@
-/**
- * SpentOwl brand: one owl drawn once, every logo and app icon generated from it.
- *
- *   bun brand/build.ts          → brand/svg/*.svg + brand/png/*.png (Inkscape renders the PNGs)
- *
- * Never edit the files in svg/ or png/ by hand; change the shapes or the variants here.
- */
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -20,9 +13,8 @@ import {
 } from "../apps/api/src/lib/utils/owl-mark";
 
 const OUT = import.meta.dir;
-const S = 1024; // artboard; iOS masks the corners itself, so icons are full-bleed squares
+const S = 1024;
 
-/** The owl's shapes live in the shared module, so the apps' animated owl matches the icons. */
 const HEAD = OWL_HEAD;
 const FACE = OWL_FACE;
 const EYES = OWL_EYES;
@@ -32,21 +24,19 @@ const BEAK = OWL_BEAK;
 const TALLY = OWL_TALLY;
 const FEET = OWL_FEET;
 
-type Paint = string; // a colour or url(#id)
+type Paint = string;
 type Variant = {
   id: string;
   label: string;
-  bg: Paint[]; // 1 colour, or 2 for a top-left → bottom-right gradient
-  head: Paint[]; // 1 colour or gradient stops
+  bg: Paint[];
+  head: Paint[];
   face: Paint;
-  /** Fill opacity of head and face (Inkscape ignores rgba()). */
   alpha?: number;
-  coin: Paint[]; // gradient stops for the coin
+  coin: Paint[];
   rim: Paint;
   hole: Paint;
   beak: Paint;
   tally: Paint;
-  /** Line-art variant: head drawn as an outline. */
   line?: boolean;
   stars?: boolean;
   glass?: boolean;
@@ -169,7 +159,6 @@ const grad = (id: string, stops: Paint[]) =>
 const fill = (id: string, stops: Paint[]) =>
   stops.length < 2 ? stops[0] : `url(#${id})`;
 
-/** The owl alone (no background): used by icons, the logo and the Icon Composer glyph layer. */
 function owlParts(v: Variant) {
   const stroke = v.line
     ? ` stroke="${v.rim}" stroke-width="34" stroke-linejoin="round"`
@@ -225,14 +214,12 @@ function icon(v: Variant): string {
 </svg>`;
 }
 
-/** Transparent glyph for the Icon Composer layer and in-app use (Classic colours). */
 function glyph(v: Variant): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="190 230 644 690">
   <defs>${grad("coin", v.coin)}${grad("head", v.head)}</defs>${owl(v)}
 </svg>`;
 }
 
-/** Single-colour silhouette (eyes and beak cut out): favicon mask, tinted icons, notifications. */
 function mono(): string {
   const holes = EYES.map(
     ({ x, y }) =>
@@ -248,7 +235,6 @@ function mono(): string {
 </svg>`;
 }
 
-/** Horizontal lockup: owl + wordmark. The wordmark font is a placeholder until a licensed font is chosen. */
 function lockup(dark: boolean): string {
   const v = VARIANTS[0];
   const ink = dark ? "#ffffff" : "#0f172a";
@@ -273,7 +259,6 @@ for (const v of VARIANTS) files[`svg/icons/${v.id}.svg`] = icon(v);
 for (const [path, svg] of Object.entries(files))
   writeFileSync(join(OUT, path), `${svg.trim()}\n`);
 
-/** Every icon at 1024 (App Store / alternate icons) plus the in-app picker thumbnail at 180. */
 const jobs: [string, string, number][] = [];
 for (const v of VARIANTS) {
   jobs.push([`svg/icons/${v.id}.svg`, `png/icons/${v.id}.png`, 1024]);
@@ -294,7 +279,6 @@ for (const [src, dst, w] of jobs) {
   if (r.exitCode !== 0)
     throw new Error(`inkscape failed on ${src}: ${r.stderr.toString()}`);
 }
-/** Contact sheet of every icon, for review. */
 const sheet = Bun.spawnSync([
   "magick",
   ...VARIANTS.map((v) => join(OUT, `png/icons/${v.id}@180.png`)),
@@ -315,12 +299,9 @@ process.stdout.write(
   `wrote ${Object.keys(files).length} svg, ${jobs.length} png\n`,
 );
 
-/* ── iOS / Android app assets (apps/mobile/assets) ─────────────────────────── */
-
 const MOBILE = join(OUT, "../apps/mobile");
 const ASSETS = join(MOBILE, "assets");
 
-/** Every PNG that ships inside an app or the web build; `optimize` shrinks them at the end. */
 const shipped: string[] = [];
 const ship = (from: string, to: string) => {
   copyFileSync(from, to);
@@ -346,11 +327,6 @@ const tmp = (name: string, svg: string) => {
 };
 const classic = VARIANTS[0];
 
-/** Main iOS icon: an Icon Composer bundle, so iOS 26+ draws the Default / Dark / Clear / Tinted
- * looks itself (Xcode also flattens it for iOS 18–25). Two layers, so tinted and clear keep the
- * coin eyes and beak apart from the body: the body at the back, the eyes and beak in front with
- * their own glass. Dark mode swaps the teal fill for a deep teal instead of plain black.
- * Expo copies the bundle into the project. */
 const BUNDLE = join(ASSETS, "spentowl.icon");
 rmSync(join(BUNDLE, "Assets"), { recursive: true, force: true });
 mkdirSync(join(BUNDLE, "Assets"), { recursive: true });
@@ -402,8 +378,6 @@ writeFileSync(
   )}\n`,
 );
 
-/** Alternate icons (Settings → App icon): 1024 PNG each, plus a thumbnail for the picker. The
- * plugin `plugins/with-alternate-icons.js` turns these into asset-catalog icon sets. */
 mkdirSync(join(ASSETS, "icons"), { recursive: true });
 for (const v of VARIANTS) {
   ship(join(OUT, `png/icons/${v.id}.png`), join(ASSETS, `icons/${v.id}.png`));
@@ -422,7 +396,6 @@ writeFileSync(
   )}\n`,
 );
 
-/** Fallback flat icon, splash glyph. */
 render(
   join(OUT, "svg/icons/classic.svg"),
   join(ASSETS, "images/icon.png"),
@@ -435,7 +408,6 @@ render(
   643,
 );
 
-/** Android adaptive icon: the owl inside the 66% safe zone, teal background, one-colour monochrome. */
 const inner = (body: string, defs = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}"><defs>${defs}</defs>
   <g transform="translate(512 512) scale(0.58) translate(-512 -575)">${body}</g></svg>`;
@@ -473,7 +445,6 @@ render(
   1024,
 );
 
-/** The widget extension's own icon set (shown in Settings → Notifications etc.). */
 const WIDGET_SET = join(
   MOBILE,
   "targets/widget/Assets.xcassets/AppIcon.appiconset",
@@ -491,9 +462,6 @@ for (const img of contents.images) {
     px,
   );
 }
-/** The owl for the Live Activity (Dynamic Island, lock screen): the Midnight owl, drawn for a
- * black background, as `Image("Owl")`. 24 pt wide at 1x/2x/3x; Live Activity images must stay
- * small, so no 1024 PNG here. */
 const OWL_SET = join(MOBILE, "targets/widget/Assets.xcassets/Owl.imageset");
 rmSync(OWL_SET, { recursive: true, force: true });
 mkdirSync(OWL_SET, { recursive: true });
@@ -525,10 +493,7 @@ process.stdout.write(
   "wrote apps/mobile/assets (spentowl.icon, icons/, images/) and the widget icon set\n",
 );
 
-/* ── Web (apps/web/public) ─────────────────────────────────────────────────── */
-
 const WEB = join(OUT, "../apps/web/public");
-/** Classic icon with rounded corners (browsers don't mask favicons or "any" PWA icons). */
 const rounded = icon(classic).replace(
   `<rect width="${S}" height="${S}" fill="url(#bg)"/>`,
   `<rect width="${S}" height="${S}" rx="230" fill="url(#bg)"/>`,
@@ -540,13 +505,11 @@ render(roundedSrc, join(WEB, "favicon-16.png"), 16);
 render(roundedSrc, join(WEB, "favicon-32.png"), 32);
 render(roundedSrc, join(WEB, "pwa-192.png"), 192);
 render(roundedSrc, join(WEB, "pwa-512.png"), 512);
-/** iOS rounds apple-touch-icon itself, so full-bleed. */
 render(
   join(OUT, "svg/icons/classic.svg"),
   join(WEB, "apple-touch-icon.png"),
   180,
 );
-/** Maskable: full-bleed background, owl inside the 80% safe circle. */
 render(
   tmp(
     "maskable",
@@ -559,13 +522,6 @@ render(
 );
 process.stdout.write("wrote apps/web/public (favicons, PWA icons, owl.svg)\n");
 
-/* ── Shrink what ships ─────────────────────────────────────────────────────── */
-
-/**
- * Opaque images lose their alpha channel (App Store icons must not have one), then pngquant
- * picks a palette only if it stays visually lossless (else the file is kept as rendered), then
- * oxipng recompresses losslessly. Icons are gradients, so this takes ~65% off each.
- */
 const run = (cmd: string[], okCodes = [0]) => {
   const r = Bun.spawnSync(cmd);
   if (!okCodes.includes(r.exitCode ?? -1))
@@ -578,7 +534,6 @@ const before = sizeOf(shipped);
 for (const png of shipped) {
   if (run(["magick", "identify", "-format", "%[opaque]", png]) === "True")
     run(["magick", png, "-alpha", "off", png]);
-  // 98: quality floor not reached, 99: no smaller result; both keep the file as it is.
   run(
     [
       "pngquant",

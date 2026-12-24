@@ -8,12 +8,6 @@ import { useSheetSession } from "@/hooks/use-sheet-session";
 import { type SharedSplit, useSetSharedAdded } from "@/hooks/use-splits";
 import { formatAmount } from "@/lib/format";
 
-/**
- * Where a split someone tagged me on goes in my own books. Opened when
- * none of my categories matched theirs, or when I tap the category chip.
- * "Always" saves a rule so their next splits from that category go there
- * too (and moves copies still sitting in "Shared expenses").
- */
 export function SharedCategorySheet({
   split,
   onClose,
@@ -70,7 +64,7 @@ function SharedCategoryForm({
           remember: source && value.always ? "always" : "split",
         });
       } catch {
-        return; // the mutation's onError already told the user
+        return;
       }
       onClose();
     },

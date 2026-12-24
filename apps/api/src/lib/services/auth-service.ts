@@ -54,22 +54,17 @@ const byUsernameQuery = db.query.usersTable
 
 const authConfig = () => systemConfigService.SYSTEM_CONFIG.AUTH;
 
-/** Counts one call per key; throws 429 with `message` past the limit. */
 function limit(key: string, max: number, windowMs: number, message: string) {
   if (!rateLimitService.hit(key, max, windowMs))
     throw new AppError(429, message);
 }
 
-/** Sign-up, password and passkey login, password reset. Sessions are issued
- * by the controller (`signIn`), since they set the cookie. */
 class AuthService {
   findByEmail(email: string) {
     return byEmailQuery.execute({ email });
   }
 
-  /** `@` means email; otherwise the username cache resolves the user id. A
-   * cache miss checks the table too: users made outside this process (e.g.
-   * `db:create-admin`) aren't in the cache until the next boot. */
+  // A cache miss checks the table too: users made outside this process aren't cached until the next boot.
   async findByLogin(login: string) {
     if (login.includes("@")) return this.findByEmail(normalizeEmail(login));
     const username = normalizeUsername(login);
@@ -80,7 +75,6 @@ class AuthService {
     return user;
   }
 
-  /** The slice of SYSTEM_CONFIG the logged-out pages and app shell need. */
   publicConfig() {
     const config = systemConfigService.SYSTEM_CONFIG;
     const { AUTH, NOTICE, SHORTCUTS, THEME } = config;
@@ -90,11 +84,8 @@ class AuthService {
       passkeyLoginEnabled: AUTH.PASSKEY_LOGIN_ENABLED,
       social: socialAuthService.publicConfig(),
       notice: NOTICE.ENABLED && NOTICE.MESSAGE.trim() ? NOTICE.MESSAGE : null,
-      /** The admin's default keyboard shortcuts (users override their own). */
       shortcuts: resolveShortcuts(SHORTCUTS.DEFAULTS, null),
-      /** The admin's colours (users override their own). */
       theme: THEME,
-      /** The festival scene the dashboard plays today, or null. */
       scene: sceneFor(config, today()),
     };
   }
@@ -114,7 +105,6 @@ class AuthService {
       : { available: true, reason: null };
   }
 
-  /** A free, valid username and an unused email, normalised. */
   async #checkNew(rawEmail: string, rawUsername: string) {
     const email = normalizeEmail(rawEmail);
     const username = normalizeUsername(rawUsername);
@@ -126,7 +116,6 @@ class AuthService {
     return { email, username };
   }
 
-  /** Step 1 of sign-up when REGISTRATION_OTP_REQUIRED is on; returns the email. */
   async sendRegisterOtp(rawEmail: string, rawUsername: string, ip: string) {
     if (!authConfig().REGISTRATION_ENABLED)
       throw new AppError(403, SIGNUPS_CLOSED);
@@ -145,7 +134,6 @@ class AuthService {
   async register(body: Register, ip: string) {
     if (!authConfig().REGISTRATION_ENABLED)
       throw new AppError(403, SIGNUPS_CLOSED);
-    // Caps sign-ups per IP whether or not an email code is required.
     limit(`register:${ip}`, 10, HOUR, TOO_MANY);
     const { email, username } = await this.#checkNew(body.email, body.username);
     if (authConfig().REGISTRATION_OTP_REQUIRED) {
@@ -199,19 +187,16 @@ class AuthService {
     return this.#active(user);
   }
 
-  /** Before a phone's Apple / Google sheet. */
   socialNonce(ip: string) {
     this.#limitSocial(ip);
     return socialAuthService.nonce();
   }
 
-  /** Before the Apple / Google page (website, Apple on Android). */
   socialStart(body: StartSocial, ip: string) {
     this.#limitSocial(ip);
     return socialAuthService.start(body);
   }
 
-  /** Signs in, signs up, or asks to link first. */
   async socialSignIn(proof: SocialProof, ip: string) {
     this.#limitSocial(ip);
     const res = await socialAuthService.signIn(proof);
@@ -219,7 +204,6 @@ class AuthService {
     return res;
   }
 
-  /** One attempt is two calls (nonce or start, then the sign-in). */
   #limitSocial(ip: string) {
     limit(`social:${ip}`, SOCIAL_LIMIT, LOGIN_WINDOW_MS, TOO_MANY_SIGN_INS);
   }
@@ -229,7 +213,6 @@ class AuthService {
     return user;
   }
 
-  /** Same answer whether or not the account exists (no email enumeration). */
   async forgotPassword(rawEmail: string, ip: string) {
     limit(`otp:${ip}`, 10, HOUR, TOO_MANY);
     const email = normalizeEmail(rawEmail);
@@ -258,7 +241,6 @@ class AuthService {
     return token ? coreAuthService.revokeToken(token) : undefined;
   }
 
-  /** Stores a new password hash (the caller decides which sessions end). */
   async setPassword(userId: number, password: string) {
     await db
       .update(usersTable)

@@ -4,10 +4,6 @@ export type SplitMethod = "equal" | "exact" | "percent" | "shares";
 
 type Participant = { key: string; value: number };
 
-/**
- * Client preview of the server's share maths (apps/api/src/lib/services/split-service.ts).
- * Works on integer amounts (the API's unit) so the numbers match what gets saved.
- */
 export function previewShares(
   total: number,
   method: SplitMethod,

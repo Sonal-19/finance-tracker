@@ -1,10 +1,3 @@
-/**
- * SpentOwl's own native code: one small Expo module per feature, each a
- * Swift file (ios/<Feature>/), a Kotlin file (android/…/<feature>/) and a
- * typed JS handle here (src/<feature>.ts). How to add one: README.md.
- * Every handle is null where its module doesn't exist (the other platform
- * for a one-platform module, the web), so call it with `?.`.
- */
 export * from "./src/app-icon";
 export * from "./src/app-update";
 export * from "./src/christmas";
