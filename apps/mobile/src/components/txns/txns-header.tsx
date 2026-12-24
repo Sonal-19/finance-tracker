@@ -1,27 +1,28 @@
 import { Stack } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import type { SearchBarCommands } from "react-native-screens";
 
 import { useBookMenu } from "@/components/book-switcher";
 import { Segmented } from "@/components/native/segmented";
-import { StepButtons } from "@/components/native/step-buttons";
 import { useScanButton } from "@/components/scan-button";
 import { SymbolView } from "@/components/symbol";
 import { SyncBanner } from "@/components/sync-banner";
-import { CategoriesModule, Tiles } from "@/components/txns/cards";
-import { PeriodChart } from "@/components/txns/period-chart";
-import { formatAmountShort } from "@/lib/format";
+import {
+  CategoriesModule,
+  FlowCard,
+  Highlights,
+} from "@/components/txns/cards";
+import { highlightsOf, ReportCard } from "@/components/txns/report-card";
 import { haptic } from "@/lib/haptics";
 import { easeLayout } from "@/lib/motion";
-import { dayLabel, monthShort, relativeLabel } from "@/lib/periods";
 import { IOS } from "@/lib/platform";
 import { rippleClip, useRipple } from "@/lib/press";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
-import { big, MODES, type TxnPeriod } from "./use-txn-period";
+import { MODES, type TxnPeriod } from "./use-txn-period";
 
 /**
  * The nav bar: book, Show (everything / expenses / income, plus Clear
@@ -123,37 +124,22 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
 /**
  * Everything above the Transactions list (the nav bar holds the title,
  * search and Show: `TxnsToolbar`): the search field, the
- * period control, the headline total (or the scrubbed bar) with ‹ › to step
- * periods, the chart, filter chips, the figures and categories.
+ * period control, the report card (`report-card.tsx`), filter chips, money in
+ * and out, what stands out, and the categories.
  */
 export function TxnsHeader({ v }: { v: TxnPeriod }) {
   const c = useColors();
-  const iconRipple = useRipple({ borderless: true });
   const {
-    today,
     mode,
-    offset,
-    setOffset,
-    type,
     cats,
     setCats,
     searching,
     typed,
     setTyped,
     q,
-    setScrub,
-    prev,
     s,
     kind,
-    main,
-    before,
-    chart,
-    scrubbed,
-    title,
-    subtitle,
-    pickBar,
     changeMode,
-    spentDays,
     categories,
   } = v;
   return (
@@ -189,107 +175,7 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
         onChange={changeMode}
       />
 
-      {/* Headline: the period's total, or the bar under the finger. */}
-      <View style={styles.headRow}>
-        <View style={styles.headline} accessibilityLiveRegion="polite">
-          <Text style={[styles.kicker, { color: c.muted }]}>
-            {scrubbed
-              ? chart?.unit === "month"
-                ? `${monthShort(`${scrubbed.key}-01`).toUpperCase()} ${scrubbed.key.slice(0, 4)}`
-                : dayLabel(scrubbed.key, today).toUpperCase()
-              : kind === "expense"
-                ? "SPENT"
-                : "RECEIVED"}
-          </Text>
-          <Animated.Text
-            key={scrubbed ? "scrub" : `${mode}${offset}`}
-            entering={scrubbed ? undefined : FadeIn.duration(220)}
-            style={[
-              styles.amount,
-              {
-                color: scrubbed
-                  ? kind === "expense"
-                    ? c.expense
-                    : c.income
-                  : c.foreground,
-              },
-            ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {big(scrubbed ? scrubbed.value : main)}
-          </Animated.Text>
-          <Text style={[styles.period, { color: c.muted }]}>
-            {scrubbed ? title : [title, subtitle].filter(Boolean).join(" · ")}
-          </Text>
-          {/* Away from now: one tap back to it. */}
-          {!scrubbed && mode !== "all" && offset !== 0 ? (
-            <Pressable
-              android_ripple={iconRipple}
-              onPress={() => {
-                haptic("tap");
-                setOffset(0);
-              }}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.nowLink}
-            >
-              <SymbolView
-                name="arrow.uturn.forward"
-                size={12}
-                tintColor={c.primary}
-              />
-              <Text style={[styles.nowText, { color: c.primary }]}>
-                Back to {relativeLabel(mode, 0)?.toLowerCase()}
-              </Text>
-            </Pressable>
-          ) : null}
-          {!scrubbed && prev && s?.previous ? (
-            <Compare
-              main={main}
-              before={before}
-              kind={kind}
-              label={prev.label}
-            />
-          ) : null}
-        </View>
-        {mode !== "all" ? (
-          <StepButtons
-            prevLabel="Previous"
-            nextLabel="Next"
-            color={c.foreground}
-            canNext={offset < 0}
-            onPrev={() => setOffset(offset - 1)}
-            onNext={() => setOffset(Math.min(0, offset + 1))}
-          />
-        ) : null}
-      </View>
-
-      {chart &&
-      chart.bars.length > 1 &&
-      !chart.bars.some((b) => b.value > 0) ? (
-        <View style={[styles.noData, { borderColor: c.border }]}>
-          <SymbolView name="chart.bar" size={22} tintColor={c.muted} />
-          <Text style={[styles.noDataText, { color: c.muted }]}>
-            No {kind === "expense" ? "spending" : "income"} in{" "}
-            {title.toLowerCase().startsWith("this") ||
-            title.toLowerCase().startsWith("last")
-              ? title.toLowerCase()
-              : title}
-          </Text>
-        </View>
-      ) : null}
-      {chart && chart.bars.length > 1 && chart.bars.some((b) => b.value > 0) ? (
-        <View style={styles.chart}>
-          <PeriodChart
-            bars={chart.bars}
-            color={kind === "expense" ? c.expense : c.income}
-            average={chart.avg}
-            onScrub={setScrub}
-            onPick={pickBar}
-          />
-        </View>
-      ) : null}
+      <ReportCard v={v} />
 
       {cats.length || q ? (
         <View style={styles.chips}>
@@ -306,65 +192,13 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
 
       {s ? (
         <Animated.View layout={easeLayout} style={styles.modules}>
-          <Tiles
-            items={(
-              [
-                type
-                  ? {
-                      title: "Entries",
-                      icon: "number",
-                      value: String(s.totals.count),
-                    }
-                  : {
-                      title: kind === "expense" ? "Income" : "Spent",
-                      icon:
-                        kind === "expense"
-                          ? "arrow.down.left"
-                          : "arrow.up.right",
-                      value: formatAmountShort(
-                        kind === "expense" ? s.totals.income : s.totals.expense,
-                      ),
-                      color: kind === "expense" ? c.income : c.expense,
-                    },
-                !type
-                  ? {
-                      title: "Net",
-                      icon: "equal",
-                      value: formatAmountShort(
-                        s.totals.income - s.totals.expense,
-                      ),
-                      sub:
-                        s.totals.income > 0
-                          ? `${Math.round(((s.totals.income - s.totals.expense) / s.totals.income) * 100)}% of income kept`
-                          : undefined,
-                    }
-                  : {
-                      title: "Biggest category",
-                      icon: "crown",
-                      value: categories[0]?.name ?? "—",
-                    },
-                {
-                  title:
-                    mode === "year" || mode === "all"
-                      ? "Per day"
-                      : "Daily average",
-                  icon: "calendar.day.timeline.left",
-                  value: formatAmountShort(main / spentDays),
-                  sub: `over ${spentDays} ${spentDays === 1 ? "day" : "days"}`,
-                },
-                {
-                  title: "Entries",
-                  icon: "list.bullet",
-                  value: String(s.totals.count),
-                  sub: s.totals.count
-                    ? `avg ${formatAmountShort(main / Math.max(1, s.totals.count))}`
-                    : undefined,
-                },
-              ] as Parameters<typeof Tiles>[0]["items"]
-            ).filter(
-              (t, i, all) => all.findIndex((x) => x.title === t.title) === i,
-            )}
-          />
+          {/* With only one side there is nothing to weigh it against. */}
+          {s.totals.income > 0 && s.totals.expense > 0 ? (
+            <FlowCard income={s.totals.income} expense={s.totals.expense} />
+          ) : null}
+          {s.totals.count && mode !== "day" ? (
+            <Highlights items={highlightsOf(v)} />
+          ) : null}
           {categories.length ? (
             <CategoriesModule
               title={
@@ -384,48 +218,6 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
           </Text>
         </Animated.View>
       ) : null}
-    </View>
-  );
-}
-
-function Compare(props: {
-  main: number;
-  before: number;
-  kind: "income" | "expense";
-  label: string;
-}) {
-  const c = useColors();
-  const { main, before, kind, label } = props;
-  if (before <= 0)
-    return (
-      <Text style={[styles.compare, { color: c.muted }]}>
-        Nothing in {label} to compare
-      </Text>
-    );
-  if (main === before)
-    return (
-      <Text style={[styles.compare, { color: c.muted }]}>Same as {label}</Text>
-    );
-  const up = main > before;
-  // Spending more is the bad direction, earning more the good one.
-  const worse = kind === "expense" ? up : !up;
-  const pct = Math.round((Math.abs(main - before) / before) * 100);
-  return (
-    <View style={styles.compareRow}>
-      <SymbolView
-        name={up ? "arrow.up.right" : "arrow.down.right"}
-        size={12}
-        weight="bold"
-        tintColor={worse ? c.expense : c.income}
-      />
-      <Text style={[styles.compare, { color: c.muted }]}>
-        <Text
-          style={{ color: worse ? c.expense : c.income, fontWeight: "600" }}
-        >
-          {pct}% {up ? "more" : "less"}
-        </Text>{" "}
-        than {label} ({formatAmountShort(before)})
-      </Text>
     </View>
   );
 }
@@ -468,49 +260,6 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 17 },
   segment: { marginHorizontal: 16, height: 32 },
-  headRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 12,
-    paddingHorizontal: 16,
-    marginTop: 4,
-  },
-  headline: { flex: 1 },
-  nowLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    alignSelf: "flex-start",
-    marginTop: 4,
-  },
-  nowText: { fontSize: 13, fontWeight: "600" },
-  kicker: { fontSize: 13, fontWeight: "600", letterSpacing: 0.4 },
-  amount: {
-    fontSize: 40,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-    letterSpacing: -0.5,
-  },
-  period: { fontSize: 15, fontWeight: "500" },
-  compareRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 4,
-  },
-  compare: { fontSize: 13, marginTop: 4, flexShrink: 1 },
-  chart: { paddingHorizontal: 16, gap: 6 },
-  noData: {
-    marginHorizontal: 16,
-    height: 120,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  noDataText: { fontSize: 14, fontWeight: "500" },
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",

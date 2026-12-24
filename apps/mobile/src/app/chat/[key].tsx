@@ -216,7 +216,15 @@ export default function ChatRoomScreen() {
   };
 
   const typing = Object.values(typers ?? {});
-  const title = <RoomTitle d={d} other={other} typing={typing.length > 0} />;
+  const title = (
+    <RoomTitle
+      d={d}
+      other={other}
+      typing={typing.length > 0}
+      // The owner of a group has no single person behind the title.
+      onPress={d && !groupOwner ? () => void openPerson() : undefined}
+    />
+  );
 
   const render = ({ item: m }: { item: ShownMessage }) => {
     const on = picked.includes(m.id);
@@ -288,8 +296,8 @@ export default function ChatRoomScreen() {
                   ),
                 }
               : {
+                  // In its own glass capsule, like the back button's circle.
                   type: "custom",
-                  hidesSharedBackground: true,
                   element: title,
                 },
           ],

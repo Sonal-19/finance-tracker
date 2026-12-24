@@ -13,10 +13,13 @@ export const UpdatePersonSchema = t.Composite([
   /** How new bills this person adds are handled (tagged people only). */
   t.Object({ splitMode: t.Optional(tEnum(splitModes)) }),
 ]);
-/** Exact @username (the @ is optional). */
+/** Exact @username (the @ is optional), and optionally how the bills they add
+ * are handled, so adding someone sets both in one go. */
 export const TagUsernameSchema = t.Object({
   username: t.String({ maxLength: 40 }),
+  splitMode: t.Optional(tEnum(splitModes)),
 });
 
 export type CreatePerson = typeof CreatePersonSchema.static;
+export type TagUsername = typeof TagUsernameSchema.static;
 export type UpdatePerson = typeof UpdatePersonSchema.static;

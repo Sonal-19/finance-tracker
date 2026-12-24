@@ -17,7 +17,7 @@ const {
  *   ~/.gradle/gradle.properties (kept off the repo; Play App Signing holds
  *   the real app key). Without them release builds fall back to debug.
  * - Share sheet: MainActivity takes a shared photo or PDF (ACTION_SEND
- *   image/*, application/pdf, or text/plain with a photo; SEND_MULTIPLE);
+ *   image/*, application/pdf, or text/plain; SEND_MULTIPLE);
  *   `modules/ft-native` copies it in and `lib/share-in.ts` opens the scan.
  * - Gradle: the template's 2 GB heap makes the dex merge fail or crawl on
  *   this project; the build cache lets repeat builds skip unchanged modules.
@@ -142,7 +142,7 @@ function withShareTarget(config) {
     // A photo or a PDF bill, a photo sent with a line of text (payment apps'
     // "share receipt" often types that text/plain), or several files at once (any
     // type, as the list's type is often */*). The module keeps only the
-    // first image, else the first PDF, and says so when there is neither
+    // first image, else the first PDF, else the text, and says so when there is none
     // (FtShareModule.takeShare in modules/ft-native).
     // Not SEND */*: that would list SpentOwl for every file of any kind.
     const share = (action, mimeTypes) => ({

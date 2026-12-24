@@ -16,6 +16,7 @@ import { AppError, isFkViolation, isUniqueViolation } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
 import type {
   CreatePerson,
+  TagUsername,
   UpdatePerson,
 } from "$/lib/validations/people-validations";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -468,8 +469,9 @@ class PeopleService {
     return { id, target };
   }
 
-  /** Tag a platform user by exact @username: creates (or returns) the person linked to them. */
-  async link(owner: Owner, username: string) {
+  /** Tag a platform user by exact @username: creates (or returns) the person
+   * linked to them. A `splitMode` sent along is set either way. */
+  async link(owner: Owner, { username, splitMode }: TagUsername) {
     const { id: targetId, target } = await this.findTaggable(
       owner.id,
       username,
@@ -481,9 +483,15 @@ class PeopleService {
         linkedUserId: targetId,
         name: target.name,
         relation: "friend",
+        splitMode,
       })
       .onConflictDoNothing()
       .returning({ id: P.id });
+    if (!created && splitMode)
+      await db
+        .update(P)
+        .set({ splitMode })
+        .where(and(eq(P.userId, owner.id), eq(P.linkedUserId, targetId)));
     if (created) void notifyTagged(owner, targetId, 0);
     const row = await byLinkedUserQuery.execute({
       userId: owner.id,
@@ -504,7 +512,11 @@ class PeopleService {
    * Every split they're on so far is shared with them at once, as if they'd
    * been tagged from the start.
    */
-  async linkExisting(owner: Owner, id: number, username: string) {
+  async linkExisting(
+    owner: Owner,
+    id: number,
+    { username, splitMode }: TagUsername,
+  ) {
     const person = await this.mustOwn(owner.id, id);
     const { id: targetId, target } = await this.findTaggable(
       owner.id,
@@ -534,7 +546,7 @@ class PeopleService {
       await db.transaction(async (tx) => {
         await tx
           .update(P)
-          .set({ linkedUserId: targetId })
+          .set({ linkedUserId: targetId, splitMode })
           .where(eq(P.id, person.id));
         const splits = await tx
           .select({
@@ -573,6 +585,7 @@ class PeopleService {
       person: {
         ...person,
         linkedUserId: targetId,
+        splitMode: splitMode ?? person.splitMode,
         username: target.username,
         shared,
       },

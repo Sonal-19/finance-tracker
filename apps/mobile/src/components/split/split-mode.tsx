@@ -18,28 +18,47 @@ const HINTS = {
   none: "Not chosen yet: new bills they add count in your balance at once, and in your expenses only if you add tagged expenses automatically.",
 };
 
-/** How new bills this person adds with the user on them are handled. */
+/** The person's screen: a tap saves at once. */
 export function SplitModePicker(props: {
   personId: number;
   name: string;
   mode: SplitMode | null;
 }) {
-  const c = useColors();
   const save = useSetSplitMode(props.personId);
-  const shown = save.isPending ? save.variables : props.mode;
+  return (
+    <SplitModeField
+      name={props.name}
+      mode={save.isPending ? save.variables : props.mode}
+      onChange={(m) => m !== props.mode && save.mutate(m)}
+    />
+  );
+}
+
+/** How new bills this person adds with the user on them are handled: the
+ * control alone, for the add / edit form to save with the rest. */
+export function SplitModeField(props: {
+  /** First name; left out while nobody is picked yet. */
+  name?: string;
+  mode: SplitMode | null;
+  onChange: (m: SplitMode) => void;
+}) {
+  const c = useColors();
+  const label = props.name
+    ? `WHEN ${props.name.toUpperCase()} ADDS A BILL`
+    : "WHEN THEY ADD A BILL";
   return (
     <>
-      <SectionLabel>{`WHEN ${props.name.toUpperCase()} ADDS A BILL`}</SectionLabel>
+      <SectionLabel>{label}</SectionLabel>
       <View style={styles.box}>
         <Segmented
           style={styles.control}
           // Nothing chosen: neither side is selected.
-          value={(shown ?? "") as SplitMode}
+          value={(props.mode ?? "") as SplitMode}
           options={MODES}
-          onChange={(m) => m !== props.mode && save.mutate(m)}
+          onChange={props.onChange}
         />
         <Text style={{ color: c.muted, fontSize: 13 }}>
-          {HINTS[shown ?? "none"]}
+          {HINTS[props.mode ?? "none"]}
         </Text>
       </View>
     </>

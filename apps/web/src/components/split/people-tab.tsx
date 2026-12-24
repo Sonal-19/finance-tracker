@@ -114,6 +114,8 @@ export function PeopleTab({
             phone: p.phone,
             email: p.email,
             relation: p.relation,
+            linkedUserId: p.linkedUserId,
+            splitMode: p.splitMode,
           }),
       },
     ];

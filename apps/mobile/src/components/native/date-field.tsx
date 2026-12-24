@@ -1,6 +1,7 @@
 import { DatePicker, Host } from "@expo/ui/swift-ui";
 import { datePickerStyle } from "@expo/ui/swift-ui/modifiers";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
 /**
@@ -19,7 +20,7 @@ export type DateFieldProps = {
 
 export function DateField(p: DateFieldProps) {
   return (
-    <Host matchContents>
+    <Host {...IN_SCROLL} matchContents>
       <DatePicker
         selection={p.value}
         range={{

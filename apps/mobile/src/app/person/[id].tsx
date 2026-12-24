@@ -1,22 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, ScrollView } from "react-native";
 
 import { ClaimList, LinkList } from "@/components/link-list";
-import { Morph, personMorph } from "@/components/morph";
-import { PageTitle, usePageScroll } from "@/components/page-title";
+import { personMorph } from "@/components/morph";
+import { ActionButton } from "@/components/native/action-button";
+import { usePageScroll } from "@/components/page-title";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PullRefresh } from "@/components/pull-refresh";
 import { NeedsYou } from "@/components/split/needs-you";
 import { paymentStatusText } from "@/components/split/note";
+import { SplitHero } from "@/components/split/split-hero";
 import { SplitModePicker } from "@/components/split/split-mode";
 import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
 import { imageSource } from "@/lib/attachments";
@@ -33,7 +28,6 @@ import { IOS } from "@/lib/platform";
 import { useMe } from "@/lib/queries";
 import {
   type Activity,
-  balanceText,
   chatKeyFor,
   sendReminder,
   useDeletePerson,
@@ -69,6 +63,7 @@ export default function PersonScreen() {
 
   const person = q.data?.person ?? listed;
   const net = listed?.balance.net ?? q.data?.balance.net ?? 0;
+  const settled = Math.abs(net) < 1;
   const key = person ? chatKeyFor(person) : null;
 
   const confirmRemove = () => {
@@ -214,6 +209,22 @@ export default function PersonScreen() {
           }}
         />
         <Stack.Toolbar.Menu icon={tb_ellipsis} accessibilityLabel="More">
+          {/* `hidden`, not left out: the native menu keeps its items. */}
+          <Stack.Toolbar.MenuAction
+            icon="bell"
+            hidden={net < 1 || !person}
+            onPress={() => {
+              if (person) void sendReminder(person, net, me.data?.name ?? "");
+            }}
+          >
+            Remind
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="link"
+            onPress={() => router.push(`/person/link?personId=${id}`)}
+          >
+            Share with a link
+          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction
             icon="pencil"
             onPress={() => router.push(`/person/new?id=${id}`)}
@@ -247,65 +258,43 @@ export default function PersonScreen() {
           />
         }
       >
-        <PageTitle title={person?.name ?? ""} morph={personMorph(id, "name")} />
-        <View style={styles.hero}>
-          <Morph id={personMorph(id, "avatar")}>
-            <PersonAvatar personId={id} name={person?.name ?? "?"} size={64} />
-          </Morph>
-          {person?.username ? (
-            <Text style={{ color: c.muted, fontSize: 15 }}>
-              @{person.username}
-            </Text>
-          ) : null}
-          <Morph id={personMorph(id, "balance")}>
-            <Text
-              style={{
-                fontSize: 28,
-                fontWeight: "700",
-                color:
-                  Math.abs(net) < 1
-                    ? c.foreground
-                    : net > 0
-                      ? c.income
-                      : c.expense,
-              }}
-            >
-              {balanceText(net)}
-            </Text>
-          </Morph>
-        </View>
-
-        {/* Actions as grouped rows, like the transaction screen. */}
-        <RowCard>
-          <ListRow
-            first
+        <SplitHero
+          lead={
+            <PersonAvatar personId={id} name={person?.name ?? "?"} size={60} />
+          }
+          leadMorph={personMorph(id, "avatar")}
+          title={person?.name ?? ""}
+          titleMorph={personMorph(id, "name")}
+          meta={person?.username ? `@${person.username}` : "Not on SpentOwl"}
+          amountLabel={settled ? "Balance" : net > 0 ? "Owes you" : "You owe"}
+          amount={settled ? "Settled up" : formatAmount(Math.abs(net))}
+          amountMorph={personMorph(id, "balance")}
+          amountColor={settled ? undefined : net > 0 ? c.income : c.expense}
+        >
+          <ActionButton
+            stacked
+            label="Add bill"
             symbol="plus.circle.fill"
-            title="Add bill"
+            color={c.primary}
             onPress={() => router.push(`/bill?personId=${id}`)}
           />
-          <ListRow
+          <ActionButton
+            stacked
+            label="Settle up"
             symbol="checkmark.circle.fill"
-            title="Settle up"
+            color={c.primary}
             onPress={() => router.push(`/settle?personId=${id}`)}
           />
-          {net >= 1 && person ? (
-            <ListRow
-              symbol="bell.fill"
-              title="Remind"
-              subtitle={`Ask for ${formatAmount(net)}`}
-              onPress={() =>
-                void sendReminder(person, net, me.data?.name ?? "")
-              }
-            />
-          ) : null}
           {key ? (
-            <ListRow
+            <ActionButton
+              stacked
+              label="Chat"
               symbol="bubble.left.and.bubble.right.fill"
-              title="Chat"
+              color={c.primary}
               onPress={() => router.push(`/chat/${key}`)}
             />
           ) : null}
-        </RowCard>
+        </SplitHero>
 
         {pending.length ? (
           <>
@@ -330,13 +319,6 @@ export default function PersonScreen() {
           <NeedsYou userId={person.linkedUserId} />
         ) : null}
         <ClaimList kind="person" claims={claims.data ?? []} />
-        {person?.linkedUserId ? (
-          <SplitModePicker
-            personId={id}
-            name={person.name.split(" ")[0] ?? person.name}
-            mode={person.splitMode}
-          />
-        ) : null}
 
         <SectionLabel>ACTIVITY</SectionLabel>
         {q.data?.activity.length ? (
@@ -362,11 +344,15 @@ export default function PersonScreen() {
               : "Send a read-only page of every bill and payment between you, with your UPI QR for what they owe. No account needed to open it."
           }
         />
+
+        {person?.linkedUserId ? (
+          <SplitModePicker
+            personId={id}
+            name={person.name.split(" ")[0] ?? person.name}
+            mode={person.splitMode}
+          />
+        ) : null}
       </ScrollView>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: { alignItems: "center", gap: 6, paddingVertical: 8 },
-});

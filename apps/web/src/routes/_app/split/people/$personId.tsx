@@ -120,6 +120,8 @@ function PersonPage() {
                 phone: person.phone,
                 email: person.email,
                 relation: person.relation,
+                linkedUserId: person.linkedUserId,
+                splitMode: person.splitMode,
               })
             }
           >

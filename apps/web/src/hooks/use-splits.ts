@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import type { SplitMode } from "@/hooks/use-split-answers";
 import { api, call, callMsg } from "@/lib/api";
 import { onError, savedToast } from "@/lib/mutation-feedback";
 import {
@@ -91,6 +92,8 @@ export type PersonInput = {
   phone?: string | null;
   email?: string | null;
   relation: Relation;
+  /** Editing someone on the app only. */
+  splitMode?: SplitMode;
 };
 
 export function useSavePerson() {
@@ -234,8 +237,8 @@ export function useDeleteSettlement() {
 export function useLinkPerson() {
   const invalidate = useInvalidateSplits();
   return useMutation({
-    mutationFn: (username: string) =>
-      callMsg(api.people.link.post({ username })),
+    mutationFn: (body: { username: string; splitMode?: SplitMode }) =>
+      callMsg(api.people.link.post(body)),
     onSuccess: ({ message }) => {
       toast.success(message);
       invalidate();

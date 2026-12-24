@@ -1,6 +1,7 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
@@ -17,7 +18,7 @@ export type SelectMenuProps = {
 export function SelectMenu(props: SelectMenuProps) {
   const c = useColors();
   return (
-    <Host matchContents>
+    <Host {...IN_SCROLL} matchContents>
       <Picker
         selection={props.value}
         onSelectionChange={(v) => {

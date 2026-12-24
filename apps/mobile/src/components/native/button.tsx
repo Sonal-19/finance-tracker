@@ -15,6 +15,7 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { SFSymbol } from "expo-symbols";
 import type { StyleProp, ViewStyle } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
@@ -112,7 +113,11 @@ export function NativeButton(p: NativeButtonProps) {
     label()
   );
   return (
-    <Host matchContents={p.wide ? { vertical: true } : true} style={p.style}>
+    <Host
+      {...IN_SCROLL}
+      matchContents={p.wide ? { vertical: true } : true}
+      style={p.style}
+    >
       <Button
         role={p.destructive ? "destructive" : "default"}
         onPress={() => {

@@ -7,9 +7,11 @@ import {
   SwitchRow,
   TextRow,
 } from "@/components/form-rows";
+import { LinkReady } from "@/components/share/link-ready";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
+  type BookLink,
   bookLinkUrl,
   copyLink,
   UPI_ID,
@@ -26,7 +28,7 @@ const today = () => toYmd(new Date());
 /**
  * New / edit a book's public link (`/s/<token>`): title, message, which
  * dates, expiry, password, UPI QR and attached bills. A new link is copied
- * to the clipboard when it's made.
+ * when it's made and the sheet offers to send it.
  */
 export default function BookLinkSheet() {
   const c = useColors();
@@ -74,6 +76,10 @@ export default function BookLinkSheet() {
   const periodOk = !fromDate || !toDate || toDate >= fromDate;
   const passwordOk = !password || password.length >= 4;
   const hasPassword = editing?.protection === "password";
+  const [made, setMade] = useState<Pick<
+    BookLink,
+    "token" | "message" | "upiId" | "payeeName"
+  > | null>(null);
   const guard = useSaveGuard();
   const missing = !periodOk
     ? guard.need("period", "The period ends before it starts", () => {})
@@ -101,12 +107,26 @@ export default function BookLinkSheet() {
       },
       {
         onSuccess: (row) => {
-          if (!id && row) copyLink(bookLinkUrl(row.token));
-          router.back();
+          if (id || !row) return router.back();
+          // A new one: the sheet turns into ways to send it.
+          copyLink(bookLinkUrl(row.token));
+          setMade(row);
         },
       },
     );
   };
+
+  if (made)
+    return (
+      <SheetScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={ui.sheet}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <SheetHeader title="Share link" />
+        <LinkReady made link={{ ...made, url: bookLinkUrl(made.token) }} />
+      </SheetScrollView>
+    );
 
   return (
     <SheetScrollView
@@ -125,8 +145,12 @@ export default function BookLinkSheet() {
       <Footnote>
         Anyone with the link can see the entries in{" "}
         {book ? book.name : "this book"}, but can't change anything.
-        {id ? "" : " The link is copied when you save."}
+        {id ? "" : " You can send it as soon as you save."}
       </Footnote>
+
+      {editing ? (
+        <LinkReady link={{ ...editing, url: bookLinkUrl(editing.token) }} />
+      ) : null}
 
       <SectionLabel>PAGE</SectionLabel>
       <Card>

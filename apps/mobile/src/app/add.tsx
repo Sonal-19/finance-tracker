@@ -362,8 +362,9 @@ export default function AddScreen() {
           ]}
         />
 
-        {/* iPhone saves from the nav bar (✓) and the keyboard bar. */}
-        {ANDROID ? (
+        {/* iPhone saves from the nav bar (✓) and the keyboard bar. On Android
+            the keyboard's own bar has Save while it's up: never both. */}
+        {ANDROID && !kb.kbUp ? (
           <Pressable
             onPress={submit}
             android_ripple={ripple}

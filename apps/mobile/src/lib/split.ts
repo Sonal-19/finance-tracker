@@ -11,6 +11,7 @@ import { api, call } from "./api";
 import { formatAmount } from "./format";
 import { haptic } from "./haptics";
 import { overlayPeople, useOutbox } from "./outbox";
+import type { SplitMode } from "./split-answers";
 
 /**
  * Split & share: same endpoints and query keys as the web
@@ -124,6 +125,8 @@ export type PersonInput = {
   name: string;
   phone?: string | null;
   relation: Relation;
+  /** Editing someone on SpentOwl only. */
+  splitMode?: SplitMode;
 };
 
 export function useSavePerson() {
@@ -139,12 +142,18 @@ export function useSavePerson() {
   });
 }
 
-/** Adds someone on SpentOwl by their exact @username. */
+/** Adds someone on SpentOwl by their exact @username, with how the bills
+ * they add are handled (left out: not chosen). */
 export function useTagPerson() {
   const refetch = useRefetchSplits();
   return useMutation({
-    mutationFn: (username: string) =>
-      call(api.people.link.post({ username: username.replace(/^@/, "") })),
+    mutationFn: (p: { username: string; splitMode?: SplitMode }) =>
+      call(
+        api.people.link.post({
+          username: p.username.replace(/^@/, ""),
+          splitMode: p.splitMode,
+        }),
+      ),
     onSuccess: () => {
       haptic("success");
       return refetch();

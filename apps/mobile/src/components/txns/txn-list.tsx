@@ -17,6 +17,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import {
   LIST_ROW_H,
   TxnLink,
@@ -80,7 +81,7 @@ export function TxnList({
       style={{ height }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
-      <Host style={{ flex: 1 }}>
+      <Host {...IN_SCROLL} style={{ flex: 1 }}>
         <List
           modifiers={[
             listStyle("plain"),

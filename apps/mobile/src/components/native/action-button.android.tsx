@@ -17,9 +17,18 @@ export function ActionButton(p: ActionButtonProps) {
         haptic("medium");
         p.onPress();
       }}
-      style={[styles.button, { backgroundColor: c.card }, p.style]}
+      style={[
+        styles.button,
+        p.stacked && styles.stacked,
+        { backgroundColor: c.card },
+        p.style,
+      ]}
     >
-      <SymbolView name={p.symbol} size={22} tintColor={p.color} />
+      <SymbolView
+        name={p.symbol}
+        size={p.stacked ? 24 : 22}
+        tintColor={p.color}
+      />
       <Text style={[styles.text, { color: c.foreground }]}>{p.label}</Text>
     </Pressable>
   );
@@ -36,5 +45,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: "hidden",
   },
+  stacked: { flexDirection: "column", gap: 4, height: 68, borderRadius: 22 },
   text: { fontSize: 16, fontWeight: "600" },
 });

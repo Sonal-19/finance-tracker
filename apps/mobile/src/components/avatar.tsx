@@ -1,11 +1,17 @@
 import { onColor } from "$/lib/utils/theme";
 import { Image } from "expo-image";
 import { router, Stack } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated";
 
 import { Morph } from "@/components/morph";
 import { type AvatarLook, useAvatar } from "@/lib/avatar";
 import { haptic } from "@/lib/haptics";
+import { EASE } from "@/lib/motion";
 import { ANDROID } from "@/lib/platform";
 import { pressedStyle } from "@/lib/press";
 import { useMe } from "@/lib/queries";
@@ -123,20 +129,41 @@ function MeButton() {
   );
 }
 
+/** Fades and grows in while `shown`; can't be tapped or read out before. */
+function Reveal(props: { shown: boolean; children: ReactNode }) {
+  const { shown } = props;
+  const style = useAnimatedStyle(() => ({
+    opacity: withTiming(shown ? 1 : 0, EASE),
+    transform: [{ scale: withTiming(shown ? 1 : 0.6, EASE) }],
+  }));
+  return (
+    <Animated.View
+      style={style}
+      pointerEvents={shown ? "auto" : "none"}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+    >
+      {props.children}
+    </Animated.View>
+  );
+}
+
 /**
- * The user's avatar at the top left of every tab but Home (which draws it
- * in the page): opens Settings. iPhone: a view in the nav bar's left
+ * The user's avatar at the top left of every tab: opens Settings. Home draws
+ * its own in the page and passes `shown` once that one has scrolled away. iPhone: a view in the nav bar's left
  * toolbar; Android: the header's left slot (Compose toolbars take no
  * custom views). Render it as a direct child of the tab's screen.
  */
-export function MeToolbar() {
+export function MeToolbar({ shown = true }: { shown?: boolean }) {
   if (ANDROID)
     return (
       <Stack.Screen
         options={{
           headerLeft: () => (
             <View style={styles.androidLeft}>
-              <MeButton />
+              <Reveal shown={shown}>
+                <MeButton />
+              </Reveal>
             </View>
           ),
         }}
@@ -146,7 +173,9 @@ export function MeToolbar() {
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.View hidesSharedBackground>
         <View style={styles.bar}>
-          <MeButton />
+          <Reveal shown={shown}>
+            <MeButton />
+          </Reveal>
         </View>
       </Stack.Toolbar.View>
     </Stack.Toolbar>

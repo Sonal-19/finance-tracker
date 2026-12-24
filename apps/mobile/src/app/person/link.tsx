@@ -7,10 +7,12 @@ import {
   SwitchRow,
   TextRow,
 } from "@/components/form-rows";
+import { LinkReady } from "@/components/share/link-ready";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, SectionLabel, SheetHeader, ui } from "@/components/ui";
 import {
   copyLink,
+  type PersonLink,
   personLinkUrl,
   UPI_ID,
   usePersonLinks,
@@ -24,7 +26,7 @@ import { toYmd } from "@/lib/ymd";
 /**
  * New / edit a person's public link (`/p/<token>`): every bill and payment
  * between you, a running balance and your UPI QR for what they owe. A new
- * link is copied when it's made.
+ * link is copied when it's made and the sheet offers to send it.
  */
 export default function PersonLinkSheet() {
   const c = useColors();
@@ -64,6 +66,10 @@ export default function PersonLinkSheet() {
   const upiOk = !upi || UPI_ID.test(upi);
   const passwordOk = !password || password.length >= 4;
   const hasPassword = editing?.protection === "password";
+  const [made, setMade] = useState<Pick<
+    PersonLink,
+    "token" | "message" | "upiId" | "payeeName"
+  > | null>(null);
   const guard = useSaveGuard();
   const missing = !passwordOk
     ? guard.need("password", "At least 4 characters")
@@ -86,12 +92,26 @@ export default function PersonLinkSheet() {
       },
       {
         onSuccess: (row) => {
-          if (!id && row) copyLink(personLinkUrl(row.token));
-          router.back();
+          if (id || !row) return router.back();
+          // A new one: the sheet turns into ways to send it.
+          copyLink(personLinkUrl(row.token));
+          setMade(row);
         },
       },
     );
   };
+
+  if (made)
+    return (
+      <SheetScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={ui.sheet}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <SheetHeader title="Share link" />
+        <LinkReady made link={{ ...made, url: personLinkUrl(made.token) }} />
+      </SheetScrollView>
+    );
 
   return (
     <SheetScrollView
@@ -110,8 +130,12 @@ export default function PersonLinkSheet() {
       <Footnote>
         {person ? person.name : "They"} can open it without an account and see
         every bill and payment between you. They can't change anything.
-        {id ? "" : " The link is copied when you save."}
+        {id ? "" : " You can send it as soon as you save."}
       </Footnote>
+
+      {editing ? (
+        <LinkReady link={{ ...editing, url: personLinkUrl(editing.token) }} />
+      ) : null}
 
       <SectionLabel>PAGE</SectionLabel>
       <Card>

@@ -13,6 +13,7 @@ import {
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { useSheetSession } from "@/hooks/use-sheet-session";
+import type { SplitMode } from "@/hooks/use-split-answers";
 import {
   type PersonInput,
   useLinkPerson,
@@ -20,7 +21,25 @@ import {
 } from "@/hooks/use-splits";
 import { RELATIONS } from "@/lib/split";
 
-export type EditablePerson = PersonInput & { id?: number };
+export type EditablePerson = Omit<PersonInput, "splitMode"> & {
+  id?: number;
+  /** Set = on the app: the form also asks how their bills are handled. */
+  linkedUserId?: number | null;
+  splitMode?: SplitMode | null;
+};
+
+const SPLIT_MODES = [
+  {
+    value: "trusted",
+    label: "Trusted: add automatically",
+    hint: "Counts in your totals and expenses at once. Dispute it if it's wrong.",
+  },
+  {
+    value: "agree",
+    label: "Agree first",
+    hint: "Counts in nothing until you agree. You can dispute it instead.",
+  },
+] as const;
 
 type Props = {
   onClose: () => void;
@@ -54,11 +73,14 @@ export function PersonSheet({
 function TagForm({ onClose, onSaved }: Props) {
   const link = useLinkPerson();
   const form = useAppForm({
-    defaultValues: { username: "" },
+    defaultValues: { username: "", splitMode: null as SplitMode | null },
     onSubmit: async ({ value }) => {
       let saved: Awaited<ReturnType<typeof link.mutateAsync>>;
       try {
-        saved = await link.mutateAsync(toTagUsername(value.username));
+        saved = await link.mutateAsync({
+          username: toTagUsername(value.username),
+          splitMode: value.splitMode ?? undefined,
+        });
       } catch {
         return; // the mutation's onError already told the user
       }
@@ -102,6 +124,16 @@ function TagForm({ onClose, onSaved }: Props) {
           </form.SubmitButton>
         </form.AppForm>
       </div>
+      {!empty && (
+        <form.AppField name="splitMode">
+          {(f) => (
+            <f.OptionCardsField
+              legend="When they add a bill"
+              options={SPLIT_MODES}
+            />
+          )}
+        </form.AppField>
+      )}
       <p className="text-xs text-muted-foreground">
         They'll see the split under “Shared with me”. Or add someone without an
         account below.
@@ -122,13 +154,18 @@ function PersonForm({
       phone: value.phone ?? "",
       email: value.email ?? "",
       relation: value.relation,
+      splitMode: value.splitMode ?? null,
     } as PersonFormValues,
     onSubmit: async ({ value: v }) => {
       if (!isPersonReady(v)) return;
       let saved: Awaited<ReturnType<typeof save.mutateAsync>>;
       try {
         // Same body as before: phone and email go as typed ("" = none).
-        saved = await save.mutateAsync({ id: value.id, ...v });
+        saved = await save.mutateAsync({
+          id: value.id,
+          ...v,
+          splitMode: (value.linkedUserId && v.splitMode) || undefined,
+        });
       } catch {
         return; // the mutation's onError already told the user
       }
@@ -163,6 +200,16 @@ function PersonForm({
       <form.AppField name="relation">
         {(f) => <f.ChoiceGridField legend="Who is this?" options={RELATIONS} />}
       </form.AppField>
+      {value.linkedUserId && (
+        <form.AppField name="splitMode">
+          {(f) => (
+            <f.OptionCardsField
+              legend={`When ${value.name.split(" ")[0]} adds a bill`}
+              options={SPLIT_MODES}
+            />
+          )}
+        </form.AppField>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <form.AppField name="phone" validators={{ onChange: zPersonPhone }}>
           {(f) => (

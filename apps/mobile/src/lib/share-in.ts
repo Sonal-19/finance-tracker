@@ -1,3 +1,5 @@
+import { guessAccount, guessCategoryByWords } from "$/lib/utils/receipt-guess";
+import { readSharedText } from "$/lib/utils/shared-text";
 import { ExtensionStorage } from "@bacons/apple-targets";
 import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
@@ -10,24 +12,30 @@ import {
   type ReceiptImage,
 } from "../../modules/ft-native";
 import { MAX_ATTACHMENT_BYTES } from "./attachments";
+import { queryClient } from "./cache";
+import { fromAmount } from "./format";
 import { haptic } from "./haptics";
+import type { useAccounts, useCategories } from "./queries";
 import { useSession } from "./session";
 import { APP_GROUP } from "./shared";
+import { toYmd } from "./ymd";
 
 /**
- * A photo or PDF shared to "SpentOwl" from the share sheet (targets/share):
- * the extension copies it into the App Group's `SharedReceipts/`, leaves its
- * file name under `sharedReceipt` and opens the app. Signed in, a photo opens
- * the scan screen (`/scan?shared=<name>`) and a PDF a new entry with it
- * attached (`/add?receipt=<uri>`); otherwise sign-in (or sign-up for a guest)
- * comes first and the file waits until then.
+ * A photo, PDF or text shared to "SpentOwl" from the share sheet
+ * (targets/share): the extension copies it into the App Group's
+ * `SharedReceipts/`, leaves its file name under `sharedReceipt` and opens the
+ * app. Signed in, a photo opens the scan screen (`/scan?shared=<name>`), a
+ * PDF a new entry with it attached (`/add?receipt=<uri>`) and text (a bank
+ * SMS, a payment message, a link) a new entry filled in from it; otherwise
+ * sign-in (or sign-up for a guest) comes first and the file waits until then.
+ * Text needs no account, only the app set up.
  */
 const KEY = "sharedReceipt";
 const FOLDER = "SharedReceipts";
 const ANDROID = Platform.OS === "android";
 
 /**
- * Android: MainActivity takes "Share → SpentOwl" (a photo or PDF) and
+ * Android: MainActivity takes "Share → SpentOwl" (a photo, PDF or text) and
  * `modules/ft-native` copies it into Documents/SharedReceipts; its
  * name is held here (in memory) until it's opened, like the App Group key.
  */
@@ -132,6 +140,43 @@ async function attachSharedPdf(name: string) {
   }
 }
 
+const isSharedText = (name: string) => name.toLowerCase().endsWith(".txt");
+
+/** Shared text (`<uuid>.txt`): a new entry with what it says filled in. */
+async function addFromText(name: string) {
+  const text = await sharedFile(name)
+    ?.text()
+    .catch(() => "");
+  forgetSharedReceipt();
+  if (!text?.trim()) return;
+  const p = readSharedText(text, toYmd(new Date()));
+  // Guesses only for a payment, from what's already on the phone.
+  const categories = p.amount
+    ? queryClient.getQueryData<ReturnType<typeof useCategories>["data"]>([
+        "categories",
+      ])
+    : null;
+  const accounts = p.amount
+    ? queryClient.getQueryData<ReturnType<typeof useAccounts>["data"]>([
+        "accounts",
+      ])
+    : null;
+  const category = guessCategoryByWords(p.type, text, categories ?? []);
+  const account = guessAccount(text, accounts?.accounts ?? []);
+  haptic("success");
+  router.push({
+    pathname: "/add",
+    params: {
+      type: p.type,
+      note: p.note,
+      ...(p.amount ? { amount: fromAmount(p.amount) } : {}),
+      ...(p.date ? { date: p.date } : {}),
+      ...(category ? { categoryId: String(category.id) } : {}),
+      ...(account ? { accountId: String(account.id) } : {}),
+    },
+  });
+}
+
 /** Mounted once at the root, signed in or not. */
 export function useSharedReceipt() {
   const token = useSession((s) => s.token);
@@ -145,10 +190,15 @@ export function useSharedReceipt() {
       const name = storage.get(KEY);
       if (!name) return;
       if (!sharedFile(name)) return forgetSharedReceipt();
+      if (guest && isSharedText(name)) {
+        storage.remove(KEY);
+        return void addFromText(name);
+      }
       if (token) {
         storage.remove(KEY);
         asked.current = null;
         if (isSharedPdf(name)) return void attachSharedPdf(name);
+        if (isSharedText(name)) return void addFromText(name);
         router.push({ pathname: "/scan", params: { shared: name } });
         return;
       }

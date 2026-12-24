@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { SplitMode } from "@/hooks/use-split-answers";
 import type { GroupInput, PersonInput } from "@/hooks/use-splits";
 import { normalizeUsername, usernameProblem } from "@/lib/username";
 
@@ -9,8 +10,11 @@ import { zNameInput } from "./form-fields.z";
 // split-group-validations.ts.
 
 export type PersonFormValues = Required<{
-  [K in keyof PersonInput]: NonNullable<PersonInput[K]>;
-}>;
+  [K in Exclude<keyof PersonInput, "splitMode">]: NonNullable<PersonInput[K]>;
+}> & {
+  /** null = not chosen yet, or not on the app. */
+  splitMode: SplitMode | null;
+};
 
 export const zPersonName = zNameInput(60);
 export const zPersonPhone = z.string().max(20, "At most 20 characters");

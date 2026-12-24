@@ -40,7 +40,8 @@ export function NeedsYou({ userId }: { userId?: number }) {
     id && userId === undefined ? (
       <NativeButton
         size="small"
-        variant="plain"
+        variant="glass"
+        color={c.foreground}
         label="Chat"
         onPress={() => router.push(`/chat/u${id}`)}
       />
@@ -181,6 +182,7 @@ const styles = StyleSheet.create({
   buttons: {
     flexDirection: "row",
     flexWrap: "wrap",
+    alignItems: "center",
     justifyContent: "flex-end",
     gap: 8,
     marginTop: 4,

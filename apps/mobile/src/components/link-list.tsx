@@ -8,7 +8,7 @@ import { SymbolView } from "@/components/symbol";
 import { Card, Empty, ListRow, RowCard, SectionLabel } from "@/components/ui";
 import { formatAmount, formatDay, formatDayOf } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { copyLink, shareLink, useAnswerClaim } from "@/lib/links";
+import { copyLink, openLinkQr, shareLink, useAnswerClaim } from "@/lib/links";
 import { ANDROID } from "@/lib/platform";
 import { useRipple } from "@/lib/press";
 import { useMe } from "@/lib/queries";
@@ -40,8 +40,8 @@ function period(from?: string | null, to?: string | null) {
 }
 
 /**
- * Public links of a book or a person, as native rows: tap to edit, touch
- * and hold for Share / Share with QR code / Copy / Delete (a native
+ * Public links of a book or a person, as native rows with a Share button
+ * (Android: in the row's menu): tap to edit, touch and hold for Share / Share with QR code / Copy / Delete (a native
  * context menu).
  */
 export function LinkList(props: {
@@ -60,25 +60,6 @@ export function LinkList(props: {
   const ripple = useRipple();
   // A link without its own UPI ID uses the profile's.
   const profileUpi = useMe().data?.upiId?.trim() || null;
-  const shareWithQr = (
-    url: string,
-    message: string | null,
-    upiId: string | null,
-    payeeName: string | null | undefined,
-    due: number | null,
-  ) => {
-    const own = upiId?.trim();
-    router.push({
-      pathname: "/share-card",
-      params: {
-        link: url,
-        upi: own || profileUpi || "",
-        payee: (own && payeeName?.trim()) || "",
-        message: message ?? "",
-        amount: due && due > 0 ? String(due) : "",
-      },
-    });
-  };
   return (
     <>
       <View style={styles.head}>
@@ -119,12 +100,10 @@ export function LinkList(props: {
                 label: "Share with QR code",
                 icon: { ios: "qrcode", android: "qr_code_2" },
                 onPress: () =>
-                  shareWithQr(
-                    url,
-                    l.message,
-                    l.upiId,
-                    l.payeeName,
-                    l.fromDate || l.toDate ? null : (props.due ?? null),
+                  openLinkQr(
+                    { ...l, url },
+                    profileUpi,
+                    l.fromDate || l.toDate ? null : props.due,
                   ),
               },
               {
@@ -190,7 +169,7 @@ export function LinkList(props: {
                             size={20}
                             tintColor={c.primary}
                           />
-                          <View style={styles.rowText}>
+                          <View style={[styles.rowText, styles.clear]}>
                             <Text
                               style={{ color: c.foreground, fontSize: 16 }}
                               numberOfLines={1}
@@ -223,15 +202,23 @@ export function LinkList(props: {
                 </Link>
                 {/* Outside the row's Pressable, which would take the tap
                     on iOS; a tap anywhere else on the row edits. */}
-                <PickMenu
-                  icon={{ ios: "ellipsis", android: "more_vert" }}
-                  label="Link actions"
-                  actions={actions}
-                  color={c.muted}
-                  size={44}
-                  iconSize={17}
-                  style={styles.more}
-                />
+                <View style={styles.more}>
+                  <NativeButton
+                    variant="glass"
+                    size="small"
+                    symbol="square.and.arrow.up"
+                    label="Share"
+                    onPress={() => void shareLink(url, l.message)}
+                  />
+                  <PickMenu
+                    icon={{ ios: "ellipsis", android: "more_vert" }}
+                    label="Link actions"
+                    actions={actions}
+                    color={c.muted}
+                    size={44}
+                    iconSize={17}
+                  />
+                </View>
               </View>
             );
           })}
@@ -336,7 +323,16 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   rowText: { flex: 1, gap: 2 },
-  more: { position: "absolute", right: 6, top: "50%", marginTop: -22 },
+  /** Room for the Share and ••• buttons laid over the row's end. */
+  clear: { paddingRight: 126 },
+  more: {
+    position: "absolute",
+    right: 6,
+    top: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   claim: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { Alert, Share } from "react-native";
 
 import { copyText } from "@/lib/clipboard";
@@ -6,6 +7,7 @@ import { copyText } from "@/lib/clipboard";
 import { api, call } from "./api";
 import { API_URL, SITE_URL } from "./config";
 import { haptic } from "./haptics";
+import { IOS } from "./platform";
 
 /**
  * Public read-only links (same endpoints and query keys as the web's
@@ -183,5 +185,39 @@ export function copyLink(url: string) {
   haptic("success");
 }
 
+/** The system share sheet. iPhone gets the link as a link (a preview card in
+ * chats) with the message beside it, not repeated inside it; Android's sheet
+ * takes text only. */
 export const shareLink = (url: string, message?: string | null) =>
-  Share.share({ message: message ? `${message}\n${url}` : url, url });
+  Share.share(
+    IOS
+      ? message
+        ? { url, message }
+        : { url }
+      : { message: message ? `${message}\n${url}` : url },
+  );
+
+/** The QR poster of a link (`/share-card`). A link without its own UPI ID
+ * uses the profile's; `due` (paise) shows what they still owe. */
+export function openLinkQr(
+  link: {
+    url: string;
+    message: string | null;
+    upiId: string | null;
+    payeeName?: string | null;
+  },
+  profileUpi: string | null,
+  due?: number | null,
+) {
+  const own = link.upiId?.trim();
+  router.push({
+    pathname: "/share-card",
+    params: {
+      link: link.url,
+      upi: own || profileUpi || "",
+      payee: (own && link.payeeName?.trim()) || "",
+      message: link.message ?? "",
+      amount: due && due > 0 ? String(due) : "",
+    },
+  });
+}

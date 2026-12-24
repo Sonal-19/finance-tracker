@@ -2,6 +2,7 @@ import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { StyleProp, ViewStyle } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
 /**
@@ -22,7 +23,7 @@ export function Segmented<T extends string>({
   style,
 }: SegmentedProps<T>) {
   return (
-    <Host style={style}>
+    <Host {...IN_SCROLL} style={style}>
       <Picker
         selection={value}
         onSelectionChange={(v) => {

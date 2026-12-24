@@ -10,6 +10,7 @@ import {
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 
 /**
@@ -41,7 +42,7 @@ export function StepButtons(p: StepButtonsProps) {
     disabled(!on),
   ];
   return (
-    <Host matchContents style={p.style}>
+    <Host {...IN_SCROLL} matchContents style={p.style}>
       <HStack spacing={10}>
         <Button
           label={p.prevLabel}

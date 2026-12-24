@@ -1,10 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, Stack } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { askForAccount } from "@/components/account-needed";
 import { AddFab } from "@/components/add-fab";
-import { MeAvatar } from "@/components/avatar";
+import { MeAvatar, MeToolbar } from "@/components/avatar";
 import { useBookMenu } from "@/components/book-switcher";
 import { ComingUpCard } from "@/components/coming-up";
 import { EmptyAction } from "@/components/empty-action";
@@ -23,7 +26,7 @@ import { formatAmount, formatAmountShort } from "@/lib/format";
 import { gradient } from "@/lib/gradient";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
-import { ANDROID, PHONE } from "@/lib/platform";
+import { ANDROID, IOS, PHONE } from "@/lib/platform";
 import { pressedStyle, rippleClip, useRipple, useTapGuard } from "@/lib/press";
 import {
   useBudget,
@@ -37,6 +40,12 @@ import { useSeasonScene } from "@/lib/season-scene";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
+
+/** How far the page scrolls before its avatar row is under the nav bar. */
+const ME_GONE = 44;
+/** The list scrolls under a transparent bar (`TabStack`), so its offset
+ * starts a bar's height above zero. */
+const UNDER_BAR = IOS && isLiquidGlassAvailable();
 
 export default function HomeScreen() {
   const c = useColors();
@@ -56,6 +65,9 @@ export default function HomeScreen() {
   const scanButton = useScanButton();
   const stopScene = useSeasonScene();
   const ripple = useRipple();
+  // The avatar row scrolled away: the nav bar shows the avatar instead.
+  const barHeight = useHeaderHeight();
+  const [meGone, setMeGone] = useState(false);
   const refresh = async () => {
     haptic("light");
     await qc.invalidateQueries();
@@ -75,6 +87,7 @@ export default function HomeScreen() {
       {/* The page draws its own title (avatar + name, top left), which
           opens Settings with the zoom: a nav-bar item has no zoom source. */}
       <Stack.Screen options={{ title: "", headerLargeTitle: false }} />
+      <MeToolbar shown={meGone} />
       <Stack.Toolbar placement="right">
         {bookMenu}
         {guest ? null : (
@@ -107,6 +120,11 @@ export default function HomeScreen() {
         style={{ backgroundColor: c.background }}
         contentContainerStyle={styles.content}
         refreshControl={<PullRefresh onRefresh={refresh} />}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          setMeGone(y + (UNDER_BAR ? barHeight : 0) > ME_GONE);
+        }}
         // Android draws the festival scene on the UI thread: it makes way
         // for a scroll rather than share frames with it.
         onScrollBeginDrag={ANDROID ? stopScene : undefined}

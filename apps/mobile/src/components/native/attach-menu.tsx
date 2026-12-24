@@ -18,6 +18,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import type { StyleProp, ViewStyle } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import {
   ATTACH_SOURCES,
   type AttachSource,
@@ -43,7 +44,10 @@ export type AttachMenuProps = {
 export function AttachMenu(p: AttachMenuProps) {
   const sources = attachSources();
   return (
-    <Host style={[{ height: 50, alignSelf: "stretch" }, p.style]}>
+    <Host
+      {...IN_SCROLL}
+      style={[{ height: 50, alignSelf: "stretch" }, p.style]}
+    >
       <Menu
         label={
           <HStack

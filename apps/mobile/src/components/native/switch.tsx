@@ -2,6 +2,7 @@ import { Host, Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden, tint } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
 import { haptic } from "@/lib/haptics";
 import { useColors } from "@/lib/theme";
 
@@ -20,7 +21,7 @@ export function NativeSwitch(props: NativeSwitchProps) {
   const c = useColors();
   return (
     <View accessibilityLabel={props.accessibilityLabel}>
-      <Host matchContents>
+      <Host {...IN_SCROLL} matchContents>
         <Toggle
           isOn={props.value}
           onIsOnChange={(v) => {

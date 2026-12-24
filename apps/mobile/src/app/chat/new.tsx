@@ -42,10 +42,13 @@ export default function NewChat() {
     haptic("select");
     if (linked.some((p) => p.linkedUserId === u.id)) return open(u.id);
     setOpening(u.id);
-    tag.mutate(u.username, {
-      onSuccess: () => open(u.id),
-      onSettled: () => setOpening(null),
-    });
+    tag.mutate(
+      { username: u.username },
+      {
+        onSuccess: () => open(u.id),
+        onSettled: () => setOpening(null),
+      },
+    );
   };
 
   return (

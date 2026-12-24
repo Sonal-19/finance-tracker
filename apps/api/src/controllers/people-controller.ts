@@ -33,7 +33,7 @@ export const peopleController = new Elysia({
   .post(
     "/link",
     async ({ user, body }) => {
-      const { person, message } = await peopleService.link(user, body.username);
+      const { person, message } = await peopleService.link(user, body);
       return ok(person, message);
     },
     { body: TagUsernameSchema },
@@ -45,7 +45,7 @@ export const peopleController = new Elysia({
       const { person, message } = await peopleService.linkExisting(
         user,
         params.id,
-        body.username,
+        body,
       );
       return ok(person, message);
     },

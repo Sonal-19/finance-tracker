@@ -7,10 +7,10 @@
       <key>NSExtensionAttributes</key>
       <dict>
         <key>NSExtensionActivationRule</key>
-        <!-- Any share with at least one image or PDF, even with text or a
-             link beside it (payment apps' receipts): a dictionary rule only
-             matches when every item is one. The text is ignored. -->
-        <string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf").@count &gt;= 1).@count &gt;= 1</string>
+        <!-- Any share with at least one image, PDF, text or link, whatever
+             is beside it (payment apps' receipts): a dictionary rule only
+             matches when every item is one. -->
+        <string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR ANY $a.registeredTypeIdentifiers UTI-EQUALS "public.url").@count &gt;= 1).@count &gt;= 1</string>
       </dict>
       <key>NSExtensionPrincipalClass</key>
       <string>$(PRODUCT_MODULE_NAME).ShareViewController</string>

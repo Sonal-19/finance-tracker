@@ -16,7 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { EASE } from "@/lib/motion";
 import { useColors } from "@/lib/theme";
 
-const H = 168;
+const H = 150;
 // Android's Roboto runs wider than SF: give the labels more room.
 const AXIS = process.env.EXPO_OS === "android" ? 54 : 44;
 
@@ -28,25 +28,42 @@ function niceMax(max: number) {
   return 10 * p;
 }
 
+/**
+ * One payment far above the rest (rent) would flatten every other bar. When
+ * the biggest is over 3× the next, the axis fits the others and the big one
+ * is drawn cut, with a gap across it and its value written on top.
+ */
+function scaleOf(values: number[]) {
+  const sorted = [...values].sort((a, b) => b - a);
+  const top = sorted[0] ?? 0;
+  const next = sorted[1] ?? 0;
+  const cut = next > 0 && top > next * 3;
+  return { max: niceMax(cut ? next * 1.25 : top), cut };
+}
+
 export type Bar = { key: string; value: number; label: string | null };
 
 /**
  * Bars like the Health app's: rounded, the axis on the right, a dashed
  * average. Touch and drag across them to read each one (the headline
  * follows `onScrub`, with a tick per bar); tap one to open it.
- * Bars grow into place when the period changes.
+ * Bars grow into place when the period changes; one far above the rest is
+ * cut (`scaleOf`).
  */
 export function PeriodChart(props: {
   bars: Bar[];
   color: string;
   average: number | null;
+  /** What it's drawn on: the gap across a cut bar. */
+  background: string;
   onScrub: (index: number | null) => void;
   onPick: (key: string) => void;
 }) {
   const c = useColors();
   const { bars, color } = props;
   const [width, setWidth] = useState(0);
-  const max = niceMax(Math.max(0, ...bars.map((b) => b.value)));
+  const { max, cut } = scaleOf(bars.map((b) => b.value));
+  const cutAt = cut ? bars.findIndex((b) => b.value > max) : -1;
   const plot = Math.max(1, width - AXIS);
   const n = Math.max(1, bars.length);
   const slot = plot / n;
@@ -114,7 +131,10 @@ export function PeriodChart(props: {
   }));
 
   const grid = [max, max / 2, 0];
-  const avgY = props.average ? H - (props.average / max) * H : null;
+  const avgY =
+    props.average && props.average <= max
+      ? H - (props.average / max) * H
+      : null;
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -149,13 +169,44 @@ export function PeriodChart(props: {
                   n={n}
                   x={i * slot + (slot - barW) / 2}
                   w={barW}
-                  h={(b.value / max) * H}
+                  h={(Math.min(b.value, max) / max) * H}
                   color={color}
                   dimColor={withAlpha(color, 0.35)}
                   selected={selected}
                 />
               ))
             : null}
+          {cutAt >= 0 && width ? (
+            <>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.cut,
+                  {
+                    left: cutAt * slot + (slot - barW) / 2 - 3,
+                    width: barW + 6,
+                    backgroundColor: props.background,
+                  },
+                ]}
+              />
+              <Text
+                numberOfLines={1}
+                allowFontScaling={false}
+                style={[
+                  styles.cutLabel,
+                  { color },
+                  // Beside the bar, on the side with room for it.
+                  cutAt < n / 2
+                    ? { left: (cutAt + 0.5) * slot + barW / 2 + 5 }
+                    : {
+                        right: width - ((cutAt + 0.5) * slot - barW / 2) + 5,
+                      },
+                ]}
+              >
+                {formatAmountShort(bars[cutAt]!.value)}
+              </Text>
+            </>
+          ) : null}
           {avgY !== null && width ? (
             <View
               pointerEvents="none"
@@ -257,6 +308,19 @@ const styles = StyleSheet.create({
     top: -7,
   },
   bar: { position: "absolute", bottom: 22 },
+  cut: {
+    position: "absolute",
+    top: 16,
+    height: 4,
+    transform: [{ rotate: "-14deg" }],
+  },
+  cutLabel: {
+    position: "absolute",
+    top: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
   avg: { position: "absolute", left: 0, height: 1 },
   avgLine: {
     borderTopWidth: 1.5,

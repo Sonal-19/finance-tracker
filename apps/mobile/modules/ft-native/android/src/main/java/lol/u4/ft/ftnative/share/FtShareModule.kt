@@ -11,8 +11,8 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Sharing out (the share card) and in ("Share → SpentOwl" with a photo or
- * PDF). JS: `FtShare` (src/share.ts). On iPhone sharing in is the share
+ * Sharing out (the share card) and in ("Share → SpentOwl" with a photo,
+ * PDF or text). JS: `FtShare` (src/share.ts). On iPhone sharing in is the share
  * extension, so `takeSharedImage` is Android only.
  */
 class FtShareModule : Module() {
@@ -62,14 +62,14 @@ class FtShareModule : Module() {
     // Handled once, even when the activity keeps this intent.
     intent.action = Intent.ACTION_MAIN
     // Payment apps often share the receipt with a line of text, typed
-    // text/plain or */*: the text is ignored. The first image is read as a
-    // receipt; else the first PDF is attached to a new entry.
+    // text/plain or */*. The first image is read as a receipt; else the first
+    // PDF is attached to a new entry; else the text fills one in.
     val streams = sharedStreams(intent, action)
     val image = streams.firstOrNull { isImage(it) }
     val pdf = if (image == null) streams.firstOrNull { isPdf(it) } else null
     val uri = image ?: pdf
     if (uri == null) {
-      toast("Share a photo or PDF of the receipt to add it.")
+      if (!keepText(intent)) toast("Share a photo, PDF or text of the payment to add it.")
       return
     }
     if (pdf != null && (sizeOf(pdf) ?: 0L) > MAX_ATTACHMENT_BYTES) {
@@ -99,6 +99,26 @@ class FtShareModule : Module() {
     } catch (e: Exception) {
       // Unreadable share: nothing to open.
       android.util.Log.w("FtShare", "Couldn't read the shared file", e)
+    }
+  }
+
+  /** Shared text as `<uuid>.txt`; false when there is none. */
+  private fun keepText(intent: Intent): Boolean {
+    val text = listOfNotNull(
+      intent.getStringExtra(Intent.EXTRA_SUBJECT),
+      intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+    ).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n").take(MAX_TEXT)
+    if (text.isEmpty()) return false
+    return try {
+      val dir = File(ctx.filesDir, "SharedReceipts").apply { mkdirs() }
+      dir.listFiles()?.forEach { it.delete() }
+      val name = "${UUID.randomUUID()}.txt"
+      File(dir, name).writeText(text)
+      sharedName = name
+      true
+    } catch (e: Exception) {
+      android.util.Log.w("FtShare", "Couldn't keep the shared text", e)
+      false
     }
   }
 
@@ -181,6 +201,9 @@ class FtShareModule : Module() {
   }
 
   companion object {
+    /** A payment message is short; a whole article isn't needed. */
+    private const val MAX_TEXT = 4000
+
     /** The API's per-file limit (attachment-service.ts MAX_ATTACHMENT_BYTES). */
     private const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
   }

@@ -9,6 +9,8 @@ import {
 import type { SFSymbol, SymbolViewProps } from "expo-symbols";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
 
+import { IN_SCROLL } from "@/components/native/in-scroll";
+
 /** A Material Symbol name (what `SymbolView` draws on Android). */
 export type AndroidSymbol = NonNullable<
   Extract<SymbolViewProps["name"], { android?: unknown }>["android"]
@@ -45,7 +47,7 @@ export type PickMenuProps<T extends string> = {
 
 export function PickMenu<T extends string>(p: PickMenuProps<T>) {
   return (
-    <Host style={[{ width: p.size, height: p.size }, p.style]}>
+    <Host {...IN_SCROLL} style={[{ width: p.size, height: p.size }, p.style]}>
       <Menu
         // The real label, drawn icon-only: an empty title still kept room
         // beside the icon and pushed it off centre.

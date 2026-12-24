@@ -199,6 +199,28 @@ export function useTxnPeriod() {
         daysBetween(range.from, range.to < today ? range.to : today) + 1,
       )
     : Math.max(1, s?.days.length ?? 1);
+  // ── what stands out ────────────────────────────────────────────────────
+  const highlights = useMemo(() => {
+    const active = (s?.days ?? []).filter(
+      (d) => d[kind] > 0 && d.date <= today,
+    );
+    const biggest = active.reduce<(typeof active)[number] | null>(
+      (m, d) => (!m || d[kind] > m[kind] ? d : m),
+      null,
+    );
+    const sum = active.reduce((a, d) => a + d[kind], 0);
+    return {
+      biggest: biggest ? { date: biggest.date, value: biggest[kind] } : null,
+      perDay: sum / spentDays,
+      /** The average with the biggest day left out (rent day skews it). */
+      usual:
+        biggest && active.length > 1
+          ? (sum - biggest[kind]) / Math.max(1, spentDays - 1)
+          : null,
+      /** Days so far with nothing spent; unknown over all time. */
+      quietDays: range ? Math.max(0, spentDays - active.length) : null,
+    };
+  }, [s, kind, today, spentDays, range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const categories = (s?.categories ?? []).filter(
     (x) => x.type === (kind === "income" ? "credit" : "debit"),
   );
@@ -245,6 +267,7 @@ export function useTxnPeriod() {
     dayTotals,
     sections,
     spentDays,
+    highlights,
     categories,
     filtered,
     clearFilters,
