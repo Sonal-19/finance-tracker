@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+import { buildGifts } from "./gift-models";
 
 export const TREE_IN = [0.15, 0.4];
 export const TREE_IN_FOR = 1.2;
@@ -8,15 +9,6 @@ export const GIFT_STEP = 0.16;
 export const GIFT_IN_FOR = 0.75;
 export const OUT = 7.4;
 
-export const GIFT_COLORS: [number, number][] = [
-  [0xc62828, 0xf6c344],
-  [0x1b7f3b, 0xf3f3f3],
-  [0x1f4fbf, 0xf6c344],
-  [0xf6c344, 0xc62828],
-  [0x7b2cbf, 0xf3f3f3],
-  [0xf3f3f3, 0xd62839],
-  [0xe85d04, 0x1b7f3b],
-];
 export const ORNAMENT_COLORS = [
   0xd62839, 0xf6c344, 0x2b59c3, 0xe5e5e5, 0xb5179e,
 ];
@@ -25,7 +17,12 @@ export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const pick = <T>(xs: readonly T[]): T =>
   xs[Math.floor(Math.random() * xs.length)] as T;
 
+export type Keep = <T extends THREE.BufferGeometry | THREE.Material>(x: T) => T;
+
 export type Kit = {
+  keep: Keep;
+  star: THREE.BufferGeometry;
+  gold: THREE.Material;
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
   trees: THREE.Group[];
@@ -82,7 +79,7 @@ export function tierGeometry(radius: number, height: number) {
 export function buildKit(): Kit {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const keep = <T extends THREE.BufferGeometry | THREE.Material>(x: T): T => {
+  const keep: Keep = (x) => {
     if (x instanceof THREE.BufferGeometry) geometries.push(x);
     else materials.push(x);
     return x;
@@ -255,71 +252,15 @@ export function buildKit(): Kit {
     return tree;
   };
 
-  const box = keep(new RoundedBoxGeometry(1.6, 1.2, 1.6, 4, 0.09));
-  const tallBox = keep(new RoundedBoxGeometry(1.2, 1.7, 1.2, 4, 0.08));
-  const lid = keep(new RoundedBoxGeometry(1.72, 0.26, 1.72, 4, 0.07));
-  const tallLid = keep(new RoundedBoxGeometry(1.3, 0.24, 1.3, 4, 0.06));
-  const strap = keep(new THREE.BoxGeometry(1, 1, 1));
-  const loop = keep(new THREE.TorusGeometry(0.26, 0.075, 12, 28));
-  const knot = keep(new THREE.SphereGeometry(0.13, 16, 12));
-  const tail = keep(new THREE.BoxGeometry(0.16, 0.5, 0.03));
-
-  const makeGift = (boxColor: number, ribbonColor: number, tall: boolean) => {
-    const wrap = keep(
-      new THREE.MeshPhysicalMaterial({
-        color: boxColor,
-        roughness: 0.38,
-        metalness: 0.08,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.25,
-      }),
-    );
-    const ribbon = keep(
-      new THREE.MeshPhysicalMaterial({
-        color: ribbonColor,
-        roughness: 0.25,
-        metalness: ribbonColor === 0xf6c344 ? 0.9 : 0.15,
-        sheen: 1,
-        sheenColor: new THREE.Color(ribbonColor),
-      }),
-    );
-    const w = tall ? 1.2 : 1.6;
-    const h = tall ? 1.7 : 1.2;
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(tall ? tallBox : box, wrap));
-    const l = new THREE.Mesh(tall ? tallLid : lid, wrap);
-    l.position.y = h / 2;
-    g.add(l);
-
-    const s1 = new THREE.Mesh(strap, ribbon);
-    s1.scale.set(0.24, h + 0.32, w + 0.14);
-    s1.position.y = 0.04;
-    g.add(s1);
-    const s2 = new THREE.Mesh(strap, ribbon);
-    s2.scale.set(w + 0.14, h + 0.32, 0.24);
-    s2.position.y = 0.04;
-    g.add(s2);
-
-    const topY = h / 2 + 0.2;
-    for (const side of [-1, 1]) {
-      const b = new THREE.Mesh(loop, ribbon);
-      b.position.set(side * 0.22, topY + 0.16, 0);
-      b.rotation.set(0, Math.PI / 2, side * 0.55);
-      b.scale.set(1, 1.15, 1);
-      g.add(b);
-      const t = new THREE.Mesh(tail, ribbon);
-      t.position.set(side * 0.16, topY + 0.02, 0.18);
-      t.rotation.set(-1.2, 0, side * 0.6);
-      g.add(t);
-    }
-    const k = new THREE.Mesh(knot, ribbon);
-    k.position.y = topY + 0.08;
-    g.add(k);
-    g.scale.setScalar(0.85);
-    return g;
-  };
-
   const trees = [makeTree(true), makeTree(false)];
-  const gifts = GIFT_COLORS.map(([b, r], i) => makeGift(b, r, i % 3 === 2));
-  return { geometries, materials, trees, gifts, bulbs };
+  return {
+    keep,
+    star,
+    gold,
+    geometries,
+    materials,
+    trees,
+    gifts: buildGifts(keep),
+    bulbs,
+  };
 }

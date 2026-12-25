@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import { playSceneTune } from "../scene-tune";
+import { clamp01, inBack, outBack } from "./ease";
+import { type GiftView, makeGiftPlay } from "./gift-play";
 import {
   buildKit,
   GIFT_IN,
@@ -12,33 +14,17 @@ import {
   TREE_IN,
   TREE_IN_FOR,
 } from "./models";
-import {
-  buildSanta,
-  G_ARM,
-  G_DEER1,
-  G_DEER2,
-  G_SANTA,
-  santaPose,
-  santaScale,
-} from "./santa";
+import type { OpenableGift } from "./openable-gift";
+import { buildSanta, poseSanta, santaScale } from "./santa";
 import { makeSnow } from "./snow";
 
 export type SceneHandle = { stop(): void };
 
 const SANTA_Z = -2;
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const outBack = (x: number, k = 1.5) => {
-  const t = clamp01(x) - 1;
-  return 1 + (k + 1) * t * t * t + k * t * t;
-};
-const inBack = (x: number, k = 1.4) => {
-  const t = clamp01(x);
-  return (k + 1) * t * t * t - k * t * t;
-};
-
 type Actor = {
   obj: THREE.Object3D;
+  gift?: OpenableGift;
   tree: boolean;
   side: number;
   index: number;
@@ -108,18 +94,14 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   camera.position.set(0, 0, 34);
 
   const kit = buildKit();
-  const santa = buildSanta((x) => {
-    if (x instanceof THREE.BufferGeometry) kit.geometries.push(x);
-    else kit.materials.push(x);
-    return x;
-  });
+  const santa = buildSanta(kit.keep);
   const treeBox = new THREE.Box3().setFromObject(
     kit.trees[0] as THREE.Object3D,
   );
   const treeBottom = -treeBox.min.y;
   const treeH = treeBox.max.y - treeBox.min.y;
   const treeHalfW = (treeBox.max.x - treeBox.min.x) / 2;
-  const giftBottoms = kit.gifts.map(bottomOf);
+  const play = makeGiftPlay(scene, kit, santa, kit.gifts.map(bottomOf));
 
   const actors: Actor[] = [];
   const team = santa.root;
@@ -127,6 +109,17 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   team.visible = false;
   scene.add(team);
   let santaView = { w: 10, h: 10, s: 1 };
+  const poseTeam = (when: number) =>
+    poseSanta(
+      santa,
+      when,
+      santaView.w,
+      santaView.h,
+      santaView.s,
+      SANTA_Z,
+      play.times,
+    );
+  const giftView: GiftView = { camera, w: 1, h: 1 };
   let halfW = 10;
   let halfH = 10;
   const at = (z: number) => {
@@ -168,17 +161,17 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     const giftZ = 3;
     const gv = at(giftZ);
     const n = gv.w > 12 ? 6 : 4;
-    const order = [...kit.gifts.keys()].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < n; i++) {
-      const g = order[i % order.length] ?? 0;
-      const obj = (kit.gifts[g] as THREE.Object3D).clone();
-      const gs = ts * rand(0.5, 0.62);
-      obj.scale.multiplyScalar(gs);
-      const restY = -gv.h + (giftBottoms[g] ?? 0.6) * gs;
+    for (const r of play.row) r.gift.track(giftView, false);
+    play.row.slice(0, n).forEach((r, i) => {
+      const obj = r.gift.obj;
+      const gs = ts * r.size;
+      obj.scale.setScalar(0.85 * gs);
+      const restY = -gv.h + r.bottom * gs;
       const span = gv.w * 0.66;
-      const x = -span + (2 * span * i) / (n - 1) + rand(-0.25, 0.25);
+      const x = -span + (2 * span * i) / (n - 1) + r.nudge;
       actors.push({
         obj,
+        gift: r.gift,
         tree: false,
         side: 0,
         index: i,
@@ -198,11 +191,12 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
         ),
       });
       scene.add(obj);
-    }
+    });
 
     const sv = at(SANTA_Z);
     santaView = { w: sv.w, h: sv.h, s: santaScale(sv.w, sv.h) };
     team.scale.setScalar(santaView.s);
+    play.layout(at, ts, santaView.s, poseTeam);
   };
 
   const resize = () => {
@@ -213,6 +207,10 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     camera.aspect = w / h;
     camera.position.z = w < 640 ? 40 : 34;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    // The canvas is 100vh, taller than the window on a phone.
+    giftView.w = canvas.clientWidth || w;
+    giftView.h = canvas.clientHeight || h;
     halfH =
       Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
     halfW = halfH * camera.aspect;
@@ -234,6 +232,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", resize);
     tune.stop();
+    play.dispose();
     for (const a of actors) scene.remove(a.obj);
     for (const g of kit.geometries) g.dispose();
     for (const m of kit.materials) m.dispose();
@@ -247,7 +246,8 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
   };
 
   const frame = () => {
-    t += Math.min(clock.getDelta(), 1 / 20);
+    const step = Math.min(clock.getDelta(), 1 / 20);
+    t += step;
 
     for (const a of actors) {
       const o = a.obj;
@@ -272,27 +272,17 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
           a.tumble.z * loose + Math.cos(t * 2 + a.index) * 0.05,
         );
         o.position.y += Math.sin(t * 2.4 + a.index * 1.3) * 0.06 * up;
+        a.gift?.update(t);
+        a.gift?.track(giftView, inP > 0.5 && outP <= 0);
       }
     }
+
+    poseTeam(t);
+    play.update(t, step, giftView);
 
     kit.bulbs.forEach((m, i) => {
       m.emissiveIntensity = 1.1 + Math.sin(t * 5 + i * 1.7) * 0.9;
     });
-
-    {
-      const p = santaPose(t, santaView.w, santaView.h, santaView.s);
-      const g = santa.groups;
-      team.visible = p.visible;
-      team.position.set(p.x, p.y, SANTA_Z);
-      team.rotation.set(0, p.yaw, p.pitch);
-      (g[G_SANTA] as THREE.Object3D).rotation.y = p.santaYaw;
-      (g[G_ARM] as THREE.Object3D).rotation.z = p.arm;
-      [G_DEER2, G_DEER1].forEach((d, i) => {
-        const o = g[d] as THREE.Object3D;
-        o.position.y = (i ? 0.5 : 0.3) + Math.sin(t * 7 + i * 1.6) * 0.05;
-        o.rotation.z = Math.sin(t * 7 + i * 1.6 + 0.8) * 0.07;
-      });
-    }
 
     snow.update(t, Math.min(clamp01(t / 1), 1 - clamp01((t - OUT) / 1.4)), {
       camZ: camera.position.z,
@@ -302,7 +292,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
 
     renderer.render(scene, camera);
 
-    if (actors.every((a) => t > a.outAt + a.outFor)) {
+    if (play.gone(t) && actors.every((a) => t > a.outAt + a.outFor)) {
       cleanup();
       return;
     }
@@ -314,6 +304,7 @@ export function startChristmasScene(onDone?: () => void): SceneHandle {
     stop() {
       tune.stop();
       canvas.style.opacity = "0";
+      play.close();
       setTimeout(cleanup, 450);
     },
   };

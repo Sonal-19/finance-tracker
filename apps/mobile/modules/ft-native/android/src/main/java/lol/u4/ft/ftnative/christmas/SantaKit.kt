@@ -48,8 +48,49 @@ internal class SantaTeam {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val world = Array(GROUPS.size) { FloatArray(12) }
 
-  fun draw(canvas: Canvas, t: Float, w: Float, h: Float, s: Float, z: Float, camZ: Float, focal: Float) {
+  fun draw(
+    canvas: Canvas, t: Float, w: Float, h: Float, s: Float, z: Float,
+    camZ: Float, focal: Float, drops: FloatArray,
+  ) {
     if (t <= IN_AT || t >= GONE_AT) return
+    pose(t, w, h, s, z, drops)
+    paintTeam(canvas, camZ, focal)
+  }
+
+  val x get() = world[0][3]
+
+  fun hand(): FloatArray {
+    val m = world[5]
+    return FloatArray(3) { m[it * 4] * HAND[0] + m[it * 4 + 1] * HAND[1] + m[it * 4 + 2] * HAND[2] + m[it * 4 + 3] }
+  }
+
+  private fun nearArm(t: Float, santaYaw: Float, drops: FloatArray, m: FloatArray) {
+    fun aim(d: FloatArray): FloatArray {
+      val c = cos(-santaYaw); val sn = sin(-santaYaw)
+      return between(HAND_DIR, floatArrayOf(c * d[0] + sn * d[2], d[1], -sn * d[0] + c * d[2]))
+    }
+    var q = DOWN
+    var out = 0f
+    val last = drops.lastOrNull { t >= it }
+    if (last != null && t - last < LOWER) {
+      val p = smooth((t - last) / LOWER)
+      q = slerp(aim(TO_SIDE), DOWN, p)
+      out = 1f - p
+    }
+    val next = drops.firstOrNull { t < it }
+    if (next != null) {
+      val left = next - t
+      if (left < PICK) {
+        out = smooth((PICK - left) / (PICK - HOLD))
+        q = slerp(aim(TO_SACK), aim(TO_SIDE), out)
+      } else if (left < REACH) {
+        q = slerp(q, aim(TO_SACK), smooth((REACH - left) / (REACH - PICK)))
+      }
+    }
+    setQuat(m, q, 1f + STRETCH * out)
+  }
+
+  fun pose(t: Float, w: Float, h: Float, s: Float, z: Float, drops: FloatArray) {
     val centre = -((BACK + FRONT) / 2f) * s
     val startX = -w - FRONT * s - 0.5f
     val endX = w - BACK * s + 0.5f
@@ -79,6 +120,7 @@ internal class SantaTeam {
       when (g) {
         1 -> setRot(local, 0f, santaYaw, 0f, 1f)
         2 -> setRot(local, 0f, 0f, arm, 1f)
+        5 -> nearArm(t, santaYaw, drops, local)
         else -> {
           val i = g - 3
           val ph = t * 7f + i * 1.6f
@@ -89,7 +131,9 @@ internal class SantaTeam {
       local[3] = d[1]; local[7] = ly; local[11] = d[3]
       mul(world[d[0].toInt()], local, world[g])
     }
+  }
 
+  private fun paintTeam(canvas: Canvas, camZ: Float, focal: Float) {
     val w2 = canvas.width / 2f
     val h2 = canvas.height / 2f
     for (v in 0 until nv) {
@@ -170,9 +214,11 @@ internal class SantaTeam {
     private val r = FloatArray(12)
     private var p: PartRow? = null
     private var ssx = 1f; private var ssy = 1f; private var ssz = 1f
+    private var near = false
 
     fun add(part: PartRow) {
       p = part
+      near = part.g == 1 && part.x < -0.6
       setRot(r, part.rx.toFloat(), part.ry.toFloat(), part.rz.toFloat(), 1f)
       if (part.kind == TOR) {
         ssx = part.sy.toFloat(); ssy = part.sy.toFloat(); ssz = (part.sy * part.sz / part.sx).toFloat()
@@ -192,8 +238,8 @@ internal class SantaTeam {
     private fun v(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
       val part = p ?: return 0
       val sx = x * ssx; val sy = y * ssy; val sz = z * ssz
-      pos += r[0] * sx + r[1] * sy + r[2] * sz + part.x.toFloat()
-      pos += r[4] * sx + r[5] * sy + r[6] * sz + part.y.toFloat()
+      pos += r[0] * sx + r[1] * sy + r[2] * sz + part.x.toFloat() - (if (near) GROUPS[5][1] else 0f)
+      pos += r[4] * sx + r[5] * sy + r[6] * sz + part.y.toFloat() - (if (near) GROUPS[5][2] else 0f)
       pos += r[8] * sx + r[9] * sy + r[10] * sz + part.z.toFloat()
       val ax = nx / ssx; val ay = ny / ssy; val az = nz / ssz
       var mx = r[0] * ax + r[1] * ay + r[2] * az
@@ -204,7 +250,7 @@ internal class SantaTeam {
       nrm += mx; nrm += my; nrm += mz
       col += (0xff000000.toInt() or part.color)
       spec += when (part.fin) { GLOSS -> 0.55f; METAL -> 0.95f; SKIN -> 0.12f; CLOTH -> 0.06f; else -> 0f }
-      grp += part.g
+      grp += if (near) 5 else part.g
       return col.size - 1
     }
 
@@ -322,9 +368,51 @@ internal class SantaTeam {
     const val LOW = -0.68f
     const val HIGH = 2.45f
 
+    private const val REACH = 0.8f
+    const val PICK = 0.52f
+    private const val HOLD = 0.24f
+    private const val LOWER = 0.45f
+    private const val STRETCH = 0.35f
+    private val HAND = floatArrayOf(-0.28f, -0.74f, 0.28f)
+    private val HAND_DIR = norm(-0.28f, -0.74f, 0.28f)
+    private val TO_SACK = norm(-0.6f, 0.38f, -0.1f)
+    private val TO_SIDE = norm(-0.7f, 0.2f, 0.68f)
+    private val DOWN = floatArrayOf(0f, 0f, 0f, 1f)
+
+    private fun between(a: FloatArray, b: FloatArray): FloatArray {
+      val q = floatArrayOf(
+        a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0],
+        1f + a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      )
+      val l = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).coerceAtLeast(1e-6f)
+      return FloatArray(4) { q[it] / l }
+    }
+
+    private fun slerp(a: FloatArray, b: FloatArray, t: Float): FloatArray {
+      var d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+      val sign = if (d < 0f) -1f else 1f
+      d *= sign
+      var ka = 1f - t
+      var kb = t
+      if (d < 0.9995f) {
+        val th = acos(d)
+        ka = sin(th * (1f - t)) / sin(th)
+        kb = sin(th * t) / sin(th)
+      }
+      return FloatArray(4) { a[it] * ka + b[it] * kb * sign }
+    }
+
+    private fun setQuat(m: FloatArray, q: FloatArray, s: Float) {
+      val x = q[0]; val y = q[1]; val z = q[2]; val w = q[3]
+      m[0] = (1f - 2f * (y * y + z * z)) * s; m[1] = 2f * (x * y - z * w) * s; m[2] = 2f * (x * z + y * w) * s; m[3] = 0f
+      m[4] = 2f * (x * y + z * w) * s; m[5] = (1f - 2f * (x * x + z * z)) * s; m[6] = 2f * (y * z - x * w) * s; m[7] = 0f
+      m[8] = 2f * (x * z - y * w) * s; m[9] = 2f * (y * z + x * w) * s; m[10] = (1f - 2f * (x * x + y * y)) * s; m[11] = 0f
+    }
+
     private val GROUPS = arrayOf(
       floatArrayOf(-1f, 0f, 0f, 0f), floatArrayOf(0f, 0.15f, 0f, 0f), floatArrayOf(1f, 0.46f, 1.12f, 0f),
       floatArrayOf(0f, 2.7f, 0.3f, 0f), floatArrayOf(0f, 4.7f, 0.5f, 0f),
+      floatArrayOf(1f, -0.45f, 1.12f, 0f),
     )
 
     fun scale(w: Float, h: Float) = min(2f * w * 0.72f / (FRONT - BACK), 2f * h * 0.24f / (HIGH - LOW))

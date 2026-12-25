@@ -14,8 +14,19 @@ final class SantaTeam {
   static let low = -0.68
   static let high = 2.45
 
+  private static let reach = 0.8
+  static let pick = 0.52
+  private static let hold = 0.24
+  private static let lower = 0.45
+  private static let stretch = 0.35
+  private static let shoulder = SIMD3<Float>(-0.45, 1.12, 0)
+  private static let hand = SIMD3<Float>(-0.28, -0.74, 0.28)
+  private static let toSack = simd_normalize(SIMD3<Float>(-0.6, 0.38, -0.1))
+  private static let toSide = simd_normalize(SIMD3<Float>(-0.7, 0.2, 0.68))
+
   private static let groupDefs: [(parent: Int, x: Float, y: Float, z: Float)] = [
     (-1, 0, 0, 0), (0, 0.15, 0, 0), (1, 0.46, 1.12, 0), (0, 2.7, 0.3, 0), (0, 4.7, 0.5, 0),
+    (1, -0.45, 1.12, 0),
   ]
 
   init() {
@@ -94,8 +105,10 @@ final class SantaTeam {
       solid.simdOrientation = q
       var at = SIMD3<Float>(Float(p.x), Float(p.y), Float(p.z))
       if p.kind == CONE { at += q.act(SIMD3(0, Float(p.sy) / 2, 0)) }
+      let near = p.g == 1 && p.x < -0.6
+      if near { at -= Self.shoulder }
       solid.simdPosition = at
-      holders[p.g].addChildNode(solid)
+      holders[near ? 5 : p.g].addChildNode(solid)
     }
     for (i, h) in holders.enumerated() {
       groups[i].addChildNode(h.flattenedClone())
@@ -112,7 +125,7 @@ final class SantaTeam {
     min(2 * w * 0.72 / (front - back), 2 * h * 0.24 / (high - low))
   }
 
-  func update(t: Double, w: Double, h: Double, s: Double, z: Double) {
+  func update(t: Double, w: Double, h: Double, s: Double, z: Double, drops: [Double]) {
     func c01(_ x: Double) -> Double { min(1, max(0, x)) }
     func outCubic(_ x: Double) -> Double { 1 - pow(1 - c01(x), 3) }
     func inCubic(_ x: Double) -> Double { pow(c01(x), 3) }
@@ -153,6 +166,33 @@ final class SantaTeam {
       groups[d].position.y = Float((i == 1 ? 0.5 : 0.3) + sin(ph) * 0.05)
       groups[d].simdOrientation = Self.turn(0, 0, sin(ph + 0.8) * 0.07)
     }
+
+    func aim(_ dir: SIMD3<Float>) -> simd_quatf {
+      simd_quatf(from: simd_normalize(k.hand), to: Self.turn(0, -santaYaw, 0).act(dir))
+    }
+    let down = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    var q = down
+    var out = 0.0
+    if let last = drops.last(where: { t >= $0 }), t - last < k.lower {
+      let p = smooth((t - last) / k.lower)
+      q = simd_slerp(aim(k.toSide), down, Float(p))
+      out = 1 - p
+    }
+    if let next = drops.first(where: { t < $0 }) {
+      let left = next - t
+      if left < k.pick {
+        out = smooth((k.pick - left) / (k.pick - k.hold))
+        q = simd_slerp(aim(k.toSack), aim(k.toSide), Float(out))
+      } else if left < k.reach {
+        q = simd_slerp(q, aim(k.toSack), Float(smooth((k.reach - left) / (k.reach - k.pick))))
+      }
+    }
+    groups[5].simdOrientation = q
+    groups[5].simdScale = SIMD3(repeating: Float(1 + k.stretch * out))
+  }
+
+  func handPosition() -> SIMD3<Double> {
+    SIMD3<Double>(groups[5].simdConvertPosition(Self.hand, to: nil))
   }
 
   struct Part {
