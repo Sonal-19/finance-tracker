@@ -2,7 +2,7 @@ import { dayTotalsByDate } from "$/lib/utils/day-totals";
 import { useEffect, useMemo, useState } from "react";
 
 import type { Bar } from "@/components/txns/period-chart";
-import { useBookScope } from "@/lib/book-scope";
+import { useBookScope, useBookScopeStore } from "@/lib/book-scope";
 import { formatAmount } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { todayYmd } from "@/lib/local";
@@ -51,7 +51,20 @@ export function useTxnPeriod() {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [scrub, setScrub] = useState<number | null>(null);
-  const { bookId } = useBookScope();
+  const scope = useBookScope().bookId;
+  const only = useBookScopeStore((s) => s.only);
+  const [onlyWas, setOnlyWas] = useState<typeof only>(null);
+  if (onlyWas !== only) {
+    setOnlyWas(only);
+    if (only) {
+      setMode("all");
+      setOffset(0);
+      setType(undefined);
+      setCats([]);
+      setTyped("");
+      setQ("");
+    }
+  }
 
   useEffect(() => {
     const id = setTimeout(() => setQ(typed.trim()), 300);
@@ -66,11 +79,11 @@ export function useTxnPeriod() {
     () => ({
       ...(range ? { from: range.from, to: range.to } : {}),
       ...(type ? { type } : {}),
-      ...(bookId ? { bookId } : {}),
+      ...(only ?? (scope ? { bookId: scope } : {})),
       ...(cats.length ? { categoryIds: cats.join(",") } : {}),
       ...(q ? { q } : {}),
     }),
-    [range?.from, range?.to, type, bookId, cats, q], // eslint-disable-line react-hooks/exhaustive-deps
+    [range?.from, range?.to, type, only, scope, cats, q], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const summary = useTxnSummary(
     filters,
@@ -208,9 +221,11 @@ export function useTxnPeriod() {
   const categories = (s?.categories ?? []).filter(
     (x) => x.type === (kind === "income" ? "credit" : "debit"),
   );
-  const filtered = !!(type || cats.length || q);
+  const filtered = !!(only || type || cats.length || q);
 
+  const clearOnly = () => useBookScopeStore.setState({ only: null });
   const clearFilters = () => {
+    clearOnly();
     setType(undefined);
     setCats([]);
     setTyped("");
@@ -254,6 +269,8 @@ export function useTxnPeriod() {
     highlights,
     categories,
     filtered,
+    only,
+    clearOnly,
     clearFilters,
   };
 }

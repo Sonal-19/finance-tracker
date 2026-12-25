@@ -13,6 +13,7 @@ export const counted = (bookId?: number) => {
 export type LocalTxnFilters = {
   type?: "credit" | "debit";
   bookId?: number;
+  accountId?: number;
   categoryIds?: string;
   from?: string;
   to?: string;
@@ -28,6 +29,7 @@ export function filterTxns(f: LocalTxnFilters) {
   return s.txns.filter((t) => {
     if (f.type && t.type !== f.type) return false;
     if (f.bookId && t.bookId !== f.bookId) return false;
+    if (f.accountId && t.accountId !== f.accountId) return false;
     if (cats && !cats.has(t.categoryId)) return false;
     if (f.from && t.date < f.from) return false;
     if (f.to && t.date > f.to) return false;

@@ -1,3 +1,4 @@
+import { paidText } from "$/lib/utils/settle-order";
 import { HandCoins, Receipt, Trash2 } from "lucide-react";
 
 import { ActionRow } from "@/components/common/action-row";
@@ -110,11 +111,13 @@ export function TheirSplitRow({
   first,
   date,
   effect,
+  left,
   split,
 }: {
   first: string;
   date: string;
   effect: number;
+  left: number | null;
   split: {
     description: string;
     total: number;
@@ -124,6 +127,7 @@ export function TheirSplitRow({
     dispute: "open" | "resolved" | "withdrawn" | null;
   };
 }) {
+  const paid = paidText(left, formatAmount);
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -136,6 +140,7 @@ export function TheirSplitRow({
           {split.agreement === "awaiting" && (
             <BillPill tone="quiet">Not agreed yet</BillPill>
           )}
+          {paid && <BillPill tone="quiet">{paid}</BillPill>}
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {[

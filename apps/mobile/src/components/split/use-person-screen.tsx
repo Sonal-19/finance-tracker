@@ -1,3 +1,4 @@
+import { paidText } from "$/lib/utils/settle-order";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -134,15 +135,19 @@ export function usePersonScreen() {
         />
       );
     }
+    const paid = paidText(a.left, formatAmount);
+    const symbol =
+      a.left !== null && a.left < 1 ? "checkmark.circle.fill" : null;
     if (a.kind === "theirSplit") {
       const s = a.theirSplit;
       return (
         <ListRow
           key={a.key}
           first={i === 0}
-          symbol="person.2.fill"
+          symbol={symbol ?? "person.2.fill"}
           title={s.description}
           subtitle={[
+            paid,
             s.dispute === "open" ? "Disputed" : null,
             s.agreement === "awaiting" ? "Not agreed yet" : null,
             formatDay(a.date),
@@ -160,9 +165,10 @@ export function usePersonScreen() {
       <ListRow
         key={a.key}
         first={i === 0}
-        symbol="receipt.fill"
+        symbol={symbol ?? "receipt.fill"}
         title={s.description}
         subtitle={[
+          paid,
           s.disputes.length ? "Disputed" : null,
           s.awaiting?.length ? "Not agreed yet" : null,
           formatDay(a.date),

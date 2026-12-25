@@ -12,9 +12,11 @@ import { SyncBanner } from "@/components/sync-banner";
 import { FlowCard, Highlights } from "@/components/txns/cards";
 import { highlightsOf, ReportCard } from "@/components/txns/report-card";
 import { haptic } from "@/lib/haptics";
+import { useBooks } from "@/lib/manage";
 import { easeLayout } from "@/lib/motion";
 import { IOS } from "@/lib/platform";
 import { rippleClip, useRipple } from "@/lib/press";
+import { useAccounts } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
@@ -23,8 +25,7 @@ import { MODES, type TxnPeriod } from "./use-txn-period";
 
 export function TxnsToolbar({ v }: { v: TxnPeriod }) {
   const c = useColors();
-  const { type, setType, setCats, searching, setSearching, typed, setTyped } =
-    v;
+  const { type, setType, searching, setSearching, typed, setTyped } = v;
   const search = useRef<SearchBarCommands>(null);
   useEffect(() => {
     if (!typed) search.current?.clearText();
@@ -55,7 +56,7 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
         />
       ) : null}
       <Stack.Toolbar placement="right">
-        {bookMenu}
+        {v.only ? null : bookMenu}
         <Stack.Toolbar.Button
           hidden={IOS}
           icon={tb_search}
@@ -96,9 +97,7 @@ export function TxnsToolbar({ v }: { v: TxnPeriod }) {
             destructive
             hidden={!v.filtered}
             onPress={() => {
-              setType(undefined);
-              setCats([]);
-              setTyped("");
+              v.clearFilters();
               setSearching(false);
             }}
           >
@@ -125,7 +124,16 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
     kind,
     changeMode,
     categories,
+    only,
   } = v;
+  const accounts = useAccounts().data?.accounts;
+  const books = useBooks().data;
+  const onlyName =
+    only &&
+    ("accountId" in only
+      ? accounts?.find((a) => a.id === only.accountId)
+      : books?.find((b) => b.id === only.bookId)
+    )?.name;
   return (
     <View style={styles.headerWrap}>
       {searching ? (
@@ -161,8 +169,11 @@ export function TxnsHeader({ v }: { v: TxnPeriod }) {
 
       <ReportCard v={v} />
 
-      {cats.length || q ? (
+      {v.only || cats.length || q ? (
         <View style={styles.chips}>
+          {v.only ? (
+            <Chip label={onlyName ?? "Filter"} onClear={v.clearOnly} />
+          ) : null}
           {q ? <Chip label={`“${q}”`} onClear={() => setTyped("")} /> : null}
           {cats.map((id) => (
             <Chip

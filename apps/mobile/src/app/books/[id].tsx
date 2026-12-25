@@ -1,15 +1,18 @@
-import { onColor } from "$/lib/utils/color-math";
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { router, useLocalSearchParams } from "expo-router";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
 import { ClaimList } from "@/components/claim-list";
+import { EntityToolbar, EntityTxns } from "@/components/entity-page";
 import { LinkList } from "@/components/link-list";
-import { bookMorph, Morph } from "@/components/morph";
-import { PageTitle, usePageScroll } from "@/components/page-title";
+import { bookMorph } from "@/components/morph";
+import { ActionButton } from "@/components/native/action-button";
+import { usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
-import { EntityIcon, ListRow, RowCard, ui } from "@/components/ui";
+import { SplitHero } from "@/components/split/split-hero";
+import { Empty, EntityIcon, ui } from "@/components/ui";
+import { useEntityActions } from "@/lib/entity-actions";
 import { formatAmount, fromAmount } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
 import {
   bookLinkUrl,
   useBookClaims,
@@ -17,17 +20,13 @@ import {
   useDeleteLink,
 } from "@/lib/links";
 import { useBooks } from "@/lib/manage";
-import { IOS } from "@/lib/platform";
-import { pressedStyle, rippleClip, useRipple } from "@/lib/press";
 import { useIsGuest } from "@/lib/session";
 import { useColors } from "@/lib/theme";
-import { useToolbarIcon } from "@/lib/toolbar-icons";
 
 export default function BookScreen() {
   const page = usePageScroll();
   const c = useColors();
-  const ripple = useRipple();
-  const tb_pencil = useToolbarIcon("pencil");
+  const qc = useQueryClient();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const guest = useIsGuest();
   const books = useBooks();
@@ -35,106 +34,98 @@ export default function BookScreen() {
   const links = useBookLinks();
   const claims = useBookClaims(guest ? 0 : id);
   const del = useDeleteLink("book");
+  const actionsOf = useEntityActions("books", () => router.back());
   const mine = (links.data ?? []).filter((l) => l.bookId === id);
   const separate = book?.totals === "separate";
+  const due = separate ? book.outstanding : 0;
 
   const refresh = () =>
-    Promise.all([books.refetch(), links.refetch(), claims.refetch()]);
+    Promise.all([
+      books.refetch(),
+      links.refetch(),
+      claims.refetch(),
+      qc.invalidateQueries({ queryKey: ["transactions"] }),
+    ]);
+
+  if (!book)
+    return (
+      <Empty>
+        {books.isPending
+          ? "Loading…"
+          : (books.error?.message ?? "Book not found")}
+      </Empty>
+    );
 
   return (
     <>
-      <Stack.Screen options={{ title: IOS ? "" : (book?.name ?? "") }} />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon={tb_pencil}
-          accessibilityLabel="Edit book"
-          onPress={() => router.push(`/books/edit?id=${id}`)}
-        />
-      </Stack.Toolbar>
+      <EntityToolbar actions={actionsOf(book)} />
       <ScrollView
         {...page.scroll}
         style={{ backgroundColor: c.background }}
         contentContainerStyle={[ui.screen, page.padTop]}
         refreshControl={<PullRefresh onRefresh={() => void refresh()} />}
       >
-        <PageTitle title={book?.name ?? ""} morph={bookMorph(id, "name")} />
-        {book ? (
-          <View style={styles.hero}>
-            <Morph id={bookMorph(id, "icon")}>
-              <EntityIcon icon={book.icon} color={book.color} size={56} />
-            </Morph>
-            <Morph id={bookMorph(id, "amount")}>
-              <Text
-                style={[
-                  styles.big,
-                  {
-                    color:
-                      separate && book.outstanding > 0
-                        ? c.expense
-                        : c.foreground,
+        <SplitHero
+          lead={<EntityIcon icon={book.icon} color={book.color} size={60} />}
+          leadMorph={bookMorph(id, "icon")}
+          title={book.name}
+          titleMorph={bookMorph(id, "name")}
+          meta={[
+            `${book.count} ${book.count === 1 ? "entry" : "entries"}`,
+            book.defaultSince ? "Default" : null,
+            separate ? "Kept separate" : null,
+            book.status === "archived" ? "Archived" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          amountLabel={separate ? "Due back to you" : "Spent"}
+          amount={
+            separate && due <= 0
+              ? "Paid"
+              : formatAmount(separate ? due : book.spent)
+          }
+          amountMorph={bookMorph(id, "amount")}
+          amountColor={due > 0 ? c.expense : undefined}
+          foot={
+            separate
+              ? `Spent ${formatAmount(book.spent)} · Paid back ${formatAmount(book.received)}`
+              : undefined
+          }
+        >
+          {book.status === "active" ? (
+            <ActionButton
+              stacked
+              label="Expense"
+              symbol="plus.circle.fill"
+              color={c.primary}
+              onPress={() =>
+                router.push({
+                  pathname: "/add",
+                  params: { type: "debit", bookId: String(id) },
+                })
+              }
+            />
+          ) : null}
+          {due > 0 ? (
+            <ActionButton
+              stacked
+              label="Mark paid"
+              symbol="checkmark.circle.fill"
+              color={c.primary}
+              onPress={() =>
+                router.push({
+                  pathname: "/add",
+                  params: {
+                    type: "credit",
+                    amount: fromAmount(due),
+                    bookId: String(id),
+                    note: `Paid back: ${book.name}`,
                   },
-                ]}
-              >
-                {separate
-                  ? book.outstanding > 0
-                    ? formatAmount(book.outstanding)
-                    : "Paid"
-                  : formatAmount(book.spent)}
-              </Text>
-            </Morph>
-            <Text style={{ color: c.muted, fontSize: 15 }}>
-              {separate
-                ? book.outstanding > 0
-                  ? "still due back to you"
-                  : "Nothing is due"
-                : `spent · ${book.count} ${book.count === 1 ? "entry" : "entries"}`}
-            </Text>
-          </View>
-        ) : null}
-
-        {book && separate ? (
-          <RowCard>
-            <ListRow
-              first
-              symbol="arrow.up.right.circle.fill"
-              title="Spent on their behalf"
-              value={{ text: formatAmount(book.spent) }}
+                })
+              }
             />
-            <ListRow
-              symbol="arrow.down.left.circle.fill"
-              title="Paid back"
-              value={{ text: formatAmount(book.received) }}
-            />
-          </RowCard>
-        ) : null}
-
-        {book && separate && book.outstanding > 0 ? (
-          <Pressable
-            onPress={() => {
-              haptic("tap");
-              router.push({
-                pathname: "/add",
-                params: {
-                  type: "credit",
-                  amount: fromAmount(book.outstanding),
-                  bookId: String(id),
-                  note: `Paid back: ${book.name}`,
-                },
-              });
-            }}
-            android_ripple={ripple}
-            style={({ pressed }) => [
-              styles.cta,
-              { backgroundColor: c.income },
-              rippleClip,
-              pressedStyle(pressed, 0.85),
-            ]}
-          >
-            <Text style={[styles.ctaText, { color: onColor(c.income) }]}>
-              Mark as paid
-            </Text>
-          </Pressable>
-        ) : null}
+          ) : null}
+        </SplitHero>
 
         {guest ? (
           <Text style={[styles.note, { color: c.muted }]}>
@@ -150,7 +141,7 @@ export default function BookScreen() {
               newHref={`/books/link?bookId=${id}`}
               editHref={(lid) => `/books/link?bookId=${id}&id=${lid}`}
               onDelete={del}
-              due={separate ? book?.outstanding : null}
+              due={separate ? book.outstanding : null}
               intro={
                 links.isPending
                   ? "Loading…"
@@ -159,15 +150,13 @@ export default function BookScreen() {
             />
           </>
         )}
+
+        <EntityTxns only={{ bookId: id }} empty="Nothing in this book yet." />
       </ScrollView>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: "center", gap: 6, paddingVertical: 8 },
-  big: { fontSize: 32, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  cta: { borderRadius: 14, paddingVertical: 14, alignItems: "center" },
-  ctaText: { fontSize: 17, fontWeight: "700" },
   note: { fontSize: 13, marginHorizontal: 4 },
 });

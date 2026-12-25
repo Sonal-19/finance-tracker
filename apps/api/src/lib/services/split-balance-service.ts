@@ -39,10 +39,12 @@ function tally() {
   return { map, get };
 }
 
-const agreedBy = (person: typeof SS.personId | typeof S.paidByPersonId) =>
+export const agreedBy = (
+  person: typeof SS.personId | typeof S.paidByPersonId,
+) =>
   sql`not exists (select 1 from ${PREFS} pr join ${P} ap on ap.linked_user_id = pr.user_id where pr.split_id = ${S.id} and ap.id = ${person} and pr.decision = 'awaiting')`;
 
-const settledUp = eq(ST.status, "confirmed");
+export const settledUp = eq(ST.status, "confirmed");
 
 const sum = sql<string>`sum(${SS.amount})`;
 
@@ -88,7 +90,7 @@ const theirSettlementsQuery = db
   .groupBy(ST.userId, ST.direction)
   .prepare("balance_their_settlements");
 
-const linkedPeopleQuery = db
+export const linkedPeopleQuery = db
   .select({ id: P.id, linked: P.linkedUserId })
   .from(P)
   .where(and(eq(P.userId, p("userId")), isNotNull(P.linkedUserId)))

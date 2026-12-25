@@ -1,3 +1,4 @@
+import { paidText } from "$/lib/utils/settle-order";
 import { AlertTriangle, CheckCircle2, Receipt } from "lucide-react";
 
 import { ICONS } from "@/components/common/category-icon";
@@ -63,6 +64,7 @@ export function SplitMediaCard({
   const color = s.category?.color ?? "#0d9488";
   const Icon = (s.category && ICONS[s.category.icon]) || Receipt;
   const owe = s.myEffect < 0;
+  const paid = paidText(s.left, formatAmount);
   const others = s.shares.length;
 
   return (
@@ -141,6 +143,7 @@ export function SplitMediaCard({
             <span className="text-muted-foreground">
               {owe ? "You owe" : "You get back"}
               {s.awaiting.length > 0 && " once agreed"}
+              {paid && ` · ${paid}`}
             </span>
             <span
               className={cn(

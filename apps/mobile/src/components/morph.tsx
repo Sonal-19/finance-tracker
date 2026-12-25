@@ -26,6 +26,9 @@ export const groupMorph = (id: number, part: "icon" | "name") =>
 export const bookMorph = (id: number, part: "icon" | "amount" | "name") =>
   `book-${id}-${part}`;
 
+export const accountMorph = (id: number, part: "icon" | "amount" | "name") =>
+  `account-${id}-${part}`;
+
 export const pageMorph = (screen: string) => `page-${screen}`;
 
 export function Morph(props: {

@@ -1,67 +1,23 @@
 import { router, Stack } from "expo-router";
-import { Alert, ScrollView, Text } from "react-native";
+import { ScrollView, Text } from "react-native";
 
 import { bookMorph, pageMorph } from "@/components/morph";
 import { PageTitle, usePageScroll } from "@/components/page-title";
 import { PullRefresh } from "@/components/pull-refresh";
 import { Empty, ListRow, RowCard, SectionLabel, ui } from "@/components/ui";
-import { showActionSheet } from "@/lib/action-sheet";
+import { holdProps, useEntityActions } from "@/lib/entity-actions";
 import { formatAmount } from "@/lib/format";
-import { haptic } from "@/lib/haptics";
-import { type Book, useBookAction, useBooks } from "@/lib/manage";
+import { type Book, useBooks } from "@/lib/manage";
 import { useColors } from "@/lib/theme";
 
 export default function BooksScreen() {
   const page = usePageScroll();
   const c = useColors();
   const q = useBooks();
-  const act = useBookAction();
+  const actionsOf = useEntityActions("books");
   const all = q.data ?? [];
   const active = all.filter((b) => b.status === "active");
   const archived = all.filter((b) => b.status === "archived");
-
-  const menu = (b: Book) => {
-    const options =
-      b.status === "archived"
-        ? ["Edit", "Restore", "Delete", "Cancel"]
-        : b.defaultSince
-          ? ["Edit", "Cancel"]
-          : ["Edit", "Make default", "Archive", "Delete", "Cancel"];
-    haptic("medium");
-    showActionSheet(
-      {
-        title: b.name,
-        options,
-        cancelButtonIndex: options.length - 1,
-        destructiveButtonIndex: options.indexOf("Delete"),
-      },
-      (i) => {
-        const pick = options[i];
-        if (pick === "Edit") router.push(`/books/edit?id=${b.id}`);
-        else if (pick === "Make default")
-          act.mutate({ id: b.id, action: "default" });
-        else if (pick === "Archive")
-          act.mutate({ id: b.id, action: "archive" });
-        else if (pick === "Restore")
-          act.mutate({ id: b.id, action: "restore" });
-        else if (pick === "Delete")
-          Alert.alert(
-            `Delete ${b.name}?`,
-            b.usage > 0
-              ? "It has history, so it can only be archived."
-              : "This can't be undone.",
-            [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Delete",
-                style: "destructive",
-                onPress: () => act.mutate({ id: b.id, action: "delete" }),
-              },
-            ],
-          );
-      },
-    );
-  };
 
   const row = (b: Book, i: number) => {
     const separate = b.totals === "separate";
@@ -93,7 +49,7 @@ export default function BooksScreen() {
         valueMorph={bookMorph(b.id, "amount")}
         zoomHref={`/books/${b.id}`}
         href
-        onLongPress={() => menu(b)}
+        {...holdProps(b.name, actionsOf(b))}
         dim={b.status === "archived"}
       />
     );

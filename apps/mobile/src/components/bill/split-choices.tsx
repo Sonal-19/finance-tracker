@@ -118,6 +118,7 @@ export function ListSheet<T>(props: {
       symbol="checkmark"
       iconOnly
       variant={ANDROID ? "plain" : "prominent"}
+      style={ANDROID && { marginLeft: -12 }}
       onPress={props.onClose}
     />
   );

@@ -46,7 +46,8 @@ export function BillActions({
   const resolved = s.disputes.some(
     (d) => d.status === "resolved" || overlay.resolving.has(d.userId),
   );
-  const owe = s.myEffect < 0;
+  const owed = s.left ?? Math.abs(s.myEffect);
+  const owe = s.myEffect < 0 && owed >= 1;
   const participant = s.role === "participant";
   const waitingFor = s.needsMyAgreement ? [] : s.awaiting;
 
@@ -148,7 +149,7 @@ export function BillActions({
               <Button
                 size="sm"
                 className="flex-1"
-                onClick={() => actions.pay(Math.abs(s.myEffect), s.description)}
+                onClick={() => actions.pay(owed, s.description)}
               >
                 <Smartphone /> Pay
               </Button>

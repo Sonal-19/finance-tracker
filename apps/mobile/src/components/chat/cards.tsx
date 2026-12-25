@@ -1,5 +1,6 @@
 import { changeLines } from "$/lib/utils/bill-changes";
 import { withAlpha } from "$/lib/utils/color-math";
+import { paidText } from "$/lib/utils/settle-order";
 import type { SFSymbol } from "expo-symbols";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -66,6 +67,7 @@ export function SplitCard({ m, meId }: { m: ShownMessage; meId?: number }) {
     );
   const effect = s.myEffect;
   const later = s.awaiting?.length ? " once agreed" : "";
+  const paid = paidText(s.left, formatAmount);
   return (
     <View style={card}>
       <CardHead symbol="receipt.fill" title={s.description} total={s.total} />
@@ -95,6 +97,7 @@ export function SplitCard({ m, meId }: { m: ShownMessage; meId?: number }) {
           {effect > 0
             ? `You get back ${formatAmount(effect)}${later}`
             : `You owe ${formatAmount(-effect)}${later}`}
+          {paid ? ` · ${paid}` : ""}
         </Text>
       ) : null}
       <BillActions s={s} />

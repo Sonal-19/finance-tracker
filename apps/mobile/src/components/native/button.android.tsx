@@ -82,7 +82,11 @@ export function NativeButton(p: NativeButtonProps) {
         ) : (
           <>
             {p.symbol ? (
-              <SymbolView name={p.symbol} size={18} tintColor={label} />
+              <SymbolView
+                name={p.symbol}
+                size={p.iconOnly && height > 36 ? 24 : 18}
+                tintColor={label}
+              />
             ) : null}
             {p.iconOnly ? null : (
               <Text style={[styles.text, { color: label }]}>{p.label}</Text>

@@ -155,6 +155,7 @@ export async function postSettlementCard(settlementId: number) {
     settlementId: s.id,
     meta: { amount: s.amount, from, to, status: s.status },
   });
+  if (s.status === "confirmed") await broadcast(room, { t: "refresh" });
 }
 
 export async function postSettlementDecision(

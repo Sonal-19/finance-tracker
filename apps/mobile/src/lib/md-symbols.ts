@@ -99,6 +99,7 @@ export const MD_SYMBOLS: Record<string, AndroidSymbol> = {
   "indianrupeesign.circle.fill": "currency_rupee",
   "indianrupeesign.circle": "currency_rupee",
   "iphone.radiowaves.left.and.right": "vibration",
+  "line.3.horizontal.decrease.circle.fill": "filter_list",
   "line.3.horizontal.decrease": "filter_list",
   "list.bullet.rectangle.portrait": "receipt_long",
   "list.bullet": "list",

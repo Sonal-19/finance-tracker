@@ -1,5 +1,6 @@
 import type { SelectChatRoom, splitGroupsTable } from "$/db/schema";
 import { splitBalanceService } from "$/lib/services/split-balance-service";
+import { splitPaidService } from "$/lib/services/split-paid-service";
 import { amountOf } from "$/lib/utils/money";
 
 import {
@@ -15,11 +16,12 @@ import {
 export async function splitCards(viewerId: number, ids: number[]) {
   const out = new Map<number, ReturnType<typeof card>>();
   if (!ids.length) return out;
-  const [splits, shares, disputes, awaiting] = await Promise.all([
+  const [splits, shares, disputes, awaiting, left] = await Promise.all([
     cardSplitsQuery.execute({ ids }),
     cardSharesQuery.execute({ ids }),
     cardDisputesQuery.execute({ ids }),
     cardAwaitingQuery.execute({ ids }),
+    splitPaidService.left(viewerId),
   ]);
 
   function card(s: (typeof splits)[number]) {
@@ -70,6 +72,7 @@ export async function splitCards(viewerId: number, ids: number[]) {
           : ("viewer" as const),
       myShare: viewerShare === null ? null : amountOf(viewerShare),
       myEffect: amountOf(effect),
+      left: left.get(sp.id) ?? null,
       awaiting: waiting.map(({ userId, name }) => ({ userId, name })),
       needsMyAgreement: waiting.some((w) => w.userId === viewerId),
       disputes: ds.map(({ splitId: _s, ...d }) => ({

@@ -124,6 +124,12 @@ const zoomed = (title: string): NativeStackNavigationOptions =>
       }
     : list(title);
 
+const full: NativeStackNavigationOptions = {
+  presentation: "fullScreenModal",
+  animation: "fade",
+  statusBarStyle: "light",
+};
+
 const link: NativeStackNavigationOptions = {
   headerShown: true,
   title: "",
@@ -177,15 +183,16 @@ export default function RootLayout() {
     if (token === null) {
       void forgetCache();
       clearOutbox();
-      if (hadToken.current) clearBookScope();
-      if (hadToken.current) forgetGuestAvatar();
-      if (hadToken.current)
+      if (hadToken.current) {
+        clearBookScope();
+        forgetGuestAvatar();
         clearDrafts((v) => {
           for (const u of (v as { photos?: string[] }).photos ?? [])
             forgetReceiptImage(u);
         });
+        forgetSharedReceipt();
+      }
       void QuickActions.setItems([]).catch(() => {});
-      if (hadToken.current) forgetSharedReceipt();
     }
     hadToken.current = !!token;
   }, [token]);
@@ -231,14 +238,7 @@ export default function RootLayout() {
                       }
                 }
               />
-              <Stack.Screen
-                name="scan"
-                options={{
-                  presentation: "fullScreenModal",
-                  animation: "fade",
-                  statusBarStyle: "light",
-                }}
-              />
+              <Stack.Screen name="scan" options={full} />
               <Stack.Screen name="share-card" options={sheet} />
               <Stack.Screen
                 name="transaction/[id]"
@@ -248,6 +248,7 @@ export default function RootLayout() {
                 name="accounts/index"
                 options={zoomed("Payment methods")}
               />
+              <Stack.Screen name="accounts/[id]" options={zoomed("")} />
               <Stack.Screen name="accounts/edit" options={sheet} />
               <Stack.Screen
                 name="categories/index"
@@ -257,14 +258,7 @@ export default function RootLayout() {
               <Stack.Screen name="settings" options={zoomed("Settings")} />
               <Stack.Screen name="month" options={zoomed("Spending")} />
               <Stack.Screen name="avatar" options={sheet} />
-              <Stack.Screen
-                name="crop"
-                options={{
-                  presentation: "fullScreenModal",
-                  animation: "fade",
-                  statusBarStyle: "light",
-                }}
-              />
+              <Stack.Screen name="crop" options={full} />
               <Stack.Screen name="books/index" options={zoomed("Books")} />
               <Stack.Screen name="books/edit" options={sheet} />
               <Stack.Screen name="books/[id]" options={zoomed("")} />
@@ -285,14 +279,7 @@ export default function RootLayout() {
               <Stack.Screen name="bill" options={sheet} />
               <Stack.Screen name="settle" options={sheet} />
               <Stack.Screen name="payment" options={sheet} />
-              <Stack.Screen
-                name="attachments"
-                options={{
-                  presentation: "fullScreenModal",
-                  animation: "fade",
-                  statusBarStyle: "light",
-                }}
-              />
+              <Stack.Screen name="attachments" options={full} />
               <Stack.Screen name="person/new" options={sheet} />
               <Stack.Screen name="chat/new" options={sheet} />
               <Stack.Screen name="person/link" options={sheet} />

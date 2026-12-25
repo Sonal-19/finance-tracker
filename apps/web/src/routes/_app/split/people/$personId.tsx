@@ -224,13 +224,19 @@ function PersonPage() {
           <div className="divide-y overflow-hidden rounded-2xl border bg-card">
             {activity.map((a) =>
               a.kind === "split" ? (
-                <SplitRow key={a.key} split={a.split} effect={a.effect} />
+                <SplitRow
+                  key={a.key}
+                  split={a.split}
+                  effect={a.effect}
+                  left={a.left}
+                />
               ) : a.kind === "theirSplit" ? (
                 <TheirSplitRow
                   key={a.key}
                   first={first ?? person.name}
                   date={a.date}
                   effect={a.effect}
+                  left={a.left}
                   split={a.theirSplit}
                 />
               ) : (

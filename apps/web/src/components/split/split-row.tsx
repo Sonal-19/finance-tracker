@@ -1,3 +1,4 @@
+import { paidText } from "$/lib/utils/settle-order";
 import { Pencil, Trash2 } from "lucide-react";
 
 import { ActionRow } from "@/components/common/action-row";
@@ -10,10 +11,19 @@ import { useSplitSheet } from "@/stores/split-sheet-store";
 
 import { BillPill } from "./split-common";
 
-export function SplitRow({ split, effect }: { split: Split; effect?: number }) {
+export function SplitRow({
+  split,
+  effect,
+  left,
+}: {
+  split: Split;
+  effect?: number;
+  left?: number | null;
+}) {
   const openEdit = useSplitSheet((s) => s.openEdit);
   const del = useDeleteSplit();
   const value = effect ?? split.myEffect;
+  const paid = paidText(left, formatAmount);
   const icon = split.category ??
     split.group ?? { icon: "users", color: "#64748b" };
   return (
@@ -72,6 +82,7 @@ export function SplitRow({ split, effect }: { split: Split; effect?: number }) {
                 Not agreed yet
               </BillPill>
             )}
+            {paid && <BillPill tone="quiet">{paid}</BillPill>}
           </p>
           <p className="truncate text-xs text-muted-foreground">
             {[

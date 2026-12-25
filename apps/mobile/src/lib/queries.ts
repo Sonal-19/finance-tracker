@@ -136,6 +136,7 @@ export function useTxnList(f: TxnFilters) {
                   (!f.to || t.date <= f.to) &&
                   (!f.type || t.type === f.type) &&
                   (!f.bookId || t.book?.id === f.bookId) &&
+                  (!f.accountId || t.account.id === f.accountId) &&
                   (!f.categoryIds ||
                     f.categoryIds.split(",").includes(String(t.category.id))),
               ),
@@ -143,7 +144,7 @@ export function useTxnList(f: TxnFilters) {
           : p,
       ),
     }),
-    [ops, idMap, f.from, f.to, f.type, f.bookId, f.categoryIds],
+    [ops, idMap, f.from, f.to, f.type, f.bookId, f.accountId, f.categoryIds],
   );
   return useInfiniteQuery({
     queryKey: ["transactions", "list", f],

@@ -10,8 +10,9 @@ import type {
 } from "$/lib/validations/people-validations";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { type AttachmentInfo, attachmentService } from "./attachment-service";
+import { attachmentService } from "./attachment-service";
 import { avatarService } from "./avatar-service";
+import { counterpartActivity } from "./people-activity";
 import {
   byLinkedUserQuery,
   listQuery,
@@ -20,10 +21,6 @@ import {
   personSplitsQuery,
   settlementsQuery,
   splitIdsOf,
-  theirSettlementsQuery,
-  theirSharesQuery,
-  theirSplitsQuery,
-  themQuery,
   toConfirmQuery,
   usernameQuery,
 } from "./people-queries";
@@ -31,6 +28,7 @@ import { rateLimitService } from "./rate-limit-service";
 import { recurringShareService } from "./recurring-share-service";
 import { splitBalanceService } from "./split-balance-service";
 import { notifyTagged } from "./split-notify-service";
+import { splitPaidService } from "./split-paid-service";
 import { splitTaggingService } from "./split-tagging-service";
 import { hydrateSplits } from "./split-view";
 import { normalizeUsername, usernameService } from "./username-service";
@@ -76,6 +74,7 @@ class PeopleService {
 
   async detail(userId: number, id: number) {
     const person = await this.mustOwn(userId, id);
+    const left = await splitPaidService.left(userId, person.id);
     const [balances, splitRows, settlements, linked, theirs] =
       await Promise.all([
         splitBalanceService.combined(userId),
@@ -85,7 +84,7 @@ class PeopleService {
           ? usernameQuery.execute({ id: person.linkedUserId })
           : undefined,
         person.linkedUserId
-          ? this.counterpartActivity(userId, person.linkedUserId)
+          ? counterpartActivity(userId, person.linkedUserId, left)
           : [],
       ]);
     const [splits, files] = await Promise.all([
@@ -106,6 +105,7 @@ class PeopleService {
           key: `s${s.id}`,
           date: s.date,
           effect,
+          left: left.get(s.id) ?? null,
           split: s,
         };
       }),
@@ -136,75 +136,6 @@ class PeopleService {
       balance: splitBalanceService.toRupees(balances.get(person.id)),
       activity,
     };
-  }
-
-  private async counterpartActivity(userId: number, otherId: number) {
-    const [them] = await themQuery.execute({ userId, otherId });
-    if (!them) return [];
-    const args = { userId, otherId, personId: them.id };
-    const [splits, shares, settlements] = await Promise.all([
-      theirSplitsQuery.execute(args),
-      theirSharesQuery.execute(args),
-      theirSettlementsQuery.execute(args),
-    ]);
-    const shareOf = (splitId: number, personId: number | null) =>
-      shares.find((x) => x.splitId === splitId && x.personId === personId)
-        ?.amount ?? 0;
-    return [
-      ...splits.map(({ split: sp, group, payerName, choice, dispute }) => {
-        const myShare = shareOf(sp.id, them.id);
-        const theirShare = shareOf(sp.id, null);
-        const effect =
-          sp.paidByPersonId === null
-            ? -myShare
-            : sp.paidByPersonId === them.id
-              ? theirShare
-              : 0;
-        return {
-          kind: "theirSplit" as const,
-          key: `t${sp.id}`,
-          date: sp.date,
-          effect: amountOf(effect),
-          theirSplit: {
-            id: sp.id,
-            description: sp.description,
-            total: amountOf(sp.total),
-            myShare: amountOf(myShare),
-            agreement:
-              choice === "awaiting"
-                ? ("awaiting" as const)
-                : ("counted" as const),
-            dispute,
-            group: group?.name ?? null,
-            paidBy:
-              sp.paidByPersonId === null
-                ? them.ownerName
-                : sp.paidByPersonId === them.id
-                  ? null
-                  : (payerName ?? "Someone"),
-          },
-        };
-      }),
-      ...settlements.map((st) => ({
-        kind: "settlement" as const,
-        key: `q${st.id}`,
-        date: st.date,
-        effect:
-          st.status !== "confirmed"
-            ? 0
-            : st.direction === "received"
-              ? amountOf(st.amount)
-              : -amountOf(st.amount),
-        settlement: {
-          ...st,
-          direction: (st.direction === "received" ? "paid" : "received") as
-            "paid" | "received",
-          amount: amountOf(st.amount),
-          recordedBy: "them" as "me" | "them",
-          attachments: [] as AttachmentInfo[],
-        },
-      })),
-    ];
   }
 
   async create(userId: number, body: CreatePerson) {
