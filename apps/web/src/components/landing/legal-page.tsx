@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from "react";
 import { Logo } from "@/components/common/logo";
 
 export const SUPPORT_EMAIL = "support@spentowl.com";
+export const BUILDER_URL = "https://hishivam.com/projects/spentowl/";
 
 export function LegalPage(props: {
   title: string;
@@ -39,6 +40,13 @@ export function LegalPage(props: {
         <div className="space-y-5 leading-relaxed [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_a]:text-primary [&_a]:underline">
           {props.children}
         </div>
+        <footer className="border-t border-border pt-6 text-sm text-muted-foreground">
+          SpentOwl is built by{" "}
+          <a href={BUILDER_URL} className="text-primary underline">
+            Shivam Shukla
+          </a>
+          .
+        </footer>
       </article>
     </div>
   );

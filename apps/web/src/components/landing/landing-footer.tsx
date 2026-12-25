@@ -1,8 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowRight, Zap } from "lucide-react";
 import { motion } from "motion/react";
 
 import { Logo } from "@/components/common/logo";
 import type { AuthMode } from "@/components/landing/auth-card";
+import { BUILDER_URL } from "@/components/landing/legal-page";
 import { type Theme, useThemeStore } from "@/stores/theme-store";
 
 export function LandingFooter({
@@ -122,6 +124,17 @@ export function LandingFooter({
             <p>
               © {new Date().getFullYear()} SpentOwl · Built with INR ₹
               Standards. Your data stays yours.
+            </p>
+            <p className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+              <Link to="/privacy" className="hover:text-foreground">
+                Privacy
+              </Link>
+              <Link to="/support" className="hover:text-foreground">
+                Support
+              </Link>
+              <a href={BUILDER_URL} className="hover:text-foreground">
+                Built by Shivam Shukla
+              </a>
             </p>
             <div className="flex items-center gap-2">
               <span>Theme:</span>
