@@ -16,6 +16,7 @@ import {
   expense,
   filtersOf,
   income,
+  TOTALS_SCOPE,
   txnWhere,
 } from "./transaction-queries";
 
@@ -66,6 +67,7 @@ export async function summarize(
       : null,
   ]);
   return {
+    scope: TOTALS_SCOPE,
     totals: {
       count: totals?.count ?? 0,
       income: amountOf(totals?.income),

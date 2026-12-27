@@ -28,6 +28,12 @@ export async function agentOverview(user: SelectUser, agent: SelectAgent) {
     amounts: "paise, so 100 is ₹1",
     thisMonth: month.current,
     balance: total,
+    totalsMean: {
+      thisMonth:
+        "Income and expenses of this month in books marked included, on every payment method. Transfers never count.",
+      balance:
+        "Opening balances plus all transactions in every book, on active payment methods. It will not equal all-time income minus expense: see GET /api/accounts/reconcile.",
+    },
     categories: categories.map(({ id, name, type }) => ({ id, name, type })),
     accounts: inUse(accounts).map((a) => ({
       id: a.id,

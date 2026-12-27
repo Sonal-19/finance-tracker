@@ -61,7 +61,8 @@ const ABOUT: Record<string, string> = {
     "Income (credit) and expenses (debit). DELETE removes one. GET lists newest first, up to 100 per page: send limit and offset, and read hasMore. Filters: type, categoryIds, accountId, bookId, eventId, agentId (what one agent added), from, to, q, minAmount, maxAmount; sort is newest, oldest, largest or smallest. Each answer has totals for the whole filter, not just the page. /summary adds up any filter by day, category and payment method.",
   transfers:
     "Money moved between the user's own payment methods. Never income or expense.",
-  accounts: "Payment methods: bank, cash, card, wallet.",
+  accounts:
+    "Payment methods: bank, cash, card, wallet. GET /accounts/reconcile explains why the balance differs from report totals, in lines that add up to it.",
   categories:
     "Each is for debit or credit. icon is one of shopping-cart, shopping-basket, utensils, coffee, car, bus, fuel, plane, home, receipt, wifi, smartphone, heart-pulse, pill, dumbbell, graduation-cap, gift, clapperboard, briefcase, wallet, banknote, piggy-bank, trending-up, circle. To delete one in use, send reassignTo.",
   books: "Separate ledgers. Leave bookId out to use the default one.",

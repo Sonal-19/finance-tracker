@@ -33,6 +33,7 @@ import {
   orderOf,
   selectTxns,
   serialize,
+  TOTALS_SCOPE,
   txnWhere,
 } from "./transaction-queries";
 import { summarize } from "./transaction-summary";
@@ -92,6 +93,7 @@ class TransactionService {
     return {
       items: items.map(serialize),
       hasMore: rows.length > pageSize,
+      scope: TOTALS_SCOPE,
       totals: {
         count: totals?.count ?? 0,
         income: amountOf(totals?.income),

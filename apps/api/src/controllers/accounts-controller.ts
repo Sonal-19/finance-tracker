@@ -1,4 +1,5 @@
 import { accountService } from "$/lib/services/account-service";
+import { reconcile } from "$/lib/services/reconcile-service";
 import { transferService } from "$/lib/services/transfer-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
@@ -17,6 +18,7 @@ const accountsController = new Elysia({
 })
   .use(protectedUser)
   .get("/", async ({ user }) => ok(await accountService.overview(user.id)))
+  .get("/reconcile", async ({ user }) => ok(await reconcile(user.id)))
   .get(
     "/:id",
     async ({ user, params }) =>
