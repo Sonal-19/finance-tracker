@@ -87,6 +87,14 @@ function ListBody({
           >
             {txn.account.name}
           </Text>
+          {txn.agent ? (
+            <>
+              <SymbolView name="sparkles" size={12} tintColor={c.muted} />
+              <Text style={[styles.small, { color: c.muted }]}>
+                {txn.agent.name}
+              </Text>
+            </>
+          ) : null}
           {txn.splitId || txn.sharedSplitId ? (
             <SymbolView name="person.2.fill" size={12} tintColor={c.muted} />
           ) : null}

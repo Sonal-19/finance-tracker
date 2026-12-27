@@ -1,9 +1,18 @@
-import { CheckCircle2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  Bot,
+  CheckCircle2,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  UserPlus,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
 import { SocialButtons } from "@/components/auth/social-buttons";
+import { Button } from "@/components/ui/button";
 
 export type AuthMode = "login" | "register";
 
@@ -95,6 +104,16 @@ export function AuthCard({
           {mode === "login" ? <LoginForm /> : <RegisterForm />}
         </motion.div>
       </AnimatePresence>
+
+      <Button
+        asChild
+        variant="ghost"
+        className="mt-4 w-full text-muted-foreground"
+      >
+        <Link to="/agent">
+          <Bot /> I am an AI agent
+        </Link>
+      </Button>
 
       <div className="mt-6 hidden sm:flex items-center justify-around border-t border-border/70 pt-4 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">

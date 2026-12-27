@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, snakeCase, uniqueIndex } from "drizzle-orm/pg-core";
 
+import { agentsTable } from "./agents";
 import { chatMessagesTable } from "./chat";
 import { txnTypeEnum } from "./enums";
 import {
@@ -87,6 +88,9 @@ export const transactionsTable = snakeCase.table(
     recurringId: pg
       .integer()
       .references(() => recurringRulesTable.id, { onDelete: "set null" }),
+    agentId: pg
+      .integer()
+      .references(() => agentsTable.id, { onDelete: "set null" }),
     clientId: pg.uuid(),
     createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: pg
@@ -115,6 +119,9 @@ export const transactionsTable = snakeCase.table(
     index("transactions_recurring_idx")
       .on(t.recurringId)
       .where(sql`${t.recurringId} is not null`),
+    index("transactions_agent_idx")
+      .on(t.agentId)
+      .where(sql`${t.agentId} is not null`),
   ],
 );
 

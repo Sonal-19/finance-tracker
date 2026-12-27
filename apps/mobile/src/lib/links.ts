@@ -9,7 +9,9 @@ import { API_URL, SITE_URL } from "./config";
 import { haptic } from "./haptics";
 import { IOS } from "./platform";
 
-const LINK_BASE = __DEV__ ? API_URL.replace(/:4300$/, ":3300") : SITE_URL;
+export const LINK_BASE = __DEV__
+  ? API_URL.replace(/:4300$/, ":3300")
+  : SITE_URL;
 export const bookLinkUrl = (token: string) => `${LINK_BASE}/s/${token}`;
 export const personLinkUrl = (token: string) => `${LINK_BASE}/p/${token}`;
 

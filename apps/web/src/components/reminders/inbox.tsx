@@ -3,6 +3,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   Bell,
   BellRing,
+  Bot,
   CheckCheck,
   ExternalLink,
   HandCoins,
@@ -113,7 +114,9 @@ function NotificationRow({
           ? HandCoins
           : n.kind === "shared"
             ? Users
-            : BellRing;
+            : n.kind === "agent"
+              ? Bot
+              : BellRing;
   const setRead = useSetNotificationRead();
   const dismiss = useDismissNotification();
   const actions: RowAction[] = [

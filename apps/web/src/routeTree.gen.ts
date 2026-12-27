@@ -12,11 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AgentRouteImport } from './routes/agent'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SocialRouteImport } from './routes/social'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as AdminSystemConfigRouteImport } from './routes/_admin/system-config'
+import { Route as AppAgentsRouteImport } from './routes/_app/agents'
 import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
 import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
@@ -59,6 +61,11 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentRoute = AgentRouteImport.update({
+  id: '/agent',
+  path: '/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -83,6 +90,11 @@ const AdminSystemConfigRoute = AdminSystemConfigRouteImport.update({
   id: '/system-config',
   path: '/system-config',
   getParentRoute: () => AdminRoute,
+} as any)
+const AppAgentsRoute = AppAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppBudgetsRoute = AppBudgetsRouteImport.update({
   id: '/budgets',
@@ -227,11 +239,13 @@ const AppSplitPeoplePersonIdRoute = AppSplitPeoplePersonIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
   '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/system-config': typeof AdminSystemConfigRoute
+  '/agents': typeof AppAgentsRoute
   '/budgets': typeof AppBudgetsRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -263,11 +277,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
   '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/system-config': typeof AdminSystemConfigRoute
+  '/agents': typeof AppAgentsRoute
   '/budgets': typeof AppBudgetsRoute
   '/categories': typeof AppCategoriesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -302,11 +318,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_admin': typeof AdminRouteWithChildren
   '/_app': typeof AppRouteWithChildren
+  '/agent': typeof AgentRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/privacy': typeof PrivacyRoute
   '/social': typeof SocialRoute
   '/support': typeof SupportRoute
   '/_admin/system-config': typeof AdminSystemConfigRoute
+  '/_app/agents': typeof AppAgentsRoute
   '/_app/budgets': typeof AppBudgetsRoute
   '/_app/categories': typeof AppCategoriesRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -340,11 +358,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agent'
     | '/forgot-password'
     | '/privacy'
     | '/social'
     | '/support'
     | '/system-config'
+    | '/agents'
     | '/budgets'
     | '/categories'
     | '/dashboard'
@@ -376,11 +396,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agent'
     | '/forgot-password'
     | '/privacy'
     | '/social'
     | '/support'
     | '/system-config'
+    | '/agents'
     | '/budgets'
     | '/categories'
     | '/dashboard'
@@ -414,11 +436,13 @@ export interface FileRouteTypes {
     | '/'
     | '/_admin'
     | '/_app'
+    | '/agent'
     | '/forgot-password'
     | '/privacy'
     | '/social'
     | '/support'
     | '/_admin/system-config'
+    | '/_app/agents'
     | '/_app/budgets'
     | '/_app/categories'
     | '/_app/dashboard'
@@ -453,6 +477,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
+  AgentRoute: typeof AgentRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   PrivacyRoute: typeof PrivacyRoute
   SocialRoute: typeof SocialRoute
@@ -482,6 +507,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent': {
+      id: '/agent'
+      path: '/agent'
+      fullPath: '/agent'
+      preLoaderRoute: typeof AgentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -518,6 +550,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/system-config'
       preLoaderRoute: typeof AdminSystemConfigRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/_app/agents': {
+      id: '/_app/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AppAgentsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/budgets': {
       id: '/_app/budgets'
@@ -739,6 +778,7 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface AppRouteChildren {
+  AppAgentsRoute: typeof AppAgentsRoute
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -763,6 +803,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAgentsRoute: AppAgentsRoute,
   AppBudgetsRoute: AppBudgetsRoute,
   AppCategoriesRoute: AppCategoriesRoute,
   AppDashboardRoute: AppDashboardRoute,
@@ -792,6 +833,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
   AppRoute: AppRouteWithChildren,
+  AgentRoute: AgentRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   PrivacyRoute: PrivacyRoute,
   SocialRoute: SocialRoute,

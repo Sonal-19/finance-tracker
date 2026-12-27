@@ -61,6 +61,7 @@ export function txnView(t: LocalTxn) {
     recurringId: null,
     splitId: null,
     sharedSplitId: null,
+    agent: null,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
     clientId: t.clientId,

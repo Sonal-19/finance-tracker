@@ -24,7 +24,7 @@ import { attachmentService } from "./attachment-service";
 import { bookService } from "./book-service";
 import { categoryService } from "./category-service";
 import { eventService } from "./event-service";
-import { fxService } from "./fx-service";
+import { convert } from "./transaction-money";
 import {
   aggregate,
   byClientIdQuery,
@@ -49,28 +49,6 @@ type Txn = ReturnType<typeof serialize>;
 
 const ymdOf = (d: string | Date) =>
   d instanceof Date ? d.toISOString().slice(0, 10) : d.slice(0, 10);
-
-async function convert(
-  amount: number,
-  currency: Currency,
-  date: string,
-  manualRate?: number,
-) {
-  if (currency === "INR")
-    return {
-      amount,
-      originalAmount: null,
-      originalCurrency: null,
-      fxRate: null,
-    };
-  const rate = manualRate ?? (await fxService.forDate(currency, date)).rate;
-  return {
-    amount: Math.round(amount * rate),
-    originalAmount: amount,
-    originalCurrency: currency,
-    fxRate: rate,
-  };
-}
 
 const check = <R extends { ok: boolean; message?: string }>(r: R) => {
   if (!r.ok) throw new AppError(400, r.message!);
@@ -231,7 +209,11 @@ class TransactionService {
     return [header.join(","), ...lines].join("\n");
   }
 
-  async create(userId: number, body: CreateTxn): Promise<Txn> {
+  async create(
+    userId: number,
+    body: CreateTxn,
+    agentId?: number,
+  ): Promise<Txn> {
     const again = await this.byClientId(userId, body.clientId);
     if (again) return again;
     const { currency = "INR", fxRate, ...rest } = body;
@@ -254,6 +236,7 @@ class TransactionService {
           ...money,
           note: body.note?.trim() || null,
           userId,
+          agentId,
         })
         .returning({ id: T.id });
       return (await this.get(userId, row!.id))!;

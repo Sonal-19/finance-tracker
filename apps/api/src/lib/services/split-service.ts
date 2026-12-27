@@ -48,7 +48,11 @@ class SplitService {
     }).catch((e) => console.error("[Chat] split card", e));
   }
 
-  async create(user: { id: number; name: string }, body: CreateSplit) {
+  async create(
+    user: { id: number; name: string },
+    body: CreateSplit,
+    agentId?: number,
+  ) {
     const again = await splitByClientId(user.id, body.clientId);
     if (again) return again;
     const prep = await prepareSplit(user.id, body);
@@ -106,6 +110,11 @@ class SplitService {
         if (body.fromTransactionId)
           await tx.delete(T).where(eq(T.id, body.fromTransactionId));
         await syncOwnShare(tx, split!, prep.myShare);
+        if (agentId)
+          await tx
+            .update(T)
+            .set({ agentId })
+            .where(and(eq(T.splitId, split!.id), eq(T.userId, user.id)));
         if (carried.length) {
           const [share] = await tx
             .select({ id: T.id })

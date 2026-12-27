@@ -3,10 +3,13 @@ import { Bell } from "lucide-react";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { useAgentAlert } from "@/hooks/use-agent-alert";
 import { useNotifications } from "@/hooks/use-reminders";
 
 export function NotificationBell() {
-  const unread = useNotifications().data?.unread ?? 0;
+  const inbox = useNotifications().data;
+  const unread = inbox?.unread ?? 0;
+  useAgentAlert(inbox?.items);
   return (
     <Button variant="ghost" size="icon" className="relative" asChild>
       <Link

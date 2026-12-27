@@ -51,6 +51,7 @@ Search for the symbol, then read only that file. Names are predictable:
 - Every write to `users` calls `userCacheService.set` or `.invalidate`.
 - **Config**: per-user settings go in `USER_CONFIG`, runtime switches in `SYSTEM_CONFIG` (read through `systemConfigService`). A new key also needs its update schema and, for admins, a field in `system-config-sections.tsx`.
 - "Payment methods" in the UI are `accounts`. Transfers never count as income or expense. Reports filter with `bookService.countedCond`; balances ignore books.
+- **Agents** (`agents` table, `agent-*` services) send their own bearer token, checked before the cookie. They reach only the routes listed in `agent-rules.ts`: add a new money route there, and never profile, sign-in, sharing, chat or admin ones. The guide at `/api/agent` is made from the real routes. `agentController` stays first in `controllers/index.ts`, or waiting tokens are refused.
 - `computeShares` (API) and `previewShares` (clients) must give identical results. A user's own share of a bill is edited through the split.
 - **UPI** is a QR and a copyable ID. Never open a `upi://` link: NPCI blocks it.
 - **Offline**: transactions, transfers, splits, settlements and chat go through the outbox with a `clientId`; edits send `baseUpdatedAt` + `editedAt`. Anything stored per user on a device is dropped in `claimDevice` / `forgetDevice` (web) and on sign-out (mobile).

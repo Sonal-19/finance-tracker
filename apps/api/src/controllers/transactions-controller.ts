@@ -52,8 +52,11 @@ export const transactionsController = new Elysia({
   )
   .post(
     "/",
-    async ({ user, body }) =>
-      ok(await transactionService.create(user.id, body), "Transaction added"),
+    async ({ user, agent, body }) =>
+      ok(
+        await transactionService.create(user.id, body, agent?.id),
+        "Transaction added",
+      ),
     {
       body: CreateTxnSchema,
     },

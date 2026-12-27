@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { queryClient as qc } from "@/integrations/tanstack-query/root-provider";
 import { ApiError } from "@/lib/api";
 import { invalidate, MONEY_VIEWS, qk } from "@/lib/query-keys";
+import { setAgentToken } from "@/stores/agent-store";
 import { useBookStore } from "@/stores/book-store";
 import { useDraftStore } from "@/stores/draft-store";
 
@@ -259,6 +260,7 @@ export async function forgetDevice() {
     lastSyncedAt: null,
   });
   resetPerUserStores(null);
+  setAgentToken(null);
   qc.clear();
   await clearOfflineStore();
 }

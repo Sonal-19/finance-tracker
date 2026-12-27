@@ -6,6 +6,7 @@ export const NOTICE_ICON: Record<string, SFSymbol> = {
   payment: "indianrupeesign.circle.fill",
   shared: "person.2.fill",
   chat: "bubble.left.fill",
+  agent: "sparkles",
 };
 
 export function ago(at: unknown) {

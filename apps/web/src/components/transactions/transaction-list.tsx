@@ -1,4 +1,5 @@
 import {
+  Bot,
   ChevronRight,
   CloudUpload,
   Copy,
@@ -152,6 +153,15 @@ export function TransactionRow({
                 className="size-3.5 shrink-0 text-muted-foreground"
                 aria-label={`${t.attachmentCount} attached file(s)`}
               />
+            )}
+            {t.agent && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground"
+                title={`Added by ${t.agent.name}`}
+              >
+                <Bot className="size-3" aria-label="Added by" />
+                {t.agent.name}
+              </span>
             )}
             {!defaultBookId || t.book.id === defaultBookId ? null : (
               <span

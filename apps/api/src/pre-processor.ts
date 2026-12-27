@@ -1,28 +1,40 @@
 import { IS_PROD, SESSION_DAYS } from "$/env";
+import { agentAuthService } from "$/lib/services/agent-auth-service";
+import { AGENT_TOKEN_PREFIX } from "$/lib/services/agent-secrets";
 import { coreAuthService } from "$/lib/services/core-auth-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
 import Elysia from "elysia";
 
+const NOBODY = { auth: { user: null, token: null, agent: null } };
+
 export const authProcessor = new Elysia({ name: "auth_processor" }).derive(
   { as: "global" },
-  async ({ cookie: { token }, headers }) => {
+  async ({ cookie: { token }, headers, request, route }) => {
     const authHeader = headers.authorization;
     const headerToken = authHeader?.startsWith("Bearer ")
       ? authHeader.substring(7)
       : undefined;
+    // Before the cookie: an agent in the user's own browser must not act as the user.
+    if (headerToken?.startsWith(AGENT_TOKEN_PREFIX)) {
+      const { user, agent } = await agentAuthService.authorize(
+        headerToken,
+        request,
+        route,
+      );
+      return { auth: { user, token: headerToken, agent } };
+    }
     const tokenValue = token?.value || headerToken;
 
     if (!tokenValue || typeof tokenValue !== "string") {
-      return { auth: { user: null, token: null } };
+      return NOBODY;
     }
 
     try {
       const userId = coreAuthService.validateToken(tokenValue);
-      if (!userId) return { auth: { user: null, token: null } };
+      if (!userId) return NOBODY;
 
       const user = await userCacheService.get(userId);
-      if (!user || user.status === "suspended")
-        return { auth: { user: null, token: null } };
+      if (!user || user.status === "suspended") return NOBODY;
 
       const newExpiry = coreAuthService.extendToken(tokenValue);
       if (newExpiry)
@@ -36,10 +48,10 @@ export const authProcessor = new Elysia({ name: "auth_processor" }).derive(
           maxAge: SESSION_DAYS * 24 * 60 * 60,
         });
 
-      return { auth: { user, token: tokenValue } };
+      return { auth: { user, token: tokenValue, agent: null } };
     } catch (error) {
       console.error("auth middleware", error);
-      return { auth: { user: null, token: null } };
+      return NOBODY;
     }
   },
 );
@@ -61,7 +73,7 @@ export const protectedUser = new Elysia({ name: "protected_user" })
         message: "You must be logged in to access this route",
       });
     }
-    return { user: auth.user, token: auth.token };
+    return { user: auth.user, token: auth.token, agent: auth.agent };
   });
 
 export const protectedAdmin = new Elysia({ name: "protected_admin" })

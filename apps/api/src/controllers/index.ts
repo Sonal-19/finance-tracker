@@ -2,6 +2,7 @@ import Elysia from "elysia";
 
 import { accountControllers } from "./accounts-controller";
 import { adminController } from "./admin-controller";
+import { agentController, agentsController } from "./agent-controller";
 import { attachmentsController } from "./attachments-controller";
 import { authController } from "./auth-controller";
 import { booksController } from "./books-controller";
@@ -62,7 +63,8 @@ const userControllers = new Elysia({ name: "user_controllers" })
   .use(attachmentsController)
   .use(receiptsController)
   .use(sharesController)
-  .use(personSharesController);
+  .use(personSharesController)
+  .use(agentsController);
 
 const adminControllers = new Elysia({ name: "admin_controllers" })
   .use(adminController)
@@ -72,6 +74,11 @@ export const mainController = new Elysia({
   name: "router",
   prefix: "/api",
 })
+  .use(
+    agentController(() =>
+      userControllers.routes.map((r) => ({ ...r, path: `/api${r.path}` })),
+    ),
+  )
   .use(authController)
   .use(publicSharesController)
   .use(publicPersonSharesController)

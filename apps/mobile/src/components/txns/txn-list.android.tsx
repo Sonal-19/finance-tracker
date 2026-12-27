@@ -80,6 +80,7 @@ function TxnRow({ txn, dated }: { txn: Txn; dated: boolean }) {
           dated && formatDay(txn.date),
           title !== txn.category.name && txn.category.name,
           txn.account.name,
+          txn.agent && `by ${txn.agent.name}`,
         ]
           .filter(Boolean)
           .join(" · "),

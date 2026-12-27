@@ -13,6 +13,13 @@ export const qk = {
     config: ["profile", "config"] as const,
     blocks: ["profile", "blocks"] as const,
   },
+  agents: { all: ["agents"] as const },
+  agent: {
+    all: ["agent"] as const,
+    status: (token: string | null) => ["agent-status", token] as const,
+    overview: ["agent", "overview"] as const,
+    totals: (range: object | null) => ["agent", "totals", range] as const,
+  },
   passkeys: { all: ["passkeys"] as const },
   social: { all: ["social"] as const },
   categories: { all: ["categories"] as const },

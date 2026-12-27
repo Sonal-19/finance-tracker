@@ -104,6 +104,7 @@ export function buildTxn(
     event: event
       ? { id: event.id, name: event.name, icon: event.icon, color: event.color }
       : null,
+    agent: base?.agent ?? null,
     _sync: "pending",
   } as unknown as Txn & SyncMark;
 }

@@ -193,6 +193,7 @@ export const notificationKinds = [
   "reminder",
   "payment",
   "shared",
+  "agent",
   "test",
 ] as const;
 
@@ -320,4 +321,48 @@ export type ChatMessageKind = (typeof chatMessageKinds)[number];
 export const chatMessageKindEnum = pgEnum(
   "chat_message_kind",
   chatMessageKinds,
+);
+
+export const agentKinds = [
+  "claude",
+  "chatgpt",
+  "muse",
+  "nixi",
+  "custom",
+] as const;
+
+export type AgentKind = (typeof agentKinds)[number];
+
+export const agentKindEnum = pgEnum("agent_kind", agentKinds);
+
+export const agentStates = [
+  "invited",
+  "pending",
+  "approved",
+  "denied",
+  "revoked",
+] as const;
+
+export type AgentState = (typeof agentStates)[number];
+
+export const agentStateEnum = pgEnum("agent_state", agentStates);
+
+export const agentAccessLevels = ["read", "add", "ask", "full"] as const;
+
+export type AgentAccess = (typeof agentAccessLevels)[number];
+
+export const agentAccessEnum = pgEnum("agent_access", agentAccessLevels);
+
+export const agentApprovalStates = [
+  "pending",
+  "approved",
+  "denied",
+  "used",
+] as const;
+
+export type AgentApprovalState = (typeof agentApprovalStates)[number];
+
+export const agentApprovalStateEnum = pgEnum(
+  "agent_approval_state",
+  agentApprovalStates,
 );

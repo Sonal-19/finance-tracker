@@ -69,6 +69,7 @@ const body = `<main id="static-home">
       <h2>How it works</h2><ol>${steps}</ol>
       <h2>Frequently asked questions</h2>${faqs}
       <p><a href="/privacy">Privacy policy</a> · <a href="/support">Help and support</a></p>
+      <p>AI agents can record and look up money for a user: <a href="/api/agent">guide for agents</a>.</p>
       <p>SpentOwl is built by <a href="https://hishivam.com/">Shivam Shukla</a>. <a href="${PROJECT}">How SpentOwl is built</a></p>
     </main>
     <script>document.getElementById("static-home").remove()</script>

@@ -45,6 +45,15 @@ class NotificationService {
       );
   }
 
+  async readByKey(userId: number, dedupeKey: string) {
+    await db
+      .update(N)
+      .set({ readAt: new Date() })
+      .where(
+        and(eq(N.userId, userId), eq(N.dedupeKey, dedupeKey), isNull(N.readAt)),
+      );
+  }
+
   async markUnread(userId: number, ids: number[]) {
     await db
       .update(N)

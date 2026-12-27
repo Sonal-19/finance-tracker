@@ -45,8 +45,8 @@ export const splitsController = new Elysia({
   )
   .post(
     "/",
-    async ({ user, body }) =>
-      ok(await splitService.create(user, body), "Expense split"),
+    async ({ user, agent, body }) =>
+      ok(await splitService.create(user, body, agent?.id), "Expense split"),
     {
       body: CreateSplitSchema,
     },

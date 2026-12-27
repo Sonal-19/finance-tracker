@@ -121,6 +121,15 @@ export default function SettingsScreen() {
           zoomHref="/reminders"
           titleMorph={pageMorph("reminders")}
         />
+        {guest ? null : (
+          <Row
+            symbol="sparkles"
+            title="Agents"
+            subtitle="AI agents that may add and look up your money"
+            zoomHref="/agents"
+            titleMorph={pageMorph("agents")}
+          />
+        )}
       </Section>
 
       <Section title="APPEARANCE" custom>

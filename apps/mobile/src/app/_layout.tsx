@@ -7,7 +7,6 @@ import {
 import {
   DarkTheme,
   DefaultTheme,
-  type NativeStackNavigationOptions,
   router,
   Stack,
   type Theme,
@@ -30,10 +29,11 @@ import { clearDrafts } from "@/lib/drafts";
 import { formatAmount } from "@/lib/format";
 import { useIntentInbox, usePendingOpen } from "@/lib/intent-inbox";
 import { clearOutbox } from "@/lib/outbox";
-import { ANDROID, IOS } from "@/lib/platform";
+import { ANDROID } from "@/lib/platform";
 import { usePush } from "@/lib/push";
 import { useTransactions } from "@/lib/queries";
 import { forgetReceiptImage } from "@/lib/receipt";
+import { full, link, list, sheet, zoomed } from "@/lib/screen-options";
 import { useSession } from "@/lib/session";
 import { forgetSharedReceipt, useSharedReceipt } from "@/lib/share-in";
 import { shareSession, useWidgetSync } from "@/lib/shared";
@@ -88,54 +88,6 @@ function InApp() {
   }, [last]);
   return null;
 }
-
-const sheet: NativeStackNavigationOptions = ANDROID
-  ? {
-      presentation: "formSheet",
-      sheetAllowedDetents: "fitToContents",
-      sheetElevation: 24,
-      // With react-native-screens' animated resize a sheet never grows back after it shrank.
-      sheetResizeAnimationEnabled: false,
-    }
-  : {
-      presentation: "formSheet",
-      sheetAllowedDetents: [1],
-      sheetGrabberVisible: true,
-      sheetCornerRadius: 28,
-    };
-
-const list = (title: string): NativeStackNavigationOptions => ({
-  title,
-  headerShown: true,
-  headerLargeTitle: true,
-  headerLargeTitleShadowVisible: false,
-  headerShadowVisible: false,
-  headerBackButtonDisplayMode: "minimal",
-});
-
-const zoomed = (title: string): NativeStackNavigationOptions =>
-  IOS
-    ? {
-        title: "",
-        headerShown: true,
-        headerLargeTitle: false,
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: "minimal",
-      }
-    : list(title);
-
-const full: NativeStackNavigationOptions = {
-  presentation: "fullScreenModal",
-  animation: "fade",
-  statusBarStyle: "light",
-};
-
-const link: NativeStackNavigationOptions = {
-  headerShown: true,
-  title: "",
-  headerBackButtonDisplayMode: "minimal",
-  headerShadowVisible: false,
-};
 
 export default function RootLayout() {
   const token = useSession((s) => s.token);
@@ -290,6 +242,8 @@ export default function RootLayout() {
                 name="notifications"
                 options={list("Notifications")}
               />
+              <Stack.Screen name="agents/index" options={zoomed("Agents")} />
+              <Stack.Screen name="agents/connect" options={sheet} />
               <Stack.Screen name="books/link" options={sheet} />
               <Stack.Screen name="person/[id]" options={zoomed("")} />
               <Stack.Screen name="group/[id]" options={zoomed("")} />

@@ -58,6 +58,7 @@ export default function TransactionScreen() {
     ["Payment method", t.account.name],
     ["Book", t.book?.name],
     ["Event", t.event?.name],
+    ["Added by", t.agent?.name],
     [
       "Original",
       t.originalAmount && t.originalCurrency

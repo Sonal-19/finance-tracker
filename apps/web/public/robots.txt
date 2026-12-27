@@ -2,5 +2,6 @@
 User-agent: *
 Disallow: /s/
 Disallow: /api/
+Allow: /api/agent$
 
 Sitemap: https://spentowl.com/sitemap.xml

@@ -6,6 +6,7 @@ import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
+import { alertAgent, isAgentAlert } from "./agent-alert";
 import { api, call } from "./api";
 
 const APP_ROUTES = new Set([
@@ -21,11 +22,12 @@ const APP_ROUTES = new Set([
   "/books",
   "/recurring",
   "/notifications",
+  "/agents",
 ]);
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
+  handleNotification: async (n) => ({
+    shouldShowBanner: !isAgentAlert(n.request.content),
     shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
@@ -99,6 +101,9 @@ export function usePush(signedIn: boolean) {
       register(t).catch((e) => console.warn("[push] re-register failed", e));
     });
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
+    const arrived = Notifications.addNotificationReceivedListener((n) =>
+      alertAgent(n.request.content),
+    );
     const cold = Notifications.getLastNotificationResponse();
     const timer = cold
       ? setTimeout(() => {
@@ -109,6 +114,7 @@ export function usePush(signedIn: boolean) {
     return () => {
       rotated.remove();
       tapped.remove();
+      arrived.remove();
       clearTimeout(timer);
     };
   }, [signedIn]);

@@ -42,7 +42,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,webmanifest}"],
         globIgnores: ["images/**"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api/, /^\/s\//],
+        navigateFallbackDenylist: [/^\/api/, /^\/s\//, /^\/llms\.txt$/],
         cleanupOutdatedCaches: true,
         importScripts: ["/push-sw.js"],
         runtimeCaching: [

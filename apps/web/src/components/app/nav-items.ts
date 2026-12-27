@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BellRing,
   BookOpen,
+  Bot,
   Landmark,
   LayoutDashboard,
   MessagesSquare,
@@ -56,6 +57,7 @@ export const NAV = [
     icon: Tags,
     shortcut: "goCategories",
   },
+  { to: "/agents", label: "Agents", icon: Bot },
   {
     to: "/settings",
     label: "Settings",

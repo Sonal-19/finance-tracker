@@ -1,0 +1,54 @@
+import type { SelectAgent, SelectUser } from "$/db/schema";
+import { today } from "$/lib/utils/period";
+
+import { accountService } from "./account-service";
+import { bookService } from "./book-service";
+import { categoryService } from "./category-service";
+import { reportService } from "./report-service";
+import { transactionService } from "./transaction-service";
+
+const RECENT = 10;
+
+export async function agentOverview(user: SelectUser, agent: SelectAgent) {
+  const [categories, { accounts, total }, books, month, recent] =
+    await Promise.all([
+      categoryService.list(user.id),
+      accountService.overview(user.id),
+      bookService.list(user.id),
+      reportService.summary(user.id, { period: "month" }),
+      transactionService.list(user.id, { limit: RECENT }),
+    ]);
+  const inUse = <T extends { status: string }>(rows: T[]) =>
+    rows.filter((r) => r.status === "active");
+  return {
+    agent: { name: agent.name, kind: agent.kind, access: agent.access! },
+    user: { name: user.name, username: user.username },
+    today: today(),
+    currency: "INR",
+    amounts: "paise, so 100 is ₹1",
+    thisMonth: month.current,
+    balance: total,
+    categories: categories.map(({ id, name, type }) => ({ id, name, type })),
+    accounts: inUse(accounts).map((a) => ({
+      id: a.id,
+      name: a.name,
+      type: a.type,
+      balance: a.balance,
+      default: a.defaultSince !== null,
+    })),
+    books: inUse(books).map((b) => ({
+      id: b.id,
+      name: b.name,
+      default: b.defaultSince !== null,
+    })),
+    recent: recent.items.map((t) => ({
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      date: t.date,
+      note: t.note,
+      category: t.category.name,
+      addedBy: t.agent?.name ?? null,
+    })),
+  };
+}

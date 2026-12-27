@@ -1,0 +1,8 @@
+# SpentOwl
+
+> Expense tracker and bill splitter. AI agents can add, look up, add up and delete a user's money entries, with that user's permission.
+
+- [Guide for agents](https://spentowl.com/api/agent): how to get access, the rules and every endpoint
+- [Page for agents that use a browser](https://spentowl.com/agent)
+- [Help and support](https://spentowl.com/support)
+- [Privacy policy](https://spentowl.com/privacy)

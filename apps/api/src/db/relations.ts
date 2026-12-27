@@ -566,6 +566,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.transactionsTable.recurringId,
       to: r.recurringRulesTable.id,
     }),
+    agent: r.one.agentsTable({
+      from: r.transactionsTable.agentId,
+      to: r.agentsTable.id,
+    }),
   },
   transfersTable: {
     user: r.one.usersTable({

@@ -2,6 +2,7 @@ import { db } from "$/db";
 import { p } from "$/db/prepared";
 import {
   accountsTable,
+  agentsTable,
   attachmentsTable,
   booksTable,
   categoriesTable,
@@ -99,6 +100,7 @@ const txnColumns = {
     icon: eventsTable.icon,
     color: eventsTable.color,
   },
+  agent: { id: agentsTable.id, kind: agentsTable.kind, name: agentsTable.name },
 };
 
 export const selectTxns = () =>
@@ -108,7 +110,8 @@ export const selectTxns = () =>
     .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
     .innerJoin(accountsTable, eq(accountsTable.id, T.accountId))
     .innerJoin(booksTable, eq(booksTable.id, T.bookId))
-    .leftJoin(eventsTable, eq(eventsTable.id, T.eventId));
+    .leftJoin(eventsTable, eq(eventsTable.id, T.eventId))
+    .leftJoin(agentsTable, eq(agentsTable.id, T.agentId));
 
 export const getQuery = selectTxns()
   .where(and(eq(T.userId, p("userId")), eq(T.id, p("id"))))

@@ -27,6 +27,11 @@ export const PUSH_CHANNELS = [
     description: "Reminders you set",
   },
   {
+    id: "agent",
+    name: "Agent access",
+    description: "An AI agent asks to use your account or delete something",
+  },
+  {
     id: "default",
     name: "Other",
     description: "Test notifications and anything else",
