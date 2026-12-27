@@ -12,8 +12,12 @@ export const settlementsController = new Elysia({
   .use(protectedUser)
   .post(
     "/",
-    async ({ user, body }) => {
-      const { message, ...saved } = await settlementService.create(user, body);
+    async ({ user, agent, body }) => {
+      const { message, ...saved } = await settlementService.create(
+        user,
+        body,
+        agent?.id,
+      );
       return ok(saved, message);
     },
     { body: CreateSettlementSchema },

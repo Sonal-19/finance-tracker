@@ -75,8 +75,12 @@ const transfersController = new Elysia({
   )
   .post(
     "/",
-    async ({ user, body }) => {
-      const { id, message } = await transferService.create(user.id, body);
+    async ({ user, agent, body }) => {
+      const { id, message } = await transferService.create(
+        user.id,
+        body,
+        agent?.id,
+      );
       return ok({ id }, message);
     },
     { body: CreateTransferSchema },

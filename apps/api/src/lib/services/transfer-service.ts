@@ -1,6 +1,6 @@
 import { db } from "$/db";
 import { p } from "$/db/prepared";
-import { accountsTable, transfersTable as TR } from "$/db/schema";
+import { accountsTable, agentsTable, transfersTable as TR } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { formatAmount } from "$/lib/utils/money";
 import { today } from "$/lib/utils/period";
@@ -23,6 +23,7 @@ const listBase = () =>
       amount: TR.amount,
       date: TR.date,
       note: TR.note,
+      addedBy: agentsTable.name,
       from: {
         id: fromAcc.id,
         name: fromAcc.name,
@@ -38,7 +39,8 @@ const listBase = () =>
     })
     .from(TR)
     .innerJoin(fromAcc, eq(fromAcc.id, TR.fromAccountId))
-    .innerJoin(toAcc, eq(toAcc.id, TR.toAccountId));
+    .innerJoin(toAcc, eq(toAcc.id, TR.toAccountId))
+    .leftJoin(agentsTable, eq(agentsTable.id, TR.agentId));
 
 const listQuery = listBase()
   .where(eq(TR.userId, p("userId")))
@@ -74,7 +76,7 @@ class TransferService {
       : listQuery.execute({ userId, limit });
   }
 
-  async create(userId: number, body: CreateTransfer) {
+  async create(userId: number, body: CreateTransfer, agentId?: number) {
     if (body.fromAccountId === body.toAccountId)
       throw new AppError(400, "Pick two different accounts");
     const [from, to] = await Promise.all([
@@ -93,6 +95,7 @@ class TransferService {
         amount: body.amount,
         date: body.date ?? today(),
         note: body.note?.trim() || null,
+        agentId,
         clientId: body.clientId ?? null,
       })
       .onConflictDoNothing()
