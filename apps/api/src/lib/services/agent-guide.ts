@@ -58,7 +58,7 @@ function line({ method, path, hooks }: AgentRoute) {
 
 const ABOUT: Record<string, string> = {
   transactions:
-    "Income (credit) and expenses (debit). DELETE removes one. /summary adds up any filter.",
+    "Income (credit) and expenses (debit). DELETE removes one. GET lists newest first, up to 100 per page: send limit and offset, and read hasMore. Filters: type, categoryIds, accountId, bookId, eventId, agentId (what one agent added), from, to, q, minAmount, maxAmount; sort is newest, oldest, largest or smallest. Each answer has totals for the whole filter, not just the page. /summary adds up any filter by day, category and payment method.",
   transfers:
     "Money moved between the user's own payment methods. Never income or expense.",
   accounts: "Payment methods: bank, cash, card, wallet.",

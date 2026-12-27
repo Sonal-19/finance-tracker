@@ -10,9 +10,14 @@ import {
   transactionsTable as T,
 } from "$/db/schema";
 import { amountOf } from "$/lib/utils/money";
-import type { TxnFilterQuery } from "$/lib/validations/transaction-validations";
+import type {
+  ListTxnQuery,
+  TxnFilterQuery,
+} from "$/lib/validations/transaction-validations";
 import {
   and,
+  asc,
+  desc,
   eq,
   gte,
   ilike,
@@ -43,6 +48,7 @@ export function txnWhere(userId: number, f: TxnFilters) {
   if (f.type) conds.push(eq(T.type, f.type));
   if (f.categoryIds?.length) conds.push(inArray(T.categoryId, f.categoryIds));
   if (f.accountId) conds.push(eq(T.accountId, f.accountId));
+  if (f.agentId) conds.push(eq(T.agentId, f.agentId));
   if (f.bookId) conds.push(eq(T.bookId, f.bookId));
   if (f.eventId !== undefined)
     conds.push(f.eventId === 0 ? isNull(T.eventId) : eq(T.eventId, f.eventId));
@@ -103,6 +109,15 @@ const txnColumns = {
   agent: { id: agentsTable.id, kind: agentsTable.kind, name: agentsTable.name },
 };
 
+export const orderOf = (sort: ListTxnQuery["sort"]) =>
+  sort === "oldest"
+    ? [asc(T.date), asc(T.id)]
+    : sort === "largest"
+      ? [desc(T.amount), desc(T.id)]
+      : sort === "smallest"
+        ? [asc(T.amount), desc(T.id)]
+        : [desc(T.date), desc(T.id)];
+
 export const selectTxns = () =>
   db
     .select(txnColumns)
@@ -142,3 +157,11 @@ export const serialize = (r: TxnRow) => ({
   amount: amountOf(r.amount),
   originalAmount: r.originalAmount === null ? null : amountOf(r.originalAmount),
 });
+
+export const income = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`;
+
+export const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;
+
+export const count = sql<number>`count(*)::int`;
+
+export const dayKey = sql<string>`to_char(${T.date}, 'YYYY-MM-DD')`;
