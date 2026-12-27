@@ -52,7 +52,7 @@ const txnBody = t.Object({
 });
 export const CreateTxnSchema = t.Composite([
   txnBody,
-  t.Object({ clientId: tClientId }),
+  t.Object({ clientId: tClientId, confirmSimilar: t.Optional(t.Boolean()) }),
 ]);
 export const UpdateTxnSchema = t.Composite([
   t.Partial(txnBody),

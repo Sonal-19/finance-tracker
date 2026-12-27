@@ -36,6 +36,7 @@ import {
   TOTALS_SCOPE,
   txnWhere,
 } from "./transaction-queries";
+import { assertNotSimilar } from "./transaction-similar";
 import { summarize } from "./transaction-summary";
 
 const NOT_FOUND = "Transaction not found";
@@ -159,7 +160,7 @@ class TransactionService {
   ): Promise<Txn> {
     const again = await this.byClientId(userId, body.clientId);
     if (again) return again;
-    const { currency = "INR", fxRate, ...rest } = body;
+    const { currency = "INR", fxRate, confirmSimilar, ...rest } = body;
     const [cat, account, book, event, money] = await Promise.all([
       categoryService.ofType(userId, body.categoryId, body.type),
       accountService.resolve(userId, body.accountId),
@@ -168,6 +169,8 @@ class TransactionService {
       convert(body.amount, currency, body.date, fxRate),
     ]);
     for (const r of [cat, account, book, event]) check(r);
+    if (agentId && !confirmSimilar)
+      await assertNotSimilar(userId, { ...body, ...money });
     try {
       const [row] = await db
         .insert(T)
