@@ -1,3 +1,5 @@
+import { TOTALS_SCOPE } from "$/lib/utils/totals-scope";
+
 import {
   accountBalances,
   categoryTotals,
@@ -43,6 +45,7 @@ export const localApi = {
     return {
       items: items.map(txnView),
       hasMore: all.length > offset + limit,
+      scope: TOTALS_SCOPE,
       totals: { count: all.length, income, expense },
       dayTotals,
     };
@@ -59,6 +62,7 @@ export const localApi = {
     return {
       items: items.map(txnView),
       hasMore: all.length > offset + limit,
+      scope: TOTALS_SCOPE,
       totals: { count: all.length, income, expense },
       dayTotals,
     };
@@ -70,11 +74,17 @@ export const localApi = {
     const byDay = new Map<string, LocalTxn[]>();
     for (const t of rows) byDay.set(t.date, [...(byDay.get(t.date) ?? []), t]);
     const prev = previous ? sums(filterTxns({ ...f, ...previous })) : null;
+    const accounts = get().accounts.flatMap((a) => {
+      const mine = rows.filter((t) => t.accountId === a.id);
+      return mine.length ? [{ id: a.id, name: a.name, ...sums(mine) }] : [];
+    });
     return {
+      scope: TOTALS_SCOPE,
       totals: { count: rows.length, income, expense },
       previous: prev,
       days: [...byDay].map(([date, list]) => ({ date, ...sums(list) })),
       categories: categoryTotals(rows).sort((a, b) => b.total - a.total),
+      accounts,
     };
   },
 

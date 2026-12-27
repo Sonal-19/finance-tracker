@@ -162,9 +162,6 @@ export const income = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.ty
 
 export const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;
 
-export const TOTALS_SCOPE =
-  "Every book, every payment method that matches the filters. Reports count only books marked included.";
-
 export const count = sql<number>`count(*)::int`;
 
 export const dayKey = sql<string>`to_char(${T.date}, 'YYYY-MM-DD')`;

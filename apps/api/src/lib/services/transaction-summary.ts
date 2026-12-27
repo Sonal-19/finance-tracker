@@ -6,6 +6,7 @@ import {
 } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { amountOf } from "$/lib/utils/money";
+import { TOTALS_SCOPE } from "$/lib/utils/totals-scope";
 import type { TxnSummaryQuery } from "$/lib/validations/transaction-validations";
 import { desc, eq, sql } from "drizzle-orm";
 
@@ -16,7 +17,6 @@ import {
   expense,
   filtersOf,
   income,
-  TOTALS_SCOPE,
   txnWhere,
 } from "./transaction-queries";
 

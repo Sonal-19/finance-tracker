@@ -5,6 +5,7 @@ import { csvEscape } from "$/lib/utils";
 import { byDateDesc } from "$/lib/utils/day-totals";
 import { amountOf } from "$/lib/utils/money";
 import { editVerdict, staleEdit } from "$/lib/utils/sync";
+import { TOTALS_SCOPE } from "$/lib/utils/totals-scope";
 import type {
   CreateTxn,
   Currency,
@@ -33,7 +34,6 @@ import {
   orderOf,
   selectTxns,
   serialize,
-  TOTALS_SCOPE,
   txnWhere,
 } from "./transaction-queries";
 import { assertNotSimilar } from "./transaction-similar";
