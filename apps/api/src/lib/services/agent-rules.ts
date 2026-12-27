@@ -24,3 +24,10 @@ const MAY: Record<AgentAccess, readonly AgentAction[]> = {
 
 export const mayAgent = (access: AgentAccess, action: AgentAction) =>
   MAY[access].includes(action);
+
+// Creates that a retry could repeat: the agent must send a clientId so the retry is safe.
+const NEEDS_CLIENT_ID =
+  /^\/api\/(transactions|transfers|splits|settlements)\/?$/;
+
+export const agentNeedsClientId = (method: string, route: string) =>
+  method === "POST" && NEEDS_CLIENT_ID.test(route);

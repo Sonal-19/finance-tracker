@@ -47,8 +47,13 @@ export async function agentOverview(user: SelectUser, agent: SelectAgent) {
       amount: t.amount,
       date: t.date,
       note: t.note,
-      category: t.category.name,
+      category: { id: t.category.id, name: t.category.name },
+      account: { id: t.account.id, name: t.account.name },
+      book: { id: t.book.id, name: t.book.name },
+      clientId: t.clientId,
+      attachments: t.attachmentCount,
       addedBy: t.agent?.name ?? null,
     })),
+    recentNote: `The latest ${RECENT} only. Page through all of them with GET /api/transactions?limit=100&offset=0`,
   };
 }

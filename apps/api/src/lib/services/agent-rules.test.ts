@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { agentAction, mayAgent } from "./agent-rules";
+import { agentAction, agentNeedsClientId, mayAgent } from "./agent-rules";
 
 describe("agentAction", () => {
   test("sorts money routes by what they do", () => {
@@ -38,4 +38,14 @@ test("access levels", () => {
   expect(mayAgent("add", "change")).toBe(false);
   expect(mayAgent("add", "delete")).toBe(false);
   expect(mayAgent("ask", "delete")).toBe(true);
+});
+
+describe("agentNeedsClientId", () => {
+  test("only for creates a retry could repeat", () => {
+    expect(agentNeedsClientId("POST", "/api/transactions")).toBe(true);
+    expect(agentNeedsClientId("POST", "/api/splits")).toBe(true);
+    expect(agentNeedsClientId("POST", "/api/categories")).toBe(false);
+    expect(agentNeedsClientId("PATCH", "/api/transactions/:id")).toBe(false);
+    expect(agentNeedsClientId("GET", "/api/transactions")).toBe(false);
+  });
 });

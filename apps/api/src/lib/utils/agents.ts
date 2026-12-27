@@ -12,7 +12,7 @@ export const AGENT_KIND_OPTIONS = (Object.keys(AGENT_LABEL) as AgentKind[]).map(
   (value) => ({ value, label: AGENT_LABEL[value] }),
 );
 
-export const DEFAULT_AGENT_ACCESS: AgentAccess = "ask";
+export const DEFAULT_AGENT_ACCESS: AgentAccess = "read";
 
 export const AGENT_ACCESS: Record<
   AgentAccess,

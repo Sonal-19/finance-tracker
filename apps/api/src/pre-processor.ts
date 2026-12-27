@@ -1,5 +1,7 @@
 import { IS_PROD, SESSION_DAYS } from "$/env";
+import { AppError } from "$/lib/errors";
 import { agentAuthService } from "$/lib/services/agent-auth-service";
+import { agentNeedsClientId } from "$/lib/services/agent-rules";
 import { AGENT_TOKEN_PREFIX } from "$/lib/services/agent-secrets";
 import { coreAuthService } from "$/lib/services/core-auth-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
@@ -65,6 +67,14 @@ export const protectedUser = new Elysia({ name: "protected_user" })
         message: "You must be logged in to access this route",
       });
     }
+  })
+  .onBeforeHandle({ as: "scoped" }, ({ auth, request, route, body }) => {
+    if (!auth?.agent || !agentNeedsClientId(request.method, route)) return;
+    if (!(body as { clientId?: string } | null)?.clientId)
+      throw new AppError(
+        400,
+        "Send a new uuid as clientId, so a retry never adds this twice",
+      );
   })
   .derive({ as: "scoped" }, ({ auth, status }) => {
     if (!auth?.user) {
