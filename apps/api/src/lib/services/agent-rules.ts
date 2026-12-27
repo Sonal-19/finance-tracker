@@ -4,13 +4,18 @@ import type { AgentAccess, SelectAgent } from "$/db/schema";
 const OPEN =
   /^\/api\/(transactions|transfers|accounts|categories|books|budgets|goals|events|recurring|reminders|reports|fx|people|split-groups|splits|settlements|attachments)(\/|$)/;
 
-const CREATES = /^\/api\/([a-z-]+|goals\/:id\/contributions)\/?$/;
+const CREATES =
+  /^\/api\/([a-z-]+|goals\/:id\/contributions|transactions\/import)\/?$/;
+
+// Answers without changing anything.
+const PREVIEWS = /\/preview\/?$/;
 
 export type AgentAction = "read" | "add" | "change" | "delete";
 
 export function agentAction(method: string, route: string): AgentAction | null {
   if (!OPEN.test(route)) return null;
-  if (method === "GET") return "read";
+  if (method === "GET" || (method === "POST" && PREVIEWS.test(route)))
+    return "read";
   if (method === "DELETE") return "delete";
   return method === "POST" && CREATES.test(route) ? "add" : "change";
 }

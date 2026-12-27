@@ -1,6 +1,8 @@
+import { importService } from "$/lib/services/transaction-import";
 import { transactionService } from "$/lib/services/transaction-service";
 import { ok } from "$/lib/utils";
 import { IdParams } from "$/lib/validations/_common";
+import { ImportSchema } from "$/lib/validations/import-validations";
 import {
   CreateTxnSchema,
   ListTxnQuerySchema,
@@ -60,6 +62,17 @@ export const transactionsController = new Elysia({
     {
       body: CreateTxnSchema,
     },
+  )
+  .post(
+    "/import/preview",
+    async ({ user, body }) => ok(await importService.preview(user.id, body)),
+    { body: ImportSchema },
+  )
+  .post(
+    "/import",
+    async ({ user, agent, body }) =>
+      ok(await importService.commit(user.id, body, agent?.id), "Imported"),
+    { body: ImportSchema },
   )
   .patch(
     "/:id",

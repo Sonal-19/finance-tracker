@@ -87,3 +87,13 @@ describe("edit level", () => {
     expect(mayAgent("add", "change")).toBe(false);
   });
 });
+
+describe("bank import", () => {
+  test("a preview only reads; the import adds", () => {
+    expect(agentAction("POST", "/api/transactions/import/preview")).toBe(
+      "read",
+    );
+    expect(agentAction("POST", "/api/transactions/import")).toBe("add");
+    expect(agentNeedsClientId("POST", "/api/transactions/import")).toBe(false);
+  });
+});
