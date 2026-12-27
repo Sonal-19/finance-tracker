@@ -14,7 +14,7 @@ import type {
 import { and, desc, eq, gt, or, sql } from "drizzle-orm";
 
 import { agentApprovalService } from "./agent-approval-service";
-import { statusOf } from "./agent-auth-service";
+import { statusOf } from "./agent-rules";
 import {
   hashSecret,
   newInviteCode,
@@ -30,6 +30,13 @@ import { deliver } from "./reminder-delivery";
 const REQUEST_MS = 15 * 60_000;
 const INVITE_MS = 24 * 3_600_000;
 const HOUR = 3_600_000;
+const DEFAULT_GRANT_DAYS = 90;
+
+// Left out = the default, null = no expiry.
+const daysOf = (v: number | null | undefined) =>
+  v === undefined ? DEFAULT_GRANT_DAYS : v;
+const grantEnd = (days: number | null) =>
+  days === null ? null : new Date(Date.now() + days * 86_400_000);
 
 const listQuery = db
   .select({
@@ -40,6 +47,7 @@ const listQuery = db
     state: A.state,
     access: A.access,
     matchCode: A.matchCode,
+    grantDays: A.grantDays,
     expiresAt: A.expiresAt,
     decidedAt: A.decidedAt,
     lastUsedAt: A.lastUsedAt,
@@ -121,7 +129,8 @@ class AgentService {
       .set({
         state: "approved",
         secretHash: hashSecret(token),
-        expiresAt: null,
+        // The grant starts now, however long ago the invite was made.
+        expiresAt: sql`case when ${A.grantDays} is null then null else now() + ${A.grantDays} * interval '1 day' end`,
         decidedAt: new Date(),
       })
       .where(
@@ -163,6 +172,7 @@ class AgentService {
       name: nameOf(body.kind, body.name),
       state: "invited",
       access: body.access,
+      grantDays: daysOf(body.expiresInDays),
       secretHash: hashSecret(code),
       expiresAt,
     });
@@ -183,13 +193,20 @@ class AgentService {
     };
   }
 
-  async answer(userId: number, id: number, access: AgentAccess | null) {
+  async answer(
+    userId: number,
+    id: number,
+    access: AgentAccess | null,
+    expiresInDays?: number | null,
+  ) {
+    const days = daysOf(expiresInDays);
     const [row] = await db
       .update(A)
       .set({
         state: access ? "approved" : "denied",
         access,
-        expiresAt: null,
+        grantDays: access ? days : null,
+        expiresAt: access ? grantEnd(days) : null,
         decidedAt: new Date(),
       })
       .where(
@@ -205,10 +222,22 @@ class AgentService {
     return row.name;
   }
 
-  async setAccess(userId: number, id: number, access: AgentAccess) {
+  async setAccess(
+    userId: number,
+    id: number,
+    access: AgentAccess,
+    expiresInDays?: number | null,
+  ) {
     const [row] = await db
       .update(A)
-      .set({ access })
+      .set({
+        access,
+        // Sending a length renews the grant from now; leaving it out keeps the old end.
+        ...(expiresInDays !== undefined && {
+          grantDays: expiresInDays,
+          expiresAt: grantEnd(expiresInDays),
+        }),
+      })
       .where(and(mine(userId, id), eq(A.state, "approved")))
       .returning({ id: A.id });
     if (!row) throw new AppError(404, "Agent not found");

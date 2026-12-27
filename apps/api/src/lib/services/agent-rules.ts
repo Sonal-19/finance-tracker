@@ -1,4 +1,4 @@
-import type { AgentAccess } from "$/db/schema";
+import type { AgentAccess, SelectAgent } from "$/db/schema";
 
 // Everything not listed is closed to agents: sign-in, profile, admin, chat, share links, agents.
 const OPEN =
@@ -18,6 +18,7 @@ export function agentAction(method: string, route: string): AgentAction | null {
 const MAY: Record<AgentAccess, readonly AgentAction[]> = {
   read: ["read"],
   add: ["read", "add"],
+  edit: ["read", "add", "change"],
   ask: ["read", "add", "change", "delete"],
   full: ["read", "add", "change", "delete"],
 };
@@ -31,3 +32,22 @@ const NEEDS_CLIENT_ID =
 
 export const agentNeedsClientId = (method: string, route: string) =>
   method === "POST" && NEEDS_CLIENT_ID.test(route);
+
+const IDLE_MS = 90 * 86_400_000;
+
+export type AgentStatus = "pending" | "approved" | "denied" | "ended";
+
+export function statusOf(
+  a: Pick<
+    SelectAgent,
+    "state" | "expiresAt" | "lastUsedAt" | "decidedAt" | "createdAt"
+  >,
+): AgentStatus {
+  if (a.state === "denied") return "denied";
+  if (a.state === "pending")
+    return a.expiresAt && a.expiresAt > new Date() ? "pending" : "ended";
+  if (a.state !== "approved") return "ended";
+  if (a.expiresAt && a.expiresAt <= new Date()) return "ended";
+  const seen = a.lastUsedAt ?? a.decidedAt ?? a.createdAt;
+  return Date.now() - seen.getTime() < IDLE_MS ? "approved" : "ended";
+}

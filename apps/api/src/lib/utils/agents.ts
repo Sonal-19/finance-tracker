@@ -23,6 +23,10 @@ export const AGENT_ACCESS: Record<
     label: "Look and add",
     hint: "Adds new entries, can't edit or delete",
   },
+  edit: {
+    label: "Look, add and edit",
+    hint: "Adds and changes entries, can't delete anything",
+  },
   ask: {
     label: "Ask before deleting",
     hint: "Adds and edits. Every delete waits for your yes",

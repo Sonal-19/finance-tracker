@@ -116,7 +116,7 @@ Both answer with a token. It is shown once: keep it secret and send it on every 
 
     Authorization: Bearer fta_...
 
-It works until the user ends it, or until 90 days without use. After a 401, ask for access again.
+It works until the user ends it, until the time they set runs out (90 days unless they chose another; the overview shows agent.expiresAt), or until 90 days without use. After a 401, ask for access again.
 
 ## 2. Start here
 
@@ -142,6 +142,7 @@ Add an expense of ₹120.50:
 
 - read: look only.
 - add: also create new entries.
+- edit: also change existing entries (PATCH, PUT), but never delete.
 - ask: also edit and delete, but every DELETE waits for the user's yes.
 - full: everything below.
 

@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { agentAction, agentNeedsClientId, mayAgent } from "./agent-rules";
+import {
+  agentAction,
+  agentNeedsClientId,
+  mayAgent,
+  statusOf,
+} from "./agent-rules";
 
 describe("agentAction", () => {
   test("sorts money routes by what they do", () => {
@@ -47,5 +52,38 @@ describe("agentNeedsClientId", () => {
     expect(agentNeedsClientId("POST", "/api/categories")).toBe(false);
     expect(agentNeedsClientId("PATCH", "/api/transactions/:id")).toBe(false);
     expect(agentNeedsClientId("GET", "/api/transactions")).toBe(false);
+  });
+});
+
+describe("statusOf", () => {
+  const day = 86_400_000;
+  const base = {
+    state: "approved" as const,
+    expiresAt: null,
+    lastUsedAt: new Date(),
+    decidedAt: new Date(),
+    createdAt: new Date(),
+  };
+  test("an approved agent works until its grant ends", () => {
+    expect(statusOf(base)).toBe("approved");
+    expect(statusOf({ ...base, expiresAt: new Date(Date.now() + day) })).toBe(
+      "approved",
+    );
+    expect(statusOf({ ...base, expiresAt: new Date(Date.now() - 1) })).toBe(
+      "ended",
+    );
+  });
+  test("90 days without use ends it", () => {
+    const old = new Date(Date.now() - 91 * day);
+    expect(statusOf({ ...base, lastUsedAt: old })).toBe("ended");
+  });
+});
+
+describe("edit level", () => {
+  test("changes but never deletes", () => {
+    expect(mayAgent("edit", "add")).toBe(true);
+    expect(mayAgent("edit", "change")).toBe(true);
+    expect(mayAgent("edit", "delete")).toBe(false);
+    expect(mayAgent("add", "change")).toBe(false);
   });
 });

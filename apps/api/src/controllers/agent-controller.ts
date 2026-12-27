@@ -1,8 +1,10 @@
 import { AppError } from "$/lib/errors";
+import { agentActivityService } from "$/lib/services/agent-activity-service";
 import { agentApprovalService } from "$/lib/services/agent-approval-service";
-import { agentAuthService, statusOf } from "$/lib/services/agent-auth-service";
+import { agentAuthService } from "$/lib/services/agent-auth-service";
 import { agentGuide, type AgentRoute } from "$/lib/services/agent-guide";
 import { agentOverview } from "$/lib/services/agent-overview";
+import { statusOf } from "$/lib/services/agent-rules";
 import { AGENT_TOKEN_PREFIX } from "$/lib/services/agent-secrets";
 import { agentService } from "$/lib/services/agent-service";
 import { clientIp } from "$/lib/services/rate-limit-service";
@@ -79,6 +81,7 @@ export const agentController = (routes: () => AgentRoute[]) =>
               status: statusOf(a),
               name: a.name,
               access: a.access,
+              expiresAt: a.expiresAt,
               matchCode: a.matchCode,
             };
           }, query.wait),
@@ -120,7 +123,12 @@ export const agentsController = new Elysia({
   .post(
     "/:id/approve",
     async ({ user, params, body }) => {
-      const name = await agentService.answer(user.id, params.id, body.access);
+      const name = await agentService.answer(
+        user.id,
+        params.id,
+        body.access,
+        body.expiresInDays,
+      );
       return ok(null, `${name} can use your SpentOwl now`);
     },
     { params: IdParams, body: AgentAccessSchema },
@@ -133,10 +141,21 @@ export const agentsController = new Elysia({
     },
     { params: IdParams },
   )
+  .get(
+    "/:id/activity",
+    async ({ user, params }) =>
+      ok(await agentActivityService.list(user.id, params.id)),
+    { params: IdParams },
+  )
   .patch(
     "/:id",
     async ({ user, params, body }) => {
-      await agentService.setAccess(user.id, params.id, body.access);
+      await agentService.setAccess(
+        user.id,
+        params.id,
+        body.access,
+        body.expiresInDays,
+      );
       return ok(null, "Access changed");
     },
     { params: IdParams, body: AgentAccessSchema },

@@ -21,7 +21,12 @@ export async function agentOverview(user: SelectUser, agent: SelectAgent) {
   const inUse = <T extends { status: string }>(rows: T[]) =>
     rows.filter((r) => r.status === "active");
   return {
-    agent: { name: agent.name, kind: agent.kind, access: agent.access! },
+    agent: {
+      name: agent.name,
+      kind: agent.kind,
+      access: agent.access!,
+      expiresAt: agent.expiresAt,
+    },
     user: { name: user.name, username: user.username },
     today: today(),
     currency: "INR",
