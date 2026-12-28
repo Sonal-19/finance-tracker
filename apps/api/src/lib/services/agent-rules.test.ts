@@ -97,3 +97,24 @@ describe("bank import", () => {
     expect(agentNeedsClientId("POST", "/api/transactions/import")).toBe(false);
   });
 });
+
+describe("panel attachments", () => {
+  const cases = [
+    ["GET", "/api/attachments", "read"],
+    ["GET", "/api/attachments/:id/file", "read"],
+    ["POST", "/api/attachments", "add"],
+    ["DELETE", "/api/attachments/:id", "delete"],
+  ] as const;
+  test("view is read, upload is add, remove is delete", () => {
+    for (const [m, r, a] of cases) expect(agentAction(m, r)).toBe(a);
+  });
+  test("each level gets exactly what it should", () => {
+    const may = (level: "read" | "add" | "edit" | "ask" | "full") =>
+      cases.map(([, , a]) => mayAgent(level, a));
+    expect(may("read")).toEqual([true, true, false, false]);
+    expect(may("add")).toEqual([true, true, true, false]);
+    expect(may("edit")).toEqual([true, true, true, false]);
+    expect(may("ask")).toEqual([true, true, true, true]);
+    expect(may("full")).toEqual([true, true, true, true]);
+  });
+});

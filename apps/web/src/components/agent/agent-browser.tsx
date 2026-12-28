@@ -11,9 +11,10 @@ import {
   useAgentTxns,
 } from "@/hooks/use-agent-session";
 import { formatAmount } from "@/lib/format";
-import { onError, savedToast } from "@/lib/mutation-feedback";
 
 import { EditTransaction } from "./agent-edit";
+import { TransactionFiles } from "./agent-files";
+import { RowActions } from "./agent-row-actions";
 
 const PAGE = 20;
 const SORTS = ["newest", "oldest", "largest", "smallest"] as const;
@@ -41,8 +42,10 @@ export function TransactionBrowser({
   data,
   mayEdit,
   mayDelete,
+  mayAdd,
 }: {
   data: AgentOverview;
+  mayAdd: boolean;
   mayEdit: boolean;
   mayDelete: boolean;
 }) {
@@ -50,6 +53,7 @@ export function TransactionBrowser({
   const [applied, setApplied] = useState(EMPTY);
   const [offset, setOffset] = useState(0);
   const [editing, setEditing] = useState<AgentTxn | null>(null);
+  const [filesOf, setFilesOf] = useState<AgentTxn | null>(null);
   const filters: AgentTxnFilters = {
     limit: PAGE,
     offset,
@@ -186,11 +190,9 @@ export function TransactionBrowser({
                     </th>
                   ))}
                   <th className="py-1 text-right font-medium">Amount</th>
-                  {(mayEdit || mayDelete) && (
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  )}
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -221,37 +223,14 @@ export function TransactionBrowser({
                           </span>
                         )}
                       </td>
-                      {(mayEdit || mayDelete) && (
-                        <td className="space-x-2 py-2 pl-3 text-right whitespace-nowrap">
-                          {mayEdit && !shared && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              aria-label={`Edit transaction ${t.id}`}
-                              onClick={() => setEditing(t)}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {mayDelete && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              aria-label={`Delete transaction ${t.id}`}
-                              disabled={remove.isPending}
-                              onClick={() =>
-                                remove.mutate(t.id, {
-                                  onSuccess: () =>
-                                    savedToast("Transaction deleted"),
-                                  onError,
-                                })
-                              }
-                            >
-                              Delete
-                            </Button>
-                          )}
-                        </td>
-                      )}
+                      <RowActions
+                        txn={t}
+                        canEdit={mayEdit && !shared}
+                        mayDelete={mayDelete}
+                        remove={remove}
+                        onFiles={() => setFilesOf(t)}
+                        onEdit={() => setEditing(t)}
+                      />
                     </tr>
                   );
                 })}
@@ -282,6 +261,14 @@ export function TransactionBrowser({
             </Button>
           </div>
         </>
+      )}
+      {filesOf && (
+        <TransactionFiles
+          txn={filesOf}
+          mayAdd={mayAdd}
+          mayDelete={mayDelete}
+          onClose={() => setFilesOf(null)}
+        />
       )}
       {editing && (
         <EditTransaction

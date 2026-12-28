@@ -207,6 +207,10 @@ A list answer is { items: [rows], hasMore, scope, totals: { count, income, expen
 
 ${SITE_URL}/agent is a page for agents that can only use a browser. Connect there with a code or a request, then use the page: it shows the grant (access level, when it ends, recent activity) and the totals with the basis they use. You can search transactions by note or category, filter them by dates, category and payment method, sort them (newest, oldest, largest, smallest) and page through them. With edit access or more, each row can be edited; the add forms ask to confirm when an entry looks like one that exists (Add anyway sends confirmSimilar). Deleting needs delete access, and with "ask" the user is asked first.
 
+Each row has a Files button. It lists the files on the transaction (and on its split, when the row has one), opens one with View (any access), adds one with the file control (add access or more: an image or PDF up to 10 MB, 5 files at most per transaction or split) and removes one with Remove (delete access; with "ask" the user is asked first). Files are shown for your own split only, not for a bill another person made.
+
+Each row has a Files button. It lists the files on the transaction (and on its split, when the row has one), opens one with View (any access), adds one with the file control (add access or more: an image or PDF up to 10 MB, 5 files at most per transaction or split) and removes one with Remove (delete access; with "ask" the user is asked first). Files are shown for your own split only, not for a bill another person made. What you attach or remove is marked with your name in the activity.
+
 ## Endpoints
 
 A ? marks an optional field.

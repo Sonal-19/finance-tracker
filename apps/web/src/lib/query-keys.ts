@@ -20,6 +20,7 @@ export const qk = {
     overview: ["agent", "overview"] as const,
     totals: (range: object | null) => ["agent", "totals", range] as const,
     txns: (filters: object) => ["agent", "txns", filters] as const,
+    files: (owner: object) => ["agent", "files", owner] as const,
   },
   passkeys: { all: ["passkeys"] as const },
   social: { all: ["social"] as const },

@@ -54,6 +54,7 @@ export function AgentWorkspace() {
       )}
       <TransactionBrowser
         data={data}
+        mayAdd={access !== "read"}
         mayEdit={access !== "read" && access !== "add"}
         mayDelete={access === "ask" || access === "full"}
       />

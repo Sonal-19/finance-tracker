@@ -6,6 +6,7 @@ import { AppError } from "$/lib/errors";
 import { eq } from "drizzle-orm";
 
 import { agentOverview } from "./agent-overview";
+import { attachmentService } from "./attachment-service";
 import { categoryService } from "./category-service";
 import { reportService } from "./report-service";
 import { transactionService } from "./transaction-service";
@@ -146,5 +147,38 @@ describe.skipIf(!reachable)("agent panel on a real database", () => {
     expect(o.agent.grantedAt).toBeInstanceOf(Date);
     expect(o.agent.activity).toEqual([]);
     expect(o.recent[0]).toMatchObject({ splitId: null, currency: "INR" });
+  });
+
+  test("a file is listed, counted and removed on a transaction", async () => {
+    const t = await add({ note: "receipt" }, 700);
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const file = new File([png], "receipt.png", { type: "image/png" });
+    const row = await attachmentService.upload(user.id, {
+      transactionId: t.id,
+      file,
+    });
+    const listed = await attachmentService.list(user.id, {
+      transactionId: t.id,
+    });
+    expect(listed.map((f) => f.id)).toEqual([row.id]);
+    const found = await transactionService.list(user.id, { q: "receipt" });
+    expect(found.items[0]!.attachmentCount).toBe(1);
+    await attachmentService.remove(user.id, row.id);
+    expect(
+      await attachmentService.list(user.id, { transactionId: t.id }),
+    ).toEqual([]);
+  });
+
+  test("a file needs one owner and one of the user's own", async () => {
+    const file = new File([new Uint8Array([1])], "x.png");
+    const err = await attachmentService
+      .upload(user.id, { transactionId: 999_999_999, file })
+      .catch((e) => e);
+    expect(err.status).toBe(404);
+    const none = await attachmentService.list(user.id, {}).catch((e) => e);
+    expect(none.status).toBe(400);
   });
 });

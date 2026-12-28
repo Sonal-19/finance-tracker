@@ -135,26 +135,41 @@ async function waitForYes(id: number) {
   }
 }
 
+// With "ask" access a delete answers 403 and waits for the user's yes; then it is sent again.
+async function deleteAsking(
+  send: () => Promise<unknown>,
+  onAsk: (asking: boolean) => void,
+) {
+  try {
+    await send();
+  } catch (e) {
+    const wait =
+      e instanceof ApiError
+        ? (e.data as { approvalId?: number; status?: string } | null)
+        : null;
+    if (!wait?.approvalId || wait.status === "denied") throw e;
+    onAsk(true);
+    const yes = await waitForYes(wait.approvalId).finally(() => onAsk(false));
+    if (!yes) throw new ApiError("The user said no. Nothing was deleted.", 403);
+    await send();
+  }
+}
+
 export function useAgentDeleteTxn() {
   const [asking, setAsking] = useState<number | null>(null);
-  const remove = useAgentWrite(async (id: number) => {
-    const send = () => call(agentApi.transactions({ id }).delete());
-    try {
-      await send();
-    } catch (e) {
-      const wait =
-        e instanceof ApiError
-          ? (e.data as { approvalId?: number; status?: string } | null)
-          : null;
-      if (!wait?.approvalId || wait.status === "denied") throw e;
-      setAsking(id);
-      const yes = await waitForYes(wait.approvalId).finally(() =>
-        setAsking(null),
-      );
-      if (!yes)
-        throw new ApiError("The user said no. Nothing was deleted.", 403);
-      await send();
-    }
-  });
+  const remove = useAgentWrite((id: number) =>
+    deleteAsking(
+      () => call(agentApi.transactions({ id }).delete()),
+      (on) => setAsking(on ? id : null),
+    ),
+  );
+  return { remove, asking };
+}
+
+export function useAgentDeleteFile() {
+  const [asking, setAsking] = useState(false);
+  const remove = useAgentWrite((id: number) =>
+    deleteAsking(() => call(agentApi.attachments({ id }).delete()), setAsking),
+  );
   return { remove, asking };
 }
