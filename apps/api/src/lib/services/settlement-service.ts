@@ -65,7 +65,11 @@ const chatUrl = (groupId: number | null, otherId: number) =>
   groupId ? `/chat/g${groupId}` : `/chat/u${otherId}`;
 
 class SettlementService {
-  async create(user: { id: number; name: string }, body: CreateSettlement) {
+  async create(
+    user: { id: number; name: string },
+    body: CreateSettlement,
+    agentId?: number,
+  ) {
     const userId = user.id;
     const [person] = await peopleService.owned(userId, [body.personId]);
     if (!person) throw new AppError(404, "Person not found");
@@ -87,6 +91,7 @@ class SettlementService {
         date: body.date ?? today(),
         note: body.note?.trim() || null,
         status: payee ? "pending" : "confirmed",
+        agentId,
         clientId: body.clientId ?? null,
       })
       .onConflictDoNothing()

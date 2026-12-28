@@ -4,6 +4,10 @@ import { t } from "elysia";
 
 const name = t.Optional(t.String({ minLength: 1, maxLength: 40 }));
 const access = tEnum(agentAccessLevels);
+// Days the grant lasts, counted from approval. Left out = 90, null = never.
+const expiresInDays = t.Optional(
+  t.Nullable(t.Integer({ minimum: 1, maximum: 365 })),
+);
 
 export const AskAccessSchema = t.Object({
   username: t.String({ minLength: 1, maxLength: 40 }),
@@ -18,8 +22,9 @@ export const InviteAgentSchema = t.Object({
   kind: tEnum(agentKinds),
   name,
   access,
+  expiresInDays,
 });
-export const AgentAccessSchema = t.Object({ access });
+export const AgentAccessSchema = t.Object({ access, expiresInDays });
 export const DecideSchema = t.Object({ answer: tEnum(["allow", "deny"]) });
 export const WaitQuerySchema = t.Object({
   wait: t.Optional(t.Numeric({ minimum: 0, maximum: 25 })),

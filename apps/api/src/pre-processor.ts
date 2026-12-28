@@ -1,5 +1,8 @@
 import { IS_PROD, SESSION_DAYS } from "$/env";
+import { AppError } from "$/lib/errors";
+import { agentActivityService } from "$/lib/services/agent-activity-service";
 import { agentAuthService } from "$/lib/services/agent-auth-service";
+import { agentAction, agentNeedsClientId } from "$/lib/services/agent-rules";
 import { AGENT_TOKEN_PREFIX } from "$/lib/services/agent-secrets";
 import { coreAuthService } from "$/lib/services/core-auth-service";
 import { userCacheService } from "$/lib/services/user-cache-service";
@@ -65,6 +68,25 @@ export const protectedUser = new Elysia({ name: "protected_user" })
         message: "You must be logged in to access this route",
       });
     }
+  })
+  .onBeforeHandle({ as: "scoped" }, ({ auth, request, route, body }) => {
+    if (!auth?.agent || !agentNeedsClientId(request.method, route)) return;
+    if (!(body as { clientId?: string } | null)?.clientId)
+      throw new AppError(
+        400,
+        "Send a new uuid as clientId, so a retry never adds this twice",
+      );
+  })
+  .onAfterResponse({ as: "scoped" }, ({ auth, request, route, set }) => {
+    if (!auth?.agent) return;
+    const action = agentAction(request.method, route);
+    if (action && action !== "read")
+      void agentActivityService.record(
+        auth.agent,
+        action === "delete" ? "delete" : action === "add" ? "add" : "change",
+        request,
+        Number(set.status ?? 200),
+      );
   })
   .derive({ as: "scoped" }, ({ auth, status }) => {
     if (!auth?.user) {

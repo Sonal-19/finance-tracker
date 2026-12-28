@@ -148,10 +148,16 @@ export const transfersTable = snakeCase.table(
     amount: pg.bigint({ mode: "number" }).notNull(),
     date: pg.date({ mode: "string" }).notNull(),
     note: pg.text(),
+    agentId: pg
+      .integer()
+      .references(() => agentsTable.id, { onDelete: "set null" }),
     clientId: pg.uuid(),
     createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
+    index("transfers_agent_idx")
+      .on(t.agentId)
+      .where(sql`${t.agentId} is not null`),
     index("transfers_user_date_idx").on(t.userId, t.date, t.id),
     index("transfers_from_account_idx").on(t.fromAccountId, t.amount),
     index("transfers_to_account_idx").on(t.toAccountId, t.amount),

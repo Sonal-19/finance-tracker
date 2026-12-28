@@ -1,14 +1,11 @@
 import { db } from "$/db";
-import {
-  categoriesTable,
-  sharedSplitPrefsTable,
-  transactionsTable as T,
-} from "$/db/schema";
+import { sharedSplitPrefsTable, transactionsTable as T } from "$/db/schema";
 import { AppError, isUniqueViolation } from "$/lib/errors";
 import { csvEscape } from "$/lib/utils";
 import { byDateDesc } from "$/lib/utils/day-totals";
 import { amountOf } from "$/lib/utils/money";
 import { editVerdict, staleEdit } from "$/lib/utils/sync";
+import { TOTALS_SCOPE } from "$/lib/utils/totals-scope";
 import type {
   CreateTxn,
   Currency,
@@ -17,7 +14,7 @@ import type {
   TxnSummaryQuery,
   UpdateTxn,
 } from "$/lib/validations/transaction-validations";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { accountService } from "./account-service";
 import { attachmentService } from "./attachment-service";
@@ -28,22 +25,21 @@ import { convert } from "./transaction-money";
 import {
   aggregate,
   byClientIdQuery,
+  count,
+  dayKey,
+  expense,
   filtersOf,
   getQuery,
+  income,
+  orderOf,
   selectTxns,
   serialize,
   txnWhere,
 } from "./transaction-queries";
+import { assertNotSimilar } from "./transaction-similar";
+import { summarize } from "./transaction-summary";
 
 const NOT_FOUND = "Transaction not found";
-
-const income = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'credit'), 0)`;
-
-const expense = sql<string>`coalesce(sum(${T.amount}) filter (where ${T.type} = 'debit'), 0)`;
-
-const count = sql<number>`count(*)::int`;
-
-const dayKey = sql<string>`to_char(${T.date}, 'YYYY-MM-DD')`;
 
 type Txn = ReturnType<typeof serialize>;
 
@@ -75,7 +71,7 @@ class TransactionService {
 
   async list(
     userId: number,
-    { limit = 30, offset = 0, ...query }: ListTxnQuery,
+    { limit = 30, offset = 0, sort, ...query }: ListTxnQuery,
   ) {
     const f = filtersOf(query);
     const where = txnWhere(userId, f);
@@ -83,7 +79,7 @@ class TransactionService {
     const [rows, [totals]] = await Promise.all([
       selectTxns()
         .where(where)
-        .orderBy(desc(T.date), desc(T.id))
+        .orderBy(...orderOf(sort))
         .limit(pageSize + 1)
         .offset(offset),
       aggregate(f, { count, income, expense }).where(where),
@@ -98,6 +94,7 @@ class TransactionService {
     return {
       items: items.map(serialize),
       hasMore: rows.length > pageSize,
+      scope: TOTALS_SCOPE,
       totals: {
         count: totals?.count ?? 0,
         income: amountOf(totals?.income),
@@ -113,61 +110,8 @@ class TransactionService {
     };
   }
 
-  async summary(
-    userId: number,
-    { prevFrom, prevTo, ...query }: TxnSummaryQuery,
-  ) {
-    if ((prevFrom === undefined) !== (prevTo === undefined))
-      throw new AppError(400, "Send both prevFrom and prevTo, or neither");
-    const f = filtersOf(query);
-    const where = txnWhere(userId, f);
-    const total = sql<string>`sum(${T.amount})`;
-    const [[totals], days, categories, prev] = await Promise.all([
-      aggregate(f, { count, income, expense }).where(where),
-      aggregate(f, { date: dayKey, income, expense })
-        .where(where)
-        .groupBy(T.date)
-        .orderBy(T.date),
-      db
-        .select({
-          id: categoriesTable.id,
-          name: categoriesTable.name,
-          icon: categoriesTable.icon,
-          color: categoriesTable.color,
-          type: T.type,
-          total,
-          count,
-        })
-        .from(T)
-        .innerJoin(categoriesTable, eq(categoriesTable.id, T.categoryId))
-        .where(where)
-        .groupBy(categoriesTable.id, T.type)
-        .orderBy(desc(total), categoriesTable.id),
-      prevFrom && prevTo
-        ? aggregate(f, { income, expense }).where(
-            txnWhere(userId, { ...f, from: prevFrom, to: prevTo }),
-          )
-        : null,
-    ]);
-    return {
-      totals: {
-        count: totals?.count ?? 0,
-        income: amountOf(totals?.income),
-        expense: amountOf(totals?.expense),
-      },
-      previous: prev?.[0]
-        ? {
-            income: amountOf(prev[0].income),
-            expense: amountOf(prev[0].expense),
-          }
-        : null,
-      days: days.map((d) => ({
-        date: d.date,
-        income: amountOf(d.income),
-        expense: amountOf(d.expense),
-      })),
-      categories: categories.map((c) => ({ ...c, total: amountOf(c.total) })),
-    };
+  summary(userId: number, query: TxnSummaryQuery) {
+    return summarize(userId, query);
   }
 
   async csv(userId: number, query: TxnFilterQuery) {
@@ -216,7 +160,7 @@ class TransactionService {
   ): Promise<Txn> {
     const again = await this.byClientId(userId, body.clientId);
     if (again) return again;
-    const { currency = "INR", fxRate, ...rest } = body;
+    const { currency = "INR", fxRate, confirmSimilar, ...rest } = body;
     const [cat, account, book, event, money] = await Promise.all([
       categoryService.ofType(userId, body.categoryId, body.type),
       accountService.resolve(userId, body.accountId),
@@ -225,6 +169,8 @@ class TransactionService {
       convert(body.amount, currency, body.date, fxRate),
     ]);
     for (const r of [cat, account, book, event]) check(r);
+    if (agentId && !confirmSimilar)
+      await assertNotSimilar(userId, { ...body, ...money });
     try {
       const [row] = await db
         .insert(T)

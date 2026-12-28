@@ -21,13 +21,24 @@ export async function agentOverview(user: SelectUser, agent: SelectAgent) {
   const inUse = <T extends { status: string }>(rows: T[]) =>
     rows.filter((r) => r.status === "active");
   return {
-    agent: { name: agent.name, kind: agent.kind, access: agent.access! },
+    agent: {
+      name: agent.name,
+      kind: agent.kind,
+      access: agent.access!,
+      expiresAt: agent.expiresAt,
+    },
     user: { name: user.name, username: user.username },
     today: today(),
     currency: "INR",
     amounts: "paise, so 100 is ₹1",
     thisMonth: month.current,
     balance: total,
+    totalsMean: {
+      thisMonth:
+        "Income and expenses of this month in books marked included, on every payment method. Transfers never count.",
+      balance:
+        "Opening balances plus all transactions in every book, on active payment methods. It will not equal all-time income minus expense: see GET /api/accounts/reconcile.",
+    },
     categories: categories.map(({ id, name, type }) => ({ id, name, type })),
     accounts: inUse(accounts).map((a) => ({
       id: a.id,
@@ -48,7 +59,15 @@ export async function agentOverview(user: SelectUser, agent: SelectAgent) {
       date: t.date,
       note: t.note,
       category: t.category.name,
+      categoryId: t.category.id,
+      account: t.account.name,
+      accountId: t.account.id,
+      book: t.book.name,
+      bookId: t.book.id,
+      clientId: t.clientId,
+      attachments: t.attachmentCount,
       addedBy: t.agent?.name ?? null,
     })),
+    recentNote: `The latest ${RECENT} only. Page through all of them with GET /api/transactions?limit=100&offset=0`,
   };
 }

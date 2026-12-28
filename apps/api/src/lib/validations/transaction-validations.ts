@@ -13,6 +13,7 @@ export const TxnFilterQuerySchema = t.Object({
   type: t.Optional(tEnum(txnTypes)),
   categoryIds: t.Optional(t.String()),
   accountId: t.Optional(t.Numeric({ minimum: 1 })),
+  agentId: t.Optional(t.Numeric({ minimum: 1 })),
   bookId: t.Optional(t.Numeric({ minimum: 1 })),
   eventId: t.Optional(t.Numeric({ minimum: 0 })),
   from: t.Optional(tDate),
@@ -26,6 +27,7 @@ export const ListTxnQuerySchema = t.Composite([
   t.Object({
     limit: t.Optional(t.Numeric({ minimum: 1 })),
     offset: t.Optional(t.Numeric({ minimum: 0 })),
+    sort: t.Optional(tEnum(["newest", "oldest", "largest", "smallest"])),
   }),
 ]);
 export const TxnSummaryQuerySchema = t.Composite([
@@ -50,7 +52,7 @@ const txnBody = t.Object({
 });
 export const CreateTxnSchema = t.Composite([
   txnBody,
-  t.Object({ clientId: tClientId }),
+  t.Object({ clientId: tClientId, confirmSimilar: t.Optional(t.Boolean()) }),
 ]);
 export const UpdateTxnSchema = t.Composite([
   t.Partial(txnBody),

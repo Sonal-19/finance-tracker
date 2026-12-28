@@ -1,17 +1,22 @@
 import { db } from "$/db";
 import { p } from "$/db/prepared";
-import { agentsTable as A, type SelectAgent } from "$/db/schema";
+import { agentsTable as A } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { AGENT_ACCESS } from "$/lib/utils/agents";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
+import { agentActivityService } from "./agent-activity-service";
 import { agentApprovalService } from "./agent-approval-service";
-import { agentAction, mayAgent } from "./agent-rules";
+import {
+  agentAction,
+  type AgentStatus,
+  mayAgent,
+  statusOf,
+} from "./agent-rules";
 import { hashSecret } from "./agent-secrets";
 import { rateLimitService } from "./rate-limit-service";
 import { userCacheService } from "./user-cache-service";
 
-const IDLE_MS = 90 * 86_400_000;
 const PER_MINUTE = 300;
 
 const bySecretQuery = db
@@ -31,22 +36,6 @@ const usedQuery = db
   .set({ lastUsedAt: sql`now()` })
   .where(eq(A.id, p("id")))
   .prepare("agent_used");
-
-export type AgentStatus = "pending" | "approved" | "denied" | "ended";
-
-export function statusOf(
-  a: Pick<
-    SelectAgent,
-    "state" | "expiresAt" | "lastUsedAt" | "decidedAt" | "createdAt"
-  >,
-): AgentStatus {
-  if (a.state === "denied") return "denied";
-  if (a.state === "pending")
-    return a.expiresAt && a.expiresAt > new Date() ? "pending" : "ended";
-  if (a.state !== "approved") return "ended";
-  const seen = a.lastUsedAt ?? a.decidedAt ?? a.createdAt;
-  return Date.now() - seen.getTime() < IDLE_MS ? "approved" : "ended";
-}
 
 const WHY: Record<Exclude<AgentStatus, "approved">, string> = {
   pending: "The user has not allowed you yet. Wait on GET /api/agent/status",
@@ -84,20 +73,26 @@ class AgentAuthService {
   async authorize(token: string, request: Request, route: string) {
     const { user, agent } = await this.signedIn(token);
     const action = agentAction(request.method, route);
-    if (!action)
-      throw new AppError(
-        403,
-        "Agents can't use this. GET /api/agent lists what you can do.",
-      );
-    if (!mayAgent(agent.access, action))
-      throw new AppError(
-        403,
-        `The user gave you "${AGENT_ACCESS[agent.access].label}" access, which doesn't allow this. They can change it in SpentOwl under Agents.`,
-        { access: agent.access },
-      );
-    if (action === "delete" && agent.access === "ask") {
-      const { pathname, search } = new URL(request.url);
-      await agentApprovalService.spend(agent, pathname, search);
+    try {
+      if (!action)
+        throw new AppError(
+          403,
+          "Agents can't use this. GET /api/agent lists what you can do.",
+        );
+      if (!mayAgent(agent.access, action))
+        throw new AppError(
+          403,
+          `The user gave you "${AGENT_ACCESS[agent.access].label}" access, which doesn't allow this. They can change it in SpentOwl under Agents.`,
+          { access: agent.access },
+        );
+      if (action === "delete" && agent.access === "ask") {
+        const { pathname, search } = new URL(request.url);
+        await agentApprovalService.spend(agent, pathname, search);
+      }
+    } catch (e) {
+      if (e instanceof AppError && e.status === 403 && action)
+        void agentActivityService.record(agent, "denied", request, 403);
+      throw e;
     }
     return { user, agent };
   }

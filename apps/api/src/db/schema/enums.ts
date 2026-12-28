@@ -347,11 +347,31 @@ export type AgentState = (typeof agentStates)[number];
 
 export const agentStateEnum = pgEnum("agent_state", agentStates);
 
-export const agentAccessLevels = ["read", "add", "ask", "full"] as const;
+export const agentAccessLevels = [
+  "read",
+  "add",
+  "edit",
+  "ask",
+  "full",
+] as const;
 
 export type AgentAccess = (typeof agentAccessLevels)[number];
 
 export const agentAccessEnum = pgEnum("agent_access", agentAccessLevels);
+
+export const agentActivityActions = [
+  "add",
+  "change",
+  "delete",
+  "denied",
+] as const;
+
+export type AgentActivityAction = (typeof agentActivityActions)[number];
+
+export const agentActivityActionEnum = pgEnum(
+  "agent_activity_action",
+  agentActivityActions,
+);
 
 export const agentApprovalStates = [
   "pending",

@@ -7,6 +7,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import { agentsTable } from "./agents";
 import {
   disputeStatusEnum,
   ownShareModeEnum,
@@ -259,10 +260,16 @@ export const settlementsTable = snakeCase.table(
     note: pg.text(),
     status: settlementStatusEnum().notNull().default("confirmed"),
     decidedAt: pg.timestamp({ withTimezone: true }),
+    agentId: pg
+      .integer()
+      .references(() => agentsTable.id, { onDelete: "set null" }),
     clientId: pg.uuid(),
     createdAt: pg.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
+    index("settlements_agent_idx")
+      .on(t.agentId)
+      .where(sql`${t.agentId} is not null`),
     index("settlements_user_person_idx").on(t.userId, t.personId),
     index("settlements_person_idx").on(t.personId),
     uniqueIndex("settlements_client_uq")

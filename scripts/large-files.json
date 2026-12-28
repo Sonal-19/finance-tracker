@@ -8,7 +8,6 @@
   "apps/api/src/lib/services/share-service.ts": 403,
   "apps/api/src/lib/services/social-auth-service.ts": 329,
   "apps/api/src/lib/services/split-tagging-service.ts": 374,
-  "apps/api/src/lib/services/transaction-service.ts": 353,
   "apps/mobile/src/app/add.tsx": 305,
   "apps/mobile/src/components/bill/use-bill.ts": 310,
   "apps/mobile/src/components/link-page/book-parts.tsx": 314,

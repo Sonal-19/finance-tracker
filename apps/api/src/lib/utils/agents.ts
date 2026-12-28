@@ -12,7 +12,7 @@ export const AGENT_KIND_OPTIONS = (Object.keys(AGENT_LABEL) as AgentKind[]).map(
   (value) => ({ value, label: AGENT_LABEL[value] }),
 );
 
-export const DEFAULT_AGENT_ACCESS: AgentAccess = "ask";
+export const DEFAULT_AGENT_ACCESS: AgentAccess = "read";
 
 export const AGENT_ACCESS: Record<
   AgentAccess,
@@ -22,6 +22,10 @@ export const AGENT_ACCESS: Record<
   add: {
     label: "Look and add",
     hint: "Adds new entries, can't edit or delete",
+  },
+  edit: {
+    label: "Look, add and edit",
+    hint: "Adds and changes entries, can't delete anything",
   },
   ask: {
     label: "Ask before deleting",
