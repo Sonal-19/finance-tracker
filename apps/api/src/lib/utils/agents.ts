@@ -41,5 +41,18 @@ export const AGENT_ACCESS_OPTIONS = (
   Object.keys(AGENT_ACCESS) as AgentAccess[]
 ).map((value) => ({ value, ...AGENT_ACCESS[value] }));
 
-export const agentInviteText = (site: string, code: string) =>
-  `Use my SpentOwl account to record and look up my money. Read ${site}/api/agent for how it works, or open ${site}/agent in a browser. Your one-time code is ${code}`;
+export type AgentEntry = { code: string } | { username: string };
+
+export function agentPrompt(site: string, entry: AgentEntry) {
+  const access =
+    "code" in entry
+      ? `Get access with my one-time code ${entry.code}: POST ${site}/api/agent/redeem with {"code":"${entry.code}"}.`
+      : `Ask me for access: POST ${site}/api/agent/requests with {"username":"${entry.username}","kind":"..."}. The guide lists the kinds, pick yours. Show me the matchCode, then wait until I allow you in SpentOwl.`;
+  return `Connect to my SpentOwl, where I track my money, so you can record and look up entries for me.
+
+1. Read the guide first: ${site}/api/agent. If you can only use a browser, open ${site}/agent instead and follow the page.
+2. ${access} Keep the token you get secret and use it on every call.
+3. Call GET ${site}/api/agent/overview, then tell me in short what you see and what you can do.
+
+Ask me when an amount, date or category is unclear. Never make up an entry.`;
+}

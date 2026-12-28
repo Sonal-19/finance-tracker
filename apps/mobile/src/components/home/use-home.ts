@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useBookMenu } from "@/components/book-switcher";
 import { useScanButton } from "@/components/scan-button";
 import { useBookScope } from "@/lib/book-scope";
+import { useFreshHome } from "@/lib/fresh-home";
 import { haptic } from "@/lib/haptics";
 import { useInbox } from "@/lib/notifications";
 import { useRipple, useTapGuard } from "@/lib/press";
@@ -39,6 +40,7 @@ export function useHome() {
   const ripple = useRipple();
   const barHeight = useHeaderHeight();
   const [meGone, setMeGone] = useState(false);
+  useFreshHome();
   const refresh = async () => {
     haptic("light");
     await qc.invalidateQueries();

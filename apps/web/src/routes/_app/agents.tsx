@@ -5,6 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Bot, Plus } from "lucide-react";
 import { useState } from "react";
 
+import { AgentPrompt } from "@/components/agents/agent-prompt";
 import { DeleteCard, RequestCard } from "@/components/agents/agent-requests";
 import { InviteAgentSheet } from "@/components/agents/invite-agent-sheet";
 import { SectionCard } from "@/components/app/section-card";
@@ -18,6 +19,7 @@ import {
   useEndAgent,
   useSetAgentAccess,
 } from "@/hooks/use-agents";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_app/agents")({
   component: AgentsPage,
@@ -28,6 +30,7 @@ const ago = (d: string | Date) =>
 
 function AgentsPage() {
   const { data, error } = useAgents();
+  const { user } = useAuth();
   const [inviting, setInviting] = useState(false);
   return (
     <div className="max-w-2xl space-y-5">
@@ -54,6 +57,15 @@ function AgentsPage() {
         <PageLoader />
       )}
       {!!data?.invites.length && <Invites invites={data.invites} />}
+      {user && (
+        <SectionCard title="Prompt for your agent">
+          <p className="mb-3 text-sm text-muted-foreground">
+            Paste it into any AI agent. It asks for access and you allow it
+            here. To let it in without asking, connect it with a code.
+          </p>
+          <AgentPrompt entry={{ username: user.username }} />
+        </SectionCard>
+      )}
       <InviteAgentSheet open={inviting} onOpenChange={setInviting} />
     </div>
   );
@@ -65,7 +77,7 @@ function Connected({ agents }: { agents: AgentRequest[] }) {
   if (!agents.length)
     return (
       <EmptyState icon={<Bot className="size-8" />} title="No agents yet">
-        Connect one with a code, or let it ask for access at spentowl.com/agent.
+        Paste the prompt below into your agent, or connect one with a code.
       </EmptyState>
     );
   const onEnd = async (a: AgentRequest) => {

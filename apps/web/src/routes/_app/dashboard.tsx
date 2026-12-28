@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { useActiveAccounts, useActiveEvent } from "@/hooks/use-accounts";
 import { useBookScope } from "@/hooks/use-books";
 import { useBudgets } from "@/hooks/use-budgets";
+import { useFreshHome } from "@/hooks/use-fresh-home";
 import { useGoals } from "@/hooks/use-goals";
 import { useRecurring } from "@/hooks/use-recurring";
 import { useBalance, useSummary } from "@/hooks/use-reports";
@@ -58,6 +59,7 @@ function Dashboard() {
   const openNew = useTxnSheet((s) => s.openNew);
   const layout = useUserConfig().data?.DASHBOARD;
   const hero = layout?.HERO ?? "spending";
+  useFreshHome();
   const accountsAt = layout?.ACCOUNTS ?? "bottom";
 
   if (month.isLoading) return <PageLoader />;

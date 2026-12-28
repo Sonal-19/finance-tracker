@@ -1,12 +1,7 @@
-import {
-  AGENT_ACCESS_OPTIONS,
-  AGENT_KIND_OPTIONS,
-  agentInviteText,
-} from "$/lib/utils/agents";
-import { Copy } from "lucide-react";
-import { toast } from "sonner";
+import { AGENT_ACCESS_OPTIONS, AGENT_KIND_OPTIONS } from "$/lib/utils/agents";
 
 import { agentNameProblem, newInvite, toAgent } from "@/_definitions/agent.z";
+import { AgentPrompt, copyForAgent } from "@/components/agents/agent-prompt";
 import { ResponsiveSheet } from "@/components/common/responsive-sheet";
 import { useAppForm } from "@/components/forms/app-form";
 import { Button } from "@/components/ui/button";
@@ -22,7 +17,7 @@ export function InviteAgentSheet(props: {
     <ResponsiveSheet
       {...props}
       title="Connect an agent"
-      description="Make a code and give it to your agent. It works once, for 24 hours."
+      description="Make a code and get a prompt to paste into your agent. The code works once, for 24 hours."
     >
       <InviteForm key={session} />
     </ResponsiveSheet>
@@ -92,35 +87,18 @@ function InviteForm() {
 }
 
 function CodeReady({ code }: { code: string }) {
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Copied");
-    } catch {
-      toast.error("Couldn't copy. Select the code and copy it yourself.");
-    }
-  };
   return (
     <div className="space-y-4">
-      <p className="rounded-xl bg-muted p-4 text-center font-mono text-lg font-semibold tracking-wider select-all">
-        {code}
-      </p>
       <p className="text-sm text-muted-foreground">
-        It is shown only now. Whoever has it gets the access you picked, so give
-        it to nobody but your agent.
+        Paste this prompt into your agent. The code in it is shown only now, and
+        whoever has it gets the access you picked, so give it to nobody else.
       </p>
-      <Button
-        size="lg"
-        className="w-full"
-        onClick={() => copy(agentInviteText(window.location.origin, code))}
-      >
-        <Copy /> Copy message for the agent
-      </Button>
+      <AgentPrompt entry={{ code }} />
       <Button
         size="lg"
         variant="outline"
         className="w-full"
-        onClick={() => copy(code)}
+        onClick={() => copyForAgent(code)}
       >
         Copy only the code
       </Button>

@@ -1,11 +1,9 @@
 import type { AgentAccess } from "$/db/schema/enums";
-import { agentInviteText } from "$/lib/utils/agents";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
 
 import { api, call } from "./api";
 import { haptic } from "./haptics";
-import { LINK_BASE } from "./links";
 import { inboxKey } from "./notifications";
 
 const KEY = ["agents"];
@@ -58,5 +56,3 @@ export const useSetAgentAccess = () =>
 
 export const useEndAgent = () =>
   useAgentChange((id: number) => call(api.agents({ id }).delete()));
-
-export const inviteText = (code: string) => agentInviteText(LINK_BASE, code);

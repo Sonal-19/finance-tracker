@@ -6,14 +6,14 @@ import {
   DEFAULT_AGENT_ACCESS,
 } from "$/lib/utils/agents";
 import { useState } from "react";
-import { Share, StyleSheet, Text, View } from "react-native";
 
+import { AgentPrompt } from "@/components/agents/agent-prompt";
 import { Footnote, TextRow } from "@/components/form-rows";
 import { NativeButton } from "@/components/native/button";
 import { SheetHeader } from "@/components/sheet-header";
 import { SheetScrollView } from "@/components/sheet-scroll";
 import { Card, MenuRow, ui } from "@/components/ui";
-import { inviteText, useInviteAgent } from "@/lib/agents";
+import { useInviteAgent } from "@/lib/agents";
 import { copyLink } from "@/lib/links";
 import { useSaveGuard } from "@/lib/save-guard";
 import { useColors } from "@/lib/theme";
@@ -39,37 +39,25 @@ export default function ConnectAgentSheet() {
       automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="automatic"
     >
-      <SheetHeader title={code ? "Your code" : "Connect an agent"} />
+      <SheetHeader
+        title={code ? "Prompt for your agent" : "Connect an agent"}
+      />
       {code ? (
-        <View style={[styles.card, { backgroundColor: c.card }]}>
-          <Text
-            style={[styles.code, { color: c.foreground }]}
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            selectable
-          >
-            {code}
-          </Text>
-          <Text style={[styles.hint, { color: c.muted }]}>
-            Works once, for 24 hours, and is shown only now. Whoever has it gets
-            the access you picked, so give it to nobody but your agent.
-          </Text>
+        <>
+          <Footnote>
+            Paste this prompt into your agent. The code in it works once, for 24
+            hours, and is shown only now. Whoever has it gets the access you
+            picked, so give it to nobody else.
+          </Footnote>
+          <AgentPrompt entry={{ code }} />
           <NativeButton
             wide
-            symbol="doc.on.doc"
-            label="Copy message for the agent"
-            onPress={() => copyLink(inviteText(code))}
-          />
-          <NativeButton
-            wide
-            variant="glass"
+            variant="plain"
             size="regular"
-            color={c.foreground}
-            symbol="square.and.arrow.up"
-            label="Share"
-            onPress={() => void Share.share({ message: inviteText(code) })}
+            label="Copy only the code"
+            onPress={() => copyLink(code)}
           />
-        </View>
+        </>
       ) : (
         <>
           <Card>
@@ -116,15 +104,3 @@ export default function ConnectAgentSheet() {
     </SheetScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { borderRadius: 20, padding: 16, gap: 14 },
-  code: {
-    fontSize: 24,
-    fontWeight: "700",
-    letterSpacing: 1,
-    textAlign: "center",
-    paddingVertical: 8,
-  },
-  hint: { fontSize: 14, lineHeight: 20, textAlign: "center" },
-});

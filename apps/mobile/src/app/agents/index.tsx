@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Alert, ScrollView } from "react-native";
 
 import { DeleteCard, RequestCard } from "@/components/agents/agent-cards";
+import { AgentPrompt } from "@/components/agents/agent-prompt";
 import { EmptyAction } from "@/components/empty-action";
 import { Footnote } from "@/components/form-rows";
 import { pageMorph } from "@/components/morph";
@@ -20,6 +21,7 @@ import {
   useSetAgentAccess,
 } from "@/lib/agents";
 import { ago } from "@/lib/notice-look";
+import { useMe } from "@/lib/queries";
 import { useColors } from "@/lib/theme";
 import { useToolbarIcon } from "@/lib/toolbar-icons";
 
@@ -31,6 +33,7 @@ export default function AgentsScreen() {
   const page = usePageScroll();
   const tb_plus = useToolbarIcon("plus");
   const q = useAgents();
+  const username = useMe().data?.username;
   const setAccess = useSetAgentAccess();
   const end = useEndAgent();
   useEffect(agentsOpen, []);
@@ -152,6 +155,17 @@ export default function AgentsScreen() {
                 />
               ))}
             </RowCard>
+          </>
+        ) : null}
+
+        {username ? (
+          <>
+            <SectionLabel>PROMPT FOR YOUR AGENT</SectionLabel>
+            <AgentPrompt entry={{ username }} />
+            <Footnote>
+              Paste it into any AI agent. It asks for access and you allow it
+              here. To let it in without asking, connect it with a code.
+            </Footnote>
           </>
         ) : null}
       </ScrollView>
