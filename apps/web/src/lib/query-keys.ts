@@ -19,6 +19,7 @@ export const qk = {
     status: (token: string | null) => ["agent-status", token] as const,
     overview: ["agent", "overview"] as const,
     totals: (range: object | null) => ["agent", "totals", range] as const,
+    txns: (filters: object) => ["agent", "txns", filters] as const,
   },
   passkeys: { all: ["passkeys"] as const },
   social: { all: ["social"] as const },

@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 
 import { agentApi } from "@/lib/agent-api";
@@ -65,6 +70,27 @@ export const useAgentTotals = (range: { from: string; to: string } | null) =>
     enabled: !!range,
   });
 
+export type AgentTxnFilters = {
+  q?: string;
+  from?: string;
+  to?: string;
+  categoryIds?: string;
+  accountId?: number;
+  sort?: "newest" | "oldest" | "largest" | "smallest";
+  limit: number;
+  offset: number;
+};
+
+export const useAgentTxns = (filters: AgentTxnFilters) =>
+  useQuery({
+    queryKey: qk.agent.txns(filters),
+    queryFn: () => call(agentApi.transactions.get({ query: filters })),
+    placeholderData: keepPreviousData,
+  });
+export type AgentTxn = NonNullable<
+  ReturnType<typeof useAgentTxns>["data"]
+>["items"][number];
+
 function useAgentWrite<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
@@ -76,6 +102,16 @@ function useAgentWrite<V, R>(fn: (v: V) => Promise<R>) {
 export const useAgentAddTxn = () =>
   useAgentWrite((body: Parameters<typeof agentApi.transactions.post>[0]) =>
     call(agentApi.transactions.post(body)),
+  );
+
+export const useAgentUpdateTxn = () =>
+  useAgentWrite(
+    ({
+      id,
+      ...body
+    }: { id: number } & Parameters<
+      ReturnType<typeof agentApi.transactions>["patch"]
+    >[0]) => call(agentApi.transactions({ id }).patch(body)),
   );
 
 export const useAgentAddCategory = () =>

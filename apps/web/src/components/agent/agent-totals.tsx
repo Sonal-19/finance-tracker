@@ -45,10 +45,12 @@ export function AddUp({ today }: { today: string }) {
       {data && (
         <div className="mt-4 space-y-3 text-sm">
           <p>
-            Income {formatAmount(data.current.income)}, expenses{" "}
+            {data.current.count} transactions: income{" "}
+            {formatAmount(data.current.income)}, expenses{" "}
             {formatAmount(data.current.expense)}, left over{" "}
             {formatAmount(data.current.net)}.
           </p>
+          <p className="text-muted-foreground">Basis: {data.basis}</p>
           <table className="w-full">
             <thead className="text-left text-muted-foreground">
               <tr>
@@ -66,6 +68,30 @@ export function AddUp({ today }: { today: string }) {
                   </td>
                   <td className="tabular py-1.5 text-right">
                     {formatAmount(c.total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="w-full">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="py-1 font-medium">Payment method</th>
+                <th className="py-1 text-right font-medium">Count</th>
+                <th className="py-1 text-right font-medium">Income</th>
+                <th className="py-1 text-right font-medium">Expenses</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {data.byAccount.map((a) => (
+                <tr key={a.id}>
+                  <td className="py-1.5">{a.name}</td>
+                  <td className="tabular py-1.5 text-right">{a.count}</td>
+                  <td className="tabular py-1.5 text-right">
+                    {formatAmount(a.income)}
+                  </td>
+                  <td className="tabular py-1.5 text-right">
+                    {formatAmount(a.expense)}
                   </td>
                 </tr>
               ))}

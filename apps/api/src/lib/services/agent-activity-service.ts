@@ -31,6 +31,21 @@ class AgentActivityService {
       .catch((e) => console.error("agent activity", e));
   }
 
+  async recent(agent: { id: number; userId: number }, limit = 8) {
+    return db
+      .select({
+        action: L.action,
+        method: L.method,
+        path: L.path,
+        status: L.status,
+        createdAt: L.createdAt,
+      })
+      .from(L)
+      .where(and(eq(L.agentId, agent.id), eq(L.userId, agent.userId)))
+      .orderBy(desc(L.id))
+      .limit(limit);
+  }
+
   async list(userId: number, agentId: number) {
     const [agent] = await db
       .select({ id: A.id, name: A.name })

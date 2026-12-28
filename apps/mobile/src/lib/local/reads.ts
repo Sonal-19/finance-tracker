@@ -1,4 +1,4 @@
-import { TOTALS_SCOPE } from "$/lib/utils/totals-scope";
+import { REPORT_BASIS, TOTALS_SCOPE } from "$/lib/utils/totals-scope";
 
 import {
   accountBalances,
@@ -139,8 +139,15 @@ export const localApi = {
       range,
       previousRange,
       unit: "day" as const,
+      basis: REPORT_BASIS,
       current,
       previous: total(inRange(previousRange)),
+      byAccount: get().accounts.flatMap((a) => {
+        const mine = rows.filter((t) => t.accountId === a.id);
+        return mine.length
+          ? [{ id: a.id, name: a.name, ...sums(mine), count: mine.length }]
+          : [];
+      }),
       savingsRate:
         current.income > 0 ? (current.net / current.income) * 100 : null,
       avgDailyExpense: current.expense / days,

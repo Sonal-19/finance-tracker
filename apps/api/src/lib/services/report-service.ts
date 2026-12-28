@@ -1,6 +1,6 @@
 import { db } from "$/db";
 import { p, variants } from "$/db/prepared";
-import { categoriesTable, transactionsTable } from "$/db/schema";
+import { accountsTable, categoriesTable, transactionsTable } from "$/db/schema";
 import { AppError } from "$/lib/errors";
 import { bookService } from "$/lib/services/book-service";
 import { selectTxns, serialize } from "$/lib/services/transaction-queries";
@@ -15,6 +15,7 @@ import {
   rangeFor,
   today,
 } from "$/lib/utils/period";
+import { REPORT_BASIS } from "$/lib/utils/totals-scope";
 import type {
   CalendarQuery,
   ReportSummaryQuery,
@@ -101,6 +102,23 @@ const categoriesQuery = perShape("report_categories", (s, name) =>
     .prepare(name),
 );
 
+const accountsQuery = perShape("report_accounts", (s, name) =>
+  db
+    .select({
+      id: accountsTable.id,
+      name: accountsTable.name,
+      income,
+      expense,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(T)
+    .innerJoin(accountsTable, eq(accountsTable.id, T.accountId))
+    .where(inRange(s))
+    .groupBy(accountsTable.id)
+    .orderBy(accountsTable.id)
+    .prepare(name),
+);
+
 const calendarQuery = perShape("report_calendar", (s, name) =>
   db
     .select({ date: T.date, income, expense })
@@ -163,12 +181,14 @@ async function summary(
   const buckets = unit === "day" ? dayBucketsQuery : monthBucketsQuery;
   const args = params(userId, r, scope);
 
-  const [current, previous, bucketRows, categoryRows] = await Promise.all([
-    totals(userId, r, scope),
-    totals(userId, prev, scope),
-    buckets(scope).execute(args),
-    categoriesQuery(scope).execute(args),
-  ]);
+  const [current, previous, bucketRows, categoryRows, accountRows] =
+    await Promise.all([
+      totals(userId, r, scope),
+      totals(userId, prev, scope),
+      buckets(scope).execute(args),
+      categoriesQuery(scope).execute(args),
+      accountsQuery(scope).execute(args),
+    ]);
 
   const byKey = new Map(bucketRows.map((b) => [b.key, b]));
   const nowKey = unit === "day" ? today() : today().slice(0, 7);
@@ -201,8 +221,14 @@ async function summary(
     range: r,
     previousRange: prev,
     unit,
+    basis: REPORT_BASIS,
     current,
     previous,
+    byAccount: accountRows.map((a) => ({
+      ...a,
+      income: amountOf(a.income),
+      expense: amountOf(a.expense),
+    })),
     savingsRate:
       current.income > 0 ? (current.net / current.income) * 100 : null,
     avgDailyExpense: current.expense / days,
