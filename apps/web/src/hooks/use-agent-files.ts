@@ -28,17 +28,22 @@ export function useAgentUpload(owner: FileOwner) {
   });
 }
 
-// The file route needs the bearer token, so a plain link cannot open it.
+// The route needs the bearer token, so a plain link cannot open it. The tab is opened
+// before the fetch so a popup blocker still counts it as the click's own.
 export async function openAgentFile(f: { id: number }) {
-  const init = {
-    credentials: "omit" as const,
-    headers: { authorization: `Bearer ${useAgentStore.getState().token}` },
-  };
-  const res = await fetch(`/api/attachments/${f.id}/file`, init).catch(
-    () => null,
-  );
-  if (!res?.ok) throw new Error("Couldn't open that file");
-  const url = URL.createObjectURL(await res.blob());
-  window.open(url, "_blank", "noopener");
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const tab = window.open("", "_blank");
+  try {
+    const res = await fetch(`/api/attachments/${f.id}/download`, {
+      credentials: "omit",
+      headers: { authorization: `Bearer ${useAgentStore.getState().token}` },
+    });
+    if (!res.ok) throw new Error();
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch {
+    tab?.close();
+    throw new Error("Couldn't open that file");
+  }
 }

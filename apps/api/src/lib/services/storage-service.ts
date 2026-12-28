@@ -89,9 +89,20 @@ class StorageService {
   async serve(
     key: string,
     meta: { contentType: string; fileName: string },
+    proxy = false,
   ): Promise<Response> {
     const headers = { "Cache-Control": "private, no-store" };
-    const url = this.signedUrl(key);
+    // A browser fetch with a bearer header cannot follow the redirect to the bucket (no CORS).
+    const url = proxy ? null : this.signedUrl(key);
+    if (proxy && this.#s3)
+      return new Response(await this.read(key), {
+        headers: {
+          ...headers,
+          "Content-Type": meta.contentType,
+          "Content-Disposition": contentDisposition(meta.fileName),
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     if (url)
       return new Response(null, {
         status: 302,

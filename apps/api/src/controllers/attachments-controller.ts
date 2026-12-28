@@ -37,6 +37,11 @@ export const attachmentsController = new Elysia({
     { params: IdParams },
   )
   .get(
+    "/:id/download",
+    ({ user, params }) => attachmentService.file(user.id, params.id, true),
+    { params: IdParams },
+  )
+  .get(
     "/:id/bytes",
     ({ user, params }) => attachmentService.bytes(user.id, params.id),
     { params: IdParams },

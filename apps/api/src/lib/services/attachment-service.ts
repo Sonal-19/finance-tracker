@@ -213,9 +213,9 @@ class AttachmentService {
     return { ...row, folder };
   }
 
-  async file(userId: number, id: number) {
+  async file(userId: number, id: number, proxy = false) {
     const row = await this.#readable(userId, id);
-    return storageService.serve(row.key, row);
+    return storageService.serve(row.key, row, proxy);
   }
 
   async url(userId: number, id: number) {

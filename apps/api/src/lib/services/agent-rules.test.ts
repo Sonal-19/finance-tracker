@@ -102,6 +102,7 @@ describe("panel attachments", () => {
   const cases = [
     ["GET", "/api/attachments", "read"],
     ["GET", "/api/attachments/:id/file", "read"],
+    ["GET", "/api/attachments/:id/download", "read"],
     ["POST", "/api/attachments", "add"],
     ["DELETE", "/api/attachments/:id", "delete"],
   ] as const;
@@ -111,10 +112,10 @@ describe("panel attachments", () => {
   test("each level gets exactly what it should", () => {
     const may = (level: "read" | "add" | "edit" | "ask" | "full") =>
       cases.map(([, , a]) => mayAgent(level, a));
-    expect(may("read")).toEqual([true, true, false, false]);
-    expect(may("add")).toEqual([true, true, true, false]);
-    expect(may("edit")).toEqual([true, true, true, false]);
-    expect(may("ask")).toEqual([true, true, true, true]);
-    expect(may("full")).toEqual([true, true, true, true]);
+    expect(may("read")).toEqual([true, true, true, false, false]);
+    expect(may("add")).toEqual([true, true, true, true, false]);
+    expect(may("edit")).toEqual([true, true, true, true, false]);
+    expect(may("ask")).toEqual([true, true, true, true, true]);
+    expect(may("full")).toEqual([true, true, true, true, true]);
   });
 });
