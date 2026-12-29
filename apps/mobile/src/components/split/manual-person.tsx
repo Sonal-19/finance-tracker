@@ -11,7 +11,7 @@ import type { NewPersonState } from "./use-new-person";
 export function ManualPerson({
   nameRef,
   tried,
-  missing,
+  nameError,
   name,
   setName,
   id,
@@ -28,7 +28,7 @@ export function ManualPerson({
   NewPersonState,
   | "nameRef"
   | "tried"
-  | "missing"
+  | "nameError"
   | "name"
   | "setName"
   | "id"
@@ -48,7 +48,7 @@ export function ManualPerson({
         <Field
           ref={nameRef}
           label="NAME"
-          error={tried ? missing : null}
+          error={tried ? nameError : null}
           value={name}
           onChangeText={setName}
           placeholder="Rahul, Mum…"

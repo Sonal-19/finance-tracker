@@ -131,18 +131,24 @@ export function useSavePerson() {
 export function useTagPerson() {
   const refetch = useRefetchSplits();
   return useMutation({
-    mutationFn: (p: { username: string; splitMode?: SplitMode }) =>
-      call(
-        api.people.link.post({
-          username: p.username.replace(/^@/, ""),
-          splitMode: p.splitMode,
-        }),
-      ),
+    mutationFn: async (p: {
+      id?: number;
+      username: string;
+      splitMode?: SplitMode;
+    }) => {
+      const body = {
+        username: p.username.replace(/^@/, ""),
+        splitMode: p.splitMode,
+      };
+      return p.id
+        ? call(api.people({ id: p.id }).link.post(body))
+        : call(api.people.link.post(body));
+    },
     onSuccess: () => {
       haptic("success");
       return refetch();
     },
-    onError: onError("Couldn't add them"),
+    onError: (e, p) => onError(`Couldn't ${p.id ? "tag" : "add"} them`)(e),
   });
 }
 

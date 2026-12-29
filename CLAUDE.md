@@ -67,6 +67,7 @@ Search for the symbol, then read only that file. Names are predictable:
 - `ios/` and `android/` are generated. Configure in `app.json`, `plugins/`, `targets/`.
 - A new feature works without an account (`either()` + `lib/local`) or is gated with `useIsGuest()`.
 - Never use `@expo/ui/swift-ui`, `expo-symbols`, `ActionSheetIOS`, `Alert.prompt` or RN's `Switch` in a screen: they break on Android. Use `components/native/*`, `components/symbol`, `lib/action-sheet`, `lib/prompt`. A new icon needs `bun scripts/make-symbols.ts`. Use `expo-image`, not RN's `Image`.
+- Editing an untagged person must always offer tagging them on SpentOwl (`person/new.tsx`, `canTag`). Don't remove it.
 - Buttons are `NativeButton`; rows are `ListRow` in a `RowCard`, which draws nothing else.
 - A tab's list must be the screen's first view, or the large title won't collapse. `Stack.Toolbar` accepts only its own items as direct children. No bottom toolbar on a zoom-pushed screen: it kills the swipe back.
 - SwiftUI hosts in scrolling content spread `IN_SCROLL`. Android sheets use the `sheet` options in `_layout.tsx` and a `SheetScrollView` root.

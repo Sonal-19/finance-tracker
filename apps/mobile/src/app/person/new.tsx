@@ -4,12 +4,11 @@ import { SheetScrollView } from "@/components/sheet-scroll";
 import { FindPerson } from "@/components/split/find-person";
 import { ManualPerson } from "@/components/split/manual-person";
 import { useNewPerson } from "@/components/split/use-new-person";
-import { ui } from "@/components/ui";
+import { SectionLabel, ui } from "@/components/ui";
 
 export default function NewPerson() {
   const state = useNewPerson();
-  const { c, id, mode, setMode, username, name, setTried, saving, submit } =
-    state;
+  const { c, id, canTag, mode, setMode, setTried, saving, submit } = state;
 
   return (
     <SheetScrollView
@@ -46,7 +45,15 @@ export default function NewPerson() {
       {mode === "username" ? (
         <FindPerson {...state} />
       ) : (
-        <ManualPerson {...state} />
+        <>
+          <ManualPerson {...state} />
+          {canTag ? (
+            <>
+              <SectionLabel>TAG ON SPENTOWL</SectionLabel>
+              <FindPerson {...state} />
+            </>
+          ) : null}
+        </>
       )}
     </SheetScrollView>
   );

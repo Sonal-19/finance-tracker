@@ -9,6 +9,8 @@ import { haptic } from "@/lib/haptics";
 import type { NewPersonState } from "./use-new-person";
 
 export function FindPerson({
+  id,
+  existing,
   picked,
   setPicked,
   usernameRef,
@@ -16,7 +18,7 @@ export function FindPerson({
   setUsername,
   submit,
   tried,
-  missing,
+  usernameError,
   people,
   saving,
   setSplitMode,
@@ -26,6 +28,8 @@ export function FindPerson({
   c,
 }: Pick<
   NewPersonState,
+  | "id"
+  | "existing"
   | "picked"
   | "setPicked"
   | "usernameRef"
@@ -33,7 +37,7 @@ export function FindPerson({
   | "setUsername"
   | "submit"
   | "tried"
-  | "missing"
+  | "usernameError"
   | "people"
   | "saving"
   | "setSplitMode"
@@ -72,10 +76,10 @@ export function FindPerson({
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="off"
-            autoFocus
+            autoFocus={!id}
             returnKeyType="done"
             onSubmitEditing={submit}
-            error={tried ? missing : null}
+            error={tried ? usernameError : null}
           />
         </Card>
       )}
@@ -102,7 +106,7 @@ export function FindPerson({
           onChange={setSplitMode}
         />
       ) : null}
-      {picked ? (
+      {picked && !id ? (
         <NativeButton
           wide
           label={added ? "Save" : `Add ${picked.name.split(" ")[0]}`}
@@ -111,8 +115,9 @@ export function FindPerson({
         />
       ) : null}
       <Text style={{ color: c.muted, fontSize: 13, marginHorizontal: 4 }}>
-        They see the bills you add with them, can chat with you and record
-        payments too.
+        {existing
+          ? `Tag ${existing.name.split(" ")[0]} if they're on SpentOwl. They'll see the bills you've already added with them and new ones, and can chat with you and record payments too.`
+          : "They see the bills you add with them, can chat with you and record payments too."}
       </Text>
     </>
   );

@@ -49,16 +49,16 @@ export function useNewPerson() {
 
   const saving = save.isPending || tagPerson.isPending;
   const usernameOk = /^@?[a-zA-Z0-9_]{3,20}$/.test(username.trim());
-  const missing =
-    mode === "username"
-      ? picked || usernameOk
-        ? null
-        : username.trim()
-          ? "Pick them from the list, or type their exact @username"
-          : "Search for them, or type their @username"
-      : name.trim()
-        ? null
-        : "Add their name";
+  const canTag = !!existing && !existing.linkedUserId;
+  const typed = username.trim();
+  const exact = usernameOk && (!id || typed.startsWith("@"));
+  const nameError = name.trim() ? null : "Add their name";
+  const usernameError =
+    picked || exact || (id && !typed)
+      ? null
+      : typed
+        ? "Pick them from the list, or type their exact @username"
+        : "Search for them, or type their @username";
   const people = usePeople().data;
   const added = people?.some((x) => x.linkedUserId === picked?.id);
   const done = {
@@ -69,23 +69,23 @@ export function useNewPerson() {
   };
   const submit = () => {
     if (saving) return;
-    if (missing) {
+    const badName = mode === "name" && nameError;
+    if (badName || ((mode === "username" || canTag) && usernameError)) {
       haptic("warning");
       setTried(true);
-      setTimeout(
-        () => (mode === "username" ? usernameRef : nameRef).current?.focus(),
-        80,
-      );
+      setTimeout(() => (badName ? nameRef : usernameRef).current?.focus(), 80);
       return;
     }
-    if (mode === "username")
+    const tag = () =>
       tagPerson.mutate(
         {
-          username: picked?.username ?? username.trim(),
+          id: id || undefined,
+          username: picked?.username ?? typed,
           splitMode: splitMode ?? undefined,
         },
         done,
       );
+    if (mode === "username") tag();
     else
       save.mutate(
         {
@@ -96,7 +96,7 @@ export function useNewPerson() {
           splitMode:
             existing?.linkedUserId && splitMode ? splitMode : undefined,
         },
-        done,
+        canTag && (picked || typed) ? { onSuccess: tag } : done,
       );
   };
   return {
@@ -124,7 +124,9 @@ export function useNewPerson() {
     nameRef,
     saving,
     usernameOk,
-    missing,
+    canTag,
+    nameError,
+    usernameError,
     people,
     added,
     submit,
